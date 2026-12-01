@@ -1,0 +1,41 @@
+{
+  "date": "2026-11-23",
+  "scope": "Research summary card filters; frontend only",
+  "countDefinition": "Count research records. Multiple research projects linked to the same planning project each count once.",
+  "behavior": {
+    "defaultStatus": "all non-deleted, including archived",
+    "associationFilters": [
+      "all",
+      "linked",
+      "independent"
+    ],
+    "showAll": "Clear query/category/status and show all non-deleted projects",
+    "deletedProjects": "Only shown in deleted status; never briefly reused as normal-list rows during a status fetch"
+  },
+  "browser": {
+    "passed": true,
+    "coverage": [
+      "linked research count, not distinct planning count",
+      "independent count",
+      "click and keyboard card filters",
+      "query intersection and empty state",
+      "pagination resets and stays filtered",
+      "show all clears category/query/status",
+      "archived restored, deleted excluded from normal library",
+      "390 layout",
+      "reload"
+    ]
+  },
+  "delivery": {
+    "livePublicResourcesMatched": 8,
+    "backendRestarted": false,
+    "temporaryFixtureAndDataRemoved": true,
+    "realProjectDataModified": false
+  },
+  "buildPassed": true,
+  "lintErrors": 0,
+  "vendorFilesVerified": 326,
+  "commercialImports": 0,
+  "currentUserTab": "Browser connection timed out; manual refresh required",
+  "limits": "Synthetic legacy associations and standard archived workflow seeded only in temporary test data. Not a full review workflow or editor regression."
+}

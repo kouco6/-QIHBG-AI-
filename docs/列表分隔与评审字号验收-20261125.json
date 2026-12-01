@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-25",
+  "timezone": "Asia/Shanghai",
+  "scope": "用户两条浏览器标注：列表底部分隔线、评审工作区文字尺寸",
+  "checks": {
+    "列表底部分隔线": {
+      "cause": "Ant表格末行已有底线，分页额外border-top形成第二条；原margin:0规则优先级不足，实际仍有16px外间距。",
+      "fix": "共享project-library.css去掉分页额外顶线，增加选择器具体程度使分页margin:0生效；保留末行唯一分隔。调研与企划同步。",
+      "validated": "1440和390px浅/深色实测：末行cell底线1px、分页顶线0px、分页上外距0px；空结果保留单线。通用DataTable原末行0px/分页顶线1px同为单分隔，未改动其实现。"
+    },
+    "评审工作区文字": {
+      "cause": "reviews-page.css大量9–13px局部字号，以及中窄屏进一步缩小字号。",
+      "fix": "统一作用域内--review-body-size:14px、--review-secondary-size:13px、--review-meta-size:12px。分类、记录标题、正文、页签、输入及操作14px，摘要和表单标签13px，辅助信息/日期/版本/状态12px；列表区标题16px、业务标题22px；保留模块共享页头24px。取消响应式缩小正文/操作文字，紧凑筛选提高到32px。",
+      "validated": "1440浅/深色、1024及390阅读/表单浅深色；可见文字无9–11px，页面无横向溢出。手机列表/详情返回、材料/历次评审页签、原纪要草稿保存与刷新回读通过。三栏结构、权限、状态颜色及保存/评审协议不变。"
+    }
+  },
+  "changedFiles": {
+    "底层能力/交互组件/src/ui/project-library.css": "d76ccdfc18d0c274d74c54d4214a771e7530e9ef31a301c6255285a1a1770362",
+    "web/src/components/reviews-page.css": "8f010ca2d8c6ef4392f2f23c444b922646dcb9e1a0ae6acb889fc592c970d314"
+  },
+  "validation": {
+    "build": "修改前与最终npm --prefix web run build通过",
+    "lint": "npm --prefix web run lint通过，0错误；既有警告保留。",
+    "browser": "Chrome，临时服务与账号数据；改用localhost测试域名隔离现用127.0.0.1会话。19条检查记录含过程及最终复核，错误日志0。",
+    "metrics": "docs/验收截图/列表分隔与评审字号-20261125/metrics.json",
+    "screenshots": "docs/验收截图/列表分隔与评审字号-20261125",
+    "interrupted": "早期会话覆盖、只读evaluate不提供parseFloat，以及材料等待的CDP时限中断；改用独立域名、字符串字号检查和加载完成后复核，不计中断为通过。",
+    "limits": "仅样式调整；未重跑完整业务闭环/后端全套，未做物理手机、Windows、多机、真实模型或执行器验收。"
+  },
+  "live": {
+    "port": 8793,
+    "resources": 28,
+    "allMatch": true,
+    "record": "docs/列表分隔与评审字号生效核对-20261125.json",
+    "restarted": false,
+    "realBusinessWrites": false
+  },
+  "cleanup": {
+    "temporaryServerStopped": true,
+    "temporaryDirectoryRemoved": true,
+    "testViewportReset": true,
+    "ownTestTabClosed": true
+  },
+  "correspondingSource": "本批文档收尾重新生成release/research-corresponding-source.zip并自校验。"
+}

@@ -1,3 +1,8 @@
+import {SegmentedControl} from '@capability-ui/segmented-control'
+import {KanbanSquare,Table2} from 'lucide-react'
+import {TaskBoard,TaskColumn,SortableTask} from '@capability-ui/task-board'
+import { TaskCard } from '@capability-ui/task-card'
+import { FacetedFilter } from '@capability-ui/faceted-filter'
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -175,6 +180,13 @@ const groups = [
   },
 ]
 
+function TaskComponentsDemo(){
+ const [values,setValues]=useState<string[]>([]),[ids,setIds]=useState(['a','b']),[view,setView]=useState('board')
+ return <Card><CardHeader><CardTitle>任务卡片与多选筛选 · Chronicle</CardTitle><CardDescription>官方MIT源码适配；整卡拖动、悬浮预览、键盘排序及滑动视图切换统一在底层维护。</CardDescription></CardHeader><CardContent className="grid gap-4">
+  <div className="flex flex-wrap items-center gap-2"><SegmentedControl label="任务组件视图" value={view} onChange={setView} options={[{value:'board',label:'看板',icon:KanbanSquare},{value:'table',label:'列表',icon:Table2}]}/><FacetedFilter title="阶段示例" options={[{value:'research',label:'调研'},{value:'review',label:'评审'}]} value={values} onChange={setValues}/></div>
+  {view==='board'?<TaskBoard><TaskColumn title="列内排序示例" count={ids.length}>{ids.map(id=><SortableTask key={id} id={id} column="demo" label={"任务示例 "+id.toUpperCase()} onMove={(from,to)=>setIds(old=>{const next=[...old];next.splice(old.indexOf(from),1);next.splice(old.indexOf(to),0,from);return next})}><TaskCard code="V1.0" title={"任务示例 "+id.toUpperCase()} middle="单品" meta="调研中" footer="更新日期 · 负责人" onOpen={()=>setValues(['research'])}/></SortableTask>)}</TaskColumn></TaskBoard>:<DataTable rows={ids.map(id=>({id,title:'任务示例 '+id.toUpperCase()}))} rowId={r=>r.id} columns={[{id:'title',title:'任务标题',cell:r=>r.title},{id:'version',title:'版本',cell:()=> 'V1.0'}]} label="任务组件列表"/>}
+ </CardContent></Card>
+}
 export function InteractionPage() {
   return (
     <div className="flex flex-col gap-4">
@@ -185,7 +197,7 @@ export function InteractionPage() {
       <section className="grid gap-3">
         <h2 className="text-lg font-semibold">基础组件 · shadcn</h2>
         <p className="text-sm text-muted-foreground">已纳入平台底层交互能力，模版管理、人员管理和后续页面共用同一实现。</p>
-        <div className="grid gap-3 md:grid-cols-2">{foundationComponents.map(([id, name, title, description]) => <Card key={id}><CardHeader><CardTitle>{title} · {name}</CardTitle><CardDescription>{description}</CardDescription></CardHeader><CardContent><code className="text-xs text-muted-foreground">@capability-ui/{id}</code></CardContent></Card>)}</div>
+        <TaskComponentsDemo/><div className="grid gap-3 md:grid-cols-2">{foundationComponents.map(([id, name, title, description]) => <Card key={id}><CardHeader><CardTitle>{title} · {name}</CardTitle><CardDescription>{description}</CardDescription></CardHeader><CardContent><code className="text-xs text-muted-foreground">@capability-ui/{id}</code></CardContent></Card>)}</div>
       </section>
       {groups.map((group) => (
         <section key={group.title} className="grid gap-3">

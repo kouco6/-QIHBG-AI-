@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-25",
+  "scope": "收紧评审卡片间距，新增内部/最终评审分类",
+  "files": {
+    "底层能力/交互组件/src/ui/review-record-card.css": "fd565fc1d74bd0dd0a5a55d7efdca9eae36b9c83465fb9453307fcea46bac106",
+    "web/src/components/reviews-page.tsx": "bfb5cb9da73ec3d8e24b4c510bfea5c28c0f14e69192fd0e182cb6853f93281c",
+    "web/src/components/reviews-page.css": "9dc81c442b232afce9564fc11da324d36eced1fcfec820409b23f588c21c3b04"
+  },
+  "validation": {
+    "baselineBuild": true,
+    "finalBuild": true,
+    "lint": "0 errors; existing warnings retained",
+    "browserChecks": 8,
+    "browserErrors": 0,
+    "browser": "1440 light/dark, 390 dark; isolated temporary API/account",
+    "card": "Gap18→10; padding18→12px14px; list gap10→6; measured single-line card120.39px, 28px less; name/version16px retained",
+    "stage": "Placed between business and progress; syncs with existing level select; supports category+level, click selected stage to clear, clear filters resets level; count3internal/1final verified",
+    "live": "28 resources byte-identical to dist; frontend only, no reload needed",
+    "cleanup": "Owned tab closed; viewport reset; temporary server stopped and fixture directory removed"
+  },
+  "limitations": [
+    "No backend/schema or production business writes",
+    "No model/executor/physical device acceptance",
+    "No backend tests rerun for this frontend-only change"
+  ]
+}

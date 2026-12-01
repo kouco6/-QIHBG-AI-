@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-25",
+  "status": "implemented",
+  "sharedComponent": "底层能力/交互组件/src/ui/review-status-badge.tsx",
+  "consumers": [
+    "ReviewRecordCard",
+    "ReviewsPage detail heading"
+  ],
+  "validation": {
+    "baselineBuild": "pass",
+    "finalBuild": "pass",
+    "lint": "0 errors; pre-existing warnings retained",
+    "browserChecks": 5,
+    "assertionsPassed": true,
+    "browserErrors": [],
+    "backendTests": "not run: frontend-only change"
+  },
+  "evidence": "docs/验收截图/评审详情徽标同步-20261125/metrics.json",
+  "cleanup": {
+    "temporaryServer": "normal Ctrl+C exit",
+    "testTabClosed": true,
+    "viewportReset": true,
+    "realProjectWrites": false,
+    "liveRestarted": false
+  }
+}

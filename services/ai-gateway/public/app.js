@@ -12,20 +12,8 @@ import { confirmDialog, promptDialog, infoDialog, openDialog } from "./dialog.js
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 
-const STATUS_TEXT = {
-  draft: "草稿",
-  queued: "排队中",
-  running: "执行中",
-  waiting_approval: "等确认",
-  waiting_user: "等待处理",
-  approval_required: "等待审批",
-  quota_exhausted: "额度不足",
-  completed: "已完成",
-  failed: "失败",
-  cancelled: "已取消",
-  interrupted: "被中断",
-  archived: "已归档",
-};
+const STATUS_TEXT = Object.fromEntries(Object.entries(window.platformStatusMap('ai-task')).map(([key,s])=>[key,s.label]));
+const statusBadge = (domain,value,label) => window.platformRenderStatus(domain,value,label);
 
 const OUTPUT_LABEL = { markdown: "Markdown", word: "Word", ppt: "PPT", excel: "Excel", html: "HTML", csv: "CSV" };
 
@@ -679,7 +667,7 @@ function renderAdhocList() {
     return;
   }
   box.innerHTML = rows.slice(0, 30).map((task) => {
-    const pill = `<span class="state-pill ${TASK_TONE[task.status] ?? "off"}">${esc(STATUS_TEXT[task.status] ?? task.status)}</span>`;
+    const pill = `${statusBadge('ai-task',task.status)}`;
     const who = adhocWho(task);
     const when = task.status === "running"
       ? duration(task) || "刚开始"
@@ -920,7 +908,7 @@ function renderMissionHeader(task) {
   const agentName = (state.boot?.agents || []).find((agent) => agent.id === (task.agent || "codex"))?.name || "Codex";
   head.innerHTML = `
     <div class="mission-symbol" aria-hidden="true"><span></span></div>
-    <div class="mission-copy"><div><h3>${esc(task.label || "未命名任务")}</h3><span class="mission-status ${esc(task.status)}">${esc(STATUS_TEXT[task.status] || task.status)}</span></div><p>${esc(domainLabel(task.domain))} · ${esc(agentName)} · ${esc(relTime(task.createdAt))}</p></div>
+    <div class="mission-copy"><div><h3>${esc(task.label || "未命名任务")}</h3>${statusBadge('ai-task',task.status)}</div><p>${esc(domainLabel(task.domain))} · ${esc(agentName)} · ${esc(relTime(task.createdAt))}</p></div>
     <div class="mission-meta"><span>已执行</span><strong>${esc(duration(task) || "等待中")}</strong></div>`;
   return head;
 }
@@ -983,7 +971,7 @@ function renderExecutionInspector(task) {
   const agent = agentById(task.agent || "codex") || { id: task.agent || "codex", name: task.agent || "Codex", provider: "unknown" };
   const index = stageIndexOf(state.events, task);
   const stage = STAGES[Math.min(index, STAGES.length - 1)];
-  status.innerHTML = `<i class="status-dot ${esc(task.status)}"></i>${esc(STATUS_TEXT[task.status] || task.status)}`;
+  status.innerHTML = statusBadge('ai-task',task.status);
   box.innerHTML = `
     <div class="agent-chip">${agentAvatar(agent)}<div><span>当前 AI 员工</span><strong>${esc(agent.name)}</strong><small>${esc(agent.provider === "local" ? "本地执行 · 文件工作" : `云端模型 · ${agent.model || "默认模型"}`)}</small></div></div>
     <div class="inspector-section"><span>当前阶段</span><strong>${esc(stage.name)}</strong><p>${esc(lastActionText())}</p></div>
@@ -1212,22 +1200,6 @@ function closeDrawer() {
   renderBoard();
 }
 
-/** 状态 → 语气：只决定颜色，不改文案 */
-const TASK_TONE = {
-  draft: "off",
-  queued: "wait",
-  running: "run",
-  waiting_approval: "wait",
-  waiting_user: "wait",
-  approval_required: "wait",
-  quota_exhausted: "bad",
-  completed: "ok",
-  failed: "bad",
-  cancelled: "off",
-  interrupted: "bad",
-  archived: "ok",
-};
-
 /**
  * 头部两行：第一行标题，第二行状态与属性。
  * 事实区用「标签 + 值」两列网格，不再拼成一句话——窄窗口里一句话会折成三行，
@@ -1236,7 +1208,7 @@ const TASK_TONE = {
 function renderDrawerMeta(task) {
   const domainName = state.boot?.domains?.find((domain) => domain.id === task.domain)?.name ?? task.domain;
   const sub = [
-    `<span class="state-pill ${TASK_TONE[task.status] ?? "off"}">${esc(STATUS_TEXT[task.status] ?? task.status)}</span>`,
+    `${statusBadge('ai-task',task.status)}`,
     domainName ? `<span class="sub-item">${esc(domainName)}</span>` : "",
     task.mode ? `<span class="sub-item">${task.mode === "read-only" ? "只读" : "可写"}</span>` : "",
   ].filter(Boolean);
@@ -2963,36 +2935,15 @@ function agentAvatar(agent) {
 /* =========================================================================
    flows view（阶段一：线性串行编排）
    ========================================================================= */
-const RUN_STATUS = {
-  running: { label: "执行中", cls: "run" },
-  checking: { label: "检查中", cls: "run" },
-  waiting: { label: "等待确认", cls: "wait" },
-  paused: { label: "已暂停", cls: "warn" },
-  success: { label: "已完成", cls: "ok" },
-  failed: { label: "失败", cls: "bad" },
-  cancelled: { label: "已取消", cls: "off" },
-};
+const RUN_STATUS = window.platformStatusMap('ai-run');
 
 // 「还在推进」的运行：只有这些值得占标签栏一行，已结束的收进「全部」
 const RUN_LIVE_STATUS = new Set(["running", "checking", "waiting", "paused"]);
 
-const STEP_STATUS = {
-  pending: { label: "待执行", cls: "off" },
-  running: { label: "执行中", cls: "run" },
-  checking: { label: "检查中", cls: "run" },
-  waiting: { label: "等确认", cls: "wait" },
-  success: { label: "完成", cls: "ok" },
-  skipped: { label: "已跳过", cls: "off" },
-  failed: { label: "失败", cls: "bad" },
-  cancelled: { label: "已取消", cls: "off" },
-};
+const STEP_STATUS = window.platformStatusMap('ai-step');
 
 const FLOW_OUTPUT_LABEL = { markdown: "文档", code: "代码", document: "正式文档", json: "结构化", text: "纯文本" };
-const CHECK_VERDICT = {
-  pass: { label: "检查通过", cls: "ok" },
-  fail: { label: "检查不通过", cls: "bad" },
-  unknown: { label: "没给明确结论", cls: "quiet" },
-};
+const CHECK_VERDICT = window.platformStatusMap('ai-check');
 
 let editingFlowId = null;
 let flowDraft = { variables: [], steps: [], edges: [] };
@@ -3399,7 +3350,7 @@ function renderRunTabs(runs) {
         <b>${esc(run.flowName)}</b>
         <span class="run-tab-meta mono"><span class="run-tab-when">${esc(clock)}</span><span class="run-tab-progress">${done}/${total}</span></span>
       </span>
-      <span class="run-status ${status.cls}">${status.label}</span>`;
+      ${statusBadge('ai-run',run.status)}`;
     button.addEventListener("click", () => selectRunTab(run.id));
     return button;
   }));
@@ -4453,7 +4404,7 @@ function renderRunSub(run, status, done, total) {
   const nowText = active && activeNames.length
     ? ` · 正在做：${activeNames.join(" / ")}${activeNames.length > 1 ? `（并行 ${activeNames.length} 项）` : ""}`
     : "";
-  box.innerHTML = `<span class="run-status ${status.cls}">${status.label}</span> · 第 ${done}/${total} 步${nowText} · 已运行 <b data-run-elapsed>${esc(elapsed || "刚刚开始")}</b> · v${run.flowVersion} · ${relTime(run.createdAt)}发起`;
+  box.innerHTML = `${statusBadge('ai-run',run.status)} · 第 ${done}/${total} 步${nowText} · 已运行 <b data-run-elapsed>${esc(elapsed || "刚刚开始")}</b> · v${run.flowVersion} · ${relTime(run.createdAt)}发起`;
 }
 
 /**
@@ -4621,7 +4572,7 @@ function renderRunDetail(run) {
           ${files.length - imageCount ? `<span class="run-step-files">${files.length - imageCount} 文件</span>` : ""}
           ${step.status === "running" || step.status === "checking" ? `<span class="run-step-live"><i></i>${esc(step.progress || state.label)}</span>` : ""}
           ${attemptBadge}
-          <span class="run-step-state ${state.cls}">${state.label}</span>
+          ${statusBadge('ai-step',step.status)}
           <span class="run-step-caret" aria-hidden="true">⌄</span>
         </div>
         ${peek ? `<p class="run-step-peek">${esc(peek)}</p>` : ""}
@@ -4701,12 +4652,12 @@ function renderRunDetail(run) {
 /** 折叠状态下也要能看见这一步的结论，不然检查点等于白设。 */
 function renderCheckBadge(check) {
   if (!check || check.status === "manual") return "";
-  if (check.status === "running") return `<span class="run-step-check run">检查中</span>`;
-  if (check.status === "failed") return `<span class="run-step-check bad">检查没跑成</span>`;
+  if (check.status === "running") return statusBadge('ai-check-state','running');
+  if (check.status === "failed") return statusBadge('ai-check-state','failed');
   if (!check.verdict) return "";
   const verdict = CHECK_VERDICT[check.verdict];
   if (!verdict) return "";
-  return `<span class="run-step-check ${verdict.cls}">${verdict.label}</span>`;
+  return `<span class="run-step-check">${statusBadge('ai-check',check.verdict)}</span>`;
 }
 
 /** 检查点结论：谁查的、什么结论、要改哪几条，一眼看完。 */
@@ -4721,7 +4672,7 @@ function renderCheckBlock(check) {
       <div class="run-check-head">
         <b>检查点</b>
         <span class="run-check-who">${esc(statusText)}</span>
-        ${verdict ? `<span class="run-check-verdict ${verdict.cls}">${verdict.label}</span>` : ""}
+        ${verdict ? `<span class="run-check-verdict">${statusBadge('ai-check',check.verdict)}</span>` : ""}
       </div>
       ${check.summary ? `<p class="run-check-summary">${esc(check.summary)}</p>` : ""}
       ${issues.length ? `<ol class="run-check-issues">${issues.map((item) => `<li>${esc(item)}</li>`).join("")}</ol>` : ""}
@@ -6259,7 +6210,7 @@ node runner-agent.mjs run</pre>
     return `
     <div class="rp-hero">
       <div class="rp-hero-main">
-        <span class="rp-state ${item.online ? "on" : ""}"><i class="runner-dot ${item.online ? "on" : ""}"></i>${item.online ? "在线" : "离线"}</span>
+        ${statusBadge('runner',item.online?'online':'offline')}
         <h2>${esc(item.accountName)} 的执行器</h2>
         <p>${item.online
           ? `已在岗 ${esc(onlineFor)}，每 2.5 秒领一次活。最近心跳 ${esc(relTime(item.lastSeen))}。`

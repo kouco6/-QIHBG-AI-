@@ -54,3 +54,28 @@ const dispose = enhanceNativeControls(document.body)
 `native-layout` 舒适密度同时作用于真实共享 Button 与原生样式桥接按钮；内容卡/长文本按钮明确使用 content 尺寸，图标按钮保留专用尺寸。迁移页面的旧全局规则不得覆盖共享组件的颜色、字号或尺寸。
 
 执行器/设置补充：记录Card支持`avatar: {src?, fallback}`，标签和统计值支持`tone: "success" | "danger"`语义装饰；未指定标签变体时使用outline。统计Card随动态容器销毁释放root。ActionCard提供稳定回焦标识；原生Dialog关闭可通过`data-native-focus-key`或触发ID定位重绘后的节点，业务保存应先完成列表更新再关闭。设置折叠保留原生details/open协议，共享Card承载其表面。
+
+### Chronicle任务组件（2026-11-23）
+
+`@capability-ui/faceted-filter`：官方MIT多选筛选器适配，支持value及已有selected接口、count选项；`@capability-ui/task-card`：通用任务卡片内容槽。底层能力→交互组件有可操作示例。官方原始源码、许可和提交／文件摘要保存在third-party/chronicle/source-lock.json；业务状态由调用方提供，组件不直接修改流程。
+
+
+### 任务看板与列内排序（2026-11-23）
+
+`@capability-ui/task-board` 提供TaskBoard、TaskColumn及SortableTask；基于锁定Chronicle源码，使用相同的dnd-kit引擎：整卡拖动、邻卡自动让位、1.5°悬浮卡片、180ms落位动画、Escape取消与空格／方向键排序。鼠标移动4px启动，手机长按200ms启动；快速横滑仍可浏览五栏。碰撞范围严格限制原列，组件不改变业务阶段。业务传入ID、列标识、任务名及onMove；业务API负责个人顺序、筛选隐藏槽位与并发冲突，页面即时显示排序，失败恢复。
+
+TaskBoard支持loading骨架和横向ScrollArea；TaskColumn增加icon槽。TaskCard保留code/title/middle/meta/footer/actions接口，标签、日期与头像在一行，整卡可打开详情，菜单手势与拖动隔离。平台主题及字体保持index.css定义。
+
+`@capability-ui/segmented-control`：直接适配Chronicle的选中块测量及Web Animations滑动逻辑，接现有Radix ToggleGroup，支持键盘焦点和减少动画偏好；底层交互页演示真实看板／列表切换及排序。新增依赖固定dnd-kit/core6.3.1、sortable10.0.0、utilities3.2.2，无第二套任务存储。
+
+来源及适配见third-party/chronicle/source-lock.json；6个锁定原始文件（含新增segmented.tsx）及MIT全文保留。源文件摘要已验证，适配代码不冒称与上游逐字相同。
+
+### 状态栏（2026-11-24）
+
+`@capability-ui/status-catalog` 集中登记当前平台的有限状态及业务含义，按业务域区分同名值（例如评审pending、重启审核pending、调度步骤pending）。目录同时记录使用位置、当前业务／历史兼容／演示／模版内容范围；新增状态须先登记。它只提供呈现，不驱动业务状态转移、权限或保存协议。未知值保留原文并使用中性色，不推断成功或失败。
+
+`@capability-ui/status-badge` 提供 `StatusBadge`（文字＋图标）和 `StatusDot`（文字＋色点），统一七种语义样式。颜色令牌集中在 `web/src/index.css`，深浅主题分别定义；暂停／失败使用红色。`children` 允许在保持状态语义的同时展示动态说明，如“已暂停 X 天”；调用方继续负责真实天数计算。组件默认无live region，保存提示按需传role=status。
+
+`@capability-ui/native-status` 将同一个组件生成安全转义的静态标记，供保留调度控制器使用；`nativeStatusMap` 由目录生成已有控制器使用的label/cls，避免第二套字典。原生记录卡tags可附加`status:{domain,value}`共用样式。
+
+底层能力 → 状态栏（`/#capabilities/status`）展示全部登记项、徽标与色点预览、使用位置和含义，可搜索并按分类／颜色／范围筛选。模版内的有限内容状态纳入目录；旧模版包、历史快照和离线报告保持其原内容及兼容呈现，不改写已固定的模版版本或自由文本。

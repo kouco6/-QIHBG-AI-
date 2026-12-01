@@ -1,0 +1,10 @@
+{
+  "backup": "data/backups/20261124-research-management-114951",
+  "databases": 10,
+  "defaultOutputUpdates": 2,
+  "previousPid": 45296,
+  "pid": 49250,
+  "allOtherTablesAndSchemasUnchanged": true,
+  "integrity": "ok",
+  "dataDirectoryVerified": true
+}

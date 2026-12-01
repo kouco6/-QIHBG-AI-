@@ -1,0 +1,2515 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>调研详情页 V2.0 双视图交互原型（文档工作台 + 分支脑图）</title>
+<style>
+  :root {
+    --font-sans: "Noto Sans SC", "MiSans", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    --status-neutral-fg: #5c6b8a;
+    --status-info-fg: #1d4ed8;
+    --status-progress-fg: #0e7490;
+    --status-review-fg: #6d28d9;
+    --status-success-fg: #15803d;
+    --status-warning-fg: #9a5800;
+    --status-danger-fg: #b91c1c;
+    --gradient-primary: linear-gradient(112deg, #2c76f5, #8156f5 65%, #29c6d6);
+    --background: #edf2ff;
+    --foreground: #111d49;
+    --card: #ffffff;
+    --card-foreground: #111d49;
+    --popover: #ffffff;
+    --primary: #2c76f5;
+    --primary-foreground: #ffffff;
+    --secondary: #8156f5;
+    --muted: #e4ebff;
+    --muted-soft: #f5f8ff;
+    --muted-foreground: #5c6b8a;
+    --accent: #e5f8fb;
+    --accent-foreground: #0e7490;
+    --brand-accent: #29c6d6;
+    --destructive: #dc2626;
+    --border: #d5def5;
+    --border-soft: #e6ecfa;
+    --ring: #2c76f5;
+    --radius: 10px;
+    --shadow-sm: 0 1px 3px rgba(17, 29, 73, 0.05);
+    --shadow-md: 0 6px 20px rgba(17, 29, 73, 0.08);
+    --canvas-dot: #cbd7f3;
+    --edge-color: #b7c6ea;
+    --edge-active: #2c76f5;
+    --callout-bg: #f1f6ff;
+    --callout-border: #bfd4fb;
+    --depth-1: #2c76f5;
+    --depth-2: #8156f5;
+    --depth-3: #0e7490;
+    --depth-4: #15803d;
+    --depth-5: #9a5800;
+  }
+
+  html.dark {
+    --status-neutral-fg: #a5b4cf;
+    --status-info-fg: #93c5fd;
+    --status-progress-fg: #67e8f9;
+    --status-review-fg: #c4b5fd;
+    --status-success-fg: #86efac;
+    --status-warning-fg: #fcd34d;
+    --status-danger-fg: #fca5a5;
+    --gradient-primary: linear-gradient(112deg, #3b82f6, #8b5cf6 65%, #22d3ee);
+    --background: #0d1324;
+    --foreground: #f4f7ff;
+    --card: #131b30;
+    --card-foreground: #f4f7ff;
+    --popover: #1b2540;
+    --primary: #6ea8fe;
+    --primary-foreground: #0c1428;
+    --secondary: #a78bfa;
+    --muted: #1e2945;
+    --muted-soft: #172038;
+    --muted-foreground: #9aa9c7;
+    --accent: #193244;
+    --accent-foreground: #67e8f9;
+    --brand-accent: #22d3ee;
+    --destructive: #f87171;
+    --border: rgba(255, 255, 255, 0.11);
+    --border-soft: rgba(255, 255, 255, 0.06);
+    --ring: #6ea8fe;
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+    --canvas-dot: rgba(255, 255, 255, 0.12);
+    --edge-color: rgba(154, 169, 199, 0.38);
+    --edge-active: #6ea8fe;
+    --callout-bg: rgba(110, 168, 254, 0.1);
+    --callout-border: rgba(110, 168, 254, 0.3);
+    --depth-1: #6ea8fe;
+    --depth-2: #c4b5fd;
+    --depth-3: #67e8f9;
+    --depth-4: #86efac;
+    --depth-5: #fcd34d;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; font-family: var(--font-sans);
+    background: var(--background); color: var(--foreground);
+    font-size: 14px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea { font-family: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; padding: 0; }
+  button:disabled { cursor: not-allowed; opacity: 0.45; }
+
+  /* Prototype bar */
+  .proto-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 6px 16px; font-size: 12px;
+    background: color-mix(in srgb, var(--primary) 10%, var(--card));
+    border-bottom: 1px solid var(--border);
+    color: var(--foreground);
+  }
+  .proto-banner-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .proto-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px;
+    background: var(--primary); color: var(--primary-foreground);
+  }
+  .proto-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* Buttons & pills */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500;
+    border: 1px solid transparent; transition: all 0.14s ease; white-space: nowrap;
+  }
+  .btn-sm { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
+  .btn-xs { height: 24px; padding: 0 8px; font-size: 11px; border-radius: 6px; }
+  .btn-icon { width: 28px; height: 28px; padding: 0; border-radius: 7px; }
+  .btn-icon-xs { width: 22px; height: 22px; padding: 0; border-radius: 5px; }
+  .btn-primary { background: var(--primary); color: var(--primary-foreground); }
+  .btn-primary:hover { filter: brightness(1.06); }
+  .btn-outline { background: var(--card); border-color: var(--border); color: var(--foreground); }
+  .btn-outline:hover { background: var(--muted-soft); border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }
+  .btn-ghost { color: var(--muted-foreground); }
+  .btn-ghost:hover { background: var(--muted); color: var(--foreground); }
+  .btn-danger-ghost { color: var(--muted-foreground); }
+  .btn-danger-ghost:hover { background: color-mix(in srgb, var(--destructive) 12%, transparent); color: var(--destructive); }
+  .btn.is-active { background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); }
+
+  /* RubberSegment-like animated pill switch */
+  .segment {
+    position: relative; display: inline-flex; align-items: center; padding: 3px;
+    border-radius: 10px; background: var(--muted); border: 1px solid var(--border);
+  }
+  .segment-sm { padding: 2px; border-radius: 8px; }
+  .segment-btn {
+    position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px;
+    height: 28px; padding: 0 12px; border-radius: 7px; font-size: 12.5px; font-weight: 550;
+    color: var(--muted-foreground); transition: color 0.18s ease, background 0.18s ease;
+  }
+  .segment-sm .segment-btn { height: 24px; padding: 0 9px; font-size: 12px; border-radius: 6px; }
+  .segment-btn[aria-pressed="true"] {
+    background: var(--card); color: var(--foreground); box-shadow: var(--shadow-sm);
+  }
+
+  /* Main App Shell */
+  .app-shell {
+    display: flex; flex-direction: column; height: calc(100vh - 37px); min-height: 540px;
+    padding: 12px 16px 14px;
+  }
+  .workbench-card {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: var(--shadow-sm); overflow: hidden;
+  }
+
+  /* Compact Header (Row 1) */
+  .wb-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    padding: 12px 18px; border-bottom: 1px solid var(--border);
+    background: var(--card); flex-shrink: 0;
+  }
+  .wb-header-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+  .wb-back {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
+    color: var(--muted-foreground); padding: 4px 8px; border-radius: 6px; flex-shrink: 0;
+  }
+  .wb-back:hover { background: var(--muted); color: var(--foreground); }
+  .wb-divider-v { width: 1px; height: 18px; background: var(--border); flex-shrink: 0; }
+  .wb-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+  .wb-title { font-size: 16px; font-weight: 680; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+  .version-pill {
+    display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 6px;
+    font-size: 11.5px; font-weight: 650; background: var(--primary); color: var(--primary-foreground);
+  }
+  .version-pill.readonly { background: var(--muted); color: var(--muted-foreground); border: 1px solid var(--border); }
+  .status-dot {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted-foreground);
+  }
+  .status-dot::before {
+    content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--status-progress-fg);
+  }
+  .status-dot.readonly::before { background: var(--status-neutral-fg); }
+  .save-pill {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px;
+    padding: 2px 8px; border-radius: 999px; color: var(--muted-foreground);
+    background: var(--muted-soft); border: 1px solid var(--border-soft);
+    transition: all 0.2s ease;
+  }
+  .save-pill.saving { color: var(--status-info-fg); border-color: color-mix(in srgb, var(--primary) 35%, transparent); }
+  .save-pill.saved { color: var(--status-success-fg); }
+
+  .wb-header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .readonly-banner {
+    display: none; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 7px 18px; font-size: 12px; color: var(--status-warning-fg);
+    background: color-mix(in srgb, var(--status-warning-fg) 9%, var(--card));
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .readonly-banner.show { display: flex; }
+
+  /* Workspace Body */
+  .wb-body { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
+
+  /* ==================== VIEW 1: DOCUMENT WORKSPACE ==================== */
+  .doc-view { flex: 1; min-width: 0; min-height: 0; display: flex; }
+  .doc-view.hidden { display: none; }
+
+  /* Resizable Left Directory */
+  .dir-pane {
+    width: 296px; min-width: 220px; max-width: 440px; flex-shrink: 0;
+    display: flex; flex-direction: column; border-right: 1px solid var(--border);
+    background: var(--muted-soft); min-height: 0;
+  }
+  .dir-pane.collapsed { display: none; }
+  .dir-resizer {
+    width: 5px; cursor: col-resize; background: transparent; flex-shrink: 0;
+    margin-left: -3px; z-index: 6; position: relative; transition: background 0.15s;
+  }
+  .dir-resizer:hover, .dir-resizer.dragging { background: color-mix(in srgb, var(--primary) 45%, transparent); }
+  .dir-resizer.collapsed { display: none; }
+
+  .dir-top {
+    padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 8px;
+    border-bottom: 1px solid var(--border-soft); flex-shrink: 0;
+  }
+  .dir-top-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .dir-label { font-size: 12px; font-weight: 650; color: var(--foreground); display: flex; align-items: center; gap: 6px; }
+  .dir-progress-chip {
+    font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px;
+    background: color-mix(in srgb, var(--status-success-fg) 12%, transparent);
+    color: var(--status-success-fg); font-variant-numeric: tabular-nums;
+  }
+  .dir-search-wrap { position: relative; display: flex; align-items: center; }
+  .dir-search {
+    width: 100%; height: 30px; padding: 0 28px 0 28px; border-radius: 7px;
+    border: 1px solid var(--border); background: var(--card); font-size: 12px; outline: none;
+  }
+  .dir-search:focus { border-color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 16%, transparent); }
+  .dir-search-icon { position: absolute; left: 8px; color: var(--muted-foreground); pointer-events: none; font-size: 12px; }
+  .dir-filter-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .dir-filter-tabs { display: inline-flex; gap: 2px; background: var(--muted); padding: 2px; border-radius: 7px; }
+  .dir-filter-tab {
+    font-size: 11px; padding: 2px 8px; border-radius: 5px; color: var(--muted-foreground); font-weight: 500;
+  }
+  .dir-filter-tab.active { background: var(--card); color: var(--foreground); box-shadow: var(--shadow-sm); }
+
+  .dir-tree {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px 16px;
+  }
+  .tree-row {
+    position: relative; display: flex; align-items: center; gap: 4px;
+    height: 32px; padding-right: 6px; border-radius: 7px; cursor: pointer;
+    font-size: 12.5px; color: var(--foreground); user-select: none;
+    transition: background 0.1s;
+  }
+  .tree-row:hover { background: color-mix(in srgb, var(--primary) 7%, transparent); }
+  .tree-row.selected {
+    background: color-mix(in srgb, var(--primary) 13%, var(--card));
+    color: var(--primary); font-weight: 600;
+  }
+  .tree-row.level-0 { font-weight: 650; margin-top: 4px; }
+  .tree-guide {
+    position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); pointer-events: none;
+  }
+  .tree-toggle {
+    width: 18px; height: 18px; flex-shrink: 0; display: grid; place-items: center;
+    border-radius: 4px; color: var(--muted-foreground); font-size: 10px;
+  }
+  .tree-toggle:hover { background: var(--muted); color: var(--foreground); }
+  .tree-num {
+    font-size: 11px; color: var(--muted-foreground); font-variant-numeric: tabular-nums;
+    flex-shrink: 0; min-width: 16px;
+  }
+  .tree-row.selected .tree-num { color: var(--primary); opacity: 0.8; }
+  .tree-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tree-rename-input {
+    flex: 1; min-width: 0; height: 24px; padding: 0 6px; border-radius: 5px;
+    border: 1px solid var(--primary); background: var(--card); color: var(--foreground); font-size: 12.5px; outline: none;
+  }
+  .tree-status {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--muted-foreground);
+  }
+  .fill-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .fill-dot.done { background: var(--status-success-fg); }
+  .fill-dot.partial { background: var(--primary); }
+  .fill-dot.empty { border: 1.5px solid color-mix(in srgb, var(--muted-foreground) 55%, transparent); }
+
+  .tree-hover-actions {
+    display: none; align-items: center; gap: 1px; flex-shrink: 0;
+  }
+  .tree-row:hover .tree-hover-actions, .tree-row.selected:hover .tree-hover-actions { display: inline-flex; }
+  .tree-row:hover .tree-status { display: none; }
+
+  .dir-footer {
+    padding: 8px 12px; border-top: 1px solid var(--border-soft);
+    display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted-foreground);
+    flex-shrink: 0;
+  }
+  .dir-footer-links { display: flex; gap: 8px; }
+  .dir-footer-links button { font-size: 11px; color: var(--muted-foreground); }
+  .dir-footer-links button:hover { color: var(--primary); text-decoration: underline; }
+
+  /* Document Main Pane */
+  .doc-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--card); }
+  .doc-subbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 8px 20px; border-bottom: 1px solid var(--border-soft); flex-shrink: 0;
+    background: var(--card);
+  }
+  .doc-subbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+  .breadcrumbs {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; color: var(--muted-foreground);
+    min-width: 0;
+  }
+  .crumb-btn {
+    padding: 2px 6px; border-radius: 5px; font-size: 12px; color: var(--muted-foreground);
+    max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .crumb-btn:hover { background: var(--muted); color: var(--foreground); }
+  .crumb-btn.current { color: var(--foreground); font-weight: 600; }
+  .crumb-sep { opacity: 0.5; font-size: 11px; }
+  .doc-subbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .output-chip {
+    display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px;
+    border-radius: 999px; font-size: 11.5px; background: var(--muted-soft);
+    border: 1px solid var(--border); color: var(--muted-foreground);
+  }
+  .output-chip strong { color: var(--foreground); font-weight: 600; }
+
+  /* Single Shared Sticky Editor Toolbar */
+  .sticky-toolbar {
+    display: flex; align-items: center; gap: 3px; flex-wrap: wrap;
+    padding: 6px 20px; border-bottom: 1px solid var(--border-soft);
+    background: color-mix(in srgb, var(--muted-soft) 75%, var(--card));
+    flex-shrink: 0;
+  }
+  .sticky-toolbar.hidden { display: none; }
+  .tb-btn {
+    height: 26px; min-width: 26px; padding: 0 7px; border-radius: 6px;
+    font-size: 12px; font-weight: 500; color: var(--foreground);
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .tb-btn:hover { background: var(--muted); }
+  .tb-sep { width: 1px; height: 15px; background: var(--border); margin: 0 4px; }
+  .tb-target-label {
+    margin-left: auto; font-size: 11px; color: var(--muted-foreground);
+    padding: 2px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--border-soft);
+  }
+
+  /* Scrollable Document Canvas */
+  .doc-scroll {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 28px 36px 56px;
+  }
+  .doc-inner { max-width: 880px; margin: 0 auto; }
+
+  /* Focus Mode Title & Content */
+  .focus-header { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+  .focus-num-badge {
+    margin-top: 7px; font-size: 12px; font-weight: 650; padding: 2px 8px; border-radius: 6px;
+    background: color-mix(in srgb, var(--primary) 11%, var(--card)); color: var(--primary);
+    font-variant-numeric: tabular-nums; flex-shrink: 0;
+  }
+  .focus-title-input {
+    flex: 1; min-width: 0; font-size: 26px; font-weight: 700; line-height: 1.3;
+    border: 0; background: transparent; outline: none; padding: 2px 4px; border-radius: 6px;
+    color: var(--foreground);
+  }
+  .focus-title-input:hover:not(:disabled) { background: var(--muted-soft); }
+  .focus-title-input:focus { background: var(--muted-soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--primary) 40%, transparent); }
+  .focus-meta-row {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 20px; font-size: 12px; color: var(--muted-foreground);
+  }
+  .focus-meta-pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px;
+    background: var(--muted-soft); border: 1px solid var(--border-soft);
+  }
+
+  .parent-intro-collapse {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 14px; margin-bottom: 22px; border-radius: 10px;
+    border: 1px dashed var(--border); background: var(--muted-soft); font-size: 12.5px; color: var(--muted-foreground);
+  }
+
+  /* Native-like Rich Editor Surface */
+  .editor-surface {
+    position: relative; margin-bottom: 26px;
+  }
+  .editor-editable {
+    outline: none; min-height: 110px; padding: 6px 2px; font-size: 14.5px; line-height: 1.8;
+    color: var(--foreground); border-radius: 8px;
+  }
+  .editor-editable:focus-within { background: transparent; }
+  .editor-editable p { margin: 0 0 10px; }
+  .editor-editable ul { margin: 0 0 12px; padding-left: 20px; }
+  .editor-editable li { margin-bottom: 4px; }
+  .editor-callout {
+    padding: 11px 14px; margin: 0 0 14px; border-radius: 9px;
+    background: var(--callout-bg); border: 1px solid var(--callout-border);
+    font-size: 13px; line-height: 1.65;
+  }
+  .editor-callout-head {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;
+    font-weight: 650; color: var(--primary); font-size: 12px;
+  }
+  .editor-callout-tag {
+    font-size: 10.5px; font-weight: 500; padding: 1px 6px; border-radius: 4px;
+    background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary);
+  }
+  .editor-table {
+    width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-size: 13px;
+  }
+  .editor-table th, .editor-table td {
+    border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top;
+  }
+  .editor-table th { background: var(--muted-soft); font-weight: 600; font-size: 12px; color: var(--foreground); }
+  .editor-slash-hint {
+    margin-top: 6px; font-size: 11.5px; color: var(--muted-foreground); opacity: 0.8;
+  }
+
+  /* Child Branch Cards Section */
+  .branch-section { margin-top: 6px; }
+  .branch-section-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft);
+  }
+  .branch-section-title {
+    font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 8px;
+  }
+  .branch-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px;
+  }
+  .branch-card {
+    position: relative; display: flex; flex-direction: column; gap: 8px;
+    padding: 14px 15px; border-radius: 11px; border: 1px solid var(--border);
+    background: var(--card); cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+  }
+  .branch-card:hover {
+    border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+    box-shadow: var(--shadow-md); transform: translateY(-1px);
+  }
+  .branch-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .branch-card-num {
+    font-size: 11px; font-weight: 650; padding: 1px 7px; border-radius: 5px;
+    background: var(--muted); color: var(--muted-foreground); font-variant-numeric: tabular-nums;
+  }
+  .branch-card-badge {
+    font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .branch-card-badge.done {
+    background: color-mix(in srgb, var(--status-success-fg) 12%, transparent); color: var(--status-success-fg);
+  }
+  .branch-card-badge.partial {
+    background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary);
+  }
+  .branch-card-badge.empty {
+    background: var(--muted-soft); color: var(--muted-foreground); border: 1px solid var(--border-soft);
+  }
+  .branch-card-title { font-size: 15px; font-weight: 650; color: var(--foreground); line-height: 1.35; }
+  .branch-card-excerpt {
+    font-size: 12.5px; color: var(--muted-foreground); line-height: 1.55;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    min-height: 38px;
+  }
+  .branch-card-subtags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .branch-subtag {
+    font-size: 11px; padding: 1px 7px; border-radius: 5px;
+    background: var(--muted-soft); color: var(--muted-foreground); border: 1px solid var(--border-soft);
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .branch-card-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border-soft);
+    font-size: 11.5px; color: var(--muted-foreground);
+  }
+  .branch-card-actions { display: flex; align-items: center; gap: 2px; }
+  .branch-card-add {
+    border-style: dashed; background: var(--muted-soft); align-items: center; justify-content: center;
+    min-height: 132px; color: var(--muted-foreground); font-size: 13px; font-weight: 550;
+  }
+  .branch-card-add:hover { color: var(--primary); background: color-mix(in srgb, var(--primary) 5%, var(--card)); }
+
+  /* Prev / Next Footer */
+  .doc-nav-footer {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--border-soft);
+  }
+  .doc-nav-btn {
+    display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--card); min-width: 180px; max-width: 46%;
+    text-align: left; transition: all 0.14s;
+  }
+  .doc-nav-btn.next { text-align: right; margin-left: auto; }
+  .doc-nav-btn:hover { border-color: var(--primary); background: var(--muted-soft); }
+  .doc-nav-btn small { font-size: 11px; color: var(--muted-foreground); }
+  .doc-nav-btn strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Continuous Hierarchical Reading Mode */
+  .cont-node {
+    position: relative; margin-bottom: 14px; border-radius: 10px;
+    transition: background 0.14s, border-color 0.14s;
+  }
+  .cont-node.active-focus {
+    background: color-mix(in srgb, var(--primary) 3.5%, var(--card));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 26%, transparent);
+  }
+  .cont-node-head {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px;
+  }
+  .cont-num {
+    font-size: 11px; font-weight: 650; padding: 1px 6px; border-radius: 5px;
+    font-variant-numeric: tabular-nums; flex-shrink: 0;
+  }
+  .cont-title-input {
+    flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-weight: 680;
+    padding: 2px 4px; border-radius: 5px;
+  }
+  .cont-title-input:focus { background: var(--muted-soft); }
+  .cont-depth-0 .cont-title-input { font-size: 22px; }
+  .cont-depth-1 .cont-title-input { font-size: 18px; }
+  .cont-depth-2 .cont-title-input { font-size: 15.5px; }
+  .cont-depth-3 .cont-title-input { font-size: 14.5px; font-weight: 620; }
+  .cont-depth-4 .cont-title-input { font-size: 13.5px; font-weight: 600; }
+  .cont-body { padding: 4px 12px 14px 36px; }
+  .cont-empty-parent-note {
+    font-size: 11.5px; color: var(--muted-foreground); padding: 0 12px 6px 36px;
+  }
+
+  /* ==================== VIEW 2: MINDMAP VIEW (REACT FLOW STYLE) ==================== */
+  .mind-view { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .mind-view.hidden { display: none; }
+
+  .mind-toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 8px 16px; border-bottom: 1px solid var(--border-soft);
+    background: var(--card); flex-shrink: 0;
+  }
+  .mind-toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .shortcut-hint {
+    font-size: 11px; color: var(--muted-foreground); padding: 3px 9px; border-radius: 999px;
+    background: var(--muted-soft); border: 1px solid var(--border-soft);
+  }
+
+  .mind-workspace { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
+  .mind-canvas-wrap {
+    flex: 1; min-width: 0; position: relative; overflow: hidden;
+    background-color: var(--muted-soft);
+    background-image: radial-gradient(var(--canvas-dot) 1.2px, transparent 1.2px);
+    background-size: 20px 20px;
+    cursor: grab; user-select: none;
+  }
+  .mind-canvas-wrap.panning { cursor: grabbing; }
+  .mind-viewport {
+    position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform;
+  }
+  .mind-edges { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+  .mind-edge {
+    fill: none; stroke: var(--edge-color); stroke-width: 1.75; transition: stroke 0.15s;
+  }
+  .mind-edge.active { stroke: var(--edge-active); stroke-width: 2.3; }
+
+  /* React Flow Style Node Card */
+  .mm-node {
+    position: absolute; width: 220px; min-height: 54px; padding: 9px 12px;
+    border-radius: 10px; background: var(--card); border: 1.5px solid var(--border);
+    box-shadow: var(--shadow-sm); cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .mm-node:hover { border-color: color-mix(in srgb, var(--primary) 55%, var(--border)); box-shadow: var(--shadow-md); }
+  .mm-node.selected {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent), var(--shadow-md);
+  }
+  .mm-node.root {
+    width: 240px; background: var(--gradient-primary); color: #ffffff; border: 0;
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--primary) 28%, transparent);
+  }
+  .mm-node.root .mm-num, .mm-node.root .mm-meta { color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.18); }
+  .mm-node.dimmed { opacity: 0.25; }
+  .mm-node.drop-target {
+    border-color: var(--primary); border-style: dashed;
+    background: color-mix(in srgb, var(--primary) 10%, var(--card));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 22%, transparent);
+  }
+  .mm-node.dragging-source { opacity: 0.45; }
+  .mm-node-accent {
+    position: absolute; left: 0; top: 8px; bottom: 8px; width: 3.5px; border-radius: 0 4px 4px 0;
+  }
+  .mm-node-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .mm-num {
+    font-size: 10.5px; font-weight: 650; padding: 0 5px; border-radius: 4px;
+    background: var(--muted); color: var(--muted-foreground); font-variant-numeric: tabular-nums;
+  }
+  .mm-meta {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  .mm-title {
+    font-size: 13px; font-weight: 620; line-height: 1.35;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .mm-rename-input {
+    width: 100%; height: 24px; padding: 0 6px; border-radius: 5px;
+    border: 1px solid var(--primary); background: var(--card); color: var(--foreground);
+    font-size: 13px; font-weight: 600; outline: none;
+  }
+  .mm-collapse-btn {
+    position: absolute; right: -12px; top: 50%; transform: translateY(-50%);
+    min-width: 24px; height: 22px; padding: 0 5px; border-radius: 999px;
+    background: var(--card); border: 1.5px solid var(--border); color: var(--muted-foreground);
+    font-size: 10.5px; font-weight: 650; display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: var(--shadow-sm); z-index: 3;
+  }
+  .mm-collapse-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .mm-collapse-btn.has-hidden { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+
+  .mm-hover-bar {
+    position: absolute; top: -28px; right: 4px; display: none; align-items: center; gap: 2px;
+    padding: 2px 4px; border-radius: 7px; background: var(--popover); border: 1px solid var(--border);
+    box-shadow: var(--shadow-md); z-index: 10;
+  }
+  .mm-node:hover .mm-hover-bar, .mm-node.selected .mm-hover-bar { display: flex; }
+  .mm-drop-tip {
+    position: absolute; bottom: -24px; left: 50%; transform: translateX(-50%);
+    white-space: nowrap; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px;
+    background: var(--primary); color: var(--primary-foreground); pointer-events: none; z-index: 12;
+  }
+
+  /* Mindmap Floating Zoom Controls & MiniMap */
+  .mm-zoom-bar {
+    position: absolute; left: 14px; bottom: 14px; display: flex; align-items: center; gap: 4px;
+    padding: 4px; border-radius: 10px; background: var(--card); border: 1px solid var(--border);
+    box-shadow: var(--shadow-md); z-index: 5;
+  }
+  .mm-minimap {
+    position: absolute; right: 14px; bottom: 14px; width: 148px; height: 92px;
+    border-radius: 10px; background: color-mix(in srgb, var(--card) 92%, transparent);
+    border: 1px solid var(--border); box-shadow: var(--shadow-md); z-index: 5; overflow: hidden;
+    pointer-events: none;
+  }
+  .mm-drag-ghost {
+    position: fixed; pointer-events: none; z-index: 999; padding: 6px 12px; border-radius: 8px;
+    background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600;
+    box-shadow: var(--shadow-md); display: none;
+  }
+
+  /* Mindmap Right Split Editor Drawer */
+  .mind-drawer-resizer {
+    width: 5px; cursor: col-resize; background: transparent; flex-shrink: 0;
+    margin-right: -3px; z-index: 6; transition: background 0.15s;
+  }
+  .mind-drawer-resizer:hover, .mind-drawer-resizer.dragging { background: color-mix(in srgb, var(--primary) 45%, transparent); }
+  .mind-drawer-resizer.closed { display: none; }
+
+  .mind-drawer {
+    width: 440px; min-width: 320px; max-width: 680px; flex-shrink: 0;
+    border-left: 1px solid var(--border); background: var(--card);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .mind-drawer.closed { display: none; }
+  .mind-drawer-head {
+    padding: 10px 14px; border-bottom: 1px solid var(--border-soft);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+  }
+  .mind-drawer-body {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 28px;
+  }
+  .mind-drawer .focus-title-input { font-size: 20px; }
+  .mind-drawer-children { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+  .mind-child-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-soft);
+    background: var(--muted-soft); cursor: pointer; font-size: 12.5px;
+  }
+  .mind-child-item:hover { border-color: var(--primary); background: var(--card); }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(16px);
+    padding: 8px 16px; border-radius: 999px; background: var(--foreground); color: var(--background);
+    font-size: 12.5px; font-weight: 500; box-shadow: var(--shadow-md);
+    opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 1000;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Historical attachments section */
+  .hist-attachments {
+    margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--border);
+  }
+  .hist-attachments h4 { margin: 0 0 10px; font-size: 13.5px; font-weight: 650; }
+  .hist-att-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hist-att-item {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--muted-soft); font-size: 12px; color: var(--primary);
+  }
+
+  @media (max-width: 900px) {
+    .app-shell { padding: 6px; }
+    .doc-scroll { padding: 18px 16px 40px; }
+    .dir-pane { position: absolute; left: 0; top: 0; bottom: 0; z-index: 20; box-shadow: var(--shadow-md); }
+    .mind-drawer { position: absolute; right: 0; top: 0; bottom: 0; width: 92%; max-width: 420px; z-index: 20; box-shadow: var(--shadow-md); }
+  }
+</style>
+</head>
+<body>
+  <div class="proto-banner">
+    <div class="proto-banner-left">
+      <span class="proto-tag">V2.0 交互原型</span>
+      <span>本地模拟数据（不连接后端）· 体验：双视图切换 / 分支卡片 / 连续层级阅读 / 即点即编 / 脑图快捷键与拖拽挂靠</span>
+    </div>
+    <div class="proto-controls">
+      <div class="segment segment-sm" role="group" aria-label="状态模拟">
+        <button class="segment-btn" id="modeEditBtn" aria-pressed="true">可编辑态（内容完善）</button>
+        <button class="segment-btn" id="modeHistBtn" aria-pressed="false">历史版本 V1.0（只读）</button>
+      </div>
+      <button class="btn btn-sm btn-outline" id="themeToggleBtn">切换深色</button>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <div class="workbench-card">
+      <!-- Row 1: Compact Header -->
+      <header class="wb-header">
+        <div class="wb-header-left">
+          <button class="wb-back" id="backBtn">← 调研中心</button>
+          <span class="wb-divider-v"></span>
+          <div class="wb-title-wrap">
+            <h1 class="wb-title" id="projTitle">低空巡检无人机行业调研</h1>
+            <span class="version-pill" id="versionPill">V1.1</span>
+            <span class="status-dot" id="stageDot">内容完善</span>
+            <span class="save-pill saved" id="savePill">● 已自动保存</span>
+          </div>
+        </div>
+        <div class="wb-header-right">
+          <div class="segment" role="radiogroup" aria-label="视图切换">
+            <button class="segment-btn" id="viewDocBtn" aria-pressed="true">▤ 文档视图</button>
+            <button class="segment-btn" id="viewMindBtn" aria-pressed="false">⑂ 脑图视图</button>
+          </div>
+          <button class="btn btn-sm btn-primary" id="reviewBtn">提交内部评审</button>
+          <button class="btn btn-sm btn-outline" id="progressBtn">进度与记录</button>
+        </div>
+      </header>
+
+      <div class="readonly-banner" id="readonlyBanner">
+        <span>当前正在查看历史业务版本 <strong>V1.0</strong>（留存于 2026-11-22 18:40）· 完整只读快照，所有编辑与结构调整已锁定</span>
+        <button class="btn btn-xs btn-outline" id="exitHistBtn">返回当前版本 V1.1</button>
+      </div>
+
+      <!-- Main Body -->
+      <div class="wb-body">
+        <!-- ==================== VIEW 1: DOCUMENT WORKSPACE ==================== -->
+        <section class="doc-view" id="docView">
+          <aside class="dir-pane" id="dirPane">
+            <div class="dir-top">
+              <div class="dir-top-row">
+                <span class="dir-label">调研目录 <span class="dir-progress-chip" id="globalProgress">0/0</span></span>
+                <div style="display:flex;gap:2px">
+                  <button class="btn btn-icon-xs btn-ghost" id="addRootBtn" title="新增一级章节">＋</button>
+                  <button class="btn btn-icon-xs btn-ghost" id="collapseDirBtn" title="收起目录">◧</button>
+                </div>
+              </div>
+              <div class="dir-search-wrap">
+                <span class="dir-search-icon">⌕</span>
+                <input class="dir-search" id="dirSearchInput" placeholder="搜索章节或主题…" />
+              </div>
+              <div class="dir-filter-row">
+                <div class="dir-filter-tabs">
+                  <button class="dir-filter-tab active" data-filter="all">全部</button>
+                  <button class="dir-filter-tab" data-filter="pending">仅看未填</button>
+                </div>
+                <span style="font-size:11px;color:var(--muted-foreground)" id="dirCountLabel">49 章</span>
+              </div>
+            </div>
+            <div class="dir-tree" id="dirTree"></div>
+            <div class="dir-footer">
+              <span>行业调研模板 V1.2</span>
+              <div class="dir-footer-links">
+                <button id="expandAllTreeBtn">全展</button>
+                <button id="collapseAllTreeBtn">收起</button>
+              </div>
+            </div>
+          </aside>
+          <div class="dir-resizer" id="dirResizer" title="拖动调整目录宽度"></div>
+
+          <main class="doc-main">
+            <div class="doc-subbar">
+              <div class="doc-subbar-left">
+                <button class="btn btn-sm btn-outline" id="openDirBtn" style="display:none">☰ 目录</button>
+                <nav class="breadcrumbs" id="docBreadcrumbs" aria-label="章节路径"></nav>
+              </div>
+              <div class="doc-subbar-right">
+                <div class="segment segment-sm" role="group" aria-label="阅读模式">
+                  <button class="segment-btn" id="readFocusBtn" aria-pressed="true">聚焦本章</button>
+                  <button class="segment-btn" id="readContBtn" aria-pressed="false">连续阅读整支</button>
+                </div>
+                <span class="output-chip">输出：<strong>平台调研</strong></span>
+                <button class="btn btn-sm btn-outline" id="exportBtn">导出 ▾</button>
+              </div>
+            </div>
+
+            <!-- Single Shared Lightweight Sticky Toolbar -->
+            <div class="sticky-toolbar" id="sharedToolbar">
+              <button class="tb-btn" data-cmd="h3" title="小标题">H3</button>
+              <button class="tb-btn" data-cmd="bold" title="加粗"><b>B</b></button>
+              <button class="tb-btn" data-cmd="italic" title="斜体"><i>I</i></button>
+              <button class="tb-btn" data-cmd="list" title="无序列表">• 列表</button>
+              <span class="tb-sep"></span>
+              <button class="tb-btn" data-cmd="table" title="插入数据表">⊞ 表格</button>
+              <button class="tb-btn" data-cmd="callout" title="插入填写要求块">▤ 填写要求</button>
+              <button class="tb-btn" data-cmd="mermaid" title="插入流程图">◇ Mermaid</button>
+              <button class="tb-btn" data-cmd="drawio" title="插入 Draw.io 图表">⬡ Draw.io</button>
+              <span class="tb-target-label" id="tbTargetLabel">当前编辑：—</span>
+            </div>
+
+            <div class="doc-scroll" id="docScroll">
+              <div class="doc-inner" id="docInner"></div>
+            </div>
+          </main>
+        </section>
+
+        <!-- ==================== VIEW 2: MINDMAP VIEW ==================== -->
+        <section class="mind-view hidden" id="mindView">
+          <div class="mind-toolbar">
+            <div class="mind-toolbar-group">
+              <div class="segment segment-sm" role="group" aria-label="展开深度">
+                <button class="segment-btn" data-depth="2" aria-pressed="true">展开 2 级</button>
+                <button class="segment-btn" data-depth="3" aria-pressed="false">展开 3 级</button>
+                <button class="segment-btn" data-depth="99" aria-pressed="false">全部展开</button>
+              </div>
+              <button class="btn btn-sm btn-outline" id="mmPendingToggle">仅高亮未填</button>
+              <button class="btn btn-sm btn-outline" id="mmFitBtn">适应画布</button>
+            </div>
+            <div class="mind-toolbar-group">
+              <span class="shortcut-hint" id="mmShortcutHint">Tab 加子节 · Enter 同级 · ⌘/Ctrl+D 复制整支 · 双击改名 · 拖拽节点重挂归属</span>
+            </div>
+          </div>
+
+          <div class="mind-workspace">
+            <div class="mind-canvas-wrap" id="mindCanvas">
+              <div class="mind-viewport" id="mindViewport">
+                <svg class="mind-edges" id="mindEdges" width="4000" height="4000"></svg>
+                <div id="mindNodesLayer"></div>
+              </div>
+              <div class="mm-zoom-bar">
+                <button class="btn btn-icon-xs btn-ghost" id="zoomOutBtn" title="缩小">−</button>
+                <span style="font-size:11.5px;min-width:40px;text-align:center;font-variant-numeric:tabular-nums" id="zoomLabel">100%</span>
+                <button class="btn btn-icon-xs btn-ghost" id="zoomInBtn" title="放大">＋</button>
+                <button class="btn btn-xs btn-ghost" id="zoomResetBtn">重置</button>
+              </div>
+              <div class="mm-minimap" id="mindMinimap">
+                <svg width="148" height="92" id="minimapSvg"></svg>
+              </div>
+            </div>
+
+            <div class="mind-drawer-resizer" id="drawerResizer" title="拖动调整编辑面板宽度"></div>
+            <aside class="mind-drawer" id="mindDrawer">
+              <div class="mind-drawer-head">
+                <div class="breadcrumbs" id="drawerBreadcrumbs" style="flex:1;overflow:hidden"></div>
+                <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                  <button class="btn btn-xs btn-outline" id="drawerToDocBtn">全宽编辑 ↗</button>
+                  <button class="btn btn-icon-xs btn-ghost" id="drawerCloseBtn" title="收起侧栏">✕</button>
+                </div>
+              </div>
+              <div class="sticky-toolbar" id="drawerToolbar" style="padding:5px 14px">
+                <button class="tb-btn" data-drawer-cmd="bold"><b>B</b></button>
+                <button class="tb-btn" data-drawer-cmd="list">• 列表</button>
+                <button class="tb-btn" data-drawer-cmd="table">⊞ 表格</button>
+                <button class="tb-btn" data-drawer-cmd="callout">▤ 填写要求</button>
+              </div>
+              <div class="mind-drawer-body" id="mindDrawerBody"></div>
+            </aside>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="mm-drag-ghost" id="dragGhost"></div>
+  <div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. REALISTIC V1.2 INDUSTRY RESEARCH DATA (5 LEVELS, MULTI-BRANCH SUBTREES)
+  // =========================================================================
+  let idSeq = 1000;
+  const uid = () => 'n_' + (++idSeq);
+
+  function mk(id, parent, title, opts = {}) {
+    return {
+      id,
+      parent,
+      title,
+      // content: user's actual findings (HTML for prototype fidelity)
+      content: opts.content || '',
+      // guidance: untouched template instruction block (excluded from filled check!)
+      guidance: opts.guidance || '',
+      // emptyTable: true means template scaffolding table exists but user hasn't filled cells
+      hasTable: !!opts.hasTable,
+      tableFilled: !!opts.tableFilled,
+    };
+  }
+
+  const initialNodes = [
+    // Chapter 1: 行业概况
+    mk('c1', null, '行业概况'),
+    mk('c1_1', 'c1', '行业定义', {
+      guidance: '明确行业边界、统计口径（地域/时间范围）及纳入排除条件。',
+      content: '<p>本调研聚焦<strong>中国大陆地区工业级低空巡检无人机系统</strong>（2022–2026年），覆盖电力线路、油气管网、光伏电站与桥梁基建四类高频巡检场景，不含消费级航拍及军工大型长航时无人机。</p>'
+    }),
+    mk('c1_2', 'c1', '发展历程', {
+      content: '<p>2016–2019 年为飞手人工操控试点期；2020–2023 年进入机巢化自动起降阶段；2024 年起伴随低空经济政策与端侧 AI 缺陷识别成熟，迈入「无人值守网格化巡检」规模部署期。</p>'
+    }),
+    mk('c1_3', 'c1', '产品分类', {
+      content: '<ul><li><strong>多旋翼巡检机</strong>：悬停精度高，占电力精细化巡检 72% 份额</li><li><strong>垂直起降固定翼（VTOL）</strong>：航程 60–120km，适合油气与跨区通道巡查</li><li><strong>全自动无人值守机巢</strong>：增长最快品类，2025 年同比增速超 65%</li></ul>'
+    }),
+    mk('c1_4', 'c1', '核心技术', {
+      guidance: '梳理飞控抗干扰、多传感融合（可见光+红外+激光雷达）、端侧AI识别及自动机巢核心壁垒。'
+    }),
+    mk('c1_5', 'c1', '资质认证'),
+    mk('c1_5_1', 'c1_5', '公司资质', {
+      guidance: '列出民用无人驾驶航空器运营合格证、测绘资质、ISO9001 等要求与办理周期。',
+      content: '<table class="editor-table"><thead><tr><th>资质名称</th><th>颁发机构</th><th>必要性</th><th>周期/费用</th></tr></thead><tbody><tr><td>民用无人驾驶航空器运营合格证</td><td>中国民航局（CAAC）</td><td>招投标强制准入</td><td>约 45–60 天</td></tr><tr><td>高新技术企业 / ISO9001</td><td>地方科技厅/认证机构</td><td>电网加分项</td><td>常规维护</td></tr></tbody></table>',
+      hasTable: true, tableFilled: true
+    }),
+    mk('c1_5_2', 'c1_5', '产品认证', {
+      guidance: '整理型号核准（SRRC）、防爆/防护等级（IP55）、电网入网检测报告等。',
+      hasTable: true, tableFilled: false
+    }),
+    mk('c1_6', 'c1', '发展趋势'),
+    mk('c1_6_1', 'c1_6', '技术需求', {
+      content: '<p>客户核心痛点已从“能飞上去拍清楚”转向<strong>复杂电磁/强风环境稳定性</strong>、<strong>机巢低运维成本</strong>与<strong>缺陷自动闭环工单</strong>。</p>'
+    }),
+    mk('c1_6_2', 'c1_6', '市场趋势', {
+      guidance: '说明商业模式从单机硬件采购向“机巢+云平台+巡检服务订阅”演进趋势。'
+    }),
+    mk('c1_7', 'c1', '政策背景'),
+    mk('c1_7_1', 'c1_7', '利好政策', {
+      content: '<p>2024 年政府工作报告首次将「低空经济」列为新增长引擎；《通用航空装备创新应用实施方案（2024–2030年）》明确 2030 年形成万亿级市场规模。</p>'
+    }),
+    mk('c1_7_2', 'c1_7', '利空政策', {
+      guidance: '整理空域审批收紧、禁飞区管制、数据安全合规与责任险强制要求。'
+    }),
+
+    // Chapter 2: 市场分析
+    mk('c2', null, '市场分析'),
+    mk('c2_1', 'c2', '市场规模'),
+    mk('c2_1_1', 'c2_1', '总体市场规模', {
+      content: '<p>据赛迪顾问与弗若斯特沙利文综合口径，2025 年中国工业无人机巡检市场规模约 <strong>168 亿元</strong>，2022–2025 年 CAGR 约 <strong>28.4%</strong>。</p>'
+    }),
+    mk('c2_1_2', 'c2_1', '细分市场规模', {
+      guidance: '拆分电力巡检、石油石化、新能源光伏风电、交通水利各细分板块规模与占比。'
+    }),
+    mk('c2_2', 'c2', '市场供求'),
+    mk('c2_2_1', 'c2_2', '供应侧', { guidance: '分析核心零部件（飞控芯片、云台光电、电池）国产化率与产能供给。' }),
+    mk('c2_2_2', 'c2_2', '需求侧', { content: '<p>国家电网、南方电网及五大发电集团构成核心刚性需求，单省网年度机巢招标量已达百台级。</p>' }),
+    mk('c2_3', 'c2', '产业链'),
+    mk('c2_3_1', 'c2_3', '上游', { content: '<p>碳纤维复材、高倍率锂电池、红外热成像传感器（高德红外/睿创微纳）、RTK 定位模组。</p>' }),
+    mk('c2_3_2', 'c2_3', '中游', { guidance: '整机制造商、机巢系统集成商与飞控算法平台商。' }),
+    mk('c2_3_3', 'c2_3', '下游', { guidance: '电网运维、能源化工、市政应急与第三方巡检服务商。' }),
+    mk('c2_4', 'c2', '竞争态势'),
+    mk('c2_4_1', 'c2_4', '竞争格局', { content: '<p>呈现“<strong>一超多强 + 垂直方案商深耕</strong>”格局：大疆凭借硬件极致性价比与开放生态占绝对主导，垂直厂商聚焦行业定制机巢与业务系统集成。</p>' }),
+    mk('c2_4_2', 'c2_4', '主要玩家', { guidance: '列举头部整机厂与垂类头部集成商。' }),
+    mk('c2_4_3', 'c2_4', '行业集中度', { guidance: '估算 CR3 / CR5 并说明依据来源。' }),
+
+    // Chapter 3: 招投标分析
+    mk('c3', null, '招投标分析'),
+    mk('c3_1', 'c3', '小结', { guidance: '总结近一年公开招投标中标价格区间、评分权重（技术/商务/价格）与典型门槛。' }),
+    mk('c3_2', 'c3', '项目案例'),
+    mk('c3_2_1', 'c3_2', '国网某省 2025 变电站机巢集采', {
+      content: '<p>采购规模 48 套自动巡检机巢及云端诊断模块，预算 2,160 万元，技术分占比 60%，明确要求支持红外测温误差 ≤±2℃ 与断网续传。</p>'
+    }),
+
+    // Chapter 4: 龙头企业分析 (2 companies to showcase clear multi-branch layout!)
+    mk('c4', null, '龙头企业分析'),
+    mk('c4_1', 'c4', '大疆行业应用（DJI Enterprise）'),
+    mk('c4_1_1', 'c4_1', '公司特点标签', { content: '<p>全栈自研硬件标杆 · 全球渠道霸主 · 开放 PSDK/MSDK 生态 · 机巢价格屠夫</p>' }),
+    mk('c4_1_2', 'c4_1', '基本信息', {
+      content: '<table class="editor-table"><thead><tr><th>维度</th><th>信息内容</th></tr></thead><tbody><tr><td>总部与成立</td><td>深圳 · 2006 年（行业应用事业部 2015 年起独立运作）</td></tr><tr><td>核心定位</td><td>通用工业级飞行平台 + 标准化机巢 + 开发者生态</td></tr></tbody></table>',
+      hasTable: true, tableFilled: true
+    }),
+    mk('c4_1_3', 'c4_1', '技术能力'),
+    mk('c4_1_3_1', 'c4_1_3', '技术壁垒', {
+      content: '<p>图传抗干扰（O3 Enterprise 行业版）、高精度三轴增稳云台、供应链规模降本能力领先同行 1–2 代。</p>'
+    }),
+    mk('c4_1_3_2', 'c4_1_3', '相关专利', { guidance: '梳理飞控冗余、视觉避障及自动充电对接机构核心专利分布。' }),
+    mk('c4_1_4', 'c4_1', '市场范围'),
+    mk('c4_1_4_1', 'c4_1_4', '客户群体', { content: '<p>覆盖电力、警用安防、测绘、消防应急与能源化工，通过 300+ 生态伙伴触达终端政企。</p>' }),
+    mk('c4_1_4_2', 'c4_1_4', '主要销售渠道', { guidance: '区分代理商分销、行业大客户直销与海外经销网络。' }),
+    mk('c4_1_5', 'c4_1', '产品布局'),
+    mk('c4_1_5_1', 'c4_1_5', '产品线布局', { content: '<p>经纬 M350 RTK（旗舰载重）、Mavic 3 行业版（便携）、大疆机场 2/3（轻量化机巢）。</p>' }),
+    mk('c4_1_5_2', 'c4_1_5', '核心产品类型', { guidance: '标注主力走量型号与高毛利旗舰型号。' }),
+    mk('c4_1_6', 'c4_1', '经营情况'),
+    mk('c4_1_6_1', 'c4_1_6', '近三年营业情况', { guidance: '填写公开估算营收及工业板块占比，注明口径与来源。', hasTable: true, tableFilled: false }),
+    mk('c4_1_6_2', 'c4_1_6', '产品毛利', { guidance: '区分整机毛利、负载配件毛利与软件服务毛利。' }),
+
+    mk('c4_2', 'c4', '道通智能（Autel Robotics）'),
+    mk('c4_2_1', 'c4_2', '公司特点标签', { content: '<p>海外政企替代首选 · 强抗干扰通信 · AI 目标识别算法自研</p>' }),
+    mk('c4_2_2', 'c4_2', '基本信息', { guidance: '补充成立时间、融资/上市主体、研发团队规模。' }),
+    mk('c4_2_3', 'c4_2', '技术能力'),
+    mk('c4_2_3_1', 'c4_2_3', '技术壁垒', { content: '<p>720° 毫米波雷达+双目视觉融合避障，无 GPS 拒止环境下定位能力突出。</p>' }),
+    mk('c4_2_3_2', 'c4_2_3', '相关专利', { guidance: '待核实近三年授权发明专利数量。' }),
+
+    // Chapter 5: 产品分析
+    mk('c5', null, '产品分析'),
+    mk('c5_1', 'c5', '大疆机场 2（DJI Dock 2）'),
+    mk('c5_1_1', 'c5_1', '产品概述', { content: '<p>主打「轻量化部署」的无人值守机巢，整机重量降至 34kg，2 人即可搬运安装，显著拉低了单点部署门槛。</p>' }),
+    mk('c5_1_2', 'c5_1', '产品特点'),
+    mk('c5_1_2_1', 'c5_1_2', '价格层面', { content: '<p>整套官方指导价 6.99 万元起，较上一代降价超 50%，直接击穿中小集成商硬件利润线。</p>' }),
+    mk('c5_1_2_2', 'c5_1_2', '功能层面', { content: '<p>支持 10km 作业半径、IP55 防护、32 分钟快充与云端航线自动复飞。</p>' }),
+    mk('c5_1_2_3', 'c5_1_2', '技术层面', { guidance: '拆解双 RTK 天线、环境气象站集成与断电应急降落机制。' }),
+    mk('c5_1_2_4', 'c5_1_2', '生态层面', { content: '<p>开放司空 2 云 API，允许第三方快速对接自建电力/园区巡检业务平台。</p>' }),
+    mk('c5_1_2_5', 'c5_1_2', '服务层面', { guidance: '整理质保政策、备机替换时效与渠道运维体系。' }),
+    mk('c5_1_3', 'c5_1', '核心功能'),
+    mk('c5_1_3_1', 'c5_1_3', '基础功能', { content: '<p>定时巡检、异常告警推流、自动归巢充电与远程固件升级。</p>' }),
+    mk('c5_1_3_2', 'c5_1_3', '亮点功能', { guidance: '提炼相对竞品最打动买单方的差异化卖点。' }),
+    mk('c5_1_4', 'c5_1', '成本分析', { guidance: '拆解 BOM 估算（机巢结构/温控/飞行器/光电云台）。', hasTable: true, tableFilled: false }),
+
+    // Chapter 6: 总结 (5 levels deep!)
+    mk('c6', null, '总结'),
+    mk('c6_1', 'c6', '行业与市场核心结论', { content: '<p>通用硬件已进入红海价格战，但<strong>垂直行业的“无人值守业务闭环（算法+工单+定制负载）”</strong>仍具备 45%+ 的高毛利空间。</p>' }),
+    mk('c6_2', 'c6', '可行性分析'),
+    mk('c6_2_1', 'c6_2', '建议入局'),
+    mk('c6_2_1_1', 'c6_2_1', '方向一：电力/光伏 AI 巡检云边一体化方案'),
+    mk('c6_2_1_1_1', 'c6_2_1_1', '方向建议', { content: '<p>不自研通用整机，基于主流开放机巢硬件切入「缺陷识别模型 + 自动派单闭环 + 存量系统对接」。</p>' }),
+    mk('c6_2_1_1_2', 'c6_2_1_1', '原因分析', { content: '<p>复用公司既有视觉算法团队与能源大客户渠道，避开头部硬件供应链正面竞争。</p>' }),
+    mk('c6_2_1_1_3', 'c6_2_1_1', '成本分析', { guidance: '测算首年研发投入、标杆项目交付成本与回款周期。' }),
+    mk('c6_2_1_1_4', 'c6_2_1_1', '风险分析', { guidance: '评估大厂原生云平台下探挤压与客户定制化交付过重风险。' }),
+    mk('c6_2_2', 'c6_2', '不建议入局'),
+    mk('c6_2_2_1', 'c6_2_2', '核心壁垒', { content: '<p>通用多旋翼整机在飞控、图传与模具规模成本上壁垒极高，新入局者难以建立性价比优势。</p>' }),
+    mk('c6_2_2_2', 'c6_2_2', '入局风险', { guidance: '补充硬件库存周转、售后网点重资产与价格战毛利压缩风险。' }),
+  ];
+
+  // =========================================================================
+  // 2. APPLICATION STATE
+  // =========================================================================
+  const state = {
+    nodes: JSON.parse(JSON.stringify(initialNodes)),
+    selectedId: 'c4', // Start on 龙头企业分析 so user immediately feels the branch cards clarity!
+    viewMode: 'doc', // 'doc' | 'mind'
+    readMode: 'focus', // 'focus' | 'continuous'
+    dirFilter: 'all', // 'all' | 'pending'
+    dirSearch: '',
+    dirOpenIds: new Set(['c1', 'c2', 'c3', 'c4', 'c4_1', 'c5', 'c5_1', 'c6', 'c6_2', 'c6_2_1']),
+    dirCollapsed: false,
+    renamingTreeId: null,
+    expandedEmptyParents: new Set(), // empty parents where user clicked "+ 添加本章综述"
+    contCollapsedIds: new Set(),
+    activeContNodeId: null,
+    readonly: false,
+
+    // Mindmap state
+    mmOpenIds: new Set(), // initialized to depth <= 2
+    mmDepthPreset: 2,
+    mmHighlightPending: false,
+    mmDrawerOpen: true,
+    mmRenamingId: null,
+    mmZoom: 0.92,
+    mmPanX: 48,
+    mmPanY: 42,
+    mmDraggingId: null,
+    mmDropTargetId: null,
+  };
+
+  // =========================================================================
+  // 3. TREE UTILITIES (MATCHING BACKEND research_content.py SEMANTICS)
+  // =========================================================================
+  function getChildren(parentId) {
+    return state.nodes.filter(n => n.parent === parentId);
+  }
+  function getNode(id) {
+    return state.nodes.find(n => n.id === id) || null;
+  }
+  function getPath(id) {
+    const path = [];
+    let cur = getNode(id);
+    const guard = new Set();
+    while (cur && !guard.has(cur.id)) {
+      guard.add(cur.id);
+      path.unshift(cur);
+      cur = cur.parent ? getNode(cur.parent) : null;
+    }
+    return path;
+  }
+  function isDescendant(ancestorId, targetId) {
+    let cur = getNode(targetId);
+    const guard = new Set();
+    while (cur && cur.parent && !guard.has(cur.id)) {
+      guard.add(cur.id);
+      if (cur.parent === ancestorId) return true;
+      cur = getNode(cur.parent);
+    }
+    return false;
+  }
+  function stripHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html || '';
+    return (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+  // Mirrors backend research_content.py: untouched guidance & empty table scaffold don't count as filled
+  function nodeHasRealContent(node) {
+    if (!node) return false;
+    if (node.tableFilled) return true;
+    const txt = stripHtml(node.content);
+    return txt.length > 0;
+  }
+  function buildTreeMeta() {
+    const numMap = new Map();
+    const depthMap = new Map();
+    const statsMap = new Map(); // id -> { filled, total, ownFilled, hasChildren, chapterIdx }
+    const flatOrder = [];
+
+    function walk(parentId, prefix, depth, topIdx) {
+      const kids = getChildren(parentId);
+      kids.forEach((node, i) => {
+        const num = prefix ? `${prefix}.${i + 1}` : `${i + 1}`;
+        const chapterIdx = depth === 0 ? i : topIdx;
+        numMap.set(node.id, num);
+        depthMap.set(node.id, depth);
+        flatOrder.push(node.id);
+        const childKids = getChildren(node.id);
+        let filled = 0, total = 0;
+        if (childKids.length > 0) {
+          walk(node.id, num, depth + 1, chapterIdx);
+          childKids.forEach(c => {
+            const st = statsMap.get(c.id);
+            filled += st.filled;
+            total += st.total;
+          });
+          // If parent itself also has own content, keep leaf-based progress clean or count own if filled
+          statsMap.set(node.id, {
+            filled,
+            total,
+            ownFilled: nodeHasRealContent(node),
+            hasChildren: true,
+            chapterIdx,
+          });
+        } else {
+          const own = nodeHasRealContent(node);
+          statsMap.set(node.id, {
+            filled: own ? 1 : 0,
+            total: 1,
+            ownFilled: own,
+            hasChildren: false,
+            chapterIdx,
+          });
+        }
+      });
+    }
+    walk(null, '', 0, 0);
+    return { numMap, depthMap, statsMap, flatOrder };
+  }
+
+  function setMindmapDepth(maxDepth) {
+    state.mmDepthPreset = maxDepth;
+    const { depthMap } = buildTreeMeta();
+    const open = new Set(['__root__']);
+    state.nodes.forEach(n => {
+      const d = depthMap.get(n.id) ?? 0;
+      // depth 0 = level 1, depth 1 = level 2...
+      // If maxDepth=2, open root and depth 0 nodes so levels 1 & 2 are visible
+      if (d < maxDepth - 1) open.add(n.id);
+    });
+    state.mmOpenIds = open;
+  }
+  setMindmapDepth(2);
+
+  // Toast & Save indicator
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+  let saveTimer = null;
+  function triggerAutosave(label) {
+    if (state.readonly) return;
+    const pill = document.getElementById('savePill');
+    pill.className = 'save-pill saving';
+    pill.textContent = '◌ 正在自动保存…';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      pill.className = 'save-pill saved';
+      pill.textContent = '● 已自动保存';
+      if (label) showToast(label);
+    }, 420);
+  }
+
+  // =========================================================================
+  // 4. MUTATIONS (CREATE / RENAME / DUPLICATE SUBTREE / MOVE / DELETE)
+  // =========================================================================
+  function createNode(parentId, title = '新建主题', selectAfter = true) {
+    if (state.readonly) return null;
+    const created = mk(uid(), parentId, title, {
+      guidance: '请填写本主题的核心结论、关键数据来源与分析依据。'
+    });
+    state.nodes.push(created);
+    if (parentId) {
+      state.dirOpenIds.add(parentId);
+      state.mmOpenIds.add(parentId);
+    }
+    if (selectAfter) state.selectedId = created.id;
+    triggerAutosave('已新增章节「' + title + '」');
+    return created;
+  }
+
+  function duplicateSubtree(sourceId) {
+    if (state.readonly) return null;
+    const src = getNode(sourceId);
+    if (!src) return null;
+    const map = new Map();
+    const collected = [];
+    function collect(id) {
+      const n = getNode(id);
+      if (!n) return;
+      collected.push(n);
+      getChildren(id).forEach(c => collect(c.id));
+    }
+    collect(sourceId);
+    collected.forEach(n => map.set(n.id, uid()));
+    const clones = collected.map(n => ({
+      ...n,
+      id: map.get(n.id),
+      parent: n.id === sourceId ? n.parent : map.get(n.parent),
+      title: n.id === sourceId ? `${n.title}（副本）` : n.title,
+    }));
+    // Insert clones right after source subtree
+    const srcIdx = state.nodes.findIndex(n => n.id === sourceId);
+    state.nodes.splice(srcIdx + 1, 0, ...clones);
+    const newRootId = map.get(sourceId);
+    state.selectedId = newRootId;
+    if (src.parent) {
+      state.dirOpenIds.add(src.parent);
+      state.mmOpenIds.add(src.parent);
+    }
+    state.dirOpenIds.add(newRootId);
+    triggerAutosave(`已复制「${src.title}」及全部 ${clones.length - 1} 个下级章节`);
+    return newRootId;
+  }
+
+  function deleteSubtree(targetId) {
+    if (state.readonly) return;
+    const target = getNode(targetId);
+    if (!target) return;
+    const toRemove = new Set();
+    function collect(id) {
+      toRemove.add(id);
+      getChildren(id).forEach(c => collect(c.id));
+    }
+    collect(targetId);
+    if (toRemove.size >= state.nodes.length) {
+      showToast('调研至少保留一个章节');
+      return;
+    }
+    const fallback = target.parent || state.nodes.find(n => !toRemove.has(n.id))?.id;
+    state.nodes = state.nodes.filter(n => !toRemove.has(n.id));
+    if (toRemove.has(state.selectedId)) state.selectedId = fallback;
+    triggerAutosave(`已删除「${target.title}」及下级（共 ${toRemove.size} 节）`);
+  }
+
+  function reparentNode(sourceId, newParentId) {
+    if (state.readonly) return false;
+    if (!sourceId || sourceId === newParentId) return false;
+    const targetParent = newParentId === '__root__' ? null : newParentId;
+    if (targetParent && isDescendant(sourceId, targetParent)) {
+      showToast('不能将分支移动到自身的下级节点中');
+      return false;
+    }
+    const node = getNode(sourceId);
+    if (!node || node.parent === targetParent) return false;
+    node.parent = targetParent;
+    if (targetParent) {
+      state.dirOpenIds.add(targetParent);
+      state.mmOpenIds.add(targetParent);
+    }
+    const targetTitle = targetParent ? getNode(targetParent)?.title : '根项目';
+    triggerAutosave(`已将「${node.title}」移至「${targetTitle}」下级`);
+    return true;
+  }
+
+  function ensurePathOpen(id) {
+    getPath(id).slice(0, -1).forEach(p => {
+      state.dirOpenIds.add(p.id);
+      state.mmOpenIds.add(p.id);
+    });
+  }
+
+  // =========================================================================
+  // 5. RENDER: LEFT DIRECTORY TREE
+  // =========================================================================
+  function renderDirectory(meta) {
+    const container = document.getElementById('dirTree');
+    const { numMap, statsMap } = meta;
+
+    // Global progress
+    let totalLeaves = 0, filledLeaves = 0;
+    getChildren(null).forEach(root => {
+      const st = statsMap.get(root.id);
+      if (st) { totalLeaves += st.total; filledLeaves += st.filled; }
+    });
+    document.getElementById('globalProgress').textContent = `${filledLeaves}/${totalLeaves} 已填`;
+    document.getElementById('dirCountLabel').textContent = `${state.nodes.length} 章`;
+    document.getElementById('addRootBtn').style.display = state.readonly ? 'none' : '';
+
+    const q = state.dirSearch.trim().toLowerCase();
+    const pendingOnly = state.dirFilter === 'pending';
+
+    // Determine visible ids if filtered
+    const matchIds = new Set();
+    if (q || pendingOnly) {
+      state.nodes.forEach(n => {
+        const st = statsMap.get(n.id);
+        const textMatch = !q || n.title.toLowerCase().includes(q) || stripHtml(n.content).toLowerCase().includes(q);
+        const pendingMatch = !pendingOnly || (st && (st.hasChildren ? st.filled < st.total : !st.ownFilled));
+        if (textMatch && pendingMatch) {
+          getPath(n.id).forEach(p => matchIds.add(p.id));
+        }
+      });
+    }
+
+    const rowsHtml = [];
+    function renderBranch(parentId, depth) {
+      const kids = getChildren(parentId);
+      kids.forEach(node => {
+        if ((q || pendingOnly) && !matchIds.has(node.id)) return;
+        const st = statsMap.get(node.id);
+        const num = numMap.get(node.id);
+        const isOpen = (q || pendingOnly) ? true : state.dirOpenIds.has(node.id);
+        const isSel = state.selectedId === node.id;
+        const isRenaming = state.renamingTreeId === node.id && !state.readonly;
+
+        const guides = [];
+        for (let g = 1; g <= depth; g++) {
+          guides.push(`<span class="tree-guide" style="left:${g * 14 + 4}px"></span>`);
+        }
+
+        let statusHtml = '';
+        if (st.hasChildren) {
+          const dotClass = st.filled === st.total && st.total > 0 ? 'done' : st.filled > 0 ? 'partial' : 'empty';
+          statusHtml = `<span class="tree-status"><span class="fill-dot ${dotClass}"></span>${st.filled}/${st.total}</span>`;
+        } else {
+          statusHtml = `<span class="tree-status"><span class="fill-dot ${st.ownFilled ? 'done' : 'empty'}"></span></span>`;
+        }
+
+        const actionsHtml = state.readonly ? '' : `
+          <span class="tree-hover-actions" onclick="event.stopPropagation()">
+            <button class="btn btn-icon-xs btn-ghost" data-tree-add="${node.id}" title="新增下级章节">＋</button>
+            <button class="btn btn-icon-xs btn-ghost" data-tree-dup="${node.id}" title="复制章节及全部下级">⧉</button>
+            <button class="btn btn-icon-xs btn-danger-ghost" data-tree-del="${node.id}" title="删除章节及下级">×</button>
+          </span>
+        `;
+
+        rowsHtml.push(`
+          <div class="tree-row level-${depth} ${isSel ? 'selected' : ''}"
+               data-tree-id="${node.id}"
+               style="padding-left:${depth * 14 + 6}px">
+            ${guides.join('')}
+            <button class="tree-toggle" data-tree-toggle="${node.id}" ${st.hasChildren ? '' : 'style="visibility:hidden"'}>
+              ${isOpen ? '▾' : '▸'}
+            </button>
+            <span class="tree-num">${num}</span>
+            ${isRenaming
+              ? `<input class="tree-rename-input" data-tree-rename="${node.id}" value="${escAttr(node.title)}" />`
+              : `<span class="tree-title" title="${escAttr(node.title)}（双击改名）">${escHtml(node.title)}</span>`}
+            ${statusHtml}
+            ${actionsHtml}
+          </div>
+        `);
+
+        if (st.hasChildren && isOpen) renderBranch(node.id, depth + 1);
+      });
+    }
+    renderBranch(null, 0);
+
+    container.innerHTML = rowsHtml.length
+      ? rowsHtml.join('')
+      : `<div style="padding:20px 10px;text-align:center;font-size:12px;color:var(--muted-foreground)">没有匹配的章节</div>`;
+
+    // Focus rename input if active
+    const renameInput = container.querySelector('.tree-rename-input');
+    if (renameInput) {
+      renameInput.focus();
+      renameInput.select();
+      const finish = (save) => {
+        if (save && renameInput.value.trim()) {
+          const n = getNode(renameInput.dataset.treeRename);
+          if (n && n.title !== renameInput.value.trim()) {
+            n.title = renameInput.value.trim();
+            triggerAutosave('已更新章节名称');
+          }
+        }
+        state.renamingTreeId = null;
+        renderAll();
+      };
+      renameInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+        if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+      });
+      renameInput.addEventListener('blur', () => finish(true));
+    }
+  }
+
+  // =========================================================================
+  // 6. RENDER: DOCUMENT RIGHT PANE (FOCUS + BRANCH CARDS | CONTINUOUS HIERARCHY)
+  // =========================================================================
+  function renderBreadcrumbs(el, nodeId) {
+    const path = getPath(nodeId);
+    el.innerHTML = path.map((n, idx) => {
+      const isLast = idx === path.length - 1;
+      return `${idx > 0 ? '<span class="crumb-sep">/</span>' : ''}<button class="crumb-btn ${isLast ? 'current' : ''}" data-jump-id="${n.id}" title="${escAttr(n.title)}">${escHtml(n.title)}</button>`;
+    }).join('');
+  }
+
+  function renderEditorBlock(node, opts = {}) {
+    const editable = !state.readonly;
+    const calloutHtml = node.guidance ? `
+      <div class="editor-callout" data-callout-node="${node.id}">
+        <div class="editor-callout-head">
+          <span>填写要求</span>
+          <span style="display:flex;align-items:center;gap:6px">
+            <span class="editor-callout-tag">未改写不计入正式导出</span>
+            ${editable ? `<button class="btn btn-xs btn-ghost" data-remove-guidance="${node.id}" title="像普通块一样删除填写要求">删除</button>` : ''}
+          </span>
+        </div>
+        <div ${editable ? 'contenteditable="true"' : ''} data-guidance-edit="${node.id}">${escHtml(node.guidance)}</div>
+      </div>
+    ` : '';
+
+    const emptyScaffoldTable = (node.hasTable && !node.tableFilled && !node.content) ? `
+      <table class="editor-table">
+        <thead><tr><th>项目/维度</th><th>关键数据或说明</th><th>来源/时间口径</th></tr></thead>
+        <tbody>
+          <tr><td ${editable ? 'contenteditable="true"' : ''}></td><td ${editable ? 'contenteditable="true"' : ''}></td><td ${editable ? 'contenteditable="true"' : ''}></td></tr>
+          <tr><td ${editable ? 'contenteditable="true"' : ''}></td><td ${editable ? 'contenteditable="true"' : ''}></td><td ${editable ? 'contenteditable="true"' : ''}></td></tr>
+        </tbody>
+      </table>
+    ` : '';
+
+    const bodyContent = node.content || emptyScaffoldTable || (editable ? '<p><br></p>' : '<p style="color:var(--muted-foreground);font-size:13px">暂无正文内容</p>');
+
+    return `
+      <div class="editor-surface" data-editor-node="${node.id}">
+        ${calloutHtml}
+        <div class="editor-editable" ${editable ? 'contenteditable="true"' : ''} data-content-edit="${node.id}" data-placeholder="输入调研正文，或键入 / 插入表格、流程图、Draw.io…">${bodyContent}</div>
+        ${editable && !opts.compact ? `<div class="editor-slash-hint">直接编辑即自动保存 · 支持 <code>/</code> 快捷插块、表格加行、Draw.io 与 Excalidraw 绘图</div>` : ''}
+      </div>
+    `;
+  }
+
+  function renderDocMain(meta) {
+    const node = getNode(state.selectedId) || state.nodes[0];
+    if (!node) return;
+    const { numMap, statsMap, flatOrder } = meta;
+
+    renderBreadcrumbs(document.getElementById('docBreadcrumbs'), node.id);
+
+    const toolbar = document.getElementById('sharedToolbar');
+    const inner = document.getElementById('docInner');
+    const st = statsMap.get(node.id);
+    const kids = getChildren(node.id);
+
+    if (state.readMode === 'focus') {
+      const hasOwnDisplay = nodeHasRealContent(node) || !!node.guidance || node.hasTable || state.expandedEmptyParents.has(node.id);
+      const showEditor = !st.hasChildren || hasOwnDisplay;
+      toolbar.classList.toggle('hidden', state.readonly || !showEditor);
+      document.getElementById('tbTargetLabel').textContent = `当前编辑：${numMap.get(node.id)} ${node.title}`;
+
+      const statusBadge = st.hasChildren
+        ? `<span class="focus-meta-pill"><span class="fill-dot ${st.filled === st.total ? 'done' : st.filled > 0 ? 'partial' : 'empty'}"></span>下级进度 ${st.filled}/${st.total}</span>`
+        : `<span class="focus-meta-pill"><span class="fill-dot ${st.ownFilled ? 'done' : 'empty'}"></span>${st.ownFilled ? '已填写调研内容' : '待填写'}</span>`;
+
+      const parentCollapseBar = (st.hasChildren && !showEditor) ? `
+        <div class="parent-intro-collapse">
+          <span>当前为分组父节点，暂无本章综述；已自动折叠空白编辑区以便聚焦下级分支。</span>
+          ${!state.readonly ? `<button class="btn btn-xs btn-outline" id="expandParentIntroBtn">＋ 添加本章综述</button>` : ''}
+        </div>
+      ` : '';
+
+      // Child branch cards
+      let branchCardsHtml = '';
+      if (st.hasChildren) {
+        const cards = kids.map(c => {
+          const cst = statsMap.get(c.id);
+          const cnum = numMap.get(c.id);
+          const cKids = getChildren(c.id);
+          let badgeClass = 'empty', badgeText = '待填';
+          if (cst.hasChildren) {
+            badgeClass = cst.filled === cst.total && cst.total > 0 ? 'done' : cst.filled > 0 ? 'partial' : 'empty';
+            badgeText = `${cst.filled}/${cst.total} 已填`;
+          } else if (cst.ownFilled) {
+            badgeClass = 'done'; badgeText = '已填';
+          }
+          const excerpt = stripHtml(c.content) || (c.guidance ? `要求：${c.guidance}` : '尚未填写调研正文');
+          const subtags = cKids.length ? `
+            <div class="branch-card-subtags">
+              ${cKids.slice(0, 4).map(gk => {
+                const gst = statsMap.get(gk.id);
+                const gDone = gst.hasChildren ? gst.filled === gst.total : gst.ownFilled;
+                return `<span class="branch-subtag"><span class="fill-dot ${gDone ? 'done' : 'empty'}"></span>${escHtml(gk.title)}</span>`;
+              }).join('')}
+              ${cKids.length > 4 ? `<span class="branch-subtag">+${cKids.length - 4} 项</span>` : ''}
+            </div>
+          ` : '';
+
+          return `
+            <article class="branch-card" data-open-branch="${c.id}">
+              <div class="branch-card-top">
+                <span class="branch-card-num">${cnum}</span>
+                <span class="branch-card-badge ${badgeClass}"><span class="fill-dot ${badgeClass}"></span>${badgeText}</span>
+              </div>
+              <div class="branch-card-title">${escHtml(c.title)}</div>
+              ${subtags || `<div class="branch-card-excerpt">${escHtml(excerpt)}</div>`}
+              <div class="branch-card-foot">
+                <span>${cKids.length ? `包含 ${cKids.length} 个下级分支` : '叶节点主题'}</span>
+                ${state.readonly ? '<span>进入查看 →</span>' : `
+                  <span class="branch-card-actions" onclick="event.stopPropagation()">
+                    <button class="btn btn-xs btn-ghost" data-card-dup="${c.id}" title="一键复制此分支及全部下级">⧉ 复制整支</button>
+                    <button class="btn btn-icon-xs btn-danger-ghost" data-card-del="${c.id}" title="删除分支">×</button>
+                  </span>
+                `}
+              </div>
+            </article>
+          `;
+        });
+        if (!state.readonly) {
+          cards.push(`<button class="branch-card branch-card-add" id="addChildCardBtn">＋ 新增下级分支主题</button>`);
+        }
+        branchCardsHtml = `
+          <section class="branch-section">
+            <div class="branch-section-head">
+              <div class="branch-section-title">下级分支主题（${kids.length}）</div>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-xs btn-ghost" id="switchToMindFromBranch">⑂ 在脑图中查看此分支</button>
+                <button class="btn btn-xs btn-ghost" id="switchToContFromBranch">▤ 连续阅读整支</button>
+              </div>
+            </div>
+            <div class="branch-grid">${cards.join('')}</div>
+          </section>
+        `;
+      }
+
+      // Prev / Next navigation
+      const curIdx = flatOrder.indexOf(node.id);
+      const prevNode = curIdx > 0 ? getNode(flatOrder[curIdx - 1]) : null;
+      const nextNode = curIdx >= 0 && curIdx < flatOrder.length - 1 ? getNode(flatOrder[curIdx + 1]) : null;
+      const navFooter = `
+        <div class="doc-nav-footer">
+          ${prevNode ? `<button class="doc-nav-btn prev" data-jump-id="${prevNode.id}"><small>← 上一章</small><strong>${numMap.get(prevNode.id)} ${escHtml(prevNode.title)}</strong></button>` : '<span></span>'}
+          ${nextNode ? `<button class="doc-nav-btn next" data-jump-id="${nextNode.id}"><small>下一章 →</small><strong>${numMap.get(nextNode.id)} ${escHtml(nextNode.title)}</strong></button>` : ''}
+        </div>
+      `;
+
+      const histAttachments = state.readonly ? `
+        <section class="hist-attachments">
+          <h4>V1.0 版本留存附件（只读完整归档）</h4>
+          <div class="hist-att-list">
+            <span class="hist-att-item">📎 2025电网无人机集采中标明细.xlsx</span>
+            <span class="hist-att-item">📎 大疆机场2技术白皮书摘录.pdf</span>
+          </div>
+        </section>
+      ` : '';
+
+      inner.innerHTML = `
+        <div class="focus-header">
+          <span class="focus-num-badge">${numMap.get(node.id)}</span>
+          <input class="focus-title-input" id="focusTitleInput" value="${escAttr(node.title)}" ${state.readonly ? 'disabled' : ''} placeholder="输入章节标题…" />
+        </div>
+        <div class="focus-meta-row">
+          ${statusBadge}
+          ${!state.readonly ? `<button class="btn btn-xs btn-ghost" id="dupCurrentBtn">⧉ 复制当前分支</button>` : ''}
+          <button class="btn btn-xs btn-ghost" id="revHistoryBtn">↺ 章节修订记录</button>
+        </div>
+        ${parentCollapseBar}
+        ${showEditor ? renderEditorBlock(node) : ''}
+        ${branchCardsHtml}
+        ${histAttachments}
+        ${navFooter}
+      `;
+    } else {
+      // Continuous Hierarchical Mode (1~5 level depth rails + SINGLE shared sticky toolbar!)
+      toolbar.classList.toggle('hidden', state.readonly);
+      const activeId = state.activeContNodeId || node.id;
+      const activeNode = getNode(activeId) || node;
+      document.getElementById('tbTargetLabel').textContent = `当前聚焦编辑：${numMap.get(activeNode.id)} ${activeNode.title}`;
+
+      const depthColors = ['var(--depth-1)', 'var(--depth-2)', 'var(--depth-3)', 'var(--depth-4)', 'var(--depth-5)'];
+      const blocks = [];
+      function walkCont(curr, relDepth) {
+        const cst = statsMap.get(curr.id);
+        const cnum = numMap.get(curr.id);
+        const isCollapsed = state.contCollapsedIds.has(curr.id);
+        const isEmptyParent = cst.hasChildren && !nodeHasRealContent(curr) && !curr.guidance && !curr.hasTable;
+        const color = depthColors[Math.min(relDepth, 4)];
+        const isFocused = activeId === curr.id;
+
+        blocks.push(`
+          <article class="cont-node cont-depth-${Math.min(relDepth, 4)} ${isFocused ? 'active-focus' : ''}"
+                   data-cont-node="${curr.id}"
+                   style="margin-left:${relDepth * 22}px;border-left:${relDepth > 0 ? `2.5px solid color-mix(in srgb, ${color} 42%, transparent)` : 'none'};padding-left:${relDepth > 0 ? 10 : 0}px">
+            <div class="cont-node-head">
+              ${cst.hasChildren
+                ? `<button class="btn btn-icon-xs btn-ghost" data-cont-toggle="${curr.id}" title="${isCollapsed ? '展开下级' : '折叠下级'}">${isCollapsed ? '▸' : '▾'}</button>`
+                : `<span style="width:22px;display:inline-grid;place-items:center"><span class="fill-dot ${cst.ownFilled ? 'done' : 'empty'}"></span></span>`}
+              <span class="cont-num" style="background:color-mix(in srgb, ${color} 13%, var(--card));color:${color}">${cnum}</span>
+              <input class="cont-title-input" data-cont-title="${curr.id}" value="${escAttr(curr.title)}" ${state.readonly ? 'disabled' : ''} />
+              <button class="btn btn-xs btn-ghost" data-focus-single="${curr.id}">单章聚焦</button>
+            </div>
+            ${isEmptyParent
+              ? `<div class="cont-empty-parent-note">分组主题（下含 ${getChildren(curr.id).length} 个直接子分支，进度 ${cst.filled}/${cst.total}）</div>`
+              : `<div class="cont-body">${renderEditorBlock(curr, { compact: true })}</div>`}
+          </article>
+        `);
+        if (cst.hasChildren && !isCollapsed) {
+          getChildren(curr.id).forEach(child => walkCont(child, relDepth + 1));
+        }
+      }
+      walkCont(node, 0);
+      inner.innerHTML = blocks.join('');
+    }
+  }
+
+  // =========================================================================
+  // 7. RENDER: MINDMAP VIEW (REACT FLOW STYLE HORIZONTAL TIDY TREE)
+  // =========================================================================
+  const NODE_W = 220;
+  const ROOT_W = 240;
+  const NODE_H = 58;
+  const H_GAP = 64;
+  const V_GAP = 16;
+  const CHAPTER_COLORS = ['#2c76f5', '#8156f5', '#0e7490', '#15803d', '#d97706', '#e11d48'];
+
+  let lastLayoutMap = new Map();
+
+  function computeMindmapLayout(meta) {
+    const { numMap, statsMap } = meta;
+    // Build virtual root node wrapping top-level chapters
+    const rootKids = getChildren(null);
+    const items = []; // { id, parentId, x, y, w, h, isRoot, depth, node, chapterIdx, hiddenCount }
+    const edges = [];
+
+    function countDescendants(id) {
+      let c = 0;
+      getChildren(id).forEach(k => { c += 1 + countDescendants(k.id); });
+      return c;
+    }
+
+    function measureHeight(id) {
+      const kids = id === '__root__' ? rootKids : getChildren(id);
+      const isOpen = id === '__root__' ? true : state.mmOpenIds.has(id);
+      if (!kids.length || !isOpen) return NODE_H;
+      let sum = 0;
+      kids.forEach((k, idx) => {
+        if (idx > 0) sum += V_GAP;
+        sum += measureHeight(k.id);
+      });
+      return Math.max(NODE_H, sum);
+    }
+
+    function place(id, parentId, x, topY, depth) {
+      const isRoot = id === '__root__';
+      const w = isRoot ? ROOT_W : NODE_W;
+      const subtreeH = measureHeight(id);
+      const y = topY + (subtreeH - NODE_H) / 2;
+      const node = isRoot ? null : getNode(id);
+      const kids = isRoot ? rootKids : getChildren(id);
+      const isOpen = isRoot ? true : state.mmOpenIds.has(id);
+      const hiddenCount = (!isOpen && kids.length) ? countDescendants(id) : 0;
+      const chapterIdx = isRoot ? -1 : (statsMap.get(id)?.chapterIdx ?? 0);
+
+      const item = { id, parentId, x, y, w, h: NODE_H, isRoot, depth, node, chapterIdx, kidsCount: kids.length, isOpen, hiddenCount };
+      items.push(item);
+
+      if (kids.length && isOpen) {
+        let cy = topY;
+        const childX = x + w + H_GAP;
+        kids.forEach((k, idx) => {
+          if (idx > 0) cy += V_GAP;
+          const kh = measureHeight(k.id);
+          const childItem = place(k.id, id, childX, cy, depth + 1);
+          edges.push({ from: item, to: childItem });
+          cy += kh;
+        });
+      }
+      return item;
+    }
+
+    place('__root__', null, 20, 20, 0);
+    lastLayoutMap = new Map(items.map(it => [it.id, it]));
+    return { items, edges };
+  }
+
+  function renderMindmap(meta) {
+    if (state.viewMode !== 'mind') return;
+    const { numMap, statsMap } = meta;
+    const { items, edges } = computeMindmapLayout(meta);
+
+    // Highlight active path edges
+    const activePathIds = new Set(getPath(state.selectedId).map(n => n.id));
+    activePathIds.add('__root__');
+
+    // Compute SVG bounds
+    let maxX = 1200, maxY = 800;
+    items.forEach(it => {
+      if (it.x + it.w + 160 > maxX) maxX = it.x + it.w + 160;
+      if (it.y + it.h + 160 > maxY) maxY = it.y + it.h + 160;
+    });
+
+    const edgesSvg = document.getElementById('mindEdges');
+    edgesSvg.setAttribute('width', maxX);
+    edgesSvg.setAttribute('height', maxY);
+    edgesSvg.innerHTML = edges.map(e => {
+      const x1 = e.from.x + e.from.w;
+      const y1 = e.from.y + e.from.h / 2;
+      const x2 = e.to.x;
+      const y2 = e.to.y + e.to.h / 2;
+      const mx = (x1 + x2) / 2;
+      const isAct = activePathIds.has(e.from.id) && activePathIds.has(e.to.id);
+      return `<path class="mind-edge ${isAct ? 'active' : ''}" d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" />`;
+    }).join('');
+
+    // Render HTML nodes
+    const layer = document.getElementById('mindNodesLayer');
+    layer.innerHTML = items.map(it => {
+      if (it.isRoot) {
+        let total = 0, filled = 0;
+        getChildren(null).forEach(r => { const s = statsMap.get(r.id); total += s.total; filled += s.filled; });
+        return `
+          <div class="mm-node root ${state.mmDropTargetId === '__root__' ? 'drop-target' : ''}"
+               data-mm-id="__root__" style="left:${it.x}px;top:${it.y}px">
+            <div class="mm-node-top">
+              <span class="mm-num">项目总览</span>
+              <span class="mm-meta">${filled}/${total} 已填</span>
+            </div>
+            <div class="mm-title">低空巡检无人机行业调研</div>
+            ${!state.readonly ? `<div class="mm-hover-bar"><button class="btn btn-xs btn-ghost" data-mm-add="__root__">＋ 一级章</button></div>` : ''}
+            ${state.mmDropTargetId === '__root__' ? `<div class="mm-drop-tip">松手设为一级章节</div>` : ''}
+          </div>
+        `;
+      }
+
+      const n = it.node;
+      const st = statsMap.get(n.id);
+      const num = numMap.get(n.id);
+      const isSel = state.selectedId === n.id;
+      const isPending = st.hasChildren ? st.filled < st.total : !st.ownFilled;
+      const dimmed = state.mmHighlightPending && !isPending;
+      const color = CHAPTER_COLORS[it.chapterIdx % CHAPTER_COLORS.length];
+      const dotClass = st.hasChildren
+        ? (st.filled === st.total && st.total > 0 ? 'done' : st.filled > 0 ? 'partial' : 'empty')
+        : (st.ownFilled ? 'done' : 'empty');
+      const isRenaming = state.mmRenamingId === n.id && !state.readonly;
+      const isDrop = state.mmDropTargetId === n.id;
+      const isDragSrc = state.mmDraggingId === n.id;
+
+      const collapseBtn = it.kidsCount > 0
+        ? `<button class="mm-collapse-btn ${it.hiddenCount > 0 ? 'has-hidden' : ''}" data-mm-toggle="${n.id}" title="${it.isOpen ? '收起下级' : '展开下级'}">${it.isOpen ? '−' : '+' + it.hiddenCount}</button>`
+        : '';
+
+      const hoverBar = state.readonly ? '' : `
+        <div class="mm-hover-bar" onclick="event.stopPropagation()">
+          <button class="btn btn-xs btn-ghost" data-mm-add="${n.id}" title="新增下级（Tab）">＋子节</button>
+          <button class="btn btn-xs btn-ghost" data-mm-dup="${n.id}" title="复制整支（Ctrl/Cmd+D）">⧉复制</button>
+          <button class="btn btn-icon-xs btn-danger-ghost" data-mm-del="${n.id}" title="删除">×</button>
+        </div>
+      `;
+
+      return `
+        <div class="mm-node ${isSel ? 'selected' : ''} ${dimmed ? 'dimmed' : ''} ${isDrop ? 'drop-target' : ''} ${isDragSrc ? 'dragging-source' : ''}"
+             data-mm-id="${n.id}" style="left:${it.x}px;top:${it.y}px">
+          <span class="mm-node-accent" style="background:${color}"></span>
+          <div class="mm-node-top">
+            <span class="mm-num">${num}</span>
+            <span class="mm-meta"><span class="fill-dot ${dotClass}"></span>${st.hasChildren ? `${st.filled}/${st.total}` : (st.ownFilled ? '已填' : '待填')}</span>
+          </div>
+          ${isRenaming
+            ? `<input class="mm-rename-input" data-mm-rename="${n.id}" value="${escAttr(n.title)}" />`
+            : `<div class="mm-title" title="${escAttr(n.title)}">${escHtml(n.title)}</div>`}
+          ${collapseBtn}
+          ${hoverBar}
+          ${isDrop ? `<div class="mm-drop-tip">松手移至「${escHtml(n.title)}」下级</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    applyMindmapTransform();
+    renderMinimap(items, maxX, maxY);
+
+    // Focus mindmap rename input if active
+    const mmRename = layer.querySelector('.mm-rename-input');
+    if (mmRename) {
+      mmRename.focus();
+      mmRename.select();
+      const finish = (save) => {
+        if (save && mmRename.value.trim()) {
+          const target = getNode(mmRename.dataset.mmRename);
+          if (target && target.title !== mmRename.value.trim()) {
+            target.title = mmRename.value.trim();
+            triggerAutosave('已更新节点名称');
+          }
+        }
+        state.mmRenamingId = null;
+        renderAll();
+      };
+      mmRename.addEventListener('keydown', e => {
+        e.stopPropagation();
+        if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+        if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+      });
+      mmRename.addEventListener('blur', () => finish(true));
+    }
+
+    renderMindDrawer(meta);
+  }
+
+  function applyMindmapTransform() {
+    const vp = document.getElementById('mindViewport');
+    vp.style.transform = `translate(${state.mmPanX}px, ${state.mmPanY}px) scale(${state.mmZoom})`;
+    document.getElementById('zoomLabel').textContent = Math.round(state.mmZoom * 100) + '%';
+  }
+
+  function renderMinimap(items, maxX, maxY) {
+    const svg = document.getElementById('minimapSvg');
+    const sx = 140 / Math.max(maxX, 1);
+    const sy = 84 / Math.max(maxY, 1);
+    const scale = Math.min(sx, sy);
+    svg.innerHTML = items.map(it => {
+      const fill = it.isRoot ? 'var(--primary)' : (it.id === state.selectedId ? 'var(--primary)' : 'var(--border)');
+      return `<rect x="${4 + it.x * scale}" y="${4 + it.y * scale}" width="${Math.max(4, it.w * scale)}" height="${Math.max(2.5, it.h * scale)}" rx="1.5" fill="${fill}" />`;
+    }).join('');
+  }
+
+  function fitMindmap() {
+    const wrap = document.getElementById('mindCanvas');
+    const rect = wrap.getBoundingClientRect();
+    if (!rect.width || !rect.height || !lastLayoutMap.size) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    lastLayoutMap.forEach(it => {
+      minX = Math.min(minX, it.x);
+      minY = Math.min(minY, it.y);
+      maxX = Math.max(maxX, it.x + it.w);
+      maxY = Math.max(maxY, it.y + it.h);
+    });
+    const contentW = maxX - minX + 80;
+    const contentH = maxY - minY + 80;
+    const zoom = Math.min(1.05, Math.max(0.45, Math.min(rect.width / contentW, rect.height / contentH)));
+    state.mmZoom = zoom;
+    state.mmPanX = (rect.width - (maxX - minX) * zoom) / 2 - minX * zoom;
+    state.mmPanY = (rect.height - (maxY - minY) * zoom) / 2 - minY * zoom;
+    applyMindmapTransform();
+  }
+
+  function renderMindDrawer(meta) {
+    const drawer = document.getElementById('mindDrawer');
+    const resizer = document.getElementById('drawerResizer');
+    const isOpen = state.mmDrawerOpen && !!getNode(state.selectedId);
+    drawer.classList.toggle('closed', !isOpen);
+    resizer.classList.toggle('closed', !isOpen);
+    if (!isOpen) return;
+
+    const node = getNode(state.selectedId);
+    const { numMap, statsMap } = meta;
+    const st = statsMap.get(node.id);
+    const kids = getChildren(node.id);
+
+    renderBreadcrumbs(document.getElementById('drawerBreadcrumbs'), node.id);
+    document.getElementById('drawerToolbar').classList.toggle('hidden', state.readonly);
+
+    const body = document.getElementById('mindDrawerBody');
+    const childrenHtml = kids.length ? `
+      <div class="mind-drawer-children">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:650;color:var(--muted-foreground)">
+          <span>下级分支（${kids.length}）</span>
+          ${!state.readonly ? `<button class="btn btn-xs btn-ghost" data-drawer-add="${node.id}">＋ 新增下级</button>` : ''}
+        </div>
+        ${kids.map(c => {
+          const cst = statsMap.get(c.id);
+          const dot = cst.hasChildren ? (cst.filled === cst.total ? 'done' : cst.filled > 0 ? 'partial' : 'empty') : (cst.ownFilled ? 'done' : 'empty');
+          return `
+            <div class="mind-child-item" data-drawer-jump="${c.id}">
+              <span style="display:flex;align-items:center;gap:6px;min-width:0">
+                <span class="fill-dot ${dot}"></span>
+                <span class="tree-num">${numMap.get(c.id)}</span>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550">${escHtml(c.title)}</span>
+              </span>
+              <span style="font-size:11px;color:var(--muted-foreground);flex-shrink:0">${cst.hasChildren ? `${cst.filled}/${cst.total}` : (cst.ownFilled ? '已填' : '待填')} →</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    ` : (!state.readonly ? `
+      <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border-soft)">
+        <button class="btn btn-sm btn-outline" data-drawer-add="${node.id}">＋ 为本主题添加下级分支（Tab）</button>
+      </div>
+    ` : '');
+
+    body.innerHTML = `
+      <div class="focus-header" style="margin-bottom:8px">
+        <span class="focus-num-badge">${numMap.get(node.id)}</span>
+        <input class="focus-title-input" id="drawerTitleInput" value="${escAttr(node.title)}" ${state.readonly ? 'disabled' : ''} />
+      </div>
+      <div class="focus-meta-row" style="margin-bottom:14px">
+        <span class="focus-meta-pill"><span class="fill-dot ${st.hasChildren ? (st.filled === st.total ? 'done' : st.filled > 0 ? 'partial' : 'empty') : (st.ownFilled ? 'done' : 'empty')}"></span>${st.hasChildren ? `分支进度 ${st.filled}/${st.total}` : (st.ownFilled ? '已填写' : '待填写')}</span>
+        ${!state.readonly ? `<button class="btn btn-xs btn-ghost" data-drawer-dup="${node.id}">⧉ 复制整支</button>` : ''}
+      </div>
+      ${renderEditorBlock(node, { compact: true })}
+      ${childrenHtml}
+    `;
+  }
+
+  // =========================================================================
+  // 8. MASTER RENDER
+  // =========================================================================
+  function renderAll() {
+    const meta = buildTreeMeta();
+
+    // Header & readonly state
+    document.getElementById('versionPill').textContent = state.readonly ? 'V1.0' : 'V1.1';
+    document.getElementById('versionPill').classList.toggle('readonly', state.readonly);
+    document.getElementById('stageDot').textContent = state.readonly ? '历史只读' : '内容完善';
+    document.getElementById('stageDot').classList.toggle('readonly', state.readonly);
+    document.getElementById('savePill').style.display = state.readonly ? 'none' : '';
+    document.getElementById('reviewBtn').style.display = state.readonly ? 'none' : '';
+    document.getElementById('readonlyBanner').classList.toggle('show', state.readonly);
+
+    // View toggle
+    document.getElementById('viewDocBtn').setAttribute('aria-pressed', String(state.viewMode === 'doc'));
+    document.getElementById('viewMindBtn').setAttribute('aria-pressed', String(state.viewMode === 'mind'));
+    document.getElementById('docView').classList.toggle('hidden', state.viewMode !== 'doc');
+    document.getElementById('mindView').classList.toggle('hidden', state.viewMode !== 'mind');
+
+    // Read mode toggle
+    document.getElementById('readFocusBtn').setAttribute('aria-pressed', String(state.readMode === 'focus'));
+    document.getElementById('readContBtn').setAttribute('aria-pressed', String(state.readMode === 'continuous'));
+
+    // Dir collapse
+    document.getElementById('dirPane').classList.toggle('collapsed', state.dirCollapsed);
+    document.getElementById('dirResizer').classList.toggle('collapsed', state.dirCollapsed);
+    document.getElementById('openDirBtn').style.display = state.dirCollapsed ? '' : 'none';
+
+    // Mindmap controls
+    document.querySelectorAll('[data-depth]').forEach(b => {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.depth) === state.mmDepthPreset));
+    });
+    document.getElementById('mmPendingToggle').classList.toggle('is-active', state.mmHighlightPending);
+    document.getElementById('mmShortcutHint').style.display = state.readonly ? 'none' : '';
+
+    if (state.viewMode === 'doc') {
+      renderDirectory(meta);
+      renderDocMain(meta);
+    } else {
+      renderMindmap(meta);
+    }
+  }
+
+  function escHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+  function escAttr(s) { return escHtml(s); }
+
+  // =========================================================================
+  // 9. EVENT WIRING
+  // =========================================================================
+  // Prototype controls
+  document.getElementById('themeToggleBtn').addEventListener('click', () => {
+    const isDark = document.documentElement.classList.toggle('dark');
+    document.getElementById('themeToggleBtn').textContent = isDark ? '切换浅色' : '切换深色';
+  });
+  document.getElementById('modeEditBtn').addEventListener('click', () => {
+    state.readonly = false;
+    document.getElementById('modeEditBtn').setAttribute('aria-pressed', 'true');
+    document.getElementById('modeHistBtn').setAttribute('aria-pressed', 'false');
+    renderAll();
+    showToast('已切换至可编辑态：点击任意标题或正文即可直接修改');
+  });
+  document.getElementById('modeHistBtn').addEventListener('click', () => {
+    state.readonly = true;
+    document.getElementById('modeEditBtn').setAttribute('aria-pressed', 'false');
+    document.getElementById('modeHistBtn').setAttribute('aria-pressed', 'true');
+    renderAll();
+    showToast('已切换至历史版本 V1.0 只读快照');
+  });
+  document.getElementById('exitHistBtn').addEventListener('click', () => {
+    document.getElementById('modeEditBtn').click();
+  });
+
+  // Main view switcher
+  document.getElementById('viewDocBtn').addEventListener('click', () => {
+    state.viewMode = 'doc';
+    ensurePathOpen(state.selectedId);
+    renderAll();
+  });
+  document.getElementById('viewMindBtn').addEventListener('click', () => {
+    state.viewMode = 'mind';
+    ensurePathOpen(state.selectedId);
+    renderAll();
+    requestAnimationFrame(fitMindmap);
+  });
+
+  // Read mode switcher
+  document.getElementById('readFocusBtn').addEventListener('click', () => {
+    state.readMode = 'focus';
+    renderAll();
+  });
+  document.getElementById('readContBtn').addEventListener('click', () => {
+    state.readMode = 'continuous';
+    state.activeContNodeId = state.selectedId;
+    renderAll();
+  });
+
+  // Top action demo feedbacks
+  document.getElementById('reviewBtn').addEventListener('click', () => showToast('原型提示：此处先校验自动保存队列，再进入内部评审确认'));
+  document.getElementById('progressBtn').addEventListener('click', () => showToast('原型提示：此处展开右侧「进度与计划 / 历史草稿」抽屉'));
+  document.getElementById('exportBtn').addEventListener('click', () => showToast('原型提示：支持导出选中章节及全部下级（JSON / MD / HTML / ZIP，自动排除未改写填写要求）'));
+  document.getElementById('backBtn').addEventListener('click', () => showToast('原型提示：返回调研中心列表并恢复筛选与滚动位置'));
+
+  // Directory controls
+  document.getElementById('collapseDirBtn').addEventListener('click', () => { state.dirCollapsed = true; renderAll(); });
+  document.getElementById('openDirBtn').addEventListener('click', () => { state.dirCollapsed = false; renderAll(); });
+  document.getElementById('addRootBtn').addEventListener('click', () => {
+    const n = createNode(null, '新一级章节');
+    if (n) { state.renamingTreeId = n.id; renderAll(); }
+  });
+  document.getElementById('dirSearchInput').addEventListener('input', e => {
+    state.dirSearch = e.target.value;
+    renderDirectory(buildTreeMeta());
+  });
+  document.querySelectorAll('.dir-filter-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.dir-filter-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.dirFilter = btn.dataset.filter;
+      renderDirectory(buildTreeMeta());
+    });
+  });
+  document.getElementById('expandAllTreeBtn').addEventListener('click', () => {
+    state.nodes.forEach(n => state.dirOpenIds.add(n.id));
+    renderDirectory(buildTreeMeta());
+  });
+  document.getElementById('collapseAllTreeBtn').addEventListener('click', () => {
+    state.dirOpenIds.clear();
+    renderDirectory(buildTreeMeta());
+  });
+
+  // Directory tree delegated clicks & double-click rename
+  document.getElementById('dirTree').addEventListener('click', e => {
+    const toggle = e.target.closest('[data-tree-toggle]');
+    if (toggle) {
+      e.stopPropagation();
+      const id = toggle.dataset.treeToggle;
+      if (state.dirOpenIds.has(id)) state.dirOpenIds.delete(id); else state.dirOpenIds.add(id);
+      renderDirectory(buildTreeMeta());
+      return;
+    }
+    const addBtn = e.target.closest('[data-tree-add]');
+    if (addBtn) {
+      const n = createNode(addBtn.dataset.treeAdd, '新下级主题');
+      if (n) { state.renamingTreeId = n.id; renderAll(); }
+      return;
+    }
+    const dupBtn = e.target.closest('[data-tree-dup]');
+    if (dupBtn) { duplicateSubtree(dupBtn.dataset.treeDup); renderAll(); return; }
+    const delBtn = e.target.closest('[data-tree-del]');
+    if (delBtn) { deleteSubtree(delBtn.dataset.treeDel); renderAll(); return; }
+    const row = e.target.closest('[data-tree-id]');
+    if (row) {
+      state.selectedId = row.dataset.treeId;
+      state.activeContNodeId = state.selectedId;
+      renderAll();
+      document.getElementById('docScroll').scrollTop = 0;
+    }
+  });
+  document.getElementById('dirTree').addEventListener('dblclick', e => {
+    if (state.readonly) return;
+    const row = e.target.closest('[data-tree-id]');
+    if (row) {
+      state.renamingTreeId = row.dataset.treeId;
+      renderDirectory(buildTreeMeta());
+    }
+  });
+
+  // Document main delegated events
+  document.getElementById('docView').addEventListener('click', e => {
+    const jump = e.target.closest('[data-jump-id]');
+    if (jump) {
+      state.selectedId = jump.dataset.jumpId;
+      state.activeContNodeId = state.selectedId;
+      ensurePathOpen(state.selectedId);
+      renderAll();
+      document.getElementById('docScroll').scrollTop = 0;
+      return;
+    }
+    const openBranch = e.target.closest('[data-open-branch]');
+    if (openBranch) {
+      state.selectedId = openBranch.dataset.openBranch;
+      ensurePathOpen(state.selectedId);
+      renderAll();
+      document.getElementById('docScroll').scrollTop = 0;
+      return;
+    }
+    const cardDup = e.target.closest('[data-card-dup]');
+    if (cardDup) { duplicateSubtree(cardDup.dataset.cardDup); renderAll(); return; }
+    const cardDel = e.target.closest('[data-card-del]');
+    if (cardDel) { deleteSubtree(cardDel.dataset.cardDel); renderAll(); return; }
+    if (e.target.closest('#addChildCardBtn')) {
+      const created = createNode(state.selectedId, '新下级主题', false);
+      if (created) { renderAll(); showToast('已在当前分支下新增「新下级主题」，点击卡片进入填写'); }
+      return;
+    }
+    if (e.target.closest('#expandParentIntroBtn')) {
+      state.expandedEmptyParents.add(state.selectedId);
+      renderAll();
+      return;
+    }
+    if (e.target.closest('#dupCurrentBtn')) { duplicateSubtree(state.selectedId); renderAll(); return; }
+    if (e.target.closest('#revHistoryBtn')) { showToast('原型提示：此处打开该章节的服务端历史修订预览与恢复弹窗'); return; }
+    if (e.target.closest('#switchToMindFromBranch')) {
+      state.viewMode = 'mind';
+      state.mmOpenIds.add(state.selectedId);
+      ensurePathOpen(state.selectedId);
+      renderAll();
+      requestAnimationFrame(fitMindmap);
+      return;
+    }
+    if (e.target.closest('#switchToContFromBranch')) {
+      state.readMode = 'continuous';
+      state.activeContNodeId = state.selectedId;
+      renderAll();
+      return;
+    }
+    const rmGuide = e.target.closest('[data-remove-guidance]');
+    if (rmGuide) {
+      const n = getNode(rmGuide.dataset.removeGuidance);
+      if (n) { n.guidance = ''; triggerAutosave('已删除本章填写要求块'); renderAll(); }
+      return;
+    }
+    const contToggle = e.target.closest('[data-cont-toggle]');
+    if (contToggle) {
+      const id = contToggle.dataset.contToggle;
+      if (state.contCollapsedIds.has(id)) state.contCollapsedIds.delete(id); else state.contCollapsedIds.add(id);
+      renderAll();
+      return;
+    }
+    const focusSingle = e.target.closest('[data-focus-single]');
+    if (focusSingle) {
+      state.selectedId = focusSingle.dataset.focusSingle;
+      state.readMode = 'focus';
+      ensurePathOpen(state.selectedId);
+      renderAll();
+      return;
+    }
+    const contNode = e.target.closest('[data-cont-node]');
+    if (contNode && state.readMode === 'continuous') {
+      const nid = contNode.dataset.contNode;
+      if (state.activeContNodeId !== nid) {
+        state.activeContNodeId = nid;
+        document.querySelectorAll('.cont-node').forEach(el => el.classList.toggle('active-focus', el.dataset.contNode === nid));
+        const meta = buildTreeMeta();
+        const t = getNode(nid);
+        if (t) document.getElementById('tbTargetLabel').textContent = `当前聚焦编辑：${meta.numMap.get(nid)} ${t.title}`;
+      }
+    }
+  });
+
+  // Live title & content editing (Doc view + Mindmap drawer)
+  document.addEventListener('input', e => {
+    if (state.readonly) return;
+    if (e.target.id === 'focusTitleInput' || e.target.id === 'drawerTitleInput') {
+      const n = getNode(state.selectedId);
+      if (n) {
+        n.title = e.target.value;
+        triggerAutosave();
+        if (state.viewMode === 'doc') {
+          const meta = buildTreeMeta();
+          renderDirectory(meta);
+          renderBreadcrumbs(document.getElementById('docBreadcrumbs'), n.id);
+          document.getElementById('tbTargetLabel').textContent = `当前编辑：${meta.numMap.get(n.id)} ${n.title}`;
+        } else {
+          // Live update mindmap node title without stealing focus
+          const mmTitle = document.querySelector(`.mm-node[data-mm-id="${n.id}"] .mm-title`);
+          if (mmTitle) mmTitle.textContent = n.title || '未命名';
+          renderBreadcrumbs(document.getElementById('drawerBreadcrumbs'), n.id);
+        }
+      }
+      return;
+    }
+    const contTitle = e.target.closest('[data-cont-title]');
+    if (contTitle) {
+      const n = getNode(contTitle.dataset.contTitle);
+      if (n) {
+        n.title = contTitle.value;
+        triggerAutosave();
+        renderDirectory(buildTreeMeta());
+      }
+      return;
+    }
+    const editable = e.target.closest('[data-content-edit]');
+    if (editable) {
+      const n = getNode(editable.dataset.contentEdit);
+      if (n) {
+        n.content = editable.innerHTML;
+        if (editable.querySelector('td') && stripHtml(editable.innerHTML).length > 0) n.tableFilled = true;
+        triggerAutosave();
+        const meta = buildTreeMeta();
+        if (state.viewMode === 'doc') renderDirectory(meta);
+      }
+      return;
+    }
+    const guideEdit = e.target.closest('[data-guidance-edit]');
+    if (guideEdit) {
+      const n = getNode(guideEdit.dataset.guidanceEdit);
+      if (n) {
+        n.guidance = guideEdit.textContent;
+        triggerAutosave();
+      }
+    }
+  });
+
+  // Shared toolbar commands
+  function runToolbarCmd(cmd, targetId) {
+    if (state.readonly) return;
+    const node = getNode(targetId);
+    if (!node) return;
+    if (cmd === 'callout') {
+      node.guidance = node.guidance || '请在此补充本章调研数据口径、来源与核心判断依据。';
+      triggerAutosave('已插入填写要求块');
+      renderAll();
+      return;
+    }
+    if (cmd === 'table') {
+      node.content = (node.content || '') + '<table class="editor-table"><thead><tr><th>维度</th><th>调研内容</th><th>来源/备注</th></tr></thead><tbody><tr><td>示例项</td><td>点击直接填写</td><td>2026</td></tr></tbody></table>';
+      node.tableFilled = true;
+      triggerAutosave('已插入原生数据表');
+      renderAll();
+      return;
+    }
+    if (cmd === 'mermaid') {
+      node.content = (node.content || '') + '<div class="editor-callout"><strong>◇ Mermaid 流程图块</strong><br/><code>graph LR; 客户需求 --> 机巢巡检 --> AI缺陷识别 --> 自动工单</code></div>';
+      triggerAutosave('已插入 Mermaid 图表块');
+      renderAll();
+      return;
+    }
+    if (cmd === 'drawio') {
+      node.content = (node.content || '') + '<div class="editor-callout"><strong>⬡ 本地 Draw.io 架构图块</strong><br/>双击打开内置本地 Draw.io 画布进行编辑。</div>';
+      triggerAutosave('已插入 Draw.io 绘图块');
+      renderAll();
+      return;
+    }
+    if (cmd === 'bold') { document.execCommand('bold'); triggerAutosave(); return; }
+    if (cmd === 'italic') { document.execCommand('italic'); triggerAutosave(); return; }
+    if (cmd === 'list') { document.execCommand('insertUnorderedList'); triggerAutosave(); return; }
+    if (cmd === 'h3') { document.execCommand('formatBlock', false, 'h3'); triggerAutosave(); return; }
+  }
+  document.getElementById('sharedToolbar').addEventListener('click', e => {
+    const btn = e.target.closest('[data-cmd]');
+    if (!btn) return;
+    const targetId = state.readMode === 'continuous' ? (state.activeContNodeId || state.selectedId) : state.selectedId;
+    runToolbarCmd(btn.dataset.cmd, targetId);
+  });
+  document.getElementById('drawerToolbar').addEventListener('click', e => {
+    const btn = e.target.closest('[data-drawer-cmd]');
+    if (!btn) return;
+    runToolbarCmd(btn.dataset.drawerCmd, state.selectedId);
+  });
+
+  // =========================================================================
+  // 10. RESIZABLE PANELS (LEFT DIRECTORY & RIGHT MINDMAP DRAWER)
+  // =========================================================================
+  function setupResizer(resizerEl, targetEl, side) {
+    let startX = 0, startW = 0;
+    resizerEl.addEventListener('mousedown', e => {
+      e.preventDefault();
+      startX = e.clientX;
+      startW = targetEl.getBoundingClientRect().width;
+      resizerEl.classList.add('dragging');
+      const onMove = mv => {
+        const dx = side === 'left' ? (mv.clientX - startX) : (startX - mv.clientX);
+        const min = side === 'left' ? 220 : 320;
+        const max = side === 'left' ? 440 : 680;
+        const nextW = Math.max(min, Math.min(max, startW + dx));
+        targetEl.style.width = nextW + 'px';
+      };
+      const onUp = () => {
+        resizerEl.classList.remove('dragging');
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+      };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    });
+  }
+  setupResizer(document.getElementById('dirResizer'), document.getElementById('dirPane'), 'left');
+  setupResizer(document.getElementById('drawerResizer'), document.getElementById('mindDrawer'), 'right');
+
+  // =========================================================================
+  // 11. MINDMAP INTERACTIONS: PAN, ZOOM, CLICK, DBLCLICK, SHORTCUTS, DRAG-REPARENT
+  // =========================================================================
+  document.querySelectorAll('[data-depth]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setMindmapDepth(Number(btn.dataset.depth));
+      renderAll();
+      requestAnimationFrame(fitMindmap);
+    });
+  });
+  document.getElementById('mmPendingToggle').addEventListener('click', () => {
+    state.mmHighlightPending = !state.mmHighlightPending;
+    renderAll();
+  });
+  document.getElementById('mmFitBtn').addEventListener('click', fitMindmap);
+  document.getElementById('zoomInBtn').addEventListener('click', () => { state.mmZoom = Math.min(1.6, state.mmZoom + 0.12); applyMindmapTransform(); });
+  document.getElementById('zoomOutBtn').addEventListener('click', () => { state.mmZoom = Math.max(0.4, state.mmZoom - 0.12); applyMindmapTransform(); });
+  document.getElementById('zoomResetBtn').addEventListener('click', () => { state.mmZoom = 1; applyMindmapTransform(); });
+
+  // Mindmap Drawer actions
+  document.getElementById('drawerCloseBtn').addEventListener('click', () => { state.mmDrawerOpen = false; renderAll(); });
+  document.getElementById('drawerToDocBtn').addEventListener('click', () => {
+    state.viewMode = 'doc';
+    state.readMode = 'focus';
+    ensurePathOpen(state.selectedId);
+    renderAll();
+  });
+  document.getElementById('mindDrawer').addEventListener('click', e => {
+    const jump = e.target.closest('[data-jump-id],[data-drawer-jump]');
+    if (jump) {
+      state.selectedId = jump.dataset.jumpId || jump.dataset.drawerJump;
+      ensurePathOpen(state.selectedId);
+      renderAll();
+      return;
+    }
+    const add = e.target.closest('[data-drawer-add]');
+    if (add) {
+      const n = createNode(add.dataset.drawerAdd, '新下级主题');
+      if (n) { state.mmRenamingId = n.id; renderAll(); }
+      return;
+    }
+    const dup = e.target.closest('[data-drawer-dup]');
+    if (dup) { duplicateSubtree(dup.dataset.drawerDup); renderAll(); }
+  });
+
+  // Canvas Pan & Wheel Zoom + Node Drag-to-Reparent
+  const canvas = document.getElementById('mindCanvas');
+  const dragGhost = document.getElementById('dragGhost');
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.08 : 0.92;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const nextZoom = Math.min(1.6, Math.max(0.4, state.mmZoom * factor));
+    const ratio = nextZoom / state.mmZoom;
+    state.mmPanX = mx - (mx - state.mmPanX) * ratio;
+    state.mmPanY = my - (my - state.mmPanY) * ratio;
+    state.mmZoom = nextZoom;
+    applyMindmapTransform();
+  }, { passive: false });
+
+  canvas.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    if (e.target.closest('button, input')) return;
+
+    const mmNodeEl = e.target.closest('.mm-node');
+    if (mmNodeEl && !state.readonly && mmNodeEl.dataset.mmId !== '__root__') {
+      // Potential drag-to-reparent OR click
+      const sourceId = mmNodeEl.dataset.mmId;
+      const startX = e.clientX, startY = e.clientY;
+      let dragging = false;
+
+      const onMove = mv => {
+        const dist = Math.hypot(mv.clientX - startX, mv.clientY - startY);
+        if (!dragging && dist > 8) {
+          dragging = true;
+          state.mmDraggingId = sourceId;
+          const srcNode = getNode(sourceId);
+          dragGhost.textContent = '移动分支：' + (srcNode?.title || '');
+          dragGhost.style.display = 'block';
+          mmNodeEl.classList.add('dragging-source');
+        }
+        if (dragging) {
+          dragGhost.style.left = (mv.clientX + 14) + 'px';
+          dragGhost.style.top = (mv.clientY + 12) + 'px';
+          // Hit-test target node
+          const elUnder = document.elementFromPoint(mv.clientX, mv.clientY)?.closest('.mm-node');
+          const tid = elUnder?.dataset.mmId || null;
+          const validTarget = tid && tid !== sourceId && (tid === '__root__' || !isDescendant(sourceId, tid)) ? tid : null;
+          if (state.mmDropTargetId !== validTarget) {
+            state.mmDropTargetId = validTarget;
+            renderMindmap(buildTreeMeta());
+          }
+        }
+      };
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        dragGhost.style.display = 'none';
+        if (dragging) {
+          const dropId = state.mmDropTargetId;
+          state.mmDraggingId = null;
+          state.mmDropTargetId = null;
+          if (dropId) reparentNode(sourceId, dropId);
+          renderAll();
+        }
+      };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      return;
+    }
+
+    // Pan canvas
+    if (!mmNodeEl) {
+      canvas.classList.add('panning');
+      const sx = e.clientX - state.mmPanX;
+      const sy = e.clientY - state.mmPanY;
+      const onMove = mv => {
+        state.mmPanX = mv.clientX - sx;
+        state.mmPanY = mv.clientY - sy;
+        applyMindmapTransform();
+      };
+      const onUp = () => {
+        canvas.classList.remove('panning');
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+      };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    }
+  });
+
+  // Mindmap clicks & dblclick rename
+  document.getElementById('mindNodesLayer').addEventListener('click', e => {
+    const toggle = e.target.closest('[data-mm-toggle]');
+    if (toggle) {
+      e.stopPropagation();
+      const id = toggle.dataset.mmToggle;
+      if (state.mmOpenIds.has(id)) state.mmOpenIds.delete(id); else state.mmOpenIds.add(id);
+      renderMindmap(buildTreeMeta());
+      return;
+    }
+    const addBtn = e.target.closest('[data-mm-add]');
+    if (addBtn) {
+      e.stopPropagation();
+      const pid = addBtn.dataset.mmAdd === '__root__' ? null : addBtn.dataset.mmAdd;
+      const created = createNode(pid, pid ? '新下级主题' : '新一级章节');
+      if (created) { state.mmDrawerOpen = true; state.mmRenamingId = created.id; renderAll(); }
+      return;
+    }
+    const dupBtn = e.target.closest('[data-mm-dup]');
+    if (dupBtn) { e.stopPropagation(); duplicateSubtree(dupBtn.dataset.mmDup); state.mmDrawerOpen = true; renderAll(); return; }
+    const delBtn = e.target.closest('[data-mm-del]');
+    if (delBtn) { e.stopPropagation(); deleteSubtree(delBtn.dataset.mmDel); renderAll(); return; }
+
+    const nodeEl = e.target.closest('.mm-node');
+    if (nodeEl && nodeEl.dataset.mmId !== '__root__') {
+      state.selectedId = nodeEl.dataset.mmId;
+      state.mmDrawerOpen = true;
+      renderMindmap(buildTreeMeta());
+    }
+  });
+
+  document.getElementById('mindNodesLayer').addEventListener('dblclick', e => {
+    if (state.readonly) return;
+    const nodeEl = e.target.closest('.mm-node');
+    if (nodeEl && nodeEl.dataset.mmId !== '__root__') {
+      state.mmRenamingId = nodeEl.dataset.mmId;
+      renderMindmap(buildTreeMeta());
+    }
+  });
+
+  // Keyboard shortcuts in Mindmap view: Tab (add child), Enter (add sibling), Ctrl/Cmd+D (duplicate)
+  window.addEventListener('keydown', e => {
+    if (state.viewMode !== 'mind' || state.readonly) return;
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+    const cur = getNode(state.selectedId);
+    if (!cur) return;
+
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const created = createNode(cur.id, '新下级主题');
+      if (created) { state.mmDrawerOpen = true; state.mmRenamingId = created.id; renderAll(); }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const created = createNode(cur.parent, '新同级主题');
+      if (created) { state.mmDrawerOpen = true; state.mmRenamingId = created.id; renderAll(); }
+    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') {
+      e.preventDefault();
+      duplicateSubtree(cur.id);
+      state.mmDrawerOpen = true;
+      renderAll();
+    }
+  });
+
+  // Initial render
+  renderAll();
+})();
+</script>
+</body>
+</html>

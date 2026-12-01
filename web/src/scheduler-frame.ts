@@ -1,3 +1,4 @@
+import {renderNativeStatus,nativeStatusMap} from "@capability-ui/native-status"
 import "./index.css"
 import "./scheduler.css"
 import "@capability-ui/native-layout.css"
@@ -13,6 +14,8 @@ import { renderNativeDataTable } from "@capability-table/native-data-table"
 
 declare global {
   interface Window {
+    platformRenderStatus: typeof renderNativeStatus
+    platformStatusMap: typeof nativeStatusMap
     platformRenderActionCards?: typeof renderNativeActionCards
     platformCreateRecordCard?: typeof createNativeRecordCard
     platformWrapCard?: typeof wrapNativeCard
@@ -60,6 +63,8 @@ async function connect() {
     window.platformRenderMetrics = renderNativeMetrics
     window.platformRenderSegments = renderNativeSegments
     window.platformRenderDataTable = renderNativeDataTable
+    window.platformRenderStatus = renderNativeStatus
+    window.platformStatusMap = nativeStatusMap
     window.platformDialogs = {}
     for (const [id, title, titleId, width] of [
       ["artifactPreview", "文件预览", "apreviewName", 1000],

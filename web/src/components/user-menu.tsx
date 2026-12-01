@@ -38,6 +38,8 @@ export function UserMenu({ compact = false, account }: { compact?: boolean; acco
           <span className="block text-xs font-normal text-muted-foreground">{account?.login} · {account?.role === 'admin' ? '管理员' : '普通用户'}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event('platform-open-source-request'))}>关于与开源</DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event('platform-logout-request'))}>退出</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

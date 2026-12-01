@@ -1,3 +1,4 @@
+@layer theme, base, mantine, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -51,6 +52,19 @@
 }
 
 :root {
+    --status-neutral-fg: #5c6b8a;
+    --status-info-fg: #1d4ed8;
+    --status-progress-fg: #0e7490;
+    --status-review-fg: #6d28d9;
+    --review-internal-fg: #7c3aed;
+    --review-internal-bg: #f3edff;
+    --review-internal-border: #d5c3fc;
+    --review-final-fg: #4c1d95;
+    --review-final-bg: #e9dff8;
+    --review-final-border: #b39bd7;
+    --status-success-fg: #15803d;
+    --status-warning-fg: #9a5800;
+    --status-danger-fg: #b91c1c;
     --gradient-primary: linear-gradient(112deg, #2c76f5, #8156f5 65%, #29c6d6);
     --gradient-sidebar: linear-gradient(160deg, #111d49, #2c76f5, #8156f5);
     --background: #edf2ff;
@@ -89,6 +103,19 @@
 }
 
 .dark {
+    --status-neutral-fg: #a5b4cf;
+    --status-info-fg: #93c5fd;
+    --status-progress-fg: #67e8f9;
+    --status-review-fg: #c4b5fd;
+    --review-internal-fg: #a78bfa;
+    --review-internal-bg: #28203c;
+    --review-internal-border: #68528a;
+    --review-final-fg: #ddd6fe;
+    --review-final-bg: #3b2462;
+    --review-final-border: #aa8ad4;
+    --status-success-fg: #86efac;
+    --status-warning-fg: #fcd34d;
+    --status-danger-fg: #fca5a5;
     --gradient-primary: none;
     --gradient-sidebar: none;
     --background: oklch(12.9% 0.042 264.695);
@@ -154,3 +181,15 @@ html:not(.dark) .login-brand {
 }
 
 @media (max-width: 640px) { header > [role="radiogroup"] { order: 3; flex-basis:100%; max-width:100%; justify-content:center; } }
+
+/* Platform foundations outlive editor Providers and their temporary root variables.
+   Mantine components remain above preflight; utility variants remain above Mantine. */
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  background-color: var(--background);
+  color: var(--foreground);
+}

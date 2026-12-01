@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-25",
+  "scope": "评审工作区顶部标题移除、默认分类与已完成结果筛选；卡片仅预览，不应用生产记录卡片",
+  "files": {
+    "web/src/components/reviews-page.tsx": "65a956e21b2b1dd809e1f3fe0f44486d21b1cc0fb4d425da34fc207e25f2f15c",
+    "web/src/components/reviews-page.css": "055a7265f4fe4a74936f5529ff0cc1941699b0946ddb35a2fbcfb3ff62630c6a",
+    "docs/ui-previews/review-card-preview.html": "7e8b88233511f655327d1f814c8ba050be68c66d3988ec380cafe8a4f66bb615"
+  },
+  "checks": {
+    "baselineBuild": true,
+    "finalBuild": true,
+    "lint": "0 errors, existing warnings retained",
+    "browser": "9 asserted UI records; 1440×1000 and 390×844 Chrome; zero application error logs",
+    "fixtures": "Temporary isolated independent server; 1 pending with unconfirmed pass draft, 2 passed and 1 failed effective review",
+    "sourceCardJSXUnchanged": true,
+    "preview": "Literal HTML fragment read back; script node --check passed. Local file browser preview rejected by URL protocol policy; no bypass attempted; inline rendering not claimed browser-verified.",
+    "liveResources": "28 byte-for-byte matches, docs/评审空间与分类生效核对-20261125.json",
+    "cleanup": "Own tab closed, viewport reset, temporary server stopped, fixture directory removed"
+  },
+  "limitations": [
+    "No backend/schema edits or production business writes",
+    "No model/executor/physical device acceptance",
+    "Preview remains separate pending user style feedback"
+  ]
+}

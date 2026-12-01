@@ -2,9 +2,9 @@
   "format": "qihbg-planning-template",
   "formatVersion": 1,
   "dataProtocol": "bg-showcase-v1",
-  "version": "1.0.0-v2",
+  "version": "1.1.1-v2-projects",
   "label": "现行页面标准模板 · V2.0",
-  "note": "以当前12维页面为起点，兼容现行数据与保存协议。",
+  "note": "支持独立企划项目空结构、维度编辑与原有模版示例隔离。",
   "dimensions": {
     "DIM-01": {
       "name": "产品线齐全",
@@ -151,5 +151,6 @@
       "sections": []
     }
   },
-  "v2Appearance": 1
+  "v2Appearance": 1,
+  "projectWorkspace": 1
 }

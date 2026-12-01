@@ -1,0 +1,2399 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>企划中心 · 极简 PPT 工作室原型（V2 精简重构版）</title>
+  <style>
+    /* =====================================================================
+       严格对齐 V2.0 web/src/index.css 浅/深主题设计令牌
+       ===================================================================== */
+    :root {
+      --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      --bg: #edf2ff;
+      --fg: #111d49;
+      --card: #ffffff;
+      --muted: #e4ebff;
+      --muted-soft: #f5f7fd;
+      --muted-fg: #64748b;
+      --border: #dfe6f6;
+      --border-subtle: #edf1fa;
+      --primary: #2c76f5;
+      --primary-fg: #ffffff;
+      --primary-soft: rgba(44, 118, 245, 0.09);
+      --stage-bg: #eef2fa;
+      --shadow-slide: 0 20px 54px rgba(17, 29, 73, 0.13), 0 2px 10px rgba(17, 29, 73, 0.06);
+      --shadow-float: 0 12px 34px rgba(17, 29, 73, 0.14), 0 1px 4px rgba(17, 29, 73, 0.06);
+      --status-ok: #15803d;
+      --status-warn: #b45309;
+      --status-err: #b91c1c;
+    }
+
+    html.dark {
+      --bg: #0e1526;
+      --fg: #f4f7ff;
+      --card: #151e34;
+      --muted: #1e2943;
+      --muted-soft: #1a243c;
+      --muted-fg: #94a3c4;
+      --border: rgba(255, 255, 255, 0.10);
+      --border-subtle: rgba(255, 255, 255, 0.06);
+      --primary: #60a5fa;
+      --primary-fg: #0b1120;
+      --primary-soft: rgba(96, 165, 250, 0.16);
+      --stage-bg: #0a0f1c;
+      --shadow-slide: 0 24px 64px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255,255,255,0.08);
+      --shadow-float: 0 16px 42px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255,255,255,0.10);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea, select { font-family: inherit; }
+    button { cursor: pointer; }
+
+    /* =====================================================================
+       一屏极简骨架：52px 顶栏 + [左极简目录树 226px | 中大舞台 1fr | 右单面板 336px]
+       ===================================================================== */
+    .shell {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .topbar {
+      height: 52px;
+      flex-shrink: 0;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      z-index: 30;
+    }
+
+    .topbar-left, .topbar-center, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--fg);
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .icon-btn:hover { background: var(--muted-soft); }
+    .icon-btn.bordered { border-color: var(--border); background: var(--card); }
+    .icon-btn.bordered:hover { background: var(--muted-soft); }
+    .icon-btn.primary {
+      background: var(--primary);
+      color: var(--primary-fg);
+      font-weight: 600;
+      padding: 0 13px;
+    }
+    .icon-btn.primary:hover { filter: brightness(1.06); background: var(--primary); }
+
+    .divider-v {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    .proj-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 240px;
+    }
+    .save-badge {
+      font-size: 11px;
+      color: var(--muted-fg);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .save-badge i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--status-ok);
+      display: inline-block;
+    }
+
+    /* 顶栏中央：单枚紧凑「当前主题色」触发按钮（可扩展至几十套主题） */
+    .theme-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--muted-soft);
+      color: var(--fg);
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: all 0.14s;
+    }
+    .theme-trigger:hover, .theme-trigger.open {
+      background: var(--card);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-soft);
+    }
+    .dual-dot {
+      display: inline-flex;
+      align-items: center;
+    }
+    .dual-dot i {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.5px solid var(--card);
+      display: block;
+    }
+    .dual-dot i:last-child { margin-left: -4px; }
+
+    /* 主题色板 Popover 浮层（点选实时换肤且保持打开方便连续对比） */
+    .theme-popover {
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 468px;
+      max-width: calc(100vw - 32px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-float);
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .theme-popover.open { display: flex; }
+
+    .pop-head {
+      padding: 12px 14px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .pop-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .pop-search {
+      width: 100%;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--muted-soft);
+      color: var(--fg);
+      font-size: 12px;
+    }
+    .pop-search:focus { outline: none; border-color: var(--primary); background: var(--card); }
+
+    .filter-pills {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .f-pill {
+      padding: 3px 9px;
+      border-radius: 99px;
+      border: none;
+      background: transparent;
+      color: var(--muted-fg);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .f-pill:hover { background: var(--muted-soft); color: var(--fg); }
+    .f-pill.active { background: var(--primary-soft); color: var(--primary); }
+
+    .pop-body {
+      padding: 12px 14px;
+      max-height: 340px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .theme-card {
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-subtle);
+      background: var(--muted-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: all 0.12s;
+    }
+    .theme-card:hover { background: var(--card); border-color: var(--border); }
+    .theme-card.active {
+      background: var(--card);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .theme-bars {
+      display: flex;
+      height: 16px;
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .theme-card-name {
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .theme-card-src { font-size: 10.5px; color: var(--muted-fg); }
+
+    .pop-foot {
+      padding: 9px 14px;
+      border-top: 1px solid var(--border-subtle);
+      background: var(--muted-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted-fg);
+    }
+
+    /* =====================================================================
+       三栏主体：极简左树 226px | 纯净中大画布 1fr | 右单面板 336px
+       ===================================================================== */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 226px 1fr 336px;
+      overflow: hidden;
+      transition: grid-template-columns 0.16s ease;
+    }
+    .workspace.inspector-collapsed {
+      grid-template-columns: 226px 1fr 0px;
+    }
+    .workspace.inspector-collapsed .inspector-col {
+      display: none;
+    }
+
+    /* ----- 栏 1：极简单行树状目录 ----- */
+    .tree-col {
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .tree-head {
+      height: 40px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+    .tree-head-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted-fg);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tree-head-actions { display: flex; align-items: center; gap: 2px; }
+    .quiet-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted-fg);
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 5px;
+    }
+    .quiet-btn:hover { background: var(--muted-soft); color: var(--fg); }
+
+    .tree-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 6px 18px;
+    }
+
+    .t-branch { margin-bottom: 2px; }
+    .t-parent {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--fg);
+    }
+    .t-parent:hover { background: var(--muted-soft); }
+    .t-chev {
+      width: 14px;
+      font-size: 10px;
+      color: var(--muted-fg);
+      display: inline-flex;
+      justify-content: center;
+      transition: transform 0.14s;
+      flex-shrink: 0;
+    }
+    .t-branch.collapsed .t-chev { transform: rotate(-90deg); }
+    .t-branch.collapsed .t-children { display: none; }
+    .t-ch-name {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .t-ch-cnt {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--muted-fg);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .t-children {
+      margin-left: 14px;
+      padding-left: 8px;
+      border-left: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      margin-bottom: 4px;
+    }
+
+    .t-leaf {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 12.5px;
+      color: var(--fg);
+      transition: background 0.1s;
+    }
+    .t-leaf:hover { background: var(--muted-soft); }
+    .t-leaf.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .t-leaf.off { opacity: 0.44; }
+    .t-leaf input[type="checkbox"] {
+      width: 13px;
+      height: 13px;
+      margin: 0;
+      accent-color: var(--primary);
+      opacity: 0.55;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: opacity 0.12s;
+    }
+    .t-leaf:hover input[type="checkbox"],
+    .t-leaf.active input[type="checkbox"],
+    .t-leaf.off input[type="checkbox"] { opacity: 1; }
+    .t-leaf-title {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ----- 栏 2：中间纯净 16:9 主舞台 + 底部悬浮翻页胶囊 ----- */
+    .stage-col {
+      background: var(--stage-bg);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stage-main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 26px 34px 76px;
+      overflow: auto;
+    }
+
+    .slide-frame {
+      width: 100%;
+      max-width: 960px;
+      aspect-ratio: 16 / 9;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ffffff;
+      box-shadow: var(--shadow-slide);
+      position: relative;
+      container-type: inline-size;
+    }
+
+    /* 底部居中极简悬浮翻页胶囊 */
+    .floating-dock {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 7px;
+      border-radius: 99px;
+      background: color-mix(in srgb, var(--card) 94%, transparent);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-float);
+      z-index: 20;
+    }
+    .dock-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 99px;
+      border: none;
+      background: transparent;
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .dock-btn:hover:not(:disabled) { background: var(--muted-soft); }
+    .dock-btn.active { background: var(--primary-soft); color: var(--primary); }
+    .dock-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .dock-counter {
+      min-width: 58px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--fg);
+    }
+    .dock-sep { width: 1px; height: 16px; background: var(--border); margin: 0 2px; }
+
+    /* 按需展开的底部缩略图胶片抽屉（默认收起） */
+    .filmstrip-drawer {
+      flex-shrink: 0;
+      height: 0;
+      overflow: hidden;
+      background: var(--card);
+      border-top: 0 solid var(--border);
+      transition: height 0.18s ease;
+    }
+    .filmstrip-drawer.open {
+      height: 118px;
+      border-top-width: 1px;
+    }
+    .filmstrip-inner {
+      height: 118px;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow-x: auto;
+    }
+    .film-item {
+      flex: 0 0 auto;
+      width: 138px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .film-thumb {
+      width: 138px;
+      aspect-ratio: 16 / 9;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      box-shadow: 0 2px 6px rgba(17, 29, 73, 0.10);
+      background: #fff;
+      container-type: inline-size;
+      pointer-events: none;
+    }
+    .film-item.active .film-thumb { border-color: var(--primary); }
+    .film-cap {
+      font-size: 10.5px;
+      color: var(--muted-fg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .film-item.active .film-cap { color: var(--primary); font-weight: 700; }
+
+    /* 当缩略图展开时，悬浮条自动上移，不遮挡缩略图 */
+    .stage-col.has-filmstrip .floating-dock { bottom: 132px; }
+    .stage-col.has-filmstrip .stage-main { padding-bottom: 64px; }
+
+    /* 全稿网格总览 */
+    .overview-grid {
+      width: 100%;
+      max-width: 1120px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+      align-self: stretch;
+      margin: 0 auto;
+    }
+    .ov-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.12s, transform 0.12s;
+    }
+    .ov-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .ov-card.active { border-color: var(--primary); }
+    .ov-box {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #fff;
+      container-type: inline-size;
+      pointer-events: none;
+    }
+    .ov-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 0 2px;
+    }
+
+    /* ----- 栏 3：右侧清爽单面板（顶部轻切换「内容 / 版面」） ----- */
+    .inspector-col {
+      background: var(--card);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .inspector-tabs {
+      height: 44px;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .seg-group {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--muted-soft);
+      padding: 3px;
+      border-radius: 8px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted-fg);
+      font-size: 12px;
+      font-weight: 600;
+      height: 26px;
+      border-radius: 6px;
+      transition: all 0.12s;
+    }
+    .seg-btn.active {
+      background: var(--card);
+      color: var(--fg);
+      box-shadow: 0 1px 3px rgba(17, 29, 73, 0.08);
+    }
+
+    .inspector-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 28px;
+    }
+
+    /* ===== 右侧「内容」极简扁平表单 + 手风琴折叠 ===== */
+    .flat-group {
+      margin-bottom: 14px;
+    }
+    .flat-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted-fg);
+      margin-bottom: 5px;
+    }
+    .flat-budget {
+      font-size: 10.5px;
+      color: var(--muted-fg);
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .flat-group:focus-within .flat-budget,
+    .flat-budget.over { opacity: 1; }
+    .flat-budget.over { color: var(--status-err); font-weight: 700; }
+
+    .flat-input, .flat-textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      line-height: 1.48;
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+    .flat-input:focus, .flat-textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-soft);
+    }
+    .flat-textarea { min-height: 58px; resize: vertical; }
+
+    .flat-sep {
+      height: 1px;
+      background: var(--border-subtle);
+      margin: 14px 0 12px;
+    }
+
+    .acc-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .acc-section-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted-fg);
+    }
+
+    /* 干净无嵌套边框的手风琴列表 */
+    .acc-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .acc-item {
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .acc-trigger {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--fg);
+      padding: 10px 2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .acc-trigger:hover { color: var(--primary); }
+    .acc-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      background: var(--muted-soft);
+      color: var(--muted-fg);
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .acc-item.open .acc-num {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .acc-title-text {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .acc-arrow {
+      font-size: 10px;
+      color: var(--muted-fg);
+      transition: transform 0.14s;
+    }
+    .acc-item.open .acc-arrow { transform: rotate(90deg); }
+    .acc-body {
+      display: none;
+      padding: 4px 2px 14px 28px;
+    }
+    .acc-item.open .acc-body { display: block; }
+
+    /* ===== 右侧「版面」可扩展筛选与画廊 ===== */
+    .lay-filters {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .lay-filter-row {
+      display: grid;
+      grid-template-columns: 1fr 122px;
+      gap: 6px;
+    }
+    .lay-select {
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--muted-soft);
+      color: var(--fg);
+      font-size: 11.5px;
+      padding: 0 8px;
+    }
+
+    .lay-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted-fg);
+      margin: 12px 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .lay-group-title:first-child { margin-top: 0; }
+
+    .lay-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+    .lay-card {
+      position: relative;
+      text-align: left;
+      padding: 6px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border-subtle);
+      background: var(--muted-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: all 0.12s;
+    }
+    .lay-card:hover { background: var(--card); border-color: var(--border); }
+    .lay-card.active {
+      background: var(--card);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .lay-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 5px;
+      background: #fff;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      overflow: hidden;
+    }
+    .lay-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--fg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lay-meta {
+      font-size: 10px;
+      color: var(--muted-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .star-btn {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 20px;
+      height: 20px;
+      border-radius: 99px;
+      border: none;
+      background: rgba(255, 255, 255, 0.88);
+      color: #94a3b8;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+    .lay-card:hover .star-btn, .star-btn.starred { opacity: 1; }
+    .star-btn.starred { color: #f59e0b; }
+
+    /* =====================================================================
+       16:9 幻灯片实时渲染（支持点击画布卡片双向定位到右侧手风琴！）
+       ===================================================================== */
+    .s-root {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+    .s-topbar { height: 0.6cqw; flex-shrink: 0; }
+    .s-header {
+      padding: 1.8cqw 3.6cqw 1.1cqw;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5cqw;
+      flex-shrink: 0;
+    }
+    .s-header-left { display: flex; align-items: flex-start; gap: 1.1cqw; min-width: 0; }
+    .s-ch-pill {
+      font-size: 1.2cqw;
+      font-weight: 800;
+      padding: 0.42cqw 1.0cqw;
+      border-radius: 0.55cqw;
+      white-space: nowrap;
+      margin-top: 0.2cqw;
+    }
+    .s-h1 { font-size: 2.2cqw; font-weight: 800; line-height: 1.18; }
+    .s-sub { font-size: 1.1cqw; margin-top: 0.3cqw; }
+    .s-body {
+      flex: 1;
+      min-height: 0;
+      padding: 1.25cqw 3.6cqw 1.05cqw;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1cqw;
+    }
+    .s-footer {
+      padding: 0.45cqw 3.6cqw 1.05cqw;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.98cqw;
+      flex-shrink: 0;
+    }
+    .s-table { width: 100%; border-collapse: collapse; font-size: 1.15cqw; }
+    .s-table th, .s-table td { padding: 0.72cqw 0.85cqw; text-align: left; line-height: 1.35; }
+
+    /* 画布可点击聚焦区域（点画布卡片，右侧自动展开对应手风琴！） */
+    .s-clickable {
+      cursor: pointer;
+      transition: box-shadow 0.14s, transform 0.14s;
+    }
+    .s-clickable:hover {
+      box-shadow: inset 0 0 0 2px rgba(44, 118, 245, 0.35);
+    }
+    .s-clickable.s-focused {
+      box-shadow: inset 0 0 0 2px rgba(44, 118, 245, 0.78);
+    }
+
+    /* 全屏放映浮层 */
+    .present-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #070b14;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 26px 40px;
+      gap: 16px;
+    }
+    .present-overlay.show { display: flex; }
+    .present-stage {
+      width: min(92vw, 138vh);
+      aspect-ratio: 16 / 9;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.75);
+      container-type: inline-size;
+    }
+    .present-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #e2e8f0;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 7px 14px;
+      border-radius: 99px;
+    }
+    .present-btn {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      border: none;
+      padding: 5px 13px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .present-btn:hover { background: rgba(255, 255, 255, 0.22); }
+
+    .toast {
+      position: fixed;
+      top: 62px;
+      right: 18px;
+      z-index: 120;
+      background: #111d49;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 26px rgba(17, 29, 73, 0.28);
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition: all 0.18s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- ==================== 精简顶栏：左标题 | 中单枚主题色触发器 | 右核心操作 ==================== -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn" onclick="showToast('返回企划中心列表')">← 返回</button>
+        <div class="divider-v"></div>
+        <div class="proj-title" id="topProjTitle">AI 智慧无纸化会议系统 V4.0</div>
+        <span class="save-badge"><i></i>已保存</span>
+      </div>
+
+      <!-- 2. 可扩展主题色选择器（顶栏仅占 1 枚紧凑按钮，展开浮层可承载 50+ 主题包） -->
+      <div class="topbar-center">
+        <button class="theme-trigger" id="themeTrigger" onclick="toggleThemePopover(event)">
+          <span class="dual-dot" id="triggerDots"></span>
+          <span id="triggerName">党政红金</span>
+          <span style="font-size:10px;color:var(--muted-fg)">▾</span>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button class="icon-btn bordered" id="toggleInspectorBtn" onclick="toggleInspector()">收起右侧</button>
+        <button class="icon-btn" id="darkBtn" onclick="toggleUiDark()" title="切换平台浅/深界面">深色</button>
+        <button class="icon-btn primary" onclick="showToast('已按当前主题色与所选真页版式生成原生 WPS .pptx')">导出 .pptx</button>
+      </div>
+    </header>
+
+    <!-- 主题色板 Popover 浮层（点选实时换肤不关闭，方便连续对比） -->
+    <div class="theme-popover" id="themePopover" onclick="event.stopPropagation()">
+      <div class="pop-head">
+        <div class="pop-title-row">
+          <span>整体 PPT 风格主题色（点选即实时换肤对比）</span>
+          <button class="quiet-btn" onclick="closeThemePopover()">完成</button>
+        </div>
+        <input class="pop-search" id="themeSearchInput" placeholder="搜索主题名或来源素材包…" oninput="renderThemePopover()" />
+        <div class="filter-pills" id="themeScopePills"></div>
+      </div>
+      <div class="pop-body" id="themePopoverGrid"></div>
+      <div class="pop-foot">
+        <span id="themeCountHint">共 10 套风格色</span>
+        <button class="icon-btn bordered" style="height:26px;font-size:11.5px;border-style:dashed;color:var(--primary)" onclick="showToast('拖入或选择 .pptx 文件即可自动萃取并入库新主题色')">+ 拖入 .pptx 新增主题</button>
+      </div>
+    </div>
+
+    <!-- ==================== 主体三栏：左极简目录树 | 中纯净 16:9 舞台 | 右清爽单面板 ==================== -->
+    <div class="workspace" id="workspace">
+      <!-- 1. 左侧极简单行目录树 -->
+      <aside class="tree-col">
+        <div class="tree-head">
+          <span class="tree-head-title">目录 <span id="treeTotalBadge" style="font-weight:500">12/13</span></span>
+          <div class="tree-head-actions">
+            <button class="quiet-btn" id="presetToggleBtn" onclick="cyclePreset()" title="切换章节预设">精简</button>
+            <button class="quiet-btn" id="expandToggleBtn" onclick="toggleExpandAll()">折叠</button>
+          </div>
+        </div>
+        <div class="tree-scroll" id="treeScroll"></div>
+      </aside>
+
+      <!-- 4. 中间纯净 16:9 实时预览舞台（绝对视觉主角） -->
+      <main class="stage-col" id="stageCol">
+        <div class="stage-main" id="stageMain"></div>
+
+        <!-- 底部居中极简悬浮翻页胶囊 -->
+        <div class="floating-dock">
+          <button class="dock-btn" id="prevBtn" onclick="stepSlide(-1)">← 上一页</button>
+          <span class="dock-counter" id="dockCounter">8 / 12</span>
+          <button class="dock-btn" id="nextBtn" onclick="stepSlide(1)">下一页 →</button>
+          <div class="dock-sep"></div>
+          <button class="dock-btn" id="filmstripBtn" onclick="toggleFilmstrip()">缩略图</button>
+          <button class="dock-btn" id="overviewBtn" onclick="toggleOverview()">总览</button>
+          <button class="dock-btn" onclick="openPresent()">▶ 放映</button>
+        </div>
+
+        <!-- 默认收起的底部全稿缩略图抽屉 -->
+        <div class="filmstrip-drawer" id="filmstripDrawer">
+          <div class="filmstrip-inner" id="filmstripInner"></div>
+        </div>
+      </main>
+
+      <!-- 3. 右侧单面板：顶部轻切换「内容 / 版面」，只专注当前一件事 -->
+      <aside class="inspector-col">
+        <div class="inspector-tabs">
+          <div class="seg-group">
+            <button class="seg-btn active" id="tabContentBtn" onclick="switchInspectorTab('content')">内容</button>
+            <button class="seg-btn" id="tabLayoutBtn" onclick="switchInspectorTab('layout')">版面</button>
+          </div>
+        </div>
+        <div class="inspector-scroll" id="inspectorScroll"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- 全屏放映浮层 -->
+  <div class="present-overlay" id="presentOverlay">
+    <div class="present-stage" id="presentStage"></div>
+    <div class="present-bar">
+      <button class="present-btn" onclick="stepSlide(-1)">← 上一页</button>
+      <span id="presentCounter" style="font-size:12.5px;font-weight:700;min-width:140px;text-align:center"></span>
+      <button class="present-btn" onclick="stepSlide(1)">下一页 →</button>
+      <button class="present-btn" onclick="closePresent()">退出 (Esc)</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* =====================================================================
+       一、可扩展的主题色库（演示 10 套，支持按来源分组 + 搜索）
+       ===================================================================== */
+    const THEMES = [
+      { id: 'govRed', name: '党政红金', scope: 'shared', src: '团队共享 · 人大无纸化', primary: '#C8232C', secondary: '#D97706', soft: '#FEF2F2', canvas: '#FFFFFF', surface: '#F8FAFC', border: '#E5E7EB', title: '#111827', body: '#374151', muted: '#6B7280', coverBg: '#991B1B', coverText: '#FFFFFF', tableHeadBg: '#991B1B', tableHeadFg: '#FFFFFF', stripe: '#FFF8F8' },
+      { id: 'voiceTech', name: '科技蓝白', scope: 'personal', src: '个人素材包 · 语音转写', primary: '#2B60FF', secondary: '#6096E6', soft: '#EEF4FF', canvas: '#FFFFFF', surface: '#F8FAFC', border: '#E2E8F0', title: '#0F172A', body: '#334155', muted: '#64748B', coverBg: '#0F1B3D', coverText: '#FFFFFF', tableHeadBg: '#1E3A8A', tableHeadFg: '#FFFFFF', stripe: '#F5F8FF' },
+      { id: 'bizDeep', name: '商务深蓝', scope: 'builtin', src: '内置标准主题', primary: '#1D4ED8', secondary: '#0EA5E9', soft: '#EFF6FF', canvas: '#FFFFFF', surface: '#F8FAFC', border: '#DCE6F5', title: '#0F172A', body: '#334155', muted: '#64748B', coverBg: '#111D49', coverText: '#FFFFFF', tableHeadBg: '#111D49', tableHeadFg: '#FFFFFF', stripe: '#F4F8FF' },
+      { id: 'govTeal', name: '翠青政企', scope: 'builtin', src: '内置标准主题', primary: '#0F766E', secondary: '#14B8A6', soft: '#F0FDFA', canvas: '#FFFFFF', surface: '#F8FAFC', border: '#D6EBE8', title: '#0F172A', body: '#334155', muted: '#64748B', coverBg: '#134E4A', coverText: '#FFFFFF', tableHeadBg: '#115E59', tableHeadFg: '#FFFFFF', stripe: '#F3FBFA' },
+      { id: 'slatePro', name: '石墨极简', scope: 'builtin', src: '内置标准主题', primary: '#334155', secondary: '#6366F1', soft: '#F1F5F9', canvas: '#FFFFFF', surface: '#F8FAFC', border: '#E2E8F0', title: '#0F172A', body: '#334155', muted: '#64748B', coverBg: '#1E293B', coverText: '#FFFFFF', tableHeadBg: '#1E293B', tableHeadFg: '#FFFFFF', stripe: '#F8FAFC' },
+      { id: 'indigoAi', name: '智算靛紫', scope: 'shared', src: '团队共享 · AI 智算中心', primary: '#4F46E5', secondary: '#06B6D4', soft: '#EEF2FF', canvas: '#FFFFFF', surface: '#F8FAFC', border: '#E0E7FF', title: '#0F172A', body: '#334155', muted: '#64748B', coverBg: '#1E1B4B', coverText: '#FFFFFF', tableHeadBg: '#312E81', tableHeadFg: '#FFFFFF', stripe: '#F5F7FF' },
+      { id: 'eduGreen', name: '智慧教育绿', scope: 'shared', src: '团队共享 · 高教方案', primary: '#15803D', secondary: '#0EA5E9', soft: '#F0FDF4', canvas: '#FFFFFF', surface: '#F8FAFC', border: '#DCFCE7', title: '#0F172A', body: '#334155', muted: '#64748B', coverBg: '#14532D', coverText: '#FFFFFF', tableHeadBg: '#166534', tableHeadFg: '#FFFFFF', stripe: '#F4FBF6' },
+      { id: 'amberEnergy', name: '工业暖橙', scope: 'personal', src: '个人素材包 · 能源调度', primary: '#C2410C', secondary: '#F59E0B', soft: '#FFF7ED', canvas: '#FFFFFF', surface: '#FAFAF9', border: '#FED7AA', title: '#1C1917', body: '#44403C', muted: '#78716C', coverBg: '#431407', coverText: '#FFFFFF', tableHeadBg: '#9A3412', tableHeadFg: '#FFFFFF', stripe: '#FFFBF5' },
+      { id: 'medCyan', name: '医疗洁净青', scope: 'personal', src: '个人素材包 · 智慧医院', primary: '#0284C7', secondary: '#10B981', soft: '#F0F9FF', canvas: '#FFFFFF', surface: '#F8FAFC', border: '#E0F2FE', title: '#0F172A', body: '#334155', muted: '#64748B', coverBg: '#0C4A6E', coverText: '#FFFFFF', tableHeadBg: '#0369A1', tableHeadFg: '#FFFFFF', stripe: '#F4FAFF' },
+      { id: 'inkGold', name: '典雅黑金', scope: 'shared', src: '团队共享 · 高层汇报', primary: '#B45309', secondary: '#1E293B', soft: '#FFFBEB', canvas: '#FFFFFF', surface: '#FAF9F6', border: '#E7E5E4', title: '#1C1917', body: '#44403C', muted: '#78716C', coverBg: '#18181B', coverText: '#FFFFFF', tableHeadBg: '#27272A', tableHeadFg: '#FDE68A', stripe: '#FCFBF7' }
+    ];
+
+    /* =====================================================================
+       二、按「页面类型」精准归类的版面库（选中哪页，只呈现适配该页的版面；支持按页上传扩展）
+       ===================================================================== */
+    const LAYOUT_CATALOG = [
+      // 封面页专用版面
+      { id: 'cover-hero', name: '深色品牌主封面', pack: '人大无纸化', pages: ['cover'], icon: 'cover-hero', slideRef: 'S01', starred: true },
+      { id: 'cover-clean', name: '白底左竖线极简封面', pack: '语音转写', pages: ['cover'], icon: 'cover-clean', slideRef: 'S01', starred: false },
+
+      // 价值 / 概述 / 政策等要点卡类页面专用版面
+      { id: 'three-cols', name: '三柱指标卡片', pack: '人大无纸化', pages: ['overview', 'value', 'policy'], icon: 'three-cols', slideRef: 'S06', starred: true },
+      { id: 'split-left-hero', name: '左深战略卡 + 右三行', pack: '语音转写', pages: ['overview', 'value'], icon: 'split', slideRef: 'S04', starred: false },
+      { id: 'h-bands', name: '横向色块指标带', pack: '内置标准', pages: ['overview', 'value', 'policy', 'ai-plan'], icon: 'h-bands', slideRef: '标准', starred: false },
+
+      // SWOT 专用版面
+      { id: 'swot-4', name: '标准四象限 SWOT', pack: '人大无纸化', pages: ['swot'], icon: 'cards-2x2', slideRef: 'S14', starred: true },
+
+      // AI 功能规划 / 12维标准等四模块类页面专用版面
+      { id: 'numbered-cards', name: '2×2 编号现代卡', pack: '人大无纸化', pages: ['ai-plan', 'standards'], icon: 'cards-2x2', slideRef: 'S29', starred: true },
+
+      // 规范表格类页面专用版面
+      { id: 'table-clean', name: 'V4.0 标准原生表', pack: '内置标准', pages: ['standards', 'swot', 'competitors', 'ai-plan', 'certs', 'performance', 'cost', 'manpower'], icon: 'table', slideRef: '标准', starred: true },
+      { id: 'table-paged', name: '超长资质自动续页表', pack: '内置标准', pages: ['certs'], icon: 'table', slideRef: '续页', starred: true },
+
+      // 营销目标 / 性能指标数据看板专用版面
+      { id: 'hero-kpi-left', name: '左大数字 + 三年阶梯表', pack: '人大无纸化', pages: ['marketing'], icon: 'kpi-left', slideRef: 'S36', starred: true },
+      { id: 'kpi-plus-table', name: '顶指标卡 + 拆解表', pack: '语音转写', pages: ['marketing', 'performance'], icon: 'kpi-table', slideRef: 'S10', starred: false },
+
+      // 研发总成本专用版面
+      { id: 'chart-cost', name: '原生柱状图 + 口径卡', pack: '人大无纸化', pages: ['cost'], icon: 'chart', slideRef: 'S38', starred: true }
+    ];
+
+    /* =====================================================================
+       三、极简 6 大章目录树与页面数据
+       ===================================================================== */
+    const TREE = [
+      {
+        id: 'ch0', title: '00 卷首', collapsed: false,
+        slides: [
+          {
+            id: 'cover', chapter: '00 卷首', title: '封面页', enabled: true, compact: true,
+            layout: 'cover-hero', recommended: ['cover-hero', 'cover-clean'],
+            data: {
+              title: 'AI 智慧无纸化会议系统 V4.0',
+              subtitle: '面向党政机关与大型政企的全流程国产化智能会议企划案',
+              tags: '全链路国产化 · 离线大模型纪要 · 零纸化部署',
+              dept: '产品企划中心 · 系统解决方案部',
+              date: '2026年11月'
+            }
+          },
+          {
+            id: 'standards', chapter: '00 卷首', title: '企划标准（12 维定级）', enabled: true, compact: false,
+            layout: 'table-clean', recommended: ['table-clean', 'numbered-cards'],
+            data: {
+              summary: '本次系统企划聚焦“功能强、性能稳、AI 智慧力强”三大 A 级突破项，其余维度保持 B 级均衡。',
+              headers: ['竞争力维度', '目标评级', '现状基线', '核心达标措施'],
+              rows: [
+                ['功能强', 'A 级', 'B 级', '补齐会前议题审签、会中同屏批注与会后督办闭环'],
+                ['性能稳', 'A 级', 'B 级', '300 终端同屏延迟 ≤ 180ms，支持双机热备 7×24H'],
+                ['AI 智慧力强', 'A 级', 'C 级', '本地化转写 + 议题要点提炼 + 决议行动项自动派发'],
+                ['证书资质全', 'B 级', 'B 级', '补齐等保三级与党政信创全栈适配认证']
+              ]
+            }
+          }
+        ]
+      },
+      {
+        id: 'ch1', title: '01 项目概述', collapsed: false,
+        slides: [
+          {
+            id: 'overview', chapter: '01 项目概述', title: '项目概述与定位', enabled: true, compact: true,
+            layout: 'split-left-hero', recommended: ['split-left-hero', 'three-cols', 'h-bands'],
+            data: {
+              headline: '以“端云协同 + 离线安全大模型”重构政企严肃会议全生命周期，筹备与纪要成本降低 65%。',
+              items: [
+                { k: '需求来源', m: '38 家标杆客户', d: '省市人大及国企客户普遍反馈会务排版耗时长、涉密会议无法接入公有云 AI 转写。' },
+                { k: '系统组成', m: '1 底座 + 3 终端', d: '信创流媒体底座 + 超薄升降双屏终端 + 移动平板端 + 离线 AI 算力盒。' },
+                { k: '目标定位', m: '中高端国产化', d: '主力覆盖 30~300 人大中型议事厅，支持存量会议室零破坏快速升级。' }
+              ]
+            }
+          },
+          {
+            id: 'value', chapter: '01 项目概述', title: '项目价值', enabled: true, compact: true,
+            layout: 'three-cols', recommended: ['three-cols', 'split-left-hero', 'h-bands'],
+            data: {
+              headline: '打通“公司高毛利增长 × 客户合规降本 × 参会者极简体验”三端价值闭环。',
+              items: [
+                { k: '对公司价值', m: '毛利率 ≥ 52%', d: '从单一硬件竞价升级为软硬 AI 一体方案，单项目客单价提升 2.3 倍，构筑控标护城河。' },
+                { k: '对客户价值', m: '年省纸耗 48万', d: '满足信创替代与等保三级刚性考核，会务人力投入减少 60%，资料零泄密风险。' },
+                { k: '对用户价值', m: '纪要 3 分钟出稿', d: '一键发言同步批注，会后自动区分发言人输出结构化决议与待办清单。' }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        id: 'ch2', title: '02 政策分析', collapsed: true,
+        slides: [
+          {
+            id: 'policy', chapter: '02 政策分析', title: '积极政策分析', enabled: true, compact: false,
+            layout: 'h-bands', recommended: ['h-bands', 'three-cols'],
+            data: {
+              headline: '信创 2+8+N 全面提速与“过紧日子”无纸化考核双轮驱动，形成明确财政专项预算窗口。',
+              items: [
+                { k: '信创全栈替代', m: '2027 节点明确', d: '党政机关及央国企办公与会议终端须完成麒麟/统信与国产芯片全栈兼容。' },
+                { k: '绿色无纸化考核', m: '耗材压降 50%', d: '各地政务服务中心明确会议材料电子化流转指标，直接释放改造经费。' },
+                { k: '安全 AI 落地鼓励', m: '私有化优先', d: '鼓励政务场景采用本地私有化大模型辅助公文与纪要处理，严禁涉密数据出域。' }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        id: 'ch3', title: '03 行业调研', collapsed: false,
+        slides: [
+          {
+            id: 'swot', chapter: '03 行业调研', title: 'SWOT 战略分析', enabled: true, compact: false,
+            layout: 'swot-4', recommended: ['swot-4', 'table-clean'],
+            data: {
+              summary: 'SO 破局策略：依托既有政企音频渠道与自研离线 AI 算力盒，率先抢占省级人大与央国企信创换代标杆项目。',
+              quadrants: [
+                { code: 'S', name: '内部优势', text: '全栈自研流媒体与拾音算法；全国 28 省政企集成商渠道深度覆盖。' },
+                { code: 'W', name: '内部劣势', text: '现有无纸化 UI 偏传统，缺乏轻量化离线 AI 纪要一体机成品。' },
+                { code: 'O', name: '外部机会', text: '2026~2028 党政信创二次升级窗口期，AI 纪要成招标必选加分项。' },
+                { code: 'T', name: '外部威胁', text: '头部厂商以低价平板切入低端市场，硬件同质化竞争加剧。' }
+              ]
+            }
+          },
+          {
+            id: 'competitors', chapter: '03 行业调研', title: '竞品分析', enabled: true, compact: true,
+            layout: 'table-clean', recommended: ['table-clean', 'three-cols'],
+            data: {
+              summary: '竞品普遍停留在“电子传文件”阶段，我司以离线高准度 AI 纪要 + 180ms 极速同屏形成代差优势。',
+              headers: ['竞品厂商', '主力方案', '核心优势', '关键短板', '我司应对策略'],
+              rows: [
+                ['竞品 A（传统无纸化）', '升降双屏一体机', '渠道覆盖广、案例基数大', '无离线 AI 纪要、同屏延迟 >500ms', '以实测延迟与离线纪要控标'],
+                ['竞品 B（大厂协作）', '云端会议平板', '品牌认知度高、交互现代', '依赖公有云、信创深度适配弱', '主打纯内网断网可用 + 国密'],
+                ['我司 V4.0 方案', '信创端+离线AI盒', '端侧高安全 + 180ms + AI闭环', '新方案需快速打造 3 家标杆案例', '首批联合 3 家省人大落样板']
+              ]
+            }
+          }
+        ]
+      },
+      {
+        id: 'ch4', title: '04 产品竞争力', collapsed: false,
+        slides: [
+          {
+            id: 'ai-plan', chapter: '04 产品竞争力', title: 'AI 功能规划', enabled: true, compact: true,
+            layout: 'numbered-cards', recommended: ['numbered-cards', 'table-clean', 'h-bands'],
+            data: {
+              summary: 'AI 落地三原则：① 纯内网离线可跑零泄密 ② 与会务真实痛点强绑定 ③ 准确率与提效可量化验收。',
+              headers: ['业务场景', '智能体应用方式', '解决用户痛点', '预期量化效果'],
+              rows: [
+                ['会中实时声纹转写', '离线端侧 ASR + 席位麦声纹绑定', '人工速记成本高、多人插话分不清发言人', '字准率 ≥ 96.5%，发言人区分 ≥ 98%'],
+                ['会后一键公文纪要', '政务公文微调大模型 + 议题模板引擎', '会后整理纪要动辄耗时 2~4 小时且格式不规范', '3 分钟生成规范纪要，修改率 < 10%'],
+                ['议题材料智能问答', '会前议题文档向量索引 + 划词溯源', '百页预算/汇报材料会中检索困难', '秒级定位原文页码，引用 100% 可溯源'],
+                ['决议待办自动督办', '自动抽取责任部门/时限并推送 OA', '会议决议口头传达易遗漏、缺乏闭环跟踪', '决议事项跟进闭环率提升至 95%+']
+              ]
+            }
+          },
+          {
+            id: 'certs', chapter: '04 产品竞争力', title: '证书资质齐全', enabled: true, compact: false,
+            layout: 'table-paged', recommended: ['table-paged', 'table-clean'],
+            data: {
+              summary: '超出单页 4 行上限时，预览与导出原生 .pptx 自动续页并重复表头。',
+              maxRowsPerSlide: 4,
+              headers: ['资质/认证名称', '等级类别', '有效期', '当前持有', '行业门槛'],
+              rows: [
+                ['国家强制性产品认证 (CCC)', '国家强制', '2029-06', '已持有', '准入必备'],
+                ['信息安全等级保护三级测评', '公安部等保', '2028-10', '已持有', '政务核心门槛'],
+                ['麒麟 / 统信国产系统互认证', '信创生态', '2028-12', '已持有', '信创必选'],
+                ['商用密码产品认证（SM2/4）', '密码局认证', '2029-03', '办理中', '涉密控标加分'],
+                ['省级人大专项检测报告', '行业专项', '2028-08', '规划中', '高权重控标项'],
+                ['中国环境标志（十环）认证', '绿色采购', '2029-01', '已持有', '政采加分项']
+              ]
+            }
+          },
+          {
+            id: 'performance', chapter: '04 产品竞争力', title: '性能指标拆解', enabled: true, compact: true,
+            layout: 'kpi-plus-table', recommended: ['kpi-plus-table', 'table-clean'],
+            data: {
+              summary: '所有性能指标均可测量、可复现、可直接写入招标技术规范书。',
+              kpis: [
+                { label: '同屏广播延迟', val: '≤ 180ms', sub: '300 终端并发实测' },
+                { label: '连续无故障运行', val: '7×24H', sub: '双主控毫秒级倒换' },
+                { label: '离线转写首字延迟', val: '< 450ms', sub: '断网纯局域网环境' }
+              ],
+              headers: ['性能分类', '测试项', '设计指标', '竞品普遍水平'],
+              rows: [
+                ['流媒体同屏', '4K 批注广播延迟', '≤ 180ms（无撕裂）', '350 ~ 600ms'],
+                ['高可靠冗余', '主服务器宕机切换', '< 2 秒无感接管', '需手动重连（>30秒）'],
+                ['AI 算力吞吐', '并发转写通道数', '单盒支持 8 会议室并发', '仅支持单会场或需连云']
+              ]
+            }
+          }
+        ]
+      },
+      {
+        id: 'ch5', title: '05 营销目标', collapsed: false,
+        slides: [
+          {
+            id: 'marketing', chapter: '05 营销目标', title: '三年营销目标', enabled: true, compact: true,
+            layout: 'hero-kpi-left', recommended: ['hero-kpi-left', 'kpi-plus-table'],
+            data: {
+              heroTitle: '三年累计签约目标',
+              heroVal: '1.85 亿元',
+              heroSub: '累计部署 420 套中大型信创会场 · 毛利率 52%',
+              summary: '2026 打样立标杆、2027 渠道规模复制、2028 全省市下沉放量。',
+              kpis: [
+                { label: '2026 破局年', val: '3,500 万', sub: '80 套 · 5 省标杆' },
+                { label: '2027 增长年', val: '6,200 万', sub: '140 套 · 渠道放量' },
+                { label: '2028 规模年', val: '8,800 万', sub: '200 套 · 地市下沉' }
+              ],
+              headers: ['阶段年份', '营收目标', '出货套数', '核心渠道与推广动作'],
+              rows: [
+                ['2026（标杆年）', '3,500 万', '80 套', '重点突破 5 家省级人大/政务样板，举办 6 场区域巡展'],
+                ['2027（放量年）', '6,200 万', '140 套', '签约 40 家核心信创总代，联合芯片厂商进选型名录'],
+                ['2028（成熟年）', '8,800 万', '200 套', '推出标准轻享版下沉区县，AI 订阅续费占比达 18%']
+              ]
+            }
+          }
+        ]
+      },
+      {
+        id: 'ch6', title: '06 开发计划', collapsed: false,
+        slides: [
+          {
+            id: 'cost', chapter: '06 开发计划', title: '研发总成本与 ROI', enabled: true, compact: true,
+            layout: 'chart-cost', recommended: ['chart-cost', 'table-clean'],
+            data: {
+              summary: '研发总投入约 468 万元，按首年 3,500 万营收及 52% 毛利测算，约 8.5 个月收回全部投入。',
+              totalCost: '468 万元',
+              payback: '8.5 个月回本',
+              bars: [
+                { label: '软件架构人力', val: 210 },
+                { label: 'AI 模型微调', val: 118 },
+                { label: '模具与样机', val: 92 },
+                { label: '信创与认证', val: 48 }
+              ],
+              headers: ['成本科目', '预算（万元）', '测算口径说明'],
+              rows: [
+                ['软件架构人力', '210', '1,050 人天 × 2,000 元/人天'],
+                ['AI 模型微调', '118', '590 人天 + 本地微调算力'],
+                ['模具与样机', '92', '终端开模 + 25 台工程样机'],
+                ['信创与认证', '48', '国密、等保三级与信创检测']
+              ]
+            }
+          },
+          {
+            id: 'manpower', chapter: '06 开发计划', title: '人力周期评估', enabled: false, compact: false,
+            layout: 'table-clean', recommended: ['table-clean'],
+            data: {
+              summary: '全周期 6.5 个月交付 V4.0 正式版（核算口径：2,000 元/人天）。',
+              headers: ['阶段', '负责部门', '投入人数', '人天合计', '预计周期'],
+              rows: [
+                ['需求与架构设计', '企划部 / 架构组', '4 人', '120 人天', '2026.01 ~ 2026.02'],
+                ['核心系统与 AI 开发', '软件部 / AI 实验室', '12 人', '1,180 人天', '2026.02 ~ 2026.05'],
+                ['联调测试与试点交付', '测试部 / 交付部', '6 人', '340 人天', '2026.06 ~ 2026.07']
+              ]
+            }
+          }
+        ]
+      }
+    ];
+
+    /* =====================================================================
+       四、状态
+       ===================================================================== */
+    let activeThemeId = 'govRed';
+    let themeScope = 'all';
+    let activeSlideId = 'ai-plan';
+    let inspectorTab = 'content'; // 'content' | 'layout'
+    let openAccIndex = 0; // 当前展开的手风琴索引，同一时间只展开 1 条！
+    let layOnlyStarred = false;
+    let layPack = 'all';
+    let laySearch = '';
+    let subPageIdx = 0;
+    let filmstripOpen = false;
+    let overviewMode = false;
+    let presentMode = false;
+    let compactPreset = false;
+    let allCollapsed = false;
+
+    const getTheme = () => THEMES.find(t => t.id === activeThemeId) || THEMES[0];
+    const allSlides = () => TREE.flatMap(c => c.slides);
+    const enabledSlides = () => allSlides().filter(s => s.enabled);
+    const getSlide = id => allSlides().find(s => s.id === id) || allSlides()[0];
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    /* =====================================================================
+       五、主题色 Popover（单枚顶栏按钮 + 搜索/分组/双色卡，点选实时换肤不关闭）
+       ===================================================================== */
+    function renderThemeTrigger() {
+      const th = getTheme();
+      document.getElementById('triggerDots').innerHTML = `<i style="background:${th.primary}"></i><i style="background:${th.secondary}"></i>`;
+      document.getElementById('triggerName').textContent = th.name;
+    }
+
+    function renderThemePopover() {
+      const scopes = [
+        ['all', '全部'],
+        ['shared', '团队共享'],
+        ['personal', '个人素材包'],
+        ['builtin', '内置标准']
+      ];
+      const pills = document.getElementById('themeScopePills');
+      pills.innerHTML = '';
+      scopes.forEach(([k, label]) => {
+        const b = document.createElement('button');
+        b.className = 'f-pill' + (themeScope === k ? ' active' : '');
+        b.textContent = label;
+        b.onclick = () => { themeScope = k; renderThemePopover(); };
+        pills.appendChild(b);
+      });
+
+      const q = (document.getElementById('themeSearchInput').value || '').trim().toLowerCase();
+      const list = THEMES.filter(th => {
+        if (themeScope !== 'all' && th.scope !== themeScope) return false;
+        if (q && !th.name.toLowerCase().includes(q) && !th.src.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      document.getElementById('themeCountHint').textContent = `显示 ${list.length} / ${THEMES.length} 套主题色`;
+
+      const grid = document.getElementById('themePopoverGrid');
+      grid.innerHTML = '';
+      list.forEach(th => {
+        const card = document.createElement('button');
+        card.className = 'theme-card' + (th.id === activeThemeId ? ' active' : '');
+        card.innerHTML = `
+          <div class="theme-bars">
+            <span style="flex:5;background:${th.canvas}"></span>
+            <span style="flex:3;background:${th.primary}"></span>
+            <span style="flex:1.5;background:${th.secondary}"></span>
+            <span style="flex:1.5;background:${th.coverBg}"></span>
+          </div>
+          <div class="theme-card-name">
+            <span>${esc(th.name)}</span>
+            ${th.id === activeThemeId ? '<span style="color:var(--primary);font-size:11px">✓</span>' : ''}
+          </div>
+          <div class="theme-card-src">${esc(th.src)}</div>
+        `;
+        card.onclick = () => {
+          activeThemeId = th.id;
+          renderThemeTrigger();
+          renderThemePopover();
+          renderStageAndFilmstrip();
+          if (inspectorTab === 'layout') renderInspector();
+        };
+        grid.appendChild(card);
+      });
+    }
+
+    function toggleThemePopover(e) {
+      e.stopPropagation();
+      const pop = document.getElementById('themePopover');
+      const open = pop.classList.toggle('open');
+      document.getElementById('themeTrigger').classList.toggle('open', open);
+      if (open) renderThemePopover();
+    }
+    function closeThemePopover() {
+      document.getElementById('themePopover').classList.remove('open');
+      document.getElementById('themeTrigger').classList.remove('open');
+    }
+    window.addEventListener('click', closeThemePopover);
+
+    /* =====================================================================
+       六、左侧极简单行目录树
+       ===================================================================== */
+    function renderTree() {
+      const box = document.getElementById('treeScroll');
+      box.innerHTML = '';
+      document.getElementById('treeTotalBadge').textContent = `${enabledSlides().length}/${allSlides().length}`;
+
+      TREE.forEach(ch => {
+        const branch = document.createElement('div');
+        branch.className = 't-branch' + (ch.collapsed ? ' collapsed' : '');
+
+        const onCnt = ch.slides.filter(s => s.enabled).length;
+        const parent = document.createElement('div');
+        parent.className = 't-parent';
+        parent.innerHTML = `
+          <span class="t-chev">▾</span>
+          <span class="t-ch-name">${esc(ch.title)}</span>
+          <span class="t-ch-cnt">${onCnt}/${ch.slides.length}</span>
+        `;
+        parent.onclick = () => { ch.collapsed = !ch.collapsed; renderTree(); };
+
+        const children = document.createElement('div');
+        children.className = 't-children';
+
+        ch.slides.forEach(s => {
+          const leaf = document.createElement('div');
+          leaf.className = 't-leaf' + (s.id === activeSlideId ? ' active' : '') + (!s.enabled ? ' off' : '');
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = s.enabled;
+          cb.title = s.enabled ? '已纳入 PPT（取消勾选可隐藏）' : '未纳入 PPT';
+          cb.onclick = e => {
+            e.stopPropagation();
+            s.enabled = cb.checked;
+            renderTree();
+            renderStageAndFilmstrip();
+          };
+
+          const title = document.createElement('span');
+          title.className = 't-leaf-title';
+          title.textContent = s.title;
+
+          leaf.append(cb, title);
+          leaf.onclick = () => {
+            activeSlideId = s.id;
+            openAccIndex = 0;
+            subPageIdx = 0;
+            if (overviewMode) { overviewMode = false; syncDockStates(); }
+            renderAll();
+          };
+          children.appendChild(leaf);
+        });
+
+        branch.append(parent, children);
+        box.appendChild(branch);
+      });
+    }
+
+    function toggleExpandAll() {
+      allCollapsed = !allCollapsed;
+      TREE.forEach(c => { c.collapsed = allCollapsed; });
+      document.getElementById('expandToggleBtn').textContent = allCollapsed ? '展开' : '折叠';
+      renderTree();
+    }
+
+    function cyclePreset() {
+      compactPreset = !compactPreset;
+      document.getElementById('presetToggleBtn').textContent = compactPreset ? '全量' : '精简';
+      allSlides().forEach(s => { s.enabled = compactPreset ? !!s.compact : true; });
+      renderAll();
+      showToast(compactPreset ? '已切为精简核心页' : '已勾选全部 6 大章页面');
+    }
+
+    /* =====================================================================
+       七、右侧清爽单面板：「内容（扁平+手风琴）」 / 「版面（搜索+筛选+收藏）」
+       ===================================================================== */
+    function switchInspectorTab(tab) {
+      inspectorTab = tab;
+      document.getElementById('tabContentBtn').classList.toggle('active', tab === 'content');
+      document.getElementById('tabLayoutBtn').classList.toggle('active', tab === 'layout');
+      renderInspector();
+    }
+
+    function toggleInspector() {
+      const ws = document.getElementById('workspace');
+      const collapsed = ws.classList.toggle('inspector-collapsed');
+      document.getElementById('toggleInspectorBtn').textContent = collapsed ? '展开右侧' : '收起右侧';
+    }
+
+    function makeFlatField(label, val, maxChars, multi, onChange) {
+      const g = document.createElement('div');
+      g.className = 'flat-group';
+      const lbl = document.createElement('div');
+      lbl.className = 'flat-label';
+      const bud = document.createElement('span');
+      const setBud = n => {
+        if (!maxChars) return;
+        bud.className = 'flat-budget' + (n > maxChars ? ' over' : '');
+        bud.textContent = `${n}/${maxChars}`;
+      };
+      setBud(String(val || '').length);
+      lbl.innerHTML = `<span>${esc(label)}</span>`;
+      lbl.appendChild(bud);
+
+      const el = document.createElement(multi ? 'textarea' : 'input');
+      if (!multi) el.type = 'text';
+      el.className = multi ? 'flat-textarea' : 'flat-input';
+      el.value = val || '';
+      el.oninput = () => {
+        setBud(el.value.length);
+        onChange(el.value);
+        renderStageAndFilmstrip();
+      };
+      g.append(lbl, el);
+      return g;
+    }
+
+    function renderMiniLayoutThumb(iconType, th) {
+      const p = th.primary, s = th.secondary, soft = th.soft, bd = th.border;
+      if (iconType === 'cover-hero') {
+        return `<div style="flex:1;border-radius:3px;background:${th.coverBg};padding:4px;display:flex;flex-direction:column;justify-content:center;gap:2px">
+          <div style="width:28%;height:3px;border-radius:2px;background:${s}"></div>
+          <div style="width:65%;height:5px;border-radius:2px;background:#fff"></div>
+          <div style="width:45%;height:3px;border-radius:2px;background:rgba(255,255,255,0.45)"></div>
+        </div>`;
+      }
+      if (iconType === 'cover-clean') {
+        return `<div style="flex:1;border-radius:3px;background:#fff;border-left:4px solid ${p};padding:4px 5px;display:flex;flex-direction:column;justify-content:center;gap:2px">
+          <div style="width:62%;height:5px;border-radius:2px;background:${th.title}"></div>
+          <div style="width:48%;height:3px;border-radius:2px;background:${bd}"></div>
+        </div>`;
+      }
+      if (iconType === 'three-cols') {
+        return `<div style="height:4px;background:${p};border-radius:2px;width:45%"></div>
+          <div style="flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:3px">
+            <div style="background:${soft};border-top:2px solid ${p};border-radius:2px"></div>
+            <div style="background:${soft};border-top:2px solid ${s};border-radius:2px"></div>
+            <div style="background:${soft};border-top:2px solid ${p};border-radius:2px"></div>
+          </div>`;
+      }
+      if (iconType === 'split') {
+        return `<div style="height:4px;background:${p};border-radius:2px;width:45%"></div>
+          <div style="flex:1;display:grid;grid-template-columns:34% 1fr;gap:3px">
+            <div style="background:${th.coverBg};border-radius:2px"></div>
+            <div style="display:flex;flex-direction:column;gap:2px">
+              <div style="flex:1;background:${soft};border-left:2px solid ${p};border-radius:2px"></div>
+              <div style="flex:1;background:${soft};border-left:2px solid ${s};border-radius:2px"></div>
+              <div style="flex:1;background:${soft};border-left:2px solid ${p};border-radius:2px"></div>
+            </div>
+          </div>`;
+      }
+      if (iconType === 'h-bands') {
+        return `<div style="height:4px;background:${p};border-radius:2px;width:45%"></div>
+          <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+            <div style="flex:1;display:grid;grid-template-columns:28% 1fr;gap:2px"><div style="background:${p};border-radius:2px"></div><div style="background:${soft};border-radius:2px"></div></div>
+            <div style="flex:1;display:grid;grid-template-columns:28% 1fr;gap:2px"><div style="background:${s};border-radius:2px"></div><div style="background:${soft};border-radius:2px"></div></div>
+            <div style="flex:1;display:grid;grid-template-columns:28% 1fr;gap:2px"><div style="background:${p};border-radius:2px"></div><div style="background:${soft};border-radius:2px"></div></div>
+          </div>`;
+      }
+      if (iconType === 'cards-2x2') {
+        return `<div style="height:4px;background:${p};border-radius:2px;width:45%"></div>
+          <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px">
+            <div style="background:${soft};border-left:2px solid ${p};border-radius:2px"></div>
+            <div style="background:${soft};border-left:2px solid ${s};border-radius:2px"></div>
+            <div style="background:${soft};border-left:2px solid ${s};border-radius:2px"></div>
+            <div style="background:${soft};border-left:2px solid ${p};border-radius:2px"></div>
+          </div>`;
+      }
+      if (iconType === 'kpi-left') {
+        return `<div style="height:4px;background:${p};border-radius:2px;width:45%"></div>
+          <div style="flex:1;display:grid;grid-template-columns:36% 1fr;gap:3px">
+            <div style="background:${th.coverBg};border-radius:2px"></div>
+            <div style="display:flex;flex-direction:column;gap:2px"><div style="height:6px;background:${th.tableHeadBg};border-radius:2px"></div><div style="flex:1;background:${soft};border-radius:2px"></div></div>
+          </div>`;
+      }
+      if (iconType === 'kpi-table') {
+        return `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2px;height:12px">
+            <div style="background:${soft};border-top:2px solid ${p};border-radius:2px"></div>
+            <div style="background:${soft};border-top:2px solid ${s};border-radius:2px"></div>
+            <div style="background:${soft};border-top:2px solid ${p};border-radius:2px"></div>
+          </div>
+          <div style="height:5px;background:${th.tableHeadBg};border-radius:2px"></div>
+          <div style="flex:1;background:${soft};border-radius:2px"></div>`;
+      }
+      if (iconType === 'chart') {
+        return `<div style="height:4px;background:${p};border-radius:2px;width:45%"></div>
+          <div style="flex:1;display:flex;align-items:flex-end;gap:4px;padding:2px 4px;background:${soft};border-radius:2px">
+            <div style="flex:1;height:85%;background:${p};border-radius:2px 2px 0 0"></div>
+            <div style="flex:1;height:55%;background:${s};border-radius:2px 2px 0 0"></div>
+            <div style="flex:1;height:40%;background:${p};opacity:.7;border-radius:2px 2px 0 0"></div>
+            <div style="flex:1;height:25%;background:${s};opacity:.7;border-radius:2px 2px 0 0"></div>
+          </div>`;
+      }
+      return `<div style="height:4px;background:${p};border-radius:2px;width:45%"></div>
+        <div style="height:6px;background:${th.tableHeadBg};border-radius:2px"></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+          <div style="flex:1;background:${soft};border-radius:2px"></div>
+          <div style="flex:1;background:#fff;border:1px solid ${bd};border-radius:2px"></div>
+          <div style="flex:1;background:${soft};border-radius:2px"></div>
+        </div>`;
+    }
+
+    function renderInspector() {
+      const box = document.getElementById('inspectorScroll');
+      box.innerHTML = '';
+      const s = getSlide(activeSlideId);
+      const th = getTheme();
+
+      /* -------- 页签 2：仅展示适配当前选中页面的版面（支持按页上传/来源筛选/收藏） -------- */
+      if (inspectorTab === 'layout') {
+        const compatible = LAYOUT_CATALOG.filter(l => (l.pages || []).includes(s.id));
+        const availablePacks = [...new Set(compatible.map(l => l.pack))];
+        if (layPack !== 'all' && !availablePacks.includes(layPack)) layPack = 'all';
+
+        const topHead = document.createElement('div');
+        topHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;';
+        topHead.innerHTML = `
+          <div style="min-width:0">
+            <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">适配「${esc(s.title)}」的版面</div>
+            <div style="font-size:11px;color:var(--muted-fg)">仅显示本页专用类型 · 共 ${compatible.length} 套</div>
+          </div>
+          <button class="icon-btn bordered" style="height:28px;font-size:11.5px;border-style:dashed;color:var(--primary);padding:0 9px" onclick="showToast('将上传并自动归类到「${esc(s.title)}」专用版面库')">+ 上传本页版面</button>
+        `;
+        box.appendChild(topHead);
+
+        const filters = document.createElement('div');
+        filters.className = 'lay-filters';
+
+        const row1 = document.createElement('div');
+        row1.className = 'lay-filter-row';
+
+        const search = document.createElement('input');
+        search.className = 'pop-search';
+        search.placeholder = '筛选本页版面…';
+        search.value = laySearch;
+        search.oninput = () => { laySearch = search.value; renderLayoutResults(s, th, compatible, resultsWrap); };
+
+        const sel = document.createElement('select');
+        sel.className = 'lay-select';
+        ['all', ...availablePacks].forEach(pk => {
+          const opt = document.createElement('option');
+          opt.value = pk;
+          opt.textContent = pk === 'all' ? '全部来源包' : pk;
+          if (pk === layPack) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.onchange = () => { layPack = sel.value; renderLayoutResults(s, th, compatible, resultsWrap); };
+        row1.append(search, sel);
+
+        const pills = document.createElement('div');
+        pills.className = 'filter-pills';
+        [
+          [false, `本页可用 (${compatible.length})`],
+          [true, `★ 已收藏 (${compatible.filter(l => l.starred).length})`]
+        ].forEach(([flag, label]) => {
+          const b = document.createElement('button');
+          b.className = 'f-pill' + (layOnlyStarred === flag ? ' active' : '');
+          b.textContent = label;
+          b.onclick = () => { layOnlyStarred = flag; renderInspector(); };
+          pills.appendChild(b);
+        });
+
+        filters.append(row1, pills);
+        box.appendChild(filters);
+
+        const resultsWrap = document.createElement('div');
+        box.appendChild(resultsWrap);
+        renderLayoutResults(s, th, compatible, resultsWrap);
+        return;
+      }
+
+      /* -------- 页签 1：极简扁平内容编辑 + 单开手风琴 -------- */
+      box.appendChild(makeFlatField('页面标题', s.title, 24, false, v => {
+        s.title = v;
+        renderTree();
+      }));
+
+      if (s.id === 'cover') {
+        box.append(
+          makeFlatField('汇报大标题', s.data.title, 26, false, v => { s.data.title = v; document.getElementById('topProjTitle').textContent = v; }),
+          makeFlatField('副标题', s.data.subtitle, 46, true, v => { s.data.subtitle = v; }),
+          makeFlatField('核心标签（· 分隔）', s.data.tags, 40, false, v => { s.data.tags = v; }),
+          makeFlatField('汇报部门', s.data.dept, 28, false, v => { s.data.dept = v; }),
+          makeFlatField('日期', s.data.date, 18, false, v => { s.data.date = v; })
+        );
+        return;
+      }
+
+      if (s.data.headline !== undefined) {
+        box.appendChild(makeFlatField('核心结论（一句话）', s.data.headline, 58, true, v => { s.data.headline = v; }));
+      } else if (s.data.summary !== undefined) {
+        box.appendChild(makeFlatField('底部结论 / 原则', s.data.summary, 68, true, v => { s.data.summary = v; }));
+      }
+
+      if (s.data.heroVal !== undefined) {
+        box.append(
+          makeFlatField('核心大数字', s.data.heroVal, 14, false, v => { s.data.heroVal = v; }),
+          makeFlatField('大数字口径', s.data.heroSub, 40, false, v => { s.data.heroSub = v; })
+        );
+      }
+      if (s.data.totalCost !== undefined) {
+        box.append(
+          makeFlatField('研发总成本', s.data.totalCost, 14, false, v => { s.data.totalCost = v; }),
+          makeFlatField('回本周期', s.data.payback, 16, false, v => { s.data.payback = v; })
+        );
+      }
+
+      // 分割线 + 折叠手风琴条目列表
+      const sep = document.createElement('div');
+      sep.className = 'flat-sep';
+      box.appendChild(sep);
+
+      const listHead = document.createElement('div');
+      listHead.className = 'acc-header-row';
+      const hint = document.createElement('span');
+      hint.className = 'acc-section-title';
+      hint.textContent = '明细模块（点击展开，或直接点画布定位）';
+      listHead.appendChild(hint);
+
+      if (s.data.rows && !s.data.bars) {
+        const addBtn = document.createElement('button');
+        addBtn.className = 'quiet-btn';
+        addBtn.style.color = 'var(--primary)';
+        addBtn.textContent = '+ 加一条';
+        addBtn.onclick = () => {
+          const cols = s.data.headers.length;
+          s.data.rows.push(Array.from({ length: cols }, (_, ci) => ci === 0 ? `新增项 ${s.data.rows.length + 1}` : '待补充'));
+          openAccIndex = s.data.rows.length - 1;
+          renderAll();
+        };
+        listHead.appendChild(addBtn);
+      }
+      box.appendChild(listHead);
+
+      if (s.layout === 'table-paged') {
+        const pages = Math.max(1, Math.ceil(s.data.rows.length / (s.data.maxRowsPerSlide || 4)));
+        const pBar = document.createElement('div');
+        pBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:11.5px;color:var(--muted-fg);';
+        pBar.innerHTML = `<span>超长表自动分页（每页 4 行）</span>`;
+        const pBtn = document.createElement('button');
+        pBtn.className = 'quiet-btn';
+        pBtn.style.color = 'var(--primary)';
+        pBtn.textContent = `切换子页 (${subPageIdx + 1}/${pages})`;
+        pBtn.onclick = () => { subPageIdx = (subPageIdx + 1) % pages; renderAll(); };
+        pBar.appendChild(pBtn);
+        box.appendChild(pBar);
+      }
+
+      const accList = document.createElement('div');
+      accList.className = 'acc-list';
+
+      const buildAcc = (idx, numLabel, title, buildBody) => {
+        const item = document.createElement('div');
+        item.className = 'acc-item' + (openAccIndex === idx ? ' open' : '');
+        const trg = document.createElement('button');
+        trg.className = 'acc-trigger';
+        trg.innerHTML = `<span class="acc-num">${esc(numLabel)}</span><span class="acc-title-text">${esc(title)}</span><span class="acc-arrow">▸</span>`;
+        trg.onclick = () => {
+          openAccIndex = openAccIndex === idx ? -1 : idx;
+          renderInspector();
+          renderStageAndFilmstrip();
+        };
+        const body = document.createElement('div');
+        body.className = 'acc-body';
+        buildBody(body);
+        item.append(trg, body);
+        accList.appendChild(item);
+      };
+
+      if (s.data.items) {
+        s.data.items.forEach((it, idx) => {
+          buildAcc(idx, `0${idx + 1}`, it.k, body => {
+            body.append(
+              makeFlatField('标题', it.k, 14, false, v => { it.k = v; }),
+              makeFlatField('高亮指标', it.m, 16, false, v => { it.m = v; }),
+              makeFlatField('要点说明', it.d, 64, true, v => { it.d = v; })
+            );
+          });
+        });
+      } else if (s.data.quadrants) {
+        s.data.quadrants.forEach((q, idx) => {
+          buildAcc(idx, q.code, q.name, body => {
+            body.append(makeFlatField(`${q.code} · 要点`, q.text, 56, true, v => { q.text = v; }));
+          });
+        });
+      } else if (s.data.bars) {
+        s.data.bars.forEach((b, idx) => {
+          buildAcc(idx, `0${idx + 1}`, `${b.label}（${b.val}万）`, body => {
+            body.append(
+              makeFlatField('科目名称', b.label, 14, false, v => { b.label = v; if (s.data.rows[idx]) s.data.rows[idx][0] = v; }),
+              makeFlatField('预算（万元）', String(b.val), 8, false, v => {
+                const n = parseFloat(v);
+                if (!isNaN(n) && n >= 0) { b.val = n; if (s.data.rows[idx]) s.data.rows[idx][1] = String(n); }
+              })
+            );
+          });
+        });
+      } else if (s.data.rows) {
+        s.data.rows.forEach((row, rIdx) => {
+          buildAcc(rIdx, `0${rIdx + 1}`, row[0] || `条目 ${rIdx + 1}`, body => {
+            s.data.headers.forEach((h, ci) => {
+              body.append(makeFlatField(h, row[ci], 38, ci === s.data.headers.length - 1, v => { row[ci] = v; }));
+            });
+            if (s.data.rows.length > 1) {
+              const del = document.createElement('button');
+              del.className = 'quiet-btn';
+              del.style.color = 'var(--status-err)';
+              del.textContent = '删除此条';
+              del.onclick = () => {
+                s.data.rows.splice(rIdx, 1);
+                openAccIndex = Math.max(0, rIdx - 1);
+                subPageIdx = 0;
+                renderAll();
+              };
+              body.appendChild(del);
+            }
+          });
+        });
+      }
+
+      box.appendChild(accList);
+    }
+
+    function renderLayoutResults(s, th, compatible, container) {
+      container.innerHTML = '';
+      const q = laySearch.trim().toLowerCase();
+
+      const filtered = compatible.filter(lay => {
+        if (layPack !== 'all' && lay.pack !== layPack) return false;
+        if (layOnlyStarred && !lay.starred) return false;
+        if (q && !lay.name.toLowerCase().includes(q) && !lay.pack.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = '<div style="padding:28px 0;text-align:center;color:var(--muted-fg);font-size:12px">当前筛选下暂无适配本页的版面</div>';
+        return;
+      }
+
+      const g = document.createElement('div');
+      g.className = 'lay-grid';
+      filtered.forEach(lay => {
+        const card = document.createElement('button');
+        card.className = 'lay-card' + (s.layout === lay.id ? ' active' : '');
+        card.innerHTML = `
+          <div class="lay-thumb">${renderMiniLayoutThumb(lay.icon, th)}</div>
+          <div class="lay-name">${esc(lay.name)}</div>
+          <div class="lay-meta"><span>${esc(lay.pack)}</span><span>${esc(lay.slideRef)}</span></div>
+        `;
+        const star = document.createElement('span');
+        star.className = 'star-btn' + (lay.starred ? ' starred' : '');
+        star.textContent = lay.starred ? '★' : '☆';
+        star.title = lay.starred ? '取消收藏' : '收藏常用版面';
+        star.onclick = e => {
+          e.stopPropagation();
+          lay.starred = !lay.starred;
+          renderInspector();
+        };
+        card.appendChild(star);
+        card.onclick = () => {
+          s.layout = lay.id;
+          renderStageAndFilmstrip();
+          renderLayoutResults(s, th, compatible, container);
+          showToast(`已切换为「${lay.name}」`);
+        };
+        g.appendChild(card);
+      });
+      container.appendChild(g);
+
+      const footNote = document.createElement('div');
+      footNote.style.cssText = 'margin-top:14px;padding:9px 10px;border-radius:8px;background:var(--muted-soft);color:var(--muted-fg);font-size:11px;line-height:1.5;';
+      footNote.textContent = `已自动过滤其他页面类型的版面。后续按「${s.title}」上传新的 .pptx 真页版面后，将直接出现在这里供选用。`;
+      container.appendChild(footNote);
+    }
+
+    /* =====================================================================
+       八、16:9 幻灯片实时渲染（点击卡片可双向定位右侧手风琴）
+       ===================================================================== */
+    function focusFromSlide(idx) {
+      openAccIndex = idx;
+      if (inspectorTab !== 'content') switchInspectorTab('content');
+      else renderInspector();
+      renderStageAndFilmstrip();
+    }
+
+    function renderSlideHTML(s, th, pageNum, totalNum, interactive = false, forcedSubPage = 0) {
+      const clickAttr = idx => interactive
+        ? `onclick="focusFromSlide(${idx})" class="s-clickable ${openAccIndex === idx ? 's-focused' : ''}"`
+        : '';
+
+      if (s.id === 'cover') {
+        const tags = String(s.data.tags || '').split(/[·,，]/).map(x => x.trim()).filter(Boolean);
+        if (s.layout === 'cover-clean') {
+          return `
+            <div class="s-root" style="background:${th.canvas};color:${th.title};padding:6cqw 6.5cqw;justify-content:center">
+              <div style="position:absolute;left:0;top:0;bottom:0;width:1.4cqw;background:${th.primary}"></div>
+              <div style="position:absolute;right:5cqw;top:7cqw;width:18cqw;height:18cqw;border-radius:2cqw;background:${th.soft};border:1px solid ${th.border};display:flex;align-items:center;justify-content:center;flex-direction:column;color:${th.primary}">
+                <div style="font-size:3.2cqw;font-weight:900;line-height:1">V4.0</div>
+                <div style="font-size:1.05cqw;font-weight:700;margin-top:0.5cqw;color:${th.muted}">SYSTEM PLAN</div>
+              </div>
+              <div style="display:inline-flex;align-self:flex-start;padding:0.45cqw 1.2cqw;border-radius:99px;background:${th.soft};color:${th.primary};font-size:1.1cqw;font-weight:800;margin-bottom:1.8cqw">产品企划评审报告</div>
+              <div style="max-width:68%;font-size:4.0cqw;font-weight:900;line-height:1.2;margin-bottom:1.4cqw">${esc(s.data.title)}</div>
+              <div style="max-width:66%;font-size:1.55cqw;color:${th.muted};line-height:1.5;margin-bottom:2.4cqw">${esc(s.data.subtitle)}</div>
+              <div style="display:flex;gap:0.9cqw;flex-wrap:wrap;margin-bottom:3.8cqw">
+                ${tags.map(t => `<span style="padding:0.5cqw 1.2cqw;border-radius:0.6cqw;border:1px solid ${th.border};background:${th.surface};color:${th.primary};font-size:1.2cqw;font-weight:700">${esc(t)}</span>`).join('')}
+              </div>
+              <div style="border-top:1px solid ${th.border};padding-top:1.4cqw;max-width:66%;font-size:1.25cqw;color:${th.muted};display:flex;justify-content:space-between">
+                <span>${esc(s.data.dept)}</span><span>${esc(s.data.date)}</span>
+              </div>
+            </div>`;
+        }
+        return `
+          <div class="s-root" style="background:${th.coverBg};color:${th.coverText};padding:6cqw;justify-content:center">
+            <div style="position:absolute;right:0;top:0;width:30%;height:100%;background:rgba(255,255,255,0.06)"></div>
+            <div style="position:absolute;right:5.5cqw;top:9cqw;width:19cqw;height:19cqw;border-radius:2cqw;background:${th.primary};display:flex;align-items:center;justify-content:center;flex-direction:column;box-shadow:0 1.4cqw 3cqw rgba(0,0,0,0.28)">
+              <div style="font-size:3.1cqw;font-weight:900;color:#fff;line-height:1.05">PLAN</div>
+              <div style="font-size:1.7cqw;font-weight:800;color:rgba(255,255,255,0.85)">V4.0</div>
+            </div>
+            <div style="position:absolute;right:3.5cqw;bottom:7cqw;width:12cqw;height:12cqw;border-radius:1.6cqw;background:${th.secondary};opacity:0.9"></div>
+            <div style="display:inline-flex;align-self:flex-start;padding:0.45cqw 1.3cqw;border-radius:99px;background:${th.secondary};color:#0F172A;font-size:1.05cqw;font-weight:800;letter-spacing:0.06em;margin-bottom:1.8cqw">SYSTEM PLANNING DECK</div>
+            <div style="max-width:64%;font-size:4.0cqw;font-weight:900;line-height:1.2;margin-bottom:1.3cqw">${esc(s.data.title)}</div>
+            <div style="max-width:62%;font-size:1.5cqw;color:rgba(255,255,255,0.78);line-height:1.5;margin-bottom:2.3cqw">${esc(s.data.subtitle)}</div>
+            <div style="display:flex;gap:0.9cqw;flex-wrap:wrap;margin-bottom:3.8cqw">
+              ${tags.map(t => `<span style="padding:0.5cqw 1.25cqw;border-radius:99px;border:1px solid rgba(255,255,255,0.34);background:rgba(255,255,255,0.10);font-size:1.2cqw;font-weight:600">${esc(t)}</span>`).join('')}
+            </div>
+            <div style="max-width:60%;border-top:1px solid rgba(255,255,255,0.2);padding-top:1.3cqw;font-size:1.2cqw;color:rgba(255,255,255,0.72)">
+              ${esc(s.data.dept)} &nbsp;|&nbsp; ${esc(s.data.date)}
+            </div>
+          </div>`;
+      }
+
+      const layObj = LAYOUT_CATALOG.find(l => l.id === s.layout) || LAYOUT_CATALOG[0];
+      let titleText = s.title;
+      let bodyHtml = '';
+
+      if (s.data.items) {
+        const note = `<div style="background:${th.soft};border-left:0.45cqw solid ${th.primary};border-radius:0.6cqw;padding:0.9cqw 1.4cqw;font-size:1.25cqw;font-weight:700;color:${th.title}">${esc(s.data.headline)}</div>`;
+        if (s.layout === 'split-left-hero') {
+          bodyHtml = `${note}
+            <div style="flex:1;display:grid;grid-template-columns:31% 1fr;gap:1.4cqw;min-height:0">
+              <div style="background:${th.coverBg};color:${th.coverText};border-radius:1cqw;padding:1.8cqw;display:flex;flex-direction:column;justify-content:space-between">
+                <div><div style="font-size:1.7cqw;font-weight:800;margin-bottom:0.8cqw">核心价值总览</div><div style="font-size:1.15cqw;color:rgba(255,255,255,0.78);line-height:1.55">围绕关键业务抓手建立清晰量化的产品定位与商业闭环。</div></div>
+                <div style="display:flex;flex-direction:column;gap:0.75cqw">
+                  ${s.data.items.map(it => `<div style="padding:0.65cqw 0.9cqw;border-radius:0.6cqw;background:rgba(255,255,255,0.1);font-size:1.15cqw;font-weight:700">${esc(it.k)} · <span style="color:#FDE68A">${esc(it.m)}</span></div>`).join('')}
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:1cqw">
+                ${s.data.items.map((it, idx) => `
+                  <div ${clickAttr(idx)} style="flex:1;background:${th.surface};border:1px solid ${th.border};border-left:0.5cqw solid ${idx === 1 ? th.secondary : th.primary};border-radius:0.9cqw;padding:1.1cqw 1.4cqw;display:flex;flex-direction:column;justify-content:center;gap:0.45cqw">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                      <strong style="font-size:1.45cqw;color:${th.title}">${esc(it.k)}</strong>
+                      <span style="font-size:1.25cqw;font-weight:800;color:${th.primary}">${esc(it.m)}</span>
+                    </div>
+                    <div style="font-size:1.15cqw;color:${th.body};line-height:1.45">${esc(it.d)}</div>
+                  </div>`).join('')}
+              </div>
+            </div>`;
+        } else if (s.layout === 'h-bands') {
+          bodyHtml = `${note}
+            <div style="flex:1;display:flex;flex-direction:column;gap:1.1cqw">
+              ${s.data.items.map((it, idx) => `
+                <div ${clickAttr(idx)} style="flex:1;background:${th.surface};border:1px solid ${th.border};border-radius:0.9cqw;padding:1.1cqw 1.4cqw;display:grid;grid-template-columns:22cqw 1fr;gap:1.5cqw;align-items:center">
+                  <div style="background:${idx === 1 ? th.secondary : th.primary};color:#fff;border-radius:0.75cqw;padding:1.1cqw;text-align:center">
+                    <div style="font-size:1.5cqw;font-weight:800">${esc(it.k)}</div>
+                    <div style="font-size:1.25cqw;font-weight:700;margin-top:0.3cqw;opacity:0.95">${esc(it.m)}</div>
+                  </div>
+                  <div style="font-size:1.25cqw;color:${th.body};line-height:1.55">${esc(it.d)}</div>
+                </div>`).join('')}
+            </div>`;
+        } else {
+          bodyHtml = `${note}
+            <div style="flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:1.4cqw;min-height:0">
+              ${s.data.items.map((it, idx) => {
+                const topC = idx === 1 ? th.secondary : th.primary;
+                return `
+                  <div ${clickAttr(idx)} style="background:${th.surface};border:1px solid ${th.border};border-top:0.55cqw solid ${topC};border-radius:1cqw;padding:1.4cqw 1.5cqw;display:flex;flex-direction:column;gap:0.9cqw">
+                    <div style="font-size:1.05cqw;font-weight:700;color:${th.muted}">0${idx + 1} · PILLAR</div>
+                    <div style="font-size:1.75cqw;font-weight:800;color:${th.title}">${esc(it.k)}</div>
+                    <div style="background:${th.soft};color:${topC};font-size:1.45cqw;font-weight:800;padding:0.7cqw 1cqw;border-radius:0.65cqw">${esc(it.m)}</div>
+                    <div style="font-size:1.18cqw;color:${th.body};line-height:1.55">${esc(it.d)}</div>
+                  </div>`;
+              }).join('')}
+            </div>`;
+        }
+      } else if (s.data.quadrants) {
+        if (s.layout === 'table-clean') {
+          bodyHtml = `
+            <table class="s-table" style="border:1px solid ${th.border}">
+              <thead><tr><th style="background:${th.tableHeadBg};color:${th.tableHeadFg};width:24%">维度</th><th style="background:${th.tableHeadBg};color:${th.tableHeadFg}">核心研判</th></tr></thead>
+              <tbody>${s.data.quadrants.map((q, i) => `<tr ${clickAttr(i)} style="background:${i % 2 ? th.stripe : '#fff'}"><td style="border-top:1px solid ${th.border};font-weight:800;color:${th.primary}">${esc(q.code)} · ${esc(q.name)}</td><td style="border-top:1px solid ${th.border};color:${th.body}">${esc(q.text)}</td></tr>`).join('')}</tbody>
+            </table>
+            <div style="margin-top:auto;background:${th.coverBg};color:${th.coverText};border-radius:0.8cqw;padding:1cqw 1.4cqw;font-size:1.2cqw;font-weight:700">${esc(s.data.summary)}</div>`;
+        } else {
+          const colors = [[th.soft, th.primary], ['#FEF3C7', '#B45309'], ['#DCFCE7', '#15803D'], ['#FEE2E2', '#B91C1C']];
+          bodyHtml = `
+            <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:1.2cqw;min-height:0">
+              ${s.data.quadrants.map((q, idx) => `
+                <div ${clickAttr(idx)} style="background:${th.surface};border:1px solid ${th.border};border-radius:0.9cqw;padding:1.3cqw 1.5cqw;display:flex;flex-direction:column;gap:0.7cqw">
+                  <div style="display:flex;align-items:center;gap:0.9cqw">
+                    <span style="width:2.8cqw;height:2.8cqw;border-radius:0.65cqw;background:${colors[idx][0]};color:${colors[idx][1]};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.5cqw">${esc(q.code)}</span>
+                    <strong style="font-size:1.4cqw;color:${th.title}">${esc(q.name)}</strong>
+                  </div>
+                  <div style="font-size:1.18cqw;color:${th.body};line-height:1.55">${esc(q.text)}</div>
+                </div>`).join('')}
+            </div>
+            <div style="background:${th.coverBg};color:${th.coverText};border-radius:0.8cqw;padding:0.95cqw 1.4cqw;font-size:1.18cqw;font-weight:700">${esc(s.data.summary)}</div>`;
+        }
+      } else if (s.layout === 'numbered-cards') {
+        bodyHtml = `
+          <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:1.2cqw;min-height:0">
+            ${s.data.rows.slice(0, 4).map((r, idx) => {
+              const ac = idx % 2 === 0 ? th.primary : th.secondary;
+              return `
+                <div ${clickAttr(idx)} style="background:${th.surface};border:1px solid ${th.border};border-radius:0.95cqw;padding:1.25cqw 1.4cqw;display:flex;flex-direction:column;justify-content:space-between">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:0.9cqw;margin-bottom:0.65cqw">
+                      <span style="width:2.9cqw;height:2.6cqw;border-radius:0.6cqw;background:${ac};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.35cqw">0${idx + 1}</span>
+                      <strong style="font-size:1.42cqw;color:${th.title}">${esc(r[0])}</strong>
+                    </div>
+                    <div style="font-size:1.1cqw;color:${th.body};line-height:1.45">${esc(s.data.headers[1])}：${esc(r[1])}${r[2] ? `<br>${esc(s.data.headers[2])}：${esc(r[2])}` : ''}</div>
+                  </div>
+                  <div style="background:${th.soft};color:${th.primary};border-radius:0.55cqw;padding:0.55cqw 0.9cqw;font-size:1.1cqw;font-weight:700;margin-top:0.6cqw">${esc(r[r.length - 1])}</div>
+                </div>`;
+            }).join('')}
+          </div>
+          <div style="background:${th.coverBg};color:${th.coverText};border-radius:0.75cqw;padding:0.85cqw 1.3cqw;font-size:1.1cqw">${esc(s.data.summary)}</div>`;
+      } else if (s.layout === 'h-bands' && s.data.rows) {
+        bodyHtml = `
+          <div style="flex:1;display:flex;flex-direction:column;gap:0.9cqw">
+            ${s.data.rows.slice(0, 4).map((r, idx) => `
+              <div ${clickAttr(idx)} style="flex:1;background:${th.surface};border:1px solid ${th.border};border-radius:0.8cqw;padding:0.9cqw 1.2cqw;display:grid;grid-template-columns:20cqw 1fr 22cqw;gap:1.2cqw;align-items:center">
+                <div style="background:${idx % 2 === 0 ? th.primary : th.secondary};color:#fff;border-radius:0.6cqw;padding:0.7cqw 0.9cqw;font-weight:800;font-size:1.25cqw;text-align:center">0${idx + 1} · ${esc(r[0])}</div>
+                <div style="font-size:1.1cqw;color:${th.body};line-height:1.4">${esc(r[1])} · ${esc(r[2] || '')}</div>
+                <div style="background:${th.soft};color:${th.primary};border-radius:0.55cqw;padding:0.6cqw 0.85cqw;font-size:1.08cqw;font-weight:700">${esc(r[r.length - 1])}</div>
+              </div>`).join('')}
+          </div>`;
+      } else if (s.layout === 'hero-kpi-left' && s.data.kpis) {
+        bodyHtml = `
+          <div style="display:grid;grid-template-columns:33% 1fr;gap:1.3cqw">
+            <div style="background:${th.coverBg};color:${th.coverText};border-radius:1cqw;padding:1.6cqw;display:flex;flex-direction:column;justify-content:center;gap:0.5cqw">
+              <div style="font-size:1.15cqw;opacity:0.8">${esc(s.data.heroTitle || '核心累计目标')}</div>
+              <div style="font-size:3.1cqw;font-weight:900;color:#FDE68A;line-height:1.1">${esc(s.data.heroVal || '1.85 亿元')}</div>
+              <div style="font-size:1.05cqw;opacity:0.85;line-height:1.45">${esc(s.data.heroSub || '')}</div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1cqw">
+              ${s.data.kpis.map((k, idx) => `
+                <div style="background:${th.surface};border:1px solid ${th.border};border-top:0.45cqw solid ${idx === 1 ? th.secondary : th.primary};border-radius:0.85cqw;padding:1.2cqw;display:flex;flex-direction:column;justify-content:center;gap:0.45cqw">
+                  <div style="font-size:1.1cqw;font-weight:700;color:${th.muted}">${esc(k.label)}</div>
+                  <div style="font-size:2.1cqw;font-weight:900;color:${th.primary}">${esc(k.val)}</div>
+                  <div style="font-size:1.0cqw;color:${th.body}">${esc(k.sub)}</div>
+                </div>`).join('')}
+            </div>
+          </div>
+          <table class="s-table" style="border:1px solid ${th.border}">
+            <thead><tr>${s.data.headers.map(h => `<th style="background:${th.tableHeadBg};color:${th.tableHeadFg}">${esc(h)}</th>`).join('')}</tr></thead>
+            <tbody>${s.data.rows.map((r, ri) => `<tr ${clickAttr(ri)} style="background:${ri % 2 ? th.stripe : '#fff'}">${r.map((c, ci) => `<td style="border-top:1px solid ${th.border};font-weight:${ci <= 1 ? 700 : 400};color:${ci === 1 ? th.primary : th.body}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+          </table>`;
+      } else if (s.layout === 'kpi-plus-table' && s.data.kpis) {
+        bodyHtml = `
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1.2cqw">
+            ${s.data.kpis.map((k, idx) => `
+              <div style="background:${th.surface};border:1px solid ${th.border};border-top:0.45cqw solid ${idx === 1 ? th.secondary : th.primary};border-radius:0.85cqw;padding:1.1cqw 1.3cqw">
+                <div style="font-size:1.1cqw;color:${th.muted};font-weight:700">${esc(k.label)}</div>
+                <div style="font-size:2.2cqw;font-weight:900;color:${th.primary};margin:0.35cqw 0">${esc(k.val)}</div>
+                <div style="font-size:1.05cqw;color:${th.body}">${esc(k.sub)}</div>
+              </div>`).join('')}
+          </div>
+          <table class="s-table" style="border:1px solid ${th.border}">
+            <thead><tr>${s.data.headers.map(h => `<th style="background:${th.tableHeadBg};color:${th.tableHeadFg}">${esc(h)}</th>`).join('')}</tr></thead>
+            <tbody>${s.data.rows.map((r, ri) => `<tr ${clickAttr(ri)} style="background:${ri % 2 ? th.stripe : '#fff'}">${r.map((c, ci) => `<td style="border-top:1px solid ${th.border};font-weight:${ci === 0 || ci === 2 ? 700 : 400};color:${ci === 2 ? th.primary : th.body}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+          </table>`;
+      } else if (s.layout === 'chart-cost' && s.data.bars) {
+        const maxVal = Math.max(10, ...s.data.bars.map(b => b.val));
+        bodyHtml = `
+          <div style="flex:1;display:grid;grid-template-columns:56% 1fr;gap:1.5cqw;min-height:0">
+            <div style="background:${th.surface};border:1px solid ${th.border};border-radius:1cqw;padding:1.5cqw;display:flex;flex-direction:column;justify-content:space-between">
+              <div style="font-size:1.25cqw;font-weight:800;color:${th.title}">研发投入构成（万元）</div>
+              <div style="flex:1;display:flex;align-items:flex-end;gap:1.8cqw;padding:1.8cqw 1cqw 0.5cqw;border-bottom:1px solid ${th.border}">
+                ${s.data.bars.map((b, i) => {
+                  const pct = Math.max(12, Math.round((b.val / maxVal) * 100));
+                  return `<div ${clickAttr(i)} style="flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:0.5cqw;border-radius:0.5cqw">
+                    <div style="font-size:1.25cqw;font-weight:800;color:${th.primary}">${b.val}万</div>
+                    <div style="width:66%;height:${pct}%;background:${i % 2 === 0 ? th.primary : th.secondary};border-radius:0.5cqw 0.5cqw 0 0"></div>
+                  </div>`;
+                }).join('')}
+              </div>
+              <div style="display:flex;gap:1.8cqw;padding:0.6cqw 1cqw 0">
+                ${s.data.bars.map(b => `<div style="flex:1;text-align:center;font-size:1.0cqw;color:${th.muted};font-weight:600">${esc(b.label)}</div>`).join('')}
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:1.1cqw">
+              <div style="background:${th.coverBg};color:${th.coverText};border-radius:1cqw;padding:1.6cqw">
+                <div style="font-size:1.1cqw;opacity:0.8">预计研发总成本</div>
+                <div style="font-size:3.1cqw;font-weight:900;color:#FDE68A;margin:0.3cqw 0">${esc(s.data.totalCost)}</div>
+                <div style="display:inline-block;padding:0.35cqw 0.9cqw;border-radius:99px;background:rgba(255,255,255,0.14);font-size:1.1cqw;font-weight:700">${esc(s.data.payback)}</div>
+              </div>
+              <div style="flex:1;background:${th.soft};border:1px solid ${th.border};border-radius:0.9cqw;padding:1.3cqw;font-size:1.18cqw;color:${th.body};line-height:1.55">
+                <div style="font-weight:800;color:${th.title};margin-bottom:0.5cqw">投入产出评估结论</div>${esc(s.data.summary)}
+              </div>
+            </div>
+          </div>`;
+      } else if (s.layout === 'table-paged') {
+        const size = s.data.maxRowsPerSlide || 4;
+        const pages = Math.max(1, Math.ceil(s.data.rows.length / size));
+        const cur = Math.min(forcedSubPage, pages - 1);
+        const chunk = s.data.rows.slice(cur * size, (cur + 1) * size);
+        if (pages > 1) titleText = `${s.title}（${cur + 1}/${pages}）`;
+        bodyHtml = `
+          <table class="s-table" style="border:1px solid ${th.border}">
+            <thead><tr>${s.data.headers.map(h => `<th style="background:${th.tableHeadBg};color:${th.tableHeadFg}">${esc(h)}</th>`).join('')}</tr></thead>
+            <tbody>${chunk.map((r, ri) => `<tr ${clickAttr(cur * size + ri)} style="background:${ri % 2 ? th.stripe : '#fff'}">${r.map((c, ci) => `<td style="border-top:1px solid ${th.border};font-weight:${ci === 0 || ci === 3 ? 700 : 400};color:${ci === 3 ? (c.includes('已') ? '#15803D' : '#B45309') : th.body}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+          </table>
+          <div style="margin-top:auto;background:${th.soft};border:1px solid ${th.border};border-radius:0.65cqw;padding:0.8cqw 1.2cqw;font-size:1.08cqw;color:${th.muted}">
+            共 ${s.data.rows.length} 条记录 · 每页最多 ${size} 行自动分页并重复表头（第 ${cur + 1}/${pages} 子页）
+          </div>`;
+      } else {
+        bodyHtml = `
+          ${s.data.summary ? `<div style="background:${th.soft};border-left:0.45cqw solid ${th.primary};border-radius:0.6cqw;padding:0.85cqw 1.3cqw;font-size:1.18cqw;font-weight:600;color:${th.title}">${esc(s.data.summary)}</div>` : ''}
+          <table class="s-table" style="border:1px solid ${th.border}">
+            <thead><tr>${(s.data.headers || []).map(h => `<th style="background:${th.tableHeadBg};color:${th.tableHeadFg}">${esc(h)}</th>`).join('')}</tr></thead>
+            <tbody>${(s.data.rows || []).map((r, ri) => `<tr ${clickAttr(ri)} style="background:${ri % 2 ? th.stripe : '#fff'}">${r.map((c, ci) => `<td style="border-top:1px solid ${th.border};font-weight:${ci === 0 ? 700 : 400};color:${ci === r.length - 1 ? th.primary : th.body}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+          </table>`;
+      }
+
+      return `
+        <div class="s-root" style="background:${th.canvas};color:${th.title}">
+          <div class="s-topbar" style="background:${th.primary}"></div>
+          <div class="s-header" style="border-bottom:1px solid ${th.border}">
+            <div class="s-header-left">
+              <span class="s-ch-pill" style="background:${th.primary};color:#fff">${esc(s.chapter)}</span>
+              <div>
+                <div class="s-h1">${esc(titleText)}</div>
+                <div class="s-sub" style="color:${th.muted}">${esc(layObj.name)} · ${esc(layObj.pack)}</div>
+              </div>
+            </div>
+          </div>
+          <div class="s-body">${bodyHtml}</div>
+          <div class="s-footer" style="color:${th.muted}">
+            <span>${esc(getSlide('cover').data.title)}</span>
+            <span style="font-weight:700">${pageNum} / ${totalNum}</span>
+          </div>
+        </div>`;
+    }
+
+    /* =====================================================================
+       九、渲染中间纯净大舞台、悬浮翻页胶囊与按需展开缩略图
+       ===================================================================== */
+    function renderStageAndFilmstrip() {
+      const th = getTheme();
+      const seq = enabledSlides();
+      const cur = getSlide(activeSlideId);
+      const idx = seq.findIndex(x => x.id === cur.id);
+      const dispIdx = idx >= 0 ? idx + 1 : 0;
+
+      document.getElementById('dockCounter').textContent = seq.length ? `${dispIdx || '-'} / ${seq.length}` : '0 / 0';
+      document.getElementById('prevBtn').disabled = seq.length <= 1 || idx <= 0;
+      document.getElementById('nextBtn').disabled = seq.length <= 1 || (idx >= 0 && idx >= seq.length - 1);
+
+      const stage = document.getElementById('stageMain');
+      if (overviewMode) {
+        stage.style.justifyContent = 'flex-start';
+        const grid = document.createElement('div');
+        grid.className = 'overview-grid';
+        seq.forEach((sl, i) => {
+          const card = document.createElement('div');
+          card.className = 'ov-card' + (sl.id === activeSlideId ? ' active' : '');
+          card.innerHTML = `
+            <div class="ov-box">${renderSlideHTML(sl, th, i + 1, seq.length, false, 0)}</div>
+            <div class="ov-meta"><span>${String(i + 1).padStart(2, '0')} · ${esc(sl.title)}</span><span style="color:var(--muted-fg);font-weight:500">${esc(sl.chapter)}</span></div>
+          `;
+          card.onclick = () => {
+            activeSlideId = sl.id;
+            openAccIndex = 0;
+            overviewMode = false;
+            syncDockStates();
+            renderAll();
+          };
+          grid.appendChild(card);
+        });
+        stage.innerHTML = '';
+        stage.appendChild(grid);
+      } else {
+        stage.style.justifyContent = 'center';
+        stage.innerHTML = `<div class="slide-frame">${renderSlideHTML(cur, th, dispIdx || '-', seq.length || 1, true, subPageIdx)}</div>`;
+      }
+
+      if (filmstripOpen) {
+        const inner = document.getElementById('filmstripInner');
+        inner.innerHTML = '';
+        seq.forEach((sl, i) => {
+          const item = document.createElement('div');
+          item.className = 'film-item' + (sl.id === activeSlideId ? ' active' : '');
+          item.innerHTML = `
+            <div class="film-thumb">${renderSlideHTML(sl, th, i + 1, seq.length, false, 0)}</div>
+            <div class="film-cap">${String(i + 1).padStart(2, '0')} ${esc(sl.title)}</div>
+          `;
+          item.onclick = () => { activeSlideId = sl.id; openAccIndex = 0; subPageIdx = 0; renderAll(); };
+          inner.appendChild(item);
+          if (sl.id === activeSlideId) {
+            requestAnimationFrame(() => item.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }));
+          }
+        });
+      }
+
+      if (presentMode) {
+        document.getElementById('presentStage').innerHTML = renderSlideHTML(cur, th, dispIdx || 1, seq.length || 1, false, subPageIdx);
+        document.getElementById('presentCounter').textContent = `第 ${dispIdx || 1} / ${seq.length} 页 · ${cur.title}`;
+      }
+    }
+
+    function stepSlide(delta) {
+      const seq = enabledSlides();
+      if (!seq.length) return;
+      const idx = seq.findIndex(s => s.id === activeSlideId);
+      const next = idx < 0 ? 0 : Math.max(0, Math.min(seq.length - 1, idx + delta));
+      activeSlideId = seq[next].id;
+      openAccIndex = 0;
+      subPageIdx = 0;
+      renderAll();
+    }
+
+    function syncDockStates() {
+      document.getElementById('filmstripBtn').classList.toggle('active', filmstripOpen);
+      document.getElementById('overviewBtn').classList.toggle('active', overviewMode);
+      document.getElementById('filmstripDrawer').classList.toggle('open', filmstripOpen && !overviewMode);
+      document.getElementById('stageCol').classList.toggle('has-filmstrip', filmstripOpen && !overviewMode);
+    }
+
+    function toggleFilmstrip() {
+      filmstripOpen = !filmstripOpen;
+      if (filmstripOpen && overviewMode) overviewMode = false;
+      syncDockStates();
+      renderStageAndFilmstrip();
+    }
+
+    function toggleOverview() {
+      overviewMode = !overviewMode;
+      syncDockStates();
+      renderStageAndFilmstrip();
+    }
+
+    function openPresent() {
+      const seq = enabledSlides();
+      if (!seq.length) return showToast('请先勾选至少 1 页');
+      if (!getSlide(activeSlideId).enabled) activeSlideId = seq[0].id;
+      presentMode = true;
+      document.getElementById('presentOverlay').classList.add('show');
+      renderStageAndFilmstrip();
+    }
+    function closePresent() {
+      presentMode = false;
+      document.getElementById('presentOverlay').classList.remove('show');
+    }
+
+    function toggleUiDark() {
+      const d = document.documentElement.classList.toggle('dark');
+      document.getElementById('darkBtn').textContent = d ? '浅色' : '深色';
+    }
+
+    window.addEventListener('keydown', e => {
+      const tag = (e.target?.tagName || '').toLowerCase();
+      if (e.key === 'Escape') {
+        if (presentMode) closePresent();
+        closeThemePopover();
+        return;
+      }
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); stepSlide(-1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); stepSlide(1); }
+    });
+
+    function renderAll() {
+      renderThemeTrigger();
+      renderTree();
+      renderInspector();
+      renderStageAndFilmstrip();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

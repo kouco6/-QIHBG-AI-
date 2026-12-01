@@ -6,8 +6,19 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 from identity import REMEMBER_AGE
 from exhibitions import Exhibitions, ExhibitionError, PREFIX as EXHIBITION_PREFIX
 from dashboard_snapshot import snapshot_dashboard, LedgerError
+from work_overview import work_overview
 from planning_templates import Templates, TemplateError, archive
 from planning_templates_v2 import PREFIX as V2_TEMPLATE_PREFIX, migrate_package
+from planning_projects import Projects, ProjectError, PREFIX as PROJECT_PREFIX
+from planning_center import PREFIX as PLANNING_CENTER_PREFIX
+from planning_center_http import handle as handle_planning_center
+from project_content import validate as validate_project_content
+from research import PREFIX as RESEARCH_PREFIX
+from research_http import handle as handle_research
+from research_templates import PREFIX as RESEARCH_TEMPLATE_PREFIX
+from research_templates_http import handle as handle_research_templates
+from reviews import PREFIX as REVIEW_PREFIX
+from reviews_http import handle as handle_reviews
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_PREFIX = V2_TEMPLATE_PREFIX
 COOKIE = "bg_platform_session"
@@ -22,8 +33,76 @@ class Server(ThreadingHTTPServer):
         self.template_tickets = {}
         super().__init__(("127.0.0.1", settings.port), Handler)
 
+    def server_close(self):
+        assets = getattr(self, 'drawio_assets', None)
+        if assets:
+            assets.close()
+            del self.drawio_assets
+        super().server_close()
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+
+    def _projects(self, parsed, account, cookie):
+        current = self.server.identity.current(cookie)
+        if not current:
+            return self._error(401, '请登录平台。')
+        if current['must_change_password'] or 'bg' not in current['modules']:
+            return self._error(403, '当前账号没有企划模块权限。')
+        try:
+            with self.server.template_lock:
+                if not hasattr(self.server, 'projects'):
+                    self.server.projects = Projects(self.server.settings.data / 'planning-projects.sqlite3')
+                if not hasattr(self.server, 'templates_v2'):
+                    baseline = lambda: archive({p.relative_to(ROOT / 'baseline').as_posix(): p.read_bytes() for p in (ROOT / 'baseline').rglob('*') if p.is_file()})
+                    self.server.templates_v2 = Templates(self.server.settings.data / 'planning-templates', ROOT / 'backend/template-contract', baseline)
+            store, registry = self.server.projects, self.server.templates_v2
+            owner = current['id']
+            parts = parsed.path[len(PROJECT_PREFIX):].strip('/').split('/')
+            read = self.command in {'GET','HEAD'}
+            body = {} if read else json.loads(self.rfile.read(self._length(16*1024*1024)))
+            if not isinstance(body, dict):
+                raise ProjectError('请求须为对象。', 422)
+            if parts == ['']:
+                if read:
+                    return self._json(200, {'items': store.listing(owner)})
+                if self.command == 'POST':
+                    raise ProjectError('新流程请先创建调研，通过最终评审后自动创建企划项目。', 409)
+            pid = parts[0]
+            if len(parts) == 1 and read:
+                return self._json(200, store.get(owner,pid))
+            if len(parts) == 2 and parts[1] == 'manage' and self.command == 'POST':
+                def compatible(old, new, dims):
+                    versions = {v['id']:v for v in registry.listing()['items']}
+                    if new not in versions or old not in versions:
+                        raise ProjectError('模版版本不存在。')
+                    # Refuse changed entry contracts until an explicit migration adapter exists.
+                    if versions[old]['dimensions'] != versions[new]['dimensions']:
+                        raise ProjectError('新版模版入口或字段合同改变，暂不能安全升级。')
+                    if versions[new].get('projectWorkspace') != 1 or versions[old].get('dataProtocol') != versions[new].get('dataProtocol'):
+                        raise ProjectError('新版模版项目保存合同不兼容。')
+                    for d in dims:
+                        if validate_project_content(d['dim'],json.loads(d['working'])):
+                            raise ProjectError(d['dim']+'：工作内容不兼容。')
+                return self._json(200, store.manage(owner,pid,body,compatible))
+            if len(parts) in (3,4) and parts[1] == 'dimensions':
+                dim = parts[2]
+                if len(parts) == 4 and parts[3] == 'lease' and self.command == 'POST':
+                    return self._json(200,store.lease(owner,pid,dim,body))
+                if len(parts) == 4 and parts[3] == 'versions':
+                    if read:
+                        return self._json(200,{'items':store.history(owner,pid,dim)})
+                    if self.command == 'DELETE' and body.get('confirmation') == '确认删除':
+                        return self._json(200,{'items':store.history(owner,pid,dim,body.get('id'))})
+                if len(parts) == 3 and self.command == 'POST':
+                    return self._json(200,store.write(owner,pid,dim,body,validate_project_content))
+            return self._error(404,'项目操作不存在。')
+        except ProjectError as error:
+            return self._error(error.status,str(error))
+        except (ValueError,TypeError,KeyError):
+            return self._error(422,'项目内容或请求无效。')
+        except (sqlite3.Error,OSError):
+            return self._error(503,'项目存储暂不可用，请保留修改后重试。')
 
     def log_message(self, template, *args):
             # No cookie, token, query string or user content in the entry logs.
@@ -199,6 +278,14 @@ class Handler(BaseHTTPRequestHandler):
             read = self.command in {'GET', 'HEAD'}
             if suffix == '' and read:
                 return self._json(200, store.listing(account))
+            if suffix == '/import-template' and read:
+                template = ROOT / 'backend/assets/exhibitions-import-template.xlsx'
+                payload = template.read_bytes()
+                self._headers(200, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', len(payload),
+                              [('Content-Disposition', 'attachment; filename="exhibitions-import-template.xlsx"; filename*=UTF-8\'\'' + quote('展会导入模板.xlsx'))])
+                if self.command != 'HEAD':
+                    self.wfile.write(payload)
+                return
             if suffix == '/maintainers':
                 if account['role'] != 'admin':
                     return self._error(403, '只有管理员可以指定维护人员。')
@@ -337,6 +424,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(200, {**registry.listing(), 'canManage':account['role']=='admin', 'previewTicket':ticket})
                 if account['role'] != 'admin':
                     return self._error(403, '模板导入及应用仅向管理员开放。')
+                if parts == ['import-builtin'] and self.command == 'POST':
+                    current = server.identity.current(cookie)
+                    if not current or current['role'] != 'admin':
+                        return self._error(403, '管理员权限已失效。')
+                    payload = archive({p.relative_to(ROOT / 'baseline').as_posix():p.read_bytes() for p in (ROOT / 'baseline').rglob('*') if p.is_file()})
+                    return self._json(201,registry.import_package(payload,current['name']))
                 if parts == ['import'] and self.command == 'POST':
                     if self.headers.get('Content-Type','').split(';')[0] not in {'application/zip','application/octet-stream'}:
                         raise TemplateError('请上传ZIP模板包。',415)
@@ -457,8 +550,27 @@ class Handler(BaseHTTPRequestHandler):
             return self._accounts(path,account,cookie)
         if path == V2_TEMPLATE_PREFIX or path.startswith(V2_TEMPLATE_PREFIX+'/'):
             return self._templates(parsed,account,cookie)
+        if path == REVIEW_PREFIX or path.startswith(REVIEW_PREFIX + '/'):
+            return handle_reviews(self, parsed, cookie)
+        if path == RESEARCH_TEMPLATE_PREFIX or path.startswith(RESEARCH_TEMPLATE_PREFIX + '/'):
+            return handle_research_templates(self, parsed, cookie)
+        if path == RESEARCH_PREFIX or path.startswith(RESEARCH_PREFIX + '/'):
+            return handle_research(self, parsed, cookie)
+        if path == PROJECT_PREFIX or path.startswith(PROJECT_PREFIX + '/'):
+            return self._projects(parsed,account,cookie)
+        if path == PLANNING_CENTER_PREFIX or path.startswith(PLANNING_CENTER_PREFIX + '/'):
+            return handle_planning_center(self, parsed, cookie)
         if path == EXHIBITION_PREFIX or path.startswith(EXHIBITION_PREFIX + '/'):
             return self._exhibitions(parsed, account, cookie)
+        if path == '/platform/v2/work-overview':
+            if not account: return self._error(401, '请登录平台。')
+            if account['must_change_password'] or 'bg' not in account['modules']:
+                return self._error(403, '当前账号没有企划模块访问权限。')
+            if not read: return self._error(405, '数据总览仅支持读取。')
+            try:
+                return self._json(200, work_overview(self.server.settings.data, account['id']))
+            except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
+                return self._error(503, '工作统计暂不可用，请刷新重试或核查任务历史。')
         if path == '/platform/v2/planning-dashboard':
             if not account: return self._error(401, '请登录平台。')
             if account['must_change_password'] or 'bg' not in account['modules']:

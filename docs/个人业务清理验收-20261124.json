@@ -1,0 +1,87 @@
+{
+  "time": "2026-11-24T09:23:19.303546+08:00",
+  "account": "bg / BG",
+  "backup": "/Users/ebillyibai/Desktop/QIHBG-platform-V2.0/data/backups/20261124-personal-business-clear-092319",
+  "before": {
+    "research": {
+      "wf_minutes_edits": 1,
+      "wf_corrections": 0,
+      "wf_files": 0,
+      "wf_publications": 0,
+      "wf_reviews": 7,
+      "wf_materials": 5,
+      "wf_events": 18,
+      "wf_plans": 1,
+      "wf_na": 0,
+      "wf_business_versions": 0,
+      "wf_requests": 0,
+      "wf_tasks": 1,
+      "wf_subjects": 4,
+      "wf_orders": 2,
+      "wf_flows": 4,
+      "research_files": 7,
+      "research_receipts": 501,
+      "research_versions": 1023,
+      "research_nodes": 16,
+      "research_projects": 5
+    },
+    "planning": {
+      "dimensions": 48,
+      "versions": 4,
+      "receipts": 23,
+      "snapshots": 0,
+      "projects": 4
+    }
+  },
+  "after": {
+    "research": {
+      "wf_minutes_edits": 0,
+      "wf_corrections": 0,
+      "wf_files": 0,
+      "wf_publications": 0,
+      "wf_reviews": 0,
+      "wf_materials": 0,
+      "wf_events": 0,
+      "wf_plans": 0,
+      "wf_na": 0,
+      "wf_business_versions": 0,
+      "wf_requests": 0,
+      "wf_tasks": 0,
+      "wf_subjects": 0,
+      "wf_orders": 0,
+      "wf_flows": 0,
+      "research_files": 0,
+      "research_receipts": 0,
+      "research_versions": 0,
+      "research_nodes": 0,
+      "research_projects": 0
+    },
+    "planning-projects": {
+      "dimensions": 0,
+      "versions": 0,
+      "receipts": 0,
+      "snapshots": 0,
+      "projects": 0
+    }
+  },
+  "protected_databases_unchanged": [
+    "exhibitions.sqlite3",
+    "identity.sqlite3",
+    "planning-statistics/90b2241ad70e173b8005553870de012d.sqlite3",
+    "migrations/exhibitions-dashboard-20261119/88366d9ae44d38ae66ba5e50242c8971-source.sqlite3",
+    "migrations/exhibitions-dashboard-20261119/exhibitions-source.sqlite3",
+    "migrations/exhibitions-dashboard-20261119/projected/exhibitions.sqlite3",
+    "migrations/exhibitions-dashboard-20261119/projected/90b2241ad70e173b8005553870de012d.sqlite3",
+    "planning-templates/planning-templates/registry.sqlite3"
+  ],
+  "validation": "integrity_check and foreign_key_check passed before commit; read-only recount after commit",
+  "service": "8793; attached BEGIN IMMEDIATE locked both business databases; no restart",
+  "scope": "current single owner live business databases; recovery backups retained; no product rule changes",
+  "browser_validation": {
+    "account": "bg / BG",
+    "tasks": "all five columns zero after reload",
+    "research": "all projects zero",
+    "planning": "active projects zero",
+    "reviews": "all reviews zero"
+  }
+}

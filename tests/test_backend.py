@@ -65,4 +65,18 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(self.req('/ai/scaffold.html',token=False)[0],401)
         self.assertEqual(self.req('/ai/login')[0],404)
         self.assertEqual(self.req('/v2/../backend/identity.py')[0],400)
+    def test_builtin_import_is_separate_and_old_packages_readable(self):
+        api='/platform/v2/planning-templates'
+        cat=json.loads(self.req(api)[1])
+        files={p.relative_to(ROOT/'baseline').as_posix():p.read_bytes() for p in (ROOT/'baseline').rglob('*') if p.is_file()}
+        manifest=json.loads(files['manifest.json']);manifest.pop('projectWorkspace',None);manifest['version']='old-compatible-test'
+        files['manifest.json']=json.dumps(manifest).encode()
+        status,body,_=self.req(api+'/import','POST',archive(files),raw=True);self.assertEqual(status,201)
+        old=json.loads(body)['id']
+        self.assertEqual(self.req(api+'/apply','POST',{'id':old,'revision':cat['revision']})[0],200)
+        status,body,_=self.req(api+'/import-builtin','POST');self.assertEqual(status,201)
+        current=json.loads(self.req(api)[1]);self.assertEqual(current['active'],old)
+        self.assertEqual(self.req('/platform/v2/planning-projects','POST',{'name':'合成项目','type':'single'})[0],409)
+        self.assertEqual(self.req(api+'/apply','POST',{'id':cat['active'],'revision':current['revision']})[0],200)
+        self.assertEqual(self.req('/platform/v2/planning-projects','POST',{'name':'合成项目','type':'single'})[0],409)  # standard flows now originate in research
 if __name__=='__main__':unittest.main()

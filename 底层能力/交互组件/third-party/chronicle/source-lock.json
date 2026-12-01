@@ -1,0 +1,42 @@
+{
+  "repository": "https://github.com/shadcnstore/shadcn-dashboard-landing-template",
+  "commit": "148234476980e909d85cd857f4e25ad3407c01bc",
+  "files": [
+    {
+      "path": "LICENSE",
+      "gitBlob": "e24ee26ebf497502cfe4e882529392ab371c425a",
+      "sha256": "eba6bfaca060099cb3db6c4de79a508cb0d5ce83833613ad7721102c6907ff7a"
+    },
+    {
+      "path": "features/tasks/task-card.tsx",
+      "gitBlob": "d1bd7fbe553122ed653e26295373cd414fae58ee",
+      "sha256": "c81acc8867fb913f44d61c2ba021e6af76271fce1cbc724c4bdbb8e54c27d365"
+    },
+    {
+      "path": "features/tasks/tasks-page.tsx",
+      "gitBlob": "2b0db45edcf395724001c38fc913b66686fe4bfa",
+      "sha256": "91c610c7f8924d25ec0eb252913afca76717d7dbb8e4ad838d76795c4aa16937"
+    },
+    {
+      "path": "features/tasks/task-board.tsx",
+      "gitBlob": "da8b87555ab17af665cdd680ead86ef94a96a2df",
+      "sha256": "6625297f1816a35acb57960bd30e9cc39200881a64c9015e6877e2deddd265b9"
+    },
+    {
+      "path": "kit/data-table/faceted-filter.tsx",
+      "gitBlob": "11ff234d56a13e24d1e7120da9e9892c13900307",
+      "sha256": "15aaced4c57021846e5bca98300442f3b724873c09f928878af2dd8cb38b1383"
+    },
+    {
+      "path": "kit/ui-patterns/segmented.tsx",
+      "gitBlob": "605a91e6107edded5989c88e7bf8dec7a9e1d989",
+      "sha256": "dd11db776155d09bb531716ac9757e323ca02c39af90b97a111ab34ca0fbbabc"
+    }
+  ],
+  "adaptations": {
+    "faceted-filter.tsx": "Base UI render -> existing Radix asChild; Chinese labels; explicit aria-label",
+    "task-card.tsx": "Original compact version/title/footer structure, plus confirmed middle information; label/date/avatar share footer; whole-card opener and independent action menu; platform theme tokens preserved",
+    "task-board.tsx": "Official dnd-kit sortable transforms, raised overlay and 180ms drop animation; mouse distance4, touch hold200ms, keyboard sorting; same-column collision guard only; no cross-column stage mutation; filtered visible slots and optimistic rollback handled by existing business API",
+    "segmented-control.tsx": "Official measured pill and Web Animations API helpers; Base UI ToggleGroup adapted to existing Radix ToggleGroup; Chinese labels and existing theme"
+  }
+}

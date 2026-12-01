@@ -1,0 +1,71 @@
+{
+  "date": "2026-11-23",
+  "scope": "评审项目模块及必要流程接入",
+  "backend": {
+    "reviewTests": 20,
+    "researchTests": 15,
+    "planningTests": 12,
+    "existingBackendTests": 5,
+    "total": 52,
+    "result": "passed",
+    "data": "temporary synthetic accounts and SQLite stores"
+  },
+  "frontend": {
+    "beforeAndFinalBuild": "passed",
+    "lint": "passed, zero errors; existing upstream warnings remain",
+    "provenanceFiles": 326,
+    "noNewDependencies": true
+  },
+  "browser": {
+    "fullFlow": "passed",
+    "conflicts": "passed",
+    "coverage": [
+      "research list explicit submission",
+      "minutes draft reload",
+      "immutable material preview",
+      "internal reject V1.1",
+      "append-only corrections",
+      "internal pass same snapshot final",
+      "search/status filters",
+      "final reject dual entry",
+      "withdraw V2.1",
+      "end/reopen V3.0",
+      "real template auto-created planning V1.0",
+      "12 dimensions not-applicable reasons",
+      "planning internal/final establishment",
+      "direct links/reload",
+      "1440/390/dark layout",
+      "two-window stale revision blocked",
+      "window-scoped local copies",
+      "unsaved leave guard",
+      "download and local recovery"
+    ],
+    "screenshots": "docs/验收截图/评审项目-20261123",
+    "realUserSessionWrites": false
+  },
+  "deployment": {
+    "port": 8793,
+    "oldPid": 42552,
+    "newPid": 51538,
+    "databaseCount": 13,
+    "backup": "data/backups/20261123-reviews-105652",
+    "oldTablesUnchanged": true,
+    "accountsUnchanged": true,
+    "oldProjectsAutoEnrolled": false,
+    "unauthenticatedApis": 401,
+    "matchedEntrypointsAndAssets": 12,
+    "realBusinessTestWrites": false,
+    "activeTemplateChanged": false
+  },
+  "notIncluded": [
+    "progress monitoring and stage-plan UI",
+    "legacy project enrollment",
+    "team authorization",
+    "real model/executor/research execution",
+    "Windows/remote multi-machine/large-load acceptance",
+    "npm frozen reinstall or dependency security re-audit"
+  ],
+  "sourcePackage": "release/research-corresponding-source.zip; final checksum in adjacent SHA file",
+  "temporaryFixturesCleaned": true,
+  "sourcePackageVerified": true
+}

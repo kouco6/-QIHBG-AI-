@@ -1,101 +1,134 @@
-import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
-import { CircleCheck, FolderKanban, Layers, ListTodo } from "lucide-react"
+import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react'
+import {BarChart3, ChevronLeft, ChevronRight, Copy, History as HistoryIcon, RefreshCw, SlidersHorizontal, X, Info} from 'lucide-react'
+import {PageHeader} from '@capability-ui/page-header'
+import {Button} from '@capability-ui/button'
+import {Input} from '@capability-ui/input'
+import {Checkbox} from '@capability-ui/checkbox'
+import {StatusDot} from '@capability-ui/status-badge'
+import {SegmentedControl} from '@capability-ui/segmented-control'
+import {Tabs, TabsList, TabsTrigger, TabsContent} from '@capability-ui/tabs'
+import {DataTable, type DataColumn} from '@capability-table/data-table'
+import {platformApi} from '@/lib/platform-api'
+import {DashboardPage} from './dashboard-page'
+import {at, calculate, chartRanges, compareRanges, days, eventsIn, fromInput, initialSelection, inputValue, moveUnit, nextStep, periodLabel, selectedRange, shift, shortDate, stageColor, stageNames, unitRange, type Period, type ViewMode, type Range, type TimeSelection, type WorkFacts, type WorkTask, type WorkPublication, type WorkProduction} from '@/lib/work-overview'
+import './work-overview.css'
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
+type Tab = 'results' | 'progress' | 'attention' | 'production'
+type DetailRow = {id:string; name:string; task?:WorkTask; publication?:WorkPublication; production?:WorkProduction}
+const periods = [{value:'day',label:'日'},{value:'week',label:'周'},{value:'month',label:'月'},{value:'year',label:'年'},{value:'custom',label:'自定义'}]
+const modes = [{value:'single',label:'单期'},{value:'span',label:'连续多期'},{value:'compare',label:'周期对比'}]
+const tabs: {value:Tab; label:string}[] = [{value:'results',label:'本期成果'},{value:'progress',label:'任务推进'},{value:'attention',label:'待跟进'},{value:'production',label:'企划制作'}]
+const fieldNames: Record<string,string> = {version:'业务版本',kind:'业务类型',date:'成果形式 / 发布日期',transition:'期初 → 期末阶段',milestone:'本期关键变化',due:'阶段计划 / 逾期',next:'期末待办'}
+const kindName = (kind:string) => kind === 'research' ? '调研任务' : '企划任务'
+const localToday = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())
+const Stage = ({stage}:{stage:string}) => ['research','planning','internal','final','done','paused'].includes(stage)?<StatusDot className="wo-stage-label" domain={stage==='paused'?'task':'task-stage'} value={stage}>{stageNames[stage]}</StatusDot>:<span className="wo-note">{stageNames[stage]||'历史待核实'}</span>
+const orderedUnion = (...groups:WorkTask[][]) => [...new Map(groups.flat().map(t=>[t.id,t])).values()]
 
-const metrics = [
-  { title: "在用项目", value: "12", note: "较上月 +2", icon: FolderKanban },
-  { title: "已应用维度", value: "86", note: "分布在 12 个项目", icon: Layers },
-  { title: "待确认研究", value: "5", note: "等待确认后写入", icon: ListTodo },
-  { title: "本期完成", value: "3", note: "本月首次归档", icon: CircleCheck },
-]
-
-const months = [
-  { month: "1月", archived: 18 },
-  { month: "2月", archived: 22 },
-  { month: "3月", archived: 19 },
-  { month: "4月", archived: 28 },
-  { month: "5月", archived: 24 },
-  { month: "6月", archived: 32 },
-  { month: "7月", archived: 30 },
-  { month: "8月", archived: 36 },
-  { month: "9月", archived: 29 },
-  { month: "10月", archived: 34 },
-  { month: "11月", archived: 40 },
-  { month: "12月", archived: 38 },
-]
-
-const chartConfig = {
-  archived: { label: "首次归档", color: "var(--chart-1)" },
-} satisfies ChartConfig
-
-const projects = [
-  { name: "高清矩阵系统", type: "系统", time: "今天 10:20", mark: "矩" },
-  { name: "会议音频处理器", type: "单品", time: "昨天 16:05", mark: "会" },
-  { name: "无线会议终端", type: "单品", time: "11月17日", mark: "无" },
-  { name: "分布式坐席", type: "系统", time: "11月15日", mark: "分" },
-  { name: "中控主机", type: "单品", time: "11月12日", mark: "中" },
-]
-
-export function Overview() {
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">总览</h1>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {metrics.map((item) => (
-          <Card key={item.title}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">{item.title}</CardTitle>
-              <item.icon className="size-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{item.value}</div>
-              <p className="text-xs text-muted-foreground">{item.note}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-7">
-        <Card className="lg:col-span-4">
-          <CardHeader>
-            <CardTitle>首次归档</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ChartContainer config={chartConfig} className="aspect-auto h-[320px] w-full">
-              <BarChart data={months}>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <Bar dataKey="archived" fill="var(--color-archived)" radius={4} />
-              </BarChart>
-            </ChartContainer>
-          </CardContent>
-        </Card>
-        <Card className="lg:col-span-3">
-          <CardHeader>
-            <CardTitle>最近企划项目</CardTitle>
-            <CardDescription>最近更新的 5 个项目。</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-6">
-            {projects.map((project) => (
-              <div key={project.name} className="flex items-center gap-4">
-                <Avatar className="size-9">
-                  <AvatarFallback>{project.mark}</AvatarFallback>
-                </Avatar>
-                <div className="grid flex-1 leading-tight">
-                  <span className="text-sm font-medium">{project.name}</span>
-                  <span className="text-xs text-muted-foreground">{project.type}</span>
-                </div>
-                <span className="text-xs text-muted-foreground">{project.time}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
+export function Overview({owner}:{owner:string}) {
+ const [facts,setFacts] = useState<WorkFacts|null>(null), [error,setError] = useState(''), [loading,setLoading] = useState(true)
+ const [time,setTime] = useState<TimeSelection>(()=>initialSelection(localToday()))
+ const [tab,setTab] = useState<Tab>('results'), [filter,setFilter] = useState<'stock'|'moved'|null>(null), [drill,setDrill] = useState<Range|null>(null)
+ const [detail,setDetail] = useState<DetailRow|null>(null), [showFields,setShowFields] = useState(false), [fields,setFields] = useState<Record<string,boolean>>(()=>Object.fromEntries(Object.keys(fieldNames).map(k=>[k,true])))
+ const [summary,setSummary] = useState<string|null>(null), [copyState,setCopyState] = useState(''), [legacy,setLegacy] = useState(false), [inputError,setInputError] = useState('')
+ const request = useRef(0), textarea = useRef<HTMLTextAreaElement>(null)
+ const refresh = useCallback(async()=>{
+  const ticket=++request.current; setLoading(true); setError('')
+  try {const value=await platformApi<WorkFacts>('/platform/v2/work-overview'); if(ticket===request.current)setFacts(value)}
+  catch(e){if(ticket===request.current){setFacts(null);setError((e as Error).message)}}
+  finally{if(ticket===request.current)setLoading(false)}
+ },[])
+ const invalidate=useCallback(()=>{request.current++},[])
+ useEffect(()=>{queueMicrotask(()=>{setFacts(null);void refresh()});return invalidate},[owner,refresh,invalidate])
+ // Refresh on returning to the page, and at the next Shanghai day boundary.
+ useEffect(()=>{
+  const update=()=>{if(document.visibilityState==='visible')void refresh()}
+  window.addEventListener('focus',update)
+  const timer=setInterval(()=>{if(facts&&localToday()!==facts.today)void refresh()},60000)
+  return()=>{window.removeEventListener('focus',update);clearInterval(timer)}
+ },[facts,refresh])
+ const reset = ()=>{setDetail(null);setDrill(null);setFilter(null);setSummary(null);setCopyState('');setInputError('')}
+ const changeTime=(next:TimeSelection)=>{reset();setTime(next)}
+ const changePeriod=(p:Period)=>changeTime(initialSelection(facts?.today||localToday(),p,time.mode))
+ const today=facts?.today||localToday(), range=selectedRange(time), c=facts?calculate(facts,range):null
+ const comparing=time.mode==='compare'&&time.period!=='custom', ranges=compareRanges(time)
+ const inputType=({day:'date',week:'week',month:'month',year:'number',custom:'date'})[time.period]
+ const unitLabel=({day:'日期',week:'周',month:'月份',year:'年份',custom:'日期'})[time.period]
+ const picker=(key:'anchor'|'spanStart'|'spanEnd'|'compare',value:string,label:string,index?:number)=> <label className="wo-pick" key={key+String(index)}>{label}<Input className="wo-date" type={inputType} aria-label={label} value={inputValue(value,time.period)} min={inputType==='number'?1900:undefined} max={inputType==='number'?9998:undefined} onChange={e=>{
+  const v=fromInput(e.target.value,time.period);if(!v){setInputError('请选择完整且有效的周期');return}
+  const next={...time}; if(key==='compare'){next.compare=[...time.compare];next.compare[index!]=v;if(compareRanges(next).length!==next.compare.length){setInputError('该周期已在对比中，请选择不同周期');return}if(unitRange(time.compare[index!],time.period).s===time.focus)next.focus=unitRange(v,time.period).s}else next[key]=v
+  changeTime(next)
+ }}/></label>
+ const navigate=(n:number)=>{
+  const t={...time}
+  if(t.period==='custom'){const len=days(t.start,t.end)+1;if(len<=0)return;t.start=shift(t.start,n*len);t.end=shift(t.end,n*len)}
+  else if(t.mode==='span'){t.spanStart=moveUnit(t.spanStart,n,t.period);t.spanEnd=moveUnit(t.spanEnd,n,t.period)}
+  else if(t.mode==='compare'){t.compare=t.compare.map(s=>moveUnit(s,n,t.period));t.focus=unitRange(moveUnit(t.focus,n,t.period),t.period).s}
+  else t.anchor=moveUnit(t.anchor,n,t.period)
+  changeTime(t)
+ }
+ const chooseMetric=(metric:string)=>{setTab(metric==='stock'?'progress':metric==='overdue'?'attention':metric==='moved'?'progress':'results');setFilter(metric==='stock'?'stock':metric==='moved'?'moved':null);setDetail(null);setDrill(null)}
+ const taskRow=(t:WorkTask):DetailRow=>({id:t.id,name:t.name,task:t})
+ let rows:DetailRow[]=[]
+ if(c&&facts){
+  if(tab==='results')rows=c.results.map(p=>({id:p.id,name:p.name,publication:p,task:facts.tasks.find(t=>t.id===p.project)}))
+  else if(tab==='production')rows=c.production.map(p=>({id:p.id,name:p.name,production:p}))
+  else rows=(tab==='attention'?c.overdue:filter==='stock'?c.stock:filter==='moved'?c.moved:orderedUnion(c.moved,c.stock,c.unknown)).map(taskRow)
+  if(drill)rows=rows.filter(r=>r.publication?r.publication.date>=drill.s&&r.publication.date<=drill.e:r.production?r.production.date>=drill.s&&r.production.date<=drill.e:r.task&&eventsIn(r.task,{s:drill.s,e:drill.e<today?drill.e:today}).some(h=>h.key))
+ }
+ const cols:DataColumn<DetailRow>[]=[{id:'name',title:tab==='production'?'作品名称':'名称',hideable:false,value:r=>r.name,cell:r=><><Button variant="link" className="wo-link h-auto whitespace-normal px-0" onClick={()=>setDetail(r)}>{r.name}</Button>{fields.kind&&r.task&&<span className="wo-kind">{kindName(r.task.kind)}</span>}</>}]
+ if(tab==='production')cols.push({id:'kind',title:'留档类型',cell:r=>r.production?.kind==='wps_final'?'WPS 终版留档':'原生 PPT 导出'}, {id:'pages',title:'页数',value:r=>r.production?.pages||0,cell:r=>`${r.production?.pages} 页`}, {id:'format',title:'文件格式',cell:r=>r.production?.filename.split('.').pop()?.toUpperCase()||'—'}, {id:'date',title:'留档日期',value:r=>r.production?.date||'',cell:r=>r.production?.date})
+ else {
+  if(fields.version)cols.push({id:'version',title:'版本',cell:r=>r.publication?.version||(r.task&&c?at(r.task,c.cut).version:'—')})
+  if(tab==='results'){
+   if(fields.date)cols.push({id:'format',title:'成果形式',cell:r=>r.publication?.format},{id:'date',title:'发布日期',value:r=>r.publication?.date||'',cell:r=>r.publication?.date})
+   cols.push({id:'task',title:'所属任务',cell:r=>r.publication?.taskName})
+  }else{
+   if(fields.transition)cols.push({id:'transition',title:'期初 → 期末',className:'wo-transition',cell:r=><><Stage stage={at(r.task!,shift(range.s,-1)).stage}/><span className="mx-2 text-muted-foreground">→</span><Stage stage={at(r.task!,c!.cut).stage}/></>})
+   if(fields.milestone)cols.push({id:'milestone',title:'本期关键变化',cell:r=>{const ev=eventsIn(r.task!,{s:range.s,e:c!.cut});return ev.length?ev.map((e,i)=><div key={e.at+i}>{shortDate(e.date)} {e.label}</div>):<span className="wo-note">本期无阶段变化</span>}})
+   if(fields.due)cols.push({id:'due',title:'阶段计划',cell:r=>{const s=at(r.task!,c!.cut),over=c!.overdue.some(t=>t.id===r.task!.id);return <>{s.known?s.due||'未设计划':'历史待核实'}{over&&<span className="wo-kind wo-red">逾期 {days(s.due!,c!.cut)} 天</span>}{s.stage==='paused'&&<span className="wo-kind">已暂停</span>}</>}})
+   if(fields.next)cols.push({id:'next',title:'期末待办',cell:r=>nextStep(at(r.task!,c!.cut).stage)})
+  }
+ }
+ const scope=drill?`筛选 ${drill.s} — ${drill.e} 的成果 / 关键变化`:tab==='progress'?'含本期有变化的任务及期末未完成任务。':tab==='attention'?'期末逾期任务；暂停任务不计逾期。':tab==='production'?'制作留档与终审正式成果分别统计。':'正式发布的成果版本；下载与重复导出不重复计数。'
+ const title=tab==='progress'?(filter==='stock'?'期末未完成任务':filter==='moved'?'本期推进任务':'任务推进明细'):tab==='results'?'本期正式成果':tab==='attention'?'期末待跟进':'企划制作与留档'
+ const stats=c?[['正式成果',c.results.length,'份',`来自 ${new Set(c.results.map(p=>p.project)).size} 个任务`,'results'],['本期推进任务',c.moved.length,'个','本期发生关键业务变化','moved'],['期末未完成',c.stock.length,'个',`含暂停 ${c.stock.filter(t=>at(t,c.cut).stage==='paused').length} 个`,'stock'],['期末逾期',c.overdue.length,'个','按期末生效的阶段计划计算','overdue']] as const:[]
+ const buckets=c&&facts&&c.valid?chartRanges(time,range).map(b=>({...b,data:calculate(facts,b)})):[],max=Math.max(2,...buckets.flatMap(b=>[b.data.results.length,b.data.moved.length]))
+ const stages=['research','planning','internal','final','paused'].map(s=>({s,n:c?.stock.filter(t=>at(t,c.cut).stage===s).length||0}))
+ const generateSummary=()=>{
+  if(!c)return
+  setSummary(`【工作摘要${comparing?' · 当前对比周期':''}】${c.s} — ${c.e}\n统计截至 ${c.cut}（上海时间）\n\n一、正式成果：${c.results.length} 份\n${c.results.map(p=>'• '+p.name+' '+p.version+'（'+p.date+' 发布）').join('\n')||'本期暂无'}\n\n二、任务推进：${c.moved.length} 个任务\n${c.moved.map(t=>'• '+t.name+'：'+eventsIn(t,{s:c.s,e:c.cut}).filter(h=>h.key).map(h=>h.label).join('；')).join('\n')||'本期暂无关键变化'}\n\n三、期末未完成：${c.stock.length} 个，逾期 ${c.overdue.length} 个\n${c.stock.map(t=>{const s=at(t,c.cut);return '• '+t.name+'：'+stageNames[s.stage]+'；'+nextStep(s.stage)+(c.overdue.includes(t)?'；逾期 '+days(s.due!,c.cut)+' 天':'')}).join('\n')||'期末无未完成任务'}\n\n统计范围：${facts!.scope}${c.unknown.length?'\n另有 '+c.unknown.length+' 个任务缺少可还原历史，未计入期末状态统计。':''}${c.future?'\n所选周期尚未开始。':''}`)
+  setCopyState('摘要已生成，可编辑后复制。')
+ }
+ const copy=async()=>{try{await navigator.clipboard.writeText(summary||'');setCopyState('已复制工作摘要。')}catch{textarea.current?.focus();textarea.current?.select();setCopyState('请按 Ctrl/Cmd+C 复制已选中的摘要。')}}
+ const detailItems: [string,ReactNode][]=detail&&c?detail.production?[
+  ['归属','企划中心'],['留档类型',detail.production.kind==='wps_final'?'WPS 终版留档':'原生 PPT 导出'],['文件',detail.production.filename],['页数',`${detail.production.pages} 页`],['留档日期',detail.production.date],['正式评审','制作留档不等于终审正式发布']
+ ]:detail.task?[
+  ['业务类型',kindName(detail.task.kind)],['期末业务版本',at(detail.task,c.cut).version],['期末阶段',<Stage key="end" stage={at(detail.task,c.cut).stage}/>],['当前最新阶段',<Stage key="latest" stage={at(detail.task,today).stage}/>],['创建日期',detail.task.created],['期末阶段计划',at(detail.task,c.cut).due||'未设计划'],['期末待办',nextStep(at(detail.task,c.cut).stage)],...(detail.publication?[[ '正式成果版本',detail.publication.version],['正式成果发布日期',detail.publication.date]] as [string,ReactNode][]:[])
+ ]:[]:[]
+ if(legacy)return <section className="space-y-4"><Button variant="outline" onClick={()=>setLegacy(false)}><ChevronLeft/>返回数据总览</Button><DashboardPage/></section>
+ return <section id="work-overview" className="capability-page" aria-label="数据总览">
+  <PageHeader icon={<BarChart3/>} title="数据总览" description="回顾工作成果，了解任务推进与期末待办。" actions={<><Button variant="outline" onClick={()=>setLegacy(true)}><HistoryIcon/>迁入历史</Button><Button variant="ghost" size="icon" aria-label="刷新数据总览" disabled={loading} onClick={()=>{reset();void refresh()}}><RefreshCw className={loading?'animate-spin':''}/></Button><Button disabled={!c?.valid||loading||c.future} onClick={generateSummary}><Copy/>复制工作摘要</Button></>}/>
+  <div className="wo-content">
+   <div className="wo-toolbar"><SegmentedControl label="统计周期" value={time.period} options={periods} onChange={v=>changePeriod(v as Period)}/><div className="wo-actions"><Button className="wo-btn" variant="outline" aria-label="上一期" onClick={()=>navigate(-1)}><ChevronLeft/></Button><span className="wo-range">{comparing?'当前查看：':''}{range.s} — {range.e}</span><Button className="wo-btn" variant="outline" aria-label="下一期" onClick={()=>navigate(1)}><ChevronRight/></Button><Button className="wo-btn" variant="outline" onClick={()=>changeTime(initialSelection(today,time.period,time.mode))}>回到本期</Button></div></div>
+   {time.period==='custom'?<div className="wo-actions"><label className="wo-pick">开始<Input className="wo-date" aria-label="开始日期" type="date" value={time.start} onChange={e=>{const v=fromInput(e.target.value,'day');if(v)changeTime({...time,start:v});else setInputError('请选择完整且有效的日期')}}/></label><label className="wo-pick">结束<Input className="wo-date" aria-label="结束日期" type="date" value={time.end} onChange={e=>{const v=fromInput(e.target.value,'day');if(v)changeTime({...time,end:v});else setInputError('请选择完整且有效的日期')}}/></label></div>:<div className="wo-time-picker" aria-label="灵活时间选择"><div className="wo-mode-row"><SegmentedControl label="时间查看方式" value={time.mode} options={modes} onChange={v=>changeTime({...time,mode:v as ViewMode})}/><span className="wo-caption">{time.mode==='compare'?'可选不连续周期 · 每期独立统计，不相加':time.mode==='span'?'连续区间，按所选粒度查看趋势':`直接选择任意${unitLabel}，也可逐期翻页`}</span></div><div className="wo-picks">{time.mode==='single'?picker('anchor',time.anchor,'选择'+unitLabel):time.mode==='span'?<>{picker('spanStart',time.spanStart,'起始'+unitLabel)}<span className="wo-note">至</span>{picker('spanEnd',time.spanEnd,'结束'+unitLabel)}<Button variant="outline" className="wo-btn" onClick={()=>changeTime(initialSelection(today,time.period,'span'))}>{time.period==='day'?'近 7 天':time.period==='week'?'近 4 周':time.period==='month'?'近 3 月':'近 3 年'}</Button></>:<>{time.compare.map((v,i)=><div className="wo-actions" key={i}>{picker('compare',v,'对比周期 '+(i+1),i)}{time.compare.length>2&&<Button variant="outline" className="wo-btn" aria-label={'移除对比周期 '+(i+1)} onClick={()=>changeTime({...time,compare:time.compare.filter((_,j)=>i!==j)})}><X/></Button>}</div>)}<Button className="wo-btn" variant="outline" disabled={time.compare.length>=4} onClick={()=>{let next=moveUnit(ranges[0].s,-1,time.period);for(let attempt=0;ranges.some(r=>r.s===next)&&attempt<6;attempt++)next=moveUnit(next,1,time.period);if(ranges.some(r=>r.s===next))return;changeTime({...time,compare:[...time.compare,next]})}}>＋ 添加周期</Button></>}</div></div>}
+   {(inputError||(c&&!c.valid))&&<p className="wo-red wo-note" role="alert">{inputError||'结束周期不得早于起始周期。'}</p>}
+   <div className="wo-flex"><span className="wo-note">{loading?'正在更新工作数据…':c?.future?'所选周期尚未开始':c?.valid?`统计截至 ${c.cut}${c.e>today?' · 本期尚未结束':' · 期末状态'}`:'请选择有效日期范围'}</span><span className="wo-note">我的工作 · Asia/Shanghai</span></div>
+   {error&&<div className="wo-error" role="alert">{error}<Button variant="link" onClick={()=>void refresh()}>重试</Button></div>}
+   {c?.valid&&<div aria-busy={loading} className="contents">
+    {comparing?<section id="wo-comparison" className="wo-panel wo-lists" aria-label="独立周期数据对比"><div className="wo-list-head"><h2>周期数据对比</h2><p className="wo-sub">选择某一列，查看该期阶段分布与工作明细；未结束周期显示已发生数据。</p></div><div className="wo-tablewrap"><table><thead><tr><th>统计指标</th>{ranges.map(r=><th key={r.s} className={r.s===c.s?'wo-active-col':''}><Button variant="outline" className="wo-btn wo-period-label" aria-pressed={r.s===c.s} onClick={()=>changeTime({...time,focus:r.s})}>{periodLabel(r,time.period)}{r.s===c.s?' · 查看中':''}</Button><p className="wo-sub">{r.s>today?'尚未开始':r.e>today?'截至 '+shortDate(today):'完整周期'}</p></th>)}</tr></thead><tbody>{[['正式成果 / 份','results'],['推进任务 / 个','moved'],['期末未完成 / 个','stock'],['期末逾期 / 个','overdue']].map(([name,key])=><tr key={key}><td>{name}</td>{ranges.map(r=>{const v=calculate(facts!,r);return <td key={r.s} className={r.s===c.s?'wo-active-col':''}><button className="wo-link" aria-label={`${periodLabel(r,time.period)} ${name}`} onClick={()=>{changeTime({...time,focus:r.s});chooseMetric(key)}}>{v.future?'—':v[key as 'results'|'moved'|'stock'|'overdue'].length}</button></td>})}</tr>)}</tbody></table></div></section>:<div className="wo-stats" aria-label="工作统计">{stats.map(([label,n,unit,sub,key])=><button key={key} className="wo-stat" aria-label={'查看'+label} onClick={()=>chooseMetric(key)}><div className="wo-stat-label">{label}</div><div className="wo-number">{c.future?'—':n}<span>{unit}</span></div><small>{sub}</small></button>)}</div>}
+    {!!c.unknown.length&&<p className="wo-note" role="status">另有 {c.unknown.length} 个任务历史待核实，未计入期末状态；可在任务推进明细查看。</p>}
+    <div className="wo-grid"><section className="wo-panel"><div className="wo-flex"><h2>成果与推进趋势</h2><div className="wo-legend"><span><b className="wo-dot"/>正式成果 / 份</span><span><b className="wo-dot light"/>推进任务 / 个</span></div></div><p className="wo-sub">{comparing?'独立周期比较 · 点击柱组查看该期明细':time.mode==='span'?'连续多期趋势 · 长区间自动合并展示，点击柱组筛选明细':'按时间段查看 · 点击柱组筛选下方明细'}</p><div className={'wo-chart '+(buckets.length>7?'wo-dense':'')} aria-label="所选周期的正式成果与推进任务柱状图"><div className="wo-y"><span>{max}</span><span>{Math.round(max/2)}</span><span>0</span></div>{buckets.map(b=><button key={b.s} className="wo-bucket" aria-pressed={comparing?c.s===b.s:drill?.s===b.s} disabled={b.data.future} aria-label={`${b.s}至${b.e}：${b.data.future?'尚未开始':`成果${b.data.results.length}份，推进${b.data.moved.length}个任务`}`} onClick={()=>{setDetail(null);if(comparing)changeTime({...time,focus:b.s});else setDrill(drill?.s===b.s?null:{s:b.s,e:b.e})}}>{b.data.future?<div className="wo-future">未到</div>:<div className="wo-bars">{[b.data.results.length,b.data.moved.length].map((n,i)=><div key={i} className={'wo-bar'+(i?' light':'')} style={{height:n/max*140}}>{n>0&&<span>{n}</span>}</div>)}</div>}<span className="wo-tick">{b.label}</span></button>)}</div><p className="wo-sub">各时段任务分别去重，跨时段数量不可直接相加。</p></section>
+     <section className="wo-panel"><div className="wo-flex"><h2>期末未完成分布</h2><span className="wo-note">{c.future?'—':c.stock.length} 个任务</span></div><p className="wo-sub">按期末所在阶段 · 暂停单独列出</p><div className="wo-stage" role="img" aria-label={'期末阶段分布：'+stages.map(x=>stageNames[x.s]+x.n+'个').join('，')}>{stages.filter(x=>x.n).map(x=><span key={x.s} style={{flex:x.n,background:stageColor[x.s]}} title={`${stageNames[x.s]} ${x.n}个`}/>)}</div><div className="wo-stage-list">{stages.map(x=><div className="wo-stage-row" key={x.s}><Stage stage={x.s}/><b>{c.future?'—':x.n}</b></div>)}</div></section>
     </div>
-  )
+    <section className="wo-panel wo-lists" aria-label="成果与任务明细"><div className="wo-list-head wo-flex"><div><h2>{title}</h2><p className="wo-sub">{scope}</p>{(drill||filter)&&<Button variant="link" className="px-0" onClick={()=>{setDrill(null);setFilter(null)}}>清除明细筛选</Button>}</div><Button className="wo-btn" variant="outline" aria-expanded={showFields} onClick={()=>setShowFields(!showFields)}><SlidersHorizontal/>显示字段</Button></div>
+     {showFields&&<div className="wo-fields">{tab==='production'?<span className="wo-note">作品名称、留档类型、页数、文件格式、留档日期。</span>:<><span className="wo-note">名称固定显示</span><div>{(tab==='results'?['version','kind','date']:['version','kind','transition','milestone','due','next']).map(k=><label key={k}><Checkbox checked={fields[k]} onCheckedChange={v=>setFields({...fields,[k]:v===true})}/>{fieldNames[k]}</label>)}</div></>}</div>}
+     <Tabs value={tab} onValueChange={v=>{setTab(v as Tab);setFilter(null);setDetail(null)}}><TabsList className="wo-tabs" aria-label="工作明细分类">{tabs.map(t=><TabsTrigger value={t.value} key={t.value}>{t.label}</TabsTrigger>)}</TabsList>{tabs.map(t=><TabsContent key={t.value} value={t.value} className="mt-0"><div className="wo-data-table"><DataTable selectable={false} showColumnControl={false} variant="library" rows={rows} columns={cols} rowId={r=>r.id} rowLabel={r=>r.name} label={title} filterKey={JSON.stringify([range,tab,filter,drill])} minWidth={650} empty={c.future?'所选周期尚未开始。':'所选范围内没有对应记录。'}/></div></TabsContent>)}</Tabs>
+     <div className="wo-bottom"><span>共 {rows.length} {tab==='results'?'份成果':tab==='production'?'条制作留档':'个任务'}</span><span>成果、推进、期末存量分别统计</span></div>
+     {detail&&<div className="wo-detail"><div className="wo-flex"><h3>{detail.name}</h3><Button className="wo-btn" variant="outline" onClick={()=>setDetail(null)}>收起详情</Button></div><dl className="wo-detail-grid">{detailItems.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><h3>本期关键记录</h3>{detail.task?(eventsIn(detail.task,{s:c.s,e:c.cut}).map((e,i)=><div className="wo-event" key={e.at+i}><time>{shortDate(e.date)}</time>{e.label}</div>)):detail.production&&<div className="wo-event"><time>{detail.production.date}</time>{detail.production.kind==='wps_final'?'上传 WPS 终版留档':'导出原生 PPT'}</div>}{detail.task&&!eventsIn(detail.task,{s:c.s,e:c.cut}).length&&<p className="wo-note">本期没有阶段事件</p>}<Button variant="link" className="px-0 mt-2" onClick={()=>{location.hash=detail.production?'planning/center/'+detail.production.project:'planning/tasks/'+detail.task!.flow}}>打开{detail.production?'企划作品':'任务详情'}</Button>{detail.publication&&<Button variant="link" onClick={()=>{location.hash='planning/reviews/'+detail.publication!.review}}>查看正式成果与评审</Button>}</div>}
+     {summary!==null&&<div className="wo-summary"><div className="wo-flex"><h3>工作摘要预览</h3><Button variant="outline" className="wo-btn" onClick={()=>setSummary(null)}>收起</Button></div><textarea ref={textarea} aria-label="可编辑的工作摘要" value={summary} onChange={e=>{setSummary(e.target.value);setCopyState('摘要已编辑，可复制。')}}/><div className="wo-flex"><span className="wo-note" aria-live="polite">{copyState}</span><Button className="wo-btn" onClick={()=>void copy()}>复制摘要</Button></div></div>}
+    </section>
+    <div className="wo-banner"><Info/><div>{facts!.scope}<br/>{facts!.limitations.join(' ')}</div></div>
+   </div>}
+  </div>
+ </section>
 }

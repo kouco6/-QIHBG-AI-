@@ -1,0 +1,185 @@
+<div id="task-detail-preview">
+  <div class="sample-controls">
+    <label for="task-example">阶段示例 <select id="task-example"><option value="research">调研任务</option><option value="planning">企划任务</option><option value="internal">内部评审</option><option value="final">最终评审</option><option value="done">已完成</option></select></label>
+    <span>设计预览 · 示例数据</span>
+  </div>
+  <div class="viz-dotted-background preview-stage">
+    <article class="task-drawer" aria-label="任务详情设计示例">
+      <header class="drawer-header">
+        <div class="eyebrow"><span><i data-lucide="panel-right" aria-hidden="true"></i>任务详情</span><div class="top-actions"><button type="button" class="icon-button" id="task-more" aria-label="更多任务操作" aria-expanded="false"><i data-lucide="ellipsis" aria-hidden="true"></i></button><button type="button" class="icon-button" id="task-close" aria-label="关闭任务详情"><i data-lucide="x" aria-hidden="true"></i></button></div></div>
+        <div class="task-menu" id="task-menu" hidden></div>
+        <h2><span id="task-title">便携式储能产品调研</span> <span class="version" id="task-version" aria-label="当前版本 V1.1">V1.1</span></h2>
+        <div class="identity"><span class="status-chip" id="task-status">进行中</span><span id="task-kind">调研</span><span class="separator">·</span><span>单品</span></div>
+        <div class="metadata"><span class="owner"><span class="avatar" aria-hidden="true">BG</span><span class="secondary">负责人</span> BG</span><span class="date"><span class="secondary" id="date-label">最近更新</span><time id="task-date">2026/11/24</time></span></div>
+        <ol class="stage-path" aria-label="业务阶段路径" id="stage-path"></ol>
+      </header>
+      <div class="task-tabs" role="tablist" aria-label="任务信息"><button type="button" id="task-current-tab" role="tab" aria-selected="true" aria-controls="task-current">当前任务</button><button type="button" id="task-history-tab" role="tab" aria-selected="false" aria-controls="task-history">历史记录</button></div>
+      <section id="task-current" role="tabpanel" aria-labelledby="task-current-tab" class="tab-body">
+        <div class="current-summary" id="current-summary" aria-live="polite"></div>
+        <div class="main-actions"><button type="button" class="primary-button" id="task-primary">进入调研 <i data-lucide="arrow-up-right" aria-hidden="true"></i></button><button type="button" class="secondary-button" id="task-secondary">查看版本历史</button></div>
+        <details class="settings" id="task-settings"><summary>更多设置 <i data-lucide="chevron-down" aria-hidden="true"></i></summary><div id="settings-content"></div></details>
+      </section>
+      <section id="task-history" role="tabpanel" aria-labelledby="task-history-tab" class="tab-body" hidden><div class="history-heading"><h3>流转记录</h3><span class="secondary">最近发生的在前</span></div><div class="timeline" id="task-timeline"></div></section>
+    </article>
+    <button type="button" class="reopen-button" id="task-reopen" hidden>打开任务详情</button>
+  </div>
+  <div class="preview-result" id="preview-result" role="status" aria-live="polite"></div>
+  <dialog id="task-preview-dialog"><div class="preview-dialog-head"><h3 id="dialog-title">内容预览</h3><button type="button" class="icon-button" id="dialog-close" aria-label="关闭预览"><i data-lucide="x" aria-hidden="true"></i></button></div><div id="dialog-content"></div></dialog>
+</div>
+<style>
+#task-detail-preview{--task-surface:light-dark(#fff,#111a2c);--task-text:light-dark(#111d49,#f1f5fc);--task-secondary:light-dark(#5c6b8a,#a2aec6);--task-line:light-dark(#d5def5,#2e384d);--task-brand:light-dark(#2c76f5,#b9ccef);--task-on-brand:light-dark(#fff,#15213c);--task-soft:light-dark(#edf2ff,#1f2b43);--task-alert:light-dark(#fff8ed,#302619);--task-alert-line:light-dark(#cb8b22,#e1ae5c);--task-shadow:light-dark(#111d4912,#00000030);font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--task-text);font-size:14px;line-height:1.6}
+#task-detail-preview *{box-sizing:border-box}
+#task-detail-preview [hidden]{display:none!important}
+#task-detail-preview button,#task-detail-preview select,#task-detail-preview input{font:inherit;color:inherit}
+#task-detail-preview button,#task-detail-preview summary,#task-detail-preview select{cursor:pointer}
+#task-detail-preview button:focus-visible,#task-detail-preview summary:focus-visible,#task-detail-preview select:focus-visible{outline:2px solid var(--task-brand);outline-offset:3px}
+#task-detail-preview h2,#task-detail-preview h3,#task-detail-preview p{margin:0}
+#task-detail-preview button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--task-line);border-radius:8px;background:var(--task-surface);padding:9px 14px}
+#task-detail-preview button:hover{background:var(--task-soft)}
+#task-detail-preview svg{width:16px;height:16px;flex-shrink:0}
+#task-detail-preview .sample-controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:0 0 14px;font-size:12px;color:var(--task-secondary)}
+#task-detail-preview .sample-controls label{display:flex;align-items:center;gap:10px;color:var(--task-text)}
+#task-detail-preview select{background:var(--task-surface);border:1px solid var(--task-line);border-radius:7px;padding:7px 30px 7px 10px}
+#task-detail-preview .preview-stage{padding:24px;min-width:0}
+#task-detail-preview .task-drawer{max-width:608px;margin:0 auto;background:var(--task-surface);border:1px solid var(--task-line);border-radius:12px;box-shadow:0 8px 32px var(--task-shadow);overflow:visible}
+#task-detail-preview .drawer-header{padding:20px 28px 24px;position:relative}
+#task-detail-preview .eyebrow{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;color:var(--task-secondary);font-size:12px}
+#task-detail-preview .eyebrow>span{display:flex;align-items:center;gap:7px}
+#task-detail-preview .top-actions{display:flex;gap:4px}
+#task-detail-preview .icon-button{padding:6px;border:0;background:transparent;min-width:32px;min-height:32px}
+#task-detail-preview h2{font-size:23px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;letter-spacing:-.4px}
+#task-detail-preview .identity{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--task-secondary)}
+#task-detail-preview .status-chip{color:var(--task-brand);border:1px solid var(--task-line);border-radius:5px;padding:1px 7px;background:var(--task-soft);font-weight:500}
+#task-detail-preview .separator{opacity:.65}
+#task-detail-preview .version{display:inline-block;vertical-align:middle;white-space:nowrap;margin-left:5px;padding:3px 9px;border-radius:6px;background:var(--task-brand);color:var(--task-on-brand);font-size:16px;font-weight:600;line-height:1.5;letter-spacing:0;font-variant-numeric:tabular-nums}
+#task-detail-preview .metadata{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:20px;font-size:12px}
+#task-detail-preview .owner,#task-detail-preview .date{display:flex;align-items:center;gap:7px}
+#task-detail-preview .secondary{color:var(--task-secondary);font-size:12px}
+#task-detail-preview .avatar{display:grid;place-items:center;width:28px;height:28px;background:var(--task-soft);color:var(--task-brand);border-radius:50%;font-size:10px;font-weight:500}
+#task-detail-preview .stage-path{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;list-style:none;margin:26px 0 0;gap:0}
+#task-detail-preview .stage-path li{position:relative;text-align:center;color:var(--task-secondary);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:7px}
+#task-detail-preview .stage-path li:not(:last-child):after{content:"";position:absolute;left:calc(50% + 15px);right:calc(-50% + 15px);top:10px;height:1px;background:var(--task-line)}
+#task-detail-preview .step-dot{display:grid;place-items:center;width:21px;height:21px;border:1px solid var(--task-line);border-radius:50%;font-size:10px;background:var(--task-surface)}
+#task-detail-preview .step-dot svg{width:12px;height:12px}
+#task-detail-preview .stage-path .reached .step-dot{border-color:var(--task-brand);color:var(--task-brand);background:var(--task-soft)}
+#task-detail-preview .stage-path .active{color:var(--task-text);font-weight:600}
+#task-detail-preview .stage-path .active .step-dot{color:var(--task-on-brand);background:var(--task-brand);border-color:var(--task-brand);box-shadow:0 0 0 4px var(--task-soft)}
+#task-detail-preview .task-tabs{display:flex;gap:24px;border-top:1px solid var(--task-line);border-bottom:1px solid var(--task-line);padding:0 28px}
+#task-detail-preview .task-tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;padding:13px 0;background:transparent;color:var(--task-secondary);font-weight:500}
+#task-detail-preview .task-tabs button[aria-selected=true]{border-bottom-color:var(--task-brand);color:var(--task-brand)}
+#task-detail-preview .tab-body{padding:24px 28px 28px}
+#task-detail-preview .current-summary{display:grid;gap:16px}
+#task-detail-preview h3{font-size:16px;font-weight:600;line-height:1.5}
+#task-detail-preview .summary-title{display:flex;align-items:center;gap:9px}
+#task-detail-preview .summary-title i,#task-detail-preview .summary-title>svg{color:var(--task-brand)}
+#task-detail-preview .next-step{color:var(--task-secondary);margin-top:6px;font-size:13px;line-height:1.8}
+#task-detail-preview .remediation{background:var(--task-alert);border-left:3px solid var(--task-alert-line);padding:12px 14px;border-radius:0 6px 6px 0}
+#task-detail-preview .remediation strong{display:block;font-size:12px;font-weight:500;margin-bottom:5px}
+#task-detail-preview .remediation p{font-size:13px}
+#task-detail-preview .metric-row{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+#task-detail-preview .metric-row strong{font-size:26px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+#task-detail-preview .metric-row small{font-size:13px;color:var(--task-secondary);font-weight:400;letter-spacing:0}
+#task-detail-preview .progress-track{height:6px;background:var(--task-soft);border-radius:20px;margin-top:8px;overflow:hidden}
+#task-detail-preview .progress-fill{height:100%;width:66.6667%;background:var(--task-brand);border-radius:20px}
+#task-detail-preview .review-facts{display:grid;grid-template-columns:1fr 1fr;gap:20px;background:var(--task-soft);border-radius:8px;padding:14px 16px}
+#task-detail-preview .review-facts div{display:grid;gap:4px}
+#task-detail-preview .artifact-row{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--task-line);border-radius:8px;padding:12px}
+#task-detail-preview .artifact-row>svg{margin-top:3px;color:var(--task-brand)}
+#task-detail-preview .artifact-row strong{font-size:13px;font-weight:500;overflow-wrap:anywhere}
+#task-detail-preview .artifact-row .secondary{display:block;margin-top:2px}
+#task-detail-preview .main-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+#task-detail-preview .primary-button{background:var(--task-brand);color:var(--task-on-brand);border-color:var(--task-brand);font-weight:500}
+#task-detail-preview .primary-button:hover{background:var(--task-brand);filter:brightness(.96)}
+#task-detail-preview .secondary-button{font-size:13px}
+#task-detail-preview .settings{border-top:1px solid var(--task-line);margin-top:26px;padding-top:16px}
+#task-detail-preview .settings>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--task-secondary)}
+#task-detail-preview .settings>summary::-webkit-details-marker{display:none}
+#task-detail-preview .settings[open]>summary svg{transform:rotate(180deg)}
+#task-detail-preview #settings-content{display:grid;gap:16px;padding-top:18px}
+#task-detail-preview .setting-row{display:grid;gap:7px}
+#task-detail-preview .setting-row label{font-size:12px;color:var(--task-secondary)}
+#task-detail-preview .setting-row>div{display:flex;gap:8px;flex-wrap:wrap}
+#task-detail-preview .setting-row select,#task-detail-preview .setting-row input{flex:1;min-width:0;width:100%;border:1px solid var(--task-line);border-radius:6px;padding:7px 10px;background:var(--task-surface)}
+#task-detail-preview .setting-row button{font-size:12px;padding:7px 12px}
+#task-detail-preview .task-menu{position:absolute;right:28px;top:57px;z-index:5;width:176px;padding:5px;background:var(--task-surface);border:1px solid var(--task-line);border-radius:9px;box-shadow:0 8px 26px var(--task-shadow)}
+#task-detail-preview .task-menu button{width:100%;justify-content:flex-start;border:0;padding:9px 10px;font-size:13px}
+#task-detail-preview .history-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:22px}
+#task-detail-preview .history-heading h3{font-size:14px}
+#task-detail-preview .timeline details{position:relative;margin-left:6px;padding:0 0 22px 23px;border-left:1px solid var(--task-line)}
+#task-detail-preview .timeline details:last-child{padding-bottom:0;border-color:transparent}
+#task-detail-preview .timeline details:before{content:"";position:absolute;left:-4px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--task-line)}
+#task-detail-preview .timeline details:first-child:before{background:var(--task-brand)}
+#task-detail-preview .timeline summary{list-style:none;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+#task-detail-preview .timeline summary::-webkit-details-marker{display:none}
+#task-detail-preview .event-name{display:block;font-size:13px;font-weight:500}
+#task-detail-preview .event-date{display:block;font-size:11px;color:var(--task-secondary);margin-top:2px;font-variant-numeric:tabular-nums}
+#task-detail-preview .timeline summary>svg{color:var(--task-secondary);margin-top:3px}
+#task-detail-preview .event-body{padding-top:12px;font-size:13px;color:var(--task-secondary)}
+#task-detail-preview .event-body button{margin-top:10px;font-size:12px}
+#task-detail-preview .preview-result{font-size:12px;color:var(--task-secondary);margin-top:8px;min-height:20px}
+#task-detail-preview dialog{max-width:calc(100% - 32px);width:460px;background:var(--task-surface);color:var(--task-text);border:1px solid var(--task-line);border-radius:12px;padding:22px;box-shadow:0 15px 60px var(--task-shadow)}
+#task-detail-preview dialog::backdrop{background:light-dark(#111d4960,#00000080)}
+#task-detail-preview .preview-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+#task-detail-preview #dialog-content{font-size:13px;line-height:1.9;display:grid;gap:14px}
+#task-detail-preview .reopen-button{margin:30px auto}
+@media(max-width:480px){#task-detail-preview .preview-stage{padding:12px 0}#task-detail-preview .drawer-header{padding:16px 18px 22px}#task-detail-preview h2{font-size:21px}#task-detail-preview .tab-body{padding:22px 18px}#task-detail-preview .task-tabs{padding:0 18px}#task-detail-preview .sample-controls{padding-right:80px}#task-detail-preview .metadata{align-items:flex-start;gap:10px}#task-detail-preview .date{flex-wrap:wrap}#task-detail-preview .task-menu{right:18px}#task-detail-preview .main-actions button{flex:1}#task-detail-preview .sample-controls>span{font-size:11px}}
+@media(pointer:coarse){#task-detail-preview button,#task-detail-preview select,#task-detail-preview summary{min-height:44px}#task-detail-preview input,#task-detail-preview select{font-size:16px}}
+</style>
+<script>
+(()=>{
+const root=document.getElementById('task-detail-preview');
+const q=s=>root.querySelector(s);
+const samples={
+research:{kind:'调研',index:0,status:'进行中',label:'最近更新',date:'2026/11/24',title:'便携式储能产品调研',heading:'整理调研内容',next:'下一步：补充调研资料与结论，准备提交内部评审。',primary:'进入调研',secondary:'查看版本历史',icon:'notebook-pen'},
+planning:{kind:'企划',index:0,status:'进行中',label:'最近更新',date:'2026/11/24',title:'便携式储能产品企划',heading:'完善企划内容',next:'下一步：完成其余维度，再提交内部评审。',primary:'进入企划',secondary:'查看版本历史',icon:'layers'},
+internal:{kind:'调研',index:1,status:'待评审',label:'提交评审',date:'2026/11/22',title:'便携式储能产品调研',heading:'等待内部评审',next:'下一步：查看材料并完成内部评审纪要。',primary:'进入内部评审',secondary:'预览评审材料',icon:'messages-square'},
+final:{kind:'调研',index:2,status:'待评审',label:'提交评审',date:'2026/11/23',title:'便携式储能产品调研',heading:'等待最终评审',next:'下一步：核对指定成果，完成最终评审纪要。',primary:'进入最终评审',secondary:'预览指定成果',icon:'clipboard-check'},
+done:{kind:'调研',index:3,status:'只读',label:'完成日期',date:'2026/11/24',title:'便携式储能产品调研',heading:'通过，调研结束',next:'正式成果已发布，可查看本次成果或回顾评审过程。',primary:'查看正式成果',secondary:'查看评审历史',icon:'circle-check'}
+};
+let stage='research',tab='current';
+const design={spacing:24,remediation:true};
+function persist(){if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{stage,tab},privateContent:{spacing:design.spacing,remediation:design.remediation}}).catch(()=>{});}
+function icons(){if(typeof lucide!=='undefined')lucide.createIcons({attrs:{width:16,height:16}});}
+function openDialog(title,content){q('#dialog-title').textContent=title;q('#dialog-content').innerHTML=content;q('#task-preview-dialog').showModal();}
+function historyView(){
+const base=[{name:'创建任务',date:'11/20 09:30',body:'创建独立'+samples[stage].kind+'任务，初始版本 V1.0。'}];
+if(design.remediation&&['research','planning'].includes(stage))base.push({name:'内部评审不通过，退回整改',date:'11/23 15:20',body:'补充目标用户的使用场景，并说明竞品数据来源。当前版本 V1.1，原评审材料保留只读。',action:'查看纪要与材料'});
+if(['internal','final','done'].includes(stage))base.push({name:'提交内部评审',date:'11/22 10:00',body:'提交 V1.0 业务内容，进入内部评审。',action:'查看评审材料'});
+if(['final','done'].includes(stage)){base.push({name:'内部评审通过',date:'11/23 10:00',body:'内部评审通过，已确认本轮纪要。',action:'查看内部评审纪要'});base.push({name:'提交最终评审',date:'11/23 14:30',body:'指定当前平台文档作为本轮最终成果。',action:'查看指定成果'});}
+if(stage==='done')base.push({name:'最终评审通过，正式发布',date:'11/24 10:00',body:'结论：通过，调研结束。V1.0 正式成果已固化发布。',action:'查看正式成果'});
+q('#task-timeline').innerHTML=base.reverse().map(e=>`<details><summary><span><span class="event-name">${e.name}</span><time class="event-date">2026/${e.date} · BG</time></span><i data-lucide="chevron-down" aria-hidden="true"></i></summary><div class="event-body">${e.body}${e.action?`<br><button type="button" data-history-preview="${e.action}">${e.action}</button>`:''}</div></details>`).join('');
+}
+function chooseTab(value){tab=value;['current','history'].forEach(t=>{q('#task-'+t).hidden=t!==tab;q('#task-'+t+'-tab').setAttribute('aria-selected',String(t===tab));});}
+function render(){
+const s=samples[stage];q('#task-example').value=stage;q('#task-title').textContent=s.title;q('#task-kind').textContent=s.kind;q('#task-status').textContent=s.status;q('#date-label').textContent=s.label;q('#task-date').textContent=s.date;q('#task-version').textContent=design.remediation&&['research','planning'].includes(stage)?'V1.1':'V1.0';
+q('#task-version').setAttribute('aria-label','当前版本 '+q('#task-version').textContent);
+q('#stage-path').innerHTML=[s.kind,'内部评审','最终评审','完成'].map((x,i)=>`<li class="${i<s.index?'reached':i===s.index?'active':''}"${i===s.index?' aria-current="step"':''}><span class="step-dot">${i<s.index?'<i data-lucide="check" aria-hidden="true"></i>':i+1}</span><span>${x}</span></li>`).join('');
+let extra='';
+if(stage==='planning')extra+='<div><div class="metric-row"><span class="secondary">企划维度完成情况</span><strong>8 <small>/ 12 维</small></strong></div><div class="progress-track" role="progressbar" aria-label="企划维度完成情况" aria-valuenow="8" aria-valuemin="0" aria-valuemax="12"><div class="progress-fill"></div></div></div>';
+if(design.remediation&&['research','planning'].includes(stage))extra+='<div class="remediation"><strong>最近评审整改意见</strong><p>补充目标用户的使用场景，并说明竞品数据来源。</p></div>';
+if(['internal','final'].includes(stage))extra+=`<div class="review-facts"><div><span class="secondary">等待评审</span><span>${stage==='internal'?'2':'1'} 天</span></div><div><span class="secondary">会议纪要</span><span>${stage==='internal'?'草稿已保存':'待填写'}</span></div></div>`;
+if(['final','done'].includes(stage))extra+=`<div class="artifact-row"><i data-lucide="file-text" aria-hidden="true"></i><div><strong>便携式储能产品调研报告</strong><span class="secondary">${stage==='done'?'已发布正式成果 · 平台文档':'本次指定成果 · 当前平台文档'}</span></div></div>`;
+q('#current-summary').innerHTML=`<div><div class="summary-title"><i data-lucide="${s.icon}" aria-hidden="true"></i><h3>${s.heading}</h3></div><p class="next-step">${s.next}</p></div>${extra}`;
+q('#task-primary').innerHTML=s.primary+'<i data-lucide="arrow-up-right" aria-hidden="true"></i>';q('#task-secondary').textContent=s.secondary;
+q('#task-settings').hidden=stage==='done';q('#task-settings').open=false;
+q('#settings-content').innerHTML='<div class="setting-row"><label for="example-due">当前阶段计划日期</label><div><input id="example-due" type="date" aria-label="当前阶段计划日期"><button type="button" data-setting="计划日期">保存</button></div></div>'+(['research','planning','internal'].includes(stage)?'<div class="setting-row"><label for="example-artifact">指定最终成果</label><div><select id="example-artifact"><option>当前平台文档</option><option>调研报告.pdf</option></select><button type="button" data-setting="指定成果">保存</button></div></div>':'')+(stage==='planning'?'<div class="setting-row"><label for="example-link">关联正式调研成果（可选）</label><div><select id="example-link"><option>不关联</option><option>储能产品调研 · V1.0</option></select><button type="button" data-setting="关联成果">保存</button></div></div>':'');
+q('#task-menu').innerHTML=stage==='done'?'<button type="button" data-menu-action="申请重新开启">申请重新开启</button>':(stage==='internal'?'<button type="button" data-menu-action="撤回内部评审">撤回内部评审</button>':'')+'<button type="button" data-menu-action="暂停任务">暂停任务</button><button type="button" data-menu-action="彻底删除任务">彻底删除任务</button>';
+q('#task-menu').hidden=true;q('#task-more').setAttribute('aria-expanded','false');
+root.querySelectorAll('.tab-body').forEach(x=>{x.style.paddingTop=design.spacing+'px';x.style.paddingBottom=(design.spacing+4)+'px';});
+historyView();chooseTab(tab);icons();
+}
+q('#task-example').addEventListener('change',e=>{stage=e.target.value;tab='current';q('#preview-result').textContent='';render();persist();});
+['current','history'].forEach(t=>q('#task-'+t+'-tab').addEventListener('click',()=>{chooseTab(t);persist();}));
+root.querySelector('.task-tabs').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();chooseTab(e.key==='Home'?'current':e.key==='End'?'history':tab==='current'?'history':'current');q('#task-'+tab+'-tab').focus();persist();});
+q('#task-more').addEventListener('click',()=>{q('#task-menu').hidden=!q('#task-menu').hidden;q('#task-more').setAttribute('aria-expanded',String(!q('#task-menu').hidden));});
+q('#task-close').addEventListener('click',()=>{q('.task-drawer').hidden=true;q('#task-reopen').hidden=false;});q('#task-reopen').addEventListener('click',()=>{q('.task-drawer').hidden=false;q('#task-reopen').hidden=true;});
+q('#task-primary').addEventListener('click',()=>{q('#preview-result').textContent='示例交互：正式页面将'+samples[stage].primary+'。';});
+q('#task-secondary').addEventListener('click',()=>{if(['research','planning','done'].includes(stage)){chooseTab('history');const last=q('#task-timeline details');if(last)last.open=true;persist();}else openDialog(stage==='final'?'指定成果预览':'评审材料预览','<p>便携式储能产品调研报告</p><p>目标用户以户外出行与家庭应急供电场景为主，本文整理用户需求、竞品信息与产品机会。</p><p class="secondary">示例内容 · 只读预览</p>');});
+q('#dialog-close').addEventListener('click',()=>q('#task-preview-dialog').close());
+root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.setting)q('#preview-result').textContent='示例交互：已演示保存'+b.dataset.setting+'，不写入真实项目。';if(b.dataset.menuAction){q('#task-menu').hidden=true;q('#task-more').setAttribute('aria-expanded','false');q('#preview-result').textContent='示例交互：'+b.dataset.menuAction+'，正式页面沿用现有业务校验与确认。';}if(b.dataset.historyPreview)openDialog(b.dataset.historyPreview,'<p>本次评审材料与纪要保留只读。</p><p>评审意见：补充目标用户的使用场景，并说明竞品数据来源。</p><p class="secondary">示例内容 · 原版本内容不被覆盖</p>');});
+root.addEventListener('keydown',e=>{if(e.key==='Escape'){q('#task-menu').hidden=true;q('#task-more').setAttribute('aria-expanded','false');}});
+function restore(saved){if(!saved)return;const m=saved.modelContent||{},p=saved.privateContent||{};if(samples[m.stage])stage=m.stage;if(['current','history'].includes(m.tab))tab=m.tab;if(typeof p.remediation==='boolean')design.remediation=p.remediation;if(typeof p.spacing==='number')design.spacing=Math.max(16,Math.min(32,p.spacing));}
+restore(window.openai?.widgetState);render();window.addEventListener('openai:set_globals',e=>{restore(e.detail?.globals?.widgetState);render();});
+if(globalThis.Tweak){const tweak=new Tweak({container:q('.task-drawer'),onChange:()=>{render();persist();}});tweak.addSlider(design,'spacing',{label:'正文留白',min:16,max:32,step:2,unit:'px'});tweak.addToggle(design,'remediation',{label:'展示退回整改示例'});}
+})();
+</script>

@@ -1,0 +1,108 @@
+{
+  "date": "2026-11-23",
+  "frontend": {
+    "beforeBuild": true,
+    "finalBuild": true,
+    "lint": "passed; existing warnings retained; no warnings in new task components"
+  },
+  "backend": {
+    "allIndependentTests": 122,
+    "newUnifiedTaskTests": 17,
+    "passed": true
+  },
+  "browser": {
+    "passed": true,
+    "coverage": [
+      "five columns/card fields",
+      "UI independent research/planning creation",
+      "native same-column drag persisted",
+      "cross-column drag blocked",
+      "filtered sort hidden slots preserved",
+      "pause/resume",
+      "list/search/filter",
+      "business submission and editable pending content",
+      "unique final artifact",
+      "two-stage publication",
+      "completed minutes readonly",
+      "output immutable view",
+      "real admin reopen",
+      "1600/1024/390/dark/detail",
+      "admin403/foreign404/anonymous401",
+      "no pageerror"
+    ]
+  },
+  "legacyBrowser": {
+    "passed": true,
+    "coverage": [
+      "research list submission",
+      "draft reload",
+      "read-only material snapshot",
+      "internal rejection V1.1",
+      "submitted minutes edit",
+      "internal pass creates final",
+      "list search and status filter",
+      "final rejection dual entry",
+      "withdraw disabled",
+      "end/reopen V3.0",
+      "atomic transfer real template",
+      "12-dimension applicability",
+      "planning internal/final and establishment",
+      "direct-link refresh",
+      "desktop/mobile/dark",
+      "no page errors"
+    ]
+  },
+  "deleteBrowser": {
+    "passed": true,
+    "coverage": [
+      "unchecked confirmation disabled",
+      "cancel preserves task",
+      "explicit permanent deletion",
+      "deleted task 404"
+    ]
+  },
+  "source": {
+    "repository": "https://github.com/shadcnstore/shadcn-dashboard-landing-template",
+    "commit": "148234476980e909d85cd857f4e25ad3407c01bc",
+    "originalFilesVerified": 5,
+    "checks": [
+      "SHA256",
+      "Git blob SHA1"
+    ],
+    "engine": "existing pragmatic DnD adapted from official board structure"
+  },
+  "cleanup": {
+    "allFourTemporaryFixturesRemoved": true,
+    "realBusinessDataTestWrites": false
+  },
+  "deployment": {
+    "backup": "data/backups/20261123-task-optimization-190934",
+    "oldPid": 23078,
+    "newPid": 45296,
+    "databaseCount": 13,
+    "oldTablesUnchanged": true,
+    "newEmptyTables": [
+      "wf_business_versions",
+      "wf_orders",
+      "wf_publications",
+      "wf_requests",
+      "wf_tasks"
+    ],
+    "unauthenticated": {
+      "platform/v2/reviews/progress": 401,
+      "platform/v2/reviews/publications": 401,
+      "platform/v2/reviews/requests": 401,
+      "platform/v2/research/projects": 401,
+      "platform/v2/planning-projects": 401
+    },
+    "assetsMatched": 12,
+    "scope": "All SQLite stores backed up before and after normal shutdown; original tables and records unchanged; additive schema only; no test business actions on real data."
+  },
+  "limitations": [
+    "Existing legacy workflows remain under original protocol; no automatic migration",
+    "Complex conclusion-correction audit remains a separate unconfirmed design",
+    "Minutes upload and replacing final artifact during final review not implemented in this batch",
+    "No real model/executor, Windows, multi-machine or stress validation"
+  ],
+  "diagnostics": "Initial modal-close race in test fixed by waiting for close; research body submission entry added; actual 1024px layout overflow fixed with SidebarInset min-w-0; complete final browser run passed."
+}

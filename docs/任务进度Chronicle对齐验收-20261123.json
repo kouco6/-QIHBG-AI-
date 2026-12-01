@@ -1,0 +1,104 @@
+{
+  "date": "2026-11-23",
+  "reference": "https://demo.shadcnstore.com/chronicle/tasks",
+  "officialCommit": "148234476980e909d85cd857f4e25ad3407c01bc",
+  "officialFilesVerified": 6,
+  "scope": "Frontend and shared UI only; confirmed five-column business fields and server protocols preserved",
+  "changes": [
+    "official dnd-kit sortable card/overlay/drop animation",
+    "whole-card mouse drag and open target; isolated action menu",
+    "same-column collision guard",
+    "keyboard sorting and Escape cancellation",
+    "200ms touch hold; fast horizontal swipe preserved",
+    "optimistic order with save-error rollback",
+    "compact label/date/avatar footer and stage icons",
+    "header summary / search input group / loading skeleton",
+    "native measured segmented pill animation",
+    "shared capability demo board/table"
+  ],
+  "tests": {
+    "preBuild": true,
+    "finalBuild": true,
+    "lint": "0 errors; existing warnings only; no changed task component warning",
+    "unifiedBrowser": {
+      "passed": true,
+      "coverage": [
+        "five columns/card fields",
+        "UI independent research/planning creation",
+        "dnd-kit whole-card drag persisted",
+        "cross-column drag blocked",
+        "filtered sort hidden slots preserved",
+        "pause/resume",
+        "list/search/filter",
+        "business submission and editable pending content",
+        "unique final artifact",
+        "two-stage publication",
+        "completed minutes readonly",
+        "output immutable view",
+        "real admin reopen",
+        "1600/1024/390/dark/detail",
+        "admin403/foreign404/anonymous401",
+        "no pageerror"
+      ]
+    },
+    "visualInteraction": {
+      "passed": true,
+      "coverage": [
+        "representative 13 tasks / all five columns",
+        "raised 1.5deg overlay",
+        "neighbour sortable transform",
+        "Escape cancels without save",
+        "409 optimistic rollback",
+        "whole-card click opens detail",
+        "menu click does not drag",
+        "native segmented view selection",
+        "1600/1024/390 and dark",
+        "no pageerror"
+      ]
+    },
+    "deleteBrowser": {
+      "passed": true,
+      "coverage": [
+        "unchecked confirmation disabled",
+        "cancel preserves task",
+        "explicit permanent deletion",
+        "deleted task 404"
+      ]
+    },
+    "touchBrowser": {
+      "passed": true,
+      "coverage": [
+        "real CDP touch long-press starts raised overlay",
+        "touch cancellation no save",
+        "quick horizontal swipe scrolls board without drag"
+      ]
+    }
+  },
+  "localDeployment": {
+    "verified": true,
+    "staticFiles": [
+      "assets/data-table-CoiFQe-B.css",
+      "assets/data-table-D59-Tss8.js",
+      "assets/floating-ui.react-dom-B-dIv19f.js",
+      "assets/main-CcNNCow3.css",
+      "assets/main-g9oBp1dX.js",
+      "assets/react-BWPDF9mI.js",
+      "assets/rolldown-runtime-BCiCTKAo.js",
+      "assets/scheduler-CVW2fkDy.js",
+      "assets/scheduler-DI4vvg9E.css",
+      "index.html",
+      "scheduler.html"
+    ],
+    "apiAnonymous401": 3,
+    "backendRestart": false,
+    "databaseMutation": false,
+    "excluded": "/ai/layout.css belongs to authenticated scheduler proxy, not frontend dist"
+  },
+  "syntheticCleanup": true,
+  "limits": [
+    "No backend modifications or full backend test rerun in this visual batch",
+    "No pixel-identical claim: existing platform theme/font and confirmed business card middle fields retained",
+    "No real model/executor/physical mobile device acceptance"
+  ],
+  "earlyFailures": "Initial visual fixture used wrong planning API path; corrected. Keyboard test after Escape needed explicit overlay/focus settling; complete final rerun passed. Initial static verifier included authenticated /ai/layout.css; corrected to dist-only verification."
+}

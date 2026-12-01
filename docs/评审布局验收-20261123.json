@@ -1,0 +1,58 @@
+{
+  "date": "2026-11-23",
+  "scope": "评审项目模块邮件式三栏布局",
+  "reference": "https://demo.shadcnstore.com/chronicle/mail",
+  "referenceInspected": "isolated Chrome screenshot and rendered page; layout reference only, no upstream source copied",
+  "files": [
+    "web/src/components/reviews-page.tsx",
+    "web/src/components/reviews-page.css"
+  ],
+  "frontend": {
+    "beforeAndFinalBuild": "passed",
+    "lint": "passed, zero errors; existing warnings retained; no reviews-page warnings",
+    "newDependencies": false,
+    "provenanceFilesVerified": 326
+  },
+  "browser": {
+    "fullFlow": "passed",
+    "twoWindowConflict": "passed",
+    "layout": "passed",
+    "data": "temporary synthetic accounts and SQLite stores only",
+    "coverage": [
+      "three panes and collapse",
+      "default newest selection and direct links",
+      "status counts/filters and search empty state",
+      "previous/next and keyboard activation",
+      "unsaved switch guard",
+      "draft save/reload",
+      "53 records load-more",
+      "1600/1440/1280/1024/900/768/390 no page or pane horizontal overflow",
+      "mobile list/detail switch",
+      "dark desktop/mobile",
+      "readonly fixed materials and history"
+    ],
+    "scripts": [
+      "tests/reviews.browser.cjs",
+      "tests/review-conflicts.browser.cjs",
+      "tests/reviews-layout.browser.cjs"
+    ],
+    "screenshots": "docs/验收截图/评审布局-20261123",
+    "realUserSessionWrites": false
+  },
+  "localService": {
+    "port": 8793,
+    "indexAndAssetsMatched": 8,
+    "unauthenticatedStatus": 401,
+    "backendRestarted": false,
+    "realBusinessWrites": false
+  },
+  "temporaryFixturesCleaned": true,
+  "backendModified": false,
+  "notRerun": [
+    "all backend tests",
+    "dependency security audit/frozen reinstall",
+    "Windows/remote multi-machine/large material stress",
+    "real model/executor acceptance"
+  ],
+  "sourcePackage": "release/research-corresponding-source.zip; verified by package_source.py, final checksum in adjacent SHA file"
+}

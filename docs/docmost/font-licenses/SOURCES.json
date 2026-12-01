@@ -1,0 +1,48 @@
+{
+  "retrievedOn": "2026-11-21",
+  "sources": [
+    {
+      "file": "Excalifont-source.txt",
+      "url": "https://raw.githubusercontent.com/excalidraw/excalidraw/master/packages/excalidraw/fonts/Excalifont/index.ts",
+      "ok": false,
+      "sha256": null
+    },
+    {
+      "file": "Xiaolai-OFL.txt",
+      "url": "https://raw.githubusercontent.com/lxgw/kose-font/master/OFL.txt",
+      "ok": false,
+      "sha256": null
+    },
+    {
+      "file": "Lilita-OFL.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/OFL.txt",
+      "ok": false,
+      "sha256": null
+    },
+    {
+      "file": "Nunito-OFL.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/OFL.txt",
+      "ok": false,
+      "sha256": null
+    },
+    {
+      "file": "Cascadia-LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/microsoft/cascadia-code/main/LICENSE",
+      "ok": true,
+      "sha256": "51882cd3cdba4e16f220f44ddb08a635c38c44ea6e0975db2574f4be6f958238"
+    },
+    {
+      "file": "Liberation-LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/mozilla/pdf.js/master/external/standard_fonts/LICENSE_LIBERATION",
+      "ok": false,
+      "sha256": null
+    },
+    {
+      "file": "Liberation-LICENSE.txt",
+      "source": "Mozilla official npm pdfjs-dist@6.3.289 / ['package/standard_fonts/LICENSE_LIBERATION']",
+      "archiveSha256": "06f25e887adc6489f04c9fcb14198c77e4e5623a59a0bba5c4cea5838a4f1241",
+      "ok": true
+    }
+  ],
+  "fontMetadataEvidence": "../excalidraw-font-evidence.json records exact shipped WOFF2 versions; Liberation is 1.05, not the modern OFL version."
+}

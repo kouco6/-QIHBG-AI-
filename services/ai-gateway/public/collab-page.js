@@ -222,18 +222,7 @@ function agentPoolOptions(selected) {
 
 /* ---------- 项目任务页签 ---------- */
 
-const TASK_STATUS = {
-  draft: ["草稿", "st-draft"],
-  queued: ["待执行", "st-queued"],
-  running: ["执行中", "st-running"],
-  attention: ["需关注", "st-attention"],
-  ready: ["已完成", "st-done"],
-  completed: ["已完成", "st-done"],
-  archived: ["已归档", "st-done"],
-  failed: ["失败", "st-failed"],
-  interrupted: ["中断", "st-failed"],
-  cancelled: ["已取消", "st-muted"],
-};
+const TASK_STATUS = Object.fromEntries(Object.entries(window.platformStatusMap('ai-collab')).map(([key,s])=>[key,[s.label,({ok:'st-done',bad:'st-failed',run:'st-running',wait:'st-attention',off:'st-muted'})[s.cls]] ]));
 
 const taskStatusLabel = (t) => {
   // 平台把跑完的任务归档成 archived：卡片上仍按原结果叫法展示更直观
@@ -258,7 +247,7 @@ function paintProjectTasks(box) {
     return window.platformCreateRecordCard({
       title: t.label || t.summary?.slice(0, 60) || "未命名任务",
       description: t.finalResponse ? String(t.finalResponse).slice(0, 80) : undefined,
-      tags: [{ label: statusText, variant: statusClass === "st-failed" ? "destructive" : statusClass === "st-done" || statusClass === "st-running" ? "default" : "secondary" }],
+      tags: [{ label: statusText, status:{domain:'ai-collab',value:t.status==='archived'&&t.finalResponse!=null?'completed':t.status==='archived'&&t.error?'failed':t.status}, variant: statusClass === "st-failed" ? "destructive" : statusClass === "st-done" || statusClass === "st-running" ? "default" : "secondary" }],
       meta: `${agentName(t.agent)} · ${relTime(t.updatedAt || t.createdAt)} · ${(t.artifacts || []).length} 个产物`,
       onOpen: () => document.dispatchEvent(new CustomEvent("wb-open-task", { detail: { id: t.id } })),
     });

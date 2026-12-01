@@ -1,3 +1,4 @@
+import {StatusBadge} from '@capability-ui/status-badge'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { Eye, EyeOff, KeyRound, MoreHorizontal, Pencil, RefreshCw, ShieldCheck, UserPlus, Users, X } from "lucide-react"
 import { Button } from "@capability-ui/button"
@@ -135,7 +136,7 @@ export function PersonnelPage({ account, refreshAccount, registerGuard }: { acco
   const columns: DataColumn<PlatformAccount>[] = [
     { id: "login", title: "登录账号", value: person => person.login, hideable: false, className: "min-w-40", cell: person => <span className="font-medium">{person.login}</span> },
     { id: "name", title: "姓名", value: person => person.name, className: "min-w-32", cell: person => <span className="whitespace-nowrap">{person.name}{person.id === account.id && <span className="ml-1 text-xs text-muted-foreground">（我）</span>}</span> },
-    { id: "status", title: "状态", value: person => Number(person.active), className: "min-w-28", cell: person => <div className="flex flex-col items-start gap-1"><Badge className={person.active ? "personnel-active" : ""} variant={person.active ? "outline" : "secondary"}>{person.active ? "启用" : "停用"}</Badge>{person.must_change_password && <span className="text-xs text-muted-foreground">待修改密码</span>}</div> },
+    { id: "status", title: "状态", value: person => Number(person.active), className: "min-w-28", cell: person => <div className="flex flex-col items-start gap-1"><StatusBadge domain="account" value={person.active?"active":"inactive"}/>{person.must_change_password && <StatusBadge domain="account" value="password"/>}</div> },
     { id: "role", title: "管理身份", value: person => roleName(person.role), className: "min-w-32", cell: person => <span className="inline-flex items-center gap-2 whitespace-nowrap">{person.role === "admin" ? <ShieldCheck className="size-4 text-muted-foreground" /> : <Users className="size-4 text-muted-foreground" />}{roleName(person.role)}</span> },
     { id: "tags", title: "岗位标签", className: "min-w-36", cell: person => <div className="flex max-w-48 flex-wrap gap-1">{person.tags.length ? person.tags.map(tag => <Badge key={tag}>{tag}</Badge>) : <span className="text-muted-foreground">—</span>}</div> },
     { id: "modules", title: "可访问模块", className: "min-w-52", cell: person => <div className="max-w-64 text-xs leading-6 text-muted-foreground">{person.modules.map(module => MODULES[module] || module).join("、")}</div> },

@@ -1,0 +1,72 @@
+{
+  "date": "2026-11-24",
+  "timezone": "Asia/Shanghai",
+  "scope": [
+    "章节原位新增取消创建弹窗",
+    "调研详情不展示流转记录/完整操作记录",
+    "评审历史用真实结果替代已提交纪要状态"
+  ],
+  "buildBefore": true,
+  "buildFinal": true,
+  "lint": {
+    "errors": 0,
+    "newInlineFormOrHistoryWarnings": 0,
+    "existingWarningsRetained": true
+  },
+  "browserSuites": {
+    "inlineAndReviewResults": {
+      "passed": true,
+      "coverage": [
+        "inline child create and autofocus without dialog",
+        "empty name blocked",
+        "Escape cancellation creates no record",
+        "Enter trims title and persists correct parent",
+        "root create confirm and no create on blur",
+        "synthetic409 preserves draft and retry succeeds",
+        "mobile inline create closes directory after success",
+        "research history hides timeline/operations but keeps versions/reviews",
+        "real pass/fail/pending shown instead of submitted-minutes state",
+        "task history retains timeline/operations",
+        "no pageerror"
+      ]
+    },
+    "detailRegression": {
+      "passed": true,
+      "project": "545364074c2920b90ad4a2f3fbd7b16b",
+      "coverage": [
+        "project/title/version/owner and continuous document",
+        "remediation full text",
+        "plan save and history tab",
+        "business history readonly and complete attachment",
+        "return list context",
+        "real autosave and concurrent output selection without editor remount",
+        "chapter revisions",
+        "selected-subtree JSON export",
+        "409 conflict/local download/server recovery and complete-edit guard",
+        "directory collapse/select",
+        "2021/1600/1024/390 and dark",
+        "mobile drawer/selection/full-width progress",
+        "real UI submit confirmation",
+        "internal/final editing",
+        "final output lock",
+        "completed readonly",
+        "no pageerror"
+      ]
+    }
+  },
+  "assets": "docs/调研章节原位新增本机核对-20261124.json",
+  "screenshots": "docs/验收截图/调研章节原位新增-20261124",
+  "earlyTestIssues": [
+    "错误提示含关闭按钮文本，改为alert作用域匹配后通过",
+    "评审夹具初期正文为空，补合成非空材料后通过"
+  ],
+  "cleanup": {
+    "temporaryServiceStopped": true,
+    "temporaryAccountsAndDatabaseRemoved": true
+  },
+  "limits": [
+    "仅临时账号/数据验证；一次目录错误明确为合成HTTP409",
+    "只改前端呈现，事件持久化/历史/身份/保存协议未修改",
+    "未执行后端全套、真实模型或执行器、物理手机、Windows、多机、压力验收"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-23",
+  "build": "passed-before-and-after",
+  "lint": "passed-existing-warnings",
+  "backend": {
+    "passed": 105,
+    "newProgressCases": 6,
+    "note": "includes inherited regression cases"
+  },
+  "browser": {
+    "taskProgress": "passed",
+    "existingReviewLifecycle": "passed",
+    "viewports": [
+      1600,
+      1024,
+      390
+    ],
+    "data": "temporary synthetic only",
+    "planningReviewBidirectionalNavigation": "passed"
+  },
+  "deployment": {
+    "port": 8793,
+    "pid": 23078,
+    "existingRootDatabaseRowsUnchanged": true,
+    "stoppedSnapshotDatabases": 4,
+    "postRestartFullBackupDatabases": 10,
+    "publicResourcesMatched": 7,
+    "unauthenticatedProgressStatus": 401
+  },
+  "limits": [
+    "no real business writes for acceptance",
+    "no real models or executors",
+    "no Windows/multihost/load tests"
+  ],
+  "temporaryFixtureCleanup": "complete",
+  "sourceFilesVerified": 5
+}

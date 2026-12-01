@@ -1,0 +1,59 @@
+{
+  "date": "2026-11-23",
+  "scope": "Resume the previously interrupted research list/deletion deployment; no new review/workflow implementation",
+  "frontendBuild": true,
+  "lintErrors": 0,
+  "researchTests": 15,
+  "vendorFilesVerified": 326,
+  "commercialImports": 0,
+  "browser": {
+    "passed": true,
+    "coverage": [
+      "header source action removed",
+      "footer and user-menu source offer",
+      "project search",
+      "delete cancellation and confirmation",
+      "deleted project and attachment blocked",
+      "associated planning preserved",
+      "restore preserves exact nodes and files",
+      "reload",
+      "1440/3318/390 layout",
+      "dark theme"
+    ]
+  },
+  "activation": {
+    "activated": true,
+    "pid": 42552,
+    "backup": "/Users/ebillyibai/Desktop/QIHBG-platform-V2.0/data/backups/20261123-research-polish-102133",
+    "databases": 10,
+    "accountCountUnchanged": true,
+    "assetFilesVerified": 10,
+    "researchRequiresExistingSession": true,
+    "researchSchemaUpgraded": true,
+    "researchRowsPreserved": true
+  },
+  "cleanup": [
+    {
+      "marker": "qihbg-research-polish-fixture.txt",
+      "temporaryIdentityAndDataRemoved": true
+    },
+    {
+      "marker": "qihbg-research-polish-final-fixture.txt",
+      "temporaryIdentityAndDataRemoved": true
+    },
+    {
+      "marker": "qihbg-research-resume-fixture.txt",
+      "temporaryIdentityAndDataRemoved": true
+    }
+  ],
+  "existingUserBrowser": "Two browser connector timeouts; actual logged-in user page was not reverified; manual refresh required",
+  "sourceOffer": {
+    "packagedCurrentSources": true,
+    "selfCheckPassed": true,
+    "authenticatedDownloadByteMatch": true,
+    "unauthenticatedStatus": 401,
+    "sensitiveDataExcluded": true,
+    "checksum": "release/research-corresponding-source.zip.sha256"
+  },
+  "dataScope": "Deletion/restoration tested only in synthetic data. Existing research rows compared byte-for-byte across additive schema migration."
+}

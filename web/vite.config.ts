@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { researchAssets } from './scripts/research-assets.mjs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import path from 'node:path'
@@ -9,14 +11,16 @@ export default defineConfig(({ mode }) => {
  return {
   base: './',
   build: { rollupOptions: { input: { main: path.resolve(import.meta.dirname, 'index.html'), scheduler: path.resolve(import.meta.dirname, 'scheduler.html') } } },
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), researchAssets()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
+      '@research-docmost': path.resolve(import.meta.dirname, '../底层能力/交互组件/src/ui/research/docmost'),
+      '@docmost/editor-ext': path.resolve(import.meta.dirname, '../底层能力/交互组件/src/ui/research/editor-ext/index.ts'),
       '@capability-table': path.resolve(import.meta.dirname, '../底层能力/表格组件/src'),
       '@capability-ui': path.resolve(import.meta.dirname, '../底层能力/交互组件/src/ui'),
     },
-    dedupe: ['react', 'react-dom', 'cn', 'radix-ui', 'class-variance-authority', 'lucide-react', 'cmdk', 'recharts', 'motion'],
+    dedupe: [...Object.keys(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).dependencies), 'react', 'react-dom', 'cn', 'radix-ui', 'class-variance-authority', 'lucide-react', 'cmdk', 'recharts', 'motion'],
   },
   server: {
     proxy: {

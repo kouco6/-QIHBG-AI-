@@ -1,0 +1,23 @@
+{
+  "backup": "data/backups/20261123-task-optimization-190934",
+  "oldPid": 23078,
+  "newPid": 45296,
+  "databaseCount": 13,
+  "oldTablesUnchanged": true,
+  "newEmptyTables": [
+    "wf_business_versions",
+    "wf_orders",
+    "wf_publications",
+    "wf_requests",
+    "wf_tasks"
+  ],
+  "unauthenticated": {
+    "platform/v2/reviews/progress": 401,
+    "platform/v2/reviews/publications": 401,
+    "platform/v2/reviews/requests": 401,
+    "platform/v2/research/projects": 401,
+    "platform/v2/planning-projects": 401
+  },
+  "assetsMatched": 12,
+  "scope": "All SQLite stores backed up before and after normal shutdown; original tables and records unchanged; additive schema only; no test business actions on real data."
+}

@@ -1,0 +1,108 @@
+{
+  "date": "2026-11-24",
+  "origin": "http://127.0.0.1:8793",
+  "index_match": true,
+  "assets": [
+    {
+      "path": "assets/main-Ds_tWFje.js",
+      "sha256": "f3f0e60b40908c9b0576af3a15343491a25fb8f047aaf99e1b42447c2696f7c2",
+      "match": true
+    },
+    {
+      "path": "assets/rolldown-runtime-BCiCTKAo.js",
+      "sha256": "f85e715d54a11fa37b7774ad77b536896ed01bfdfc98f485b678c81859fc8e2e",
+      "match": true
+    },
+    {
+      "path": "assets/react-BWPDF9mI.js",
+      "sha256": "58e4cce2ec5de73c63fae4c33e3d8ab11517a7387172bdd2a733e95d50ab8ac3",
+      "match": true
+    },
+    {
+      "path": "assets/clsx-B41Kx_Xs.js",
+      "sha256": "4dddcdf4894a0f4c3b35ffaaae8727f7eb4da0b194250e4789e8f14951e70587",
+      "match": true
+    },
+    {
+      "path": "assets/jsx-runtime-BB9-612F.js",
+      "sha256": "dc7bde87bcbc03fba2efe9ad38acb41349c81051e0b15d0aa62f75fc77c4b4b7",
+      "match": true
+    },
+    {
+      "path": "assets/server.browser-Vua6UMyZ.js",
+      "sha256": "cecdce7e8982d89f3ba96724a95d725e3378e0a28db389f6ee11a78c2e77b85a",
+      "match": true
+    },
+    {
+      "path": "assets/dist-CJSvgHis.js",
+      "sha256": "963214b555561a7e6513c24e9b66bc69eb669ec2a06eb16a199485752b78fa8e",
+      "match": true
+    },
+    {
+      "path": "assets/tabs-BkBAaWp4.js",
+      "sha256": "de93dc8e2d7311905ca6aa04ef2c7ebf4072adbb210434b53d9142821493d027",
+      "match": true
+    },
+    {
+      "path": "assets/shim-IYZxwmPZ.js",
+      "sha256": "fc2119145f4770e06f5bdd072d7a7bd4fdb73f5cc57ade446f360475dff5a773",
+      "match": true
+    },
+    {
+      "path": "assets/react-D5GKZBPI.js",
+      "sha256": "0766665df39676723e0fc4bde4d85457709a5ea9a584cc6015aa4c88b0d32530",
+      "match": true
+    },
+    {
+      "path": "assets/useTranslation-C_eQ4Nim.js",
+      "sha256": "f094357ebbd845cb8343335f20a89ea53e39c9586be5a694aeecc2e228e7b0f6",
+      "match": true
+    },
+    {
+      "path": "assets/events-Cj7Jcu7h.js",
+      "sha256": "595c4536ebb72d1123407e9a6691591565c9beb9bb0208444b4b1bffef7eaa74",
+      "match": true
+    },
+    {
+      "path": "assets/dist-C264K8Kf.js",
+      "sha256": "1cfaec237e005f588b2da5810e30cec54b39b6fd7f303098a246a7ac510c7954",
+      "match": true
+    },
+    {
+      "path": "assets/index.browser-DWm5QoWN.js",
+      "sha256": "50b52b9272b42202bc9606a394ffc90abb0ab6aafb0e2bb4151bb4274a1e8bd9",
+      "match": true
+    },
+    {
+      "path": "assets/marked.esm-D6-fQAiI.js",
+      "sha256": "9dfa7e6eeb036439802cbde9156c65d887b6983e83b9e0fd0d0f01cd7c0500e2",
+      "match": true
+    },
+    {
+      "path": "assets/v4-J733vUK-.js",
+      "sha256": "d2ac4d94e56cb47d7f64fe2081e9b7ef53724f33bf6b9c1e40d689411ec5a702",
+      "match": true
+    },
+    {
+      "path": "assets/use-alt-text-control-NKLDkMbB.js",
+      "sha256": "5c1b1367c317bcd13e632feea4207640ac3e27eb080c574d95dca57ed7da2c1d",
+      "match": true
+    },
+    {
+      "path": "assets/server-Cur-Rtlh.css",
+      "sha256": "2ae937e3286f18c3087d11a76c8206d26e946247f6d6e33aeaaabb923093f57f",
+      "match": true
+    },
+    {
+      "path": "assets/use-alt-text-control-Dvj28FP9.css",
+      "sha256": "785bb41514f9ba7282f13f7590a092ec2a6b8a2b1980bd3e76fa402e6c1eb9d9",
+      "match": true
+    },
+    {
+      "path": "assets/main-VRWYp6j4.css",
+      "sha256": "ef1cf809fc23d447715d00ed8dee071fe9841caeaab66a63ddf77c4902715c13",
+      "match": true
+    }
+  ],
+  "method": "read-only HTTP bytes against web/dist; no browser reload or business mutations"
+}

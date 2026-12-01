@@ -1,0 +1,40 @@
+{
+  "format": "qihbg-ppt-style-pack-v1",
+  "id": "pack-renda-gov",
+  "name": "人大政务系统企划素材包",
+  "theme": "theme/theme.json",
+  "layouts": "layouts/slides.pptx",
+  "layoutSlides": [
+    {
+      "slideNo": 1,
+      "origSlide": 5,
+      "type": "hero-summary",
+      "name": "项目概述（总述+三阶段闭环）"
+    },
+    {
+      "slideNo": 2,
+      "origSlide": 6,
+      "type": "card-grid",
+      "name": "项目定位与双维价值标签矩阵"
+    },
+    {
+      "slideNo": 3,
+      "origSlide": 12,
+      "type": "quadrant",
+      "name": "SWOT 战略四象限"
+    },
+    {
+      "slideNo": 4,
+      "origSlide": 29,
+      "type": "card-grid",
+      "name": "AI 功能规划（1~4编号卡片）"
+    },
+    {
+      "slideNo": 5,
+      "origSlide": 36,
+      "type": "kpi-dashboard",
+      "name": "三年营销目标与推广拆解"
+    }
+  ],
+  "washedColorNodes": 70
+}

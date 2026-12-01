@@ -220,9 +220,16 @@ class Templates:
             items = []
             for row in db.execute('SELECT * FROM version ORDER BY created DESC'):
                 item = dict(row)
-                item['dimensions'] = json.loads(item.pop('manifest'))['dimensions']
+                manifest = json.loads(item.pop('manifest'))
+                item['dimensions'] = manifest['dimensions']
+                item['projectWorkspace'] = manifest.get('projectWorkspace', 0)
+                item['dataProtocol'] = manifest.get('dataProtocol')
                 items.append(item)
-            return {**active, 'items':items}
+            numbers = {item['id']: item['version'] for item in items}
+            events = [{'created': e['created'], 'actor': e['actor'], 'previous': e['previous'], 'active': e['active'],
+                       'previousVersion': numbers.get(e['previous']), 'activeVersion': numbers.get(e['active'])}
+                      for e in db.execute('SELECT created, actor, previous, active FROM event ORDER BY created DESC LIMIT 50')]
+            return {**active, 'items':items, 'events':events}
 
     def apply(self, version_id, expected, actor):
         if not isinstance(version_id, str) or not re.fullmatch(r'[a-f0-9]{64}', version_id):

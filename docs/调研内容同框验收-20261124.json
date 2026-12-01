@@ -1,0 +1,52 @@
+{
+  "date": "2026-11-24",
+  "timezone": "Asia/Shanghai",
+  "scope": "填写要求与正文同框，复用当前原生调研组件格式；历史草稿同框",
+  "frontend": {
+    "buildBefore": true,
+    "buildFinal": true,
+    "lintErrors": 0,
+    "existingWarningsRetained": true
+  },
+  "browser": {
+    "passed": true,
+    "coverage": [
+      "native schema checks all 27 template documents",
+      "one frame contains instructions and native editor",
+      "chapter revision preview uses same frame",
+      "table cells inherit native editor font",
+      "native table add row/column inside frame",
+      "27 versioned chapters",
+      "default expanded separate instructions",
+      "instruction autosave and persistence",
+      "native blank table input saves",
+      "empty template blocks empty-material submission",
+      "Control+D directory leaf copy",
+      "Meta+C/V enterprise copy",
+      "Meta+D subtree copy",
+      "editor/input shortcuts untouched",
+      "JSON/MD/HTML omit instructions",
+      "review material omits instructions",
+      "mobile drawer and no page overflow",
+      "dark and desktop screenshots",
+      "instruction conflict pause/local backup/complete-edit guard/retry",
+      "requirement collapse/expand",
+      "no pageerror"
+    ]
+  },
+  "screenshots": "docs/验收截图/调研内容同框-20261124",
+  "temporaryAccountsOnly": true,
+  "cleanup": {
+    "serverStopped": true,
+    "temporaryDirectoryRemoved": true
+  },
+  "backendChanged": false,
+  "backendRestarted": false,
+  "liveBusinessWrites": false,
+  "limitations": [
+    "No backend tests rerun: no backend changes",
+    "No model/executor",
+    "No physical mobile/Windows/multi-machine/load validation"
+  ],
+  "earlyFailure": "Native table focus restoration interfered with immediately following directory shortcut assertion; separated verification order, full rerun passed."
+}

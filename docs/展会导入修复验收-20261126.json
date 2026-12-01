@@ -1,0 +1,64 @@
+{
+  "recordCount": 384,
+  "sources": {
+    "【调研】2026年9月展会调研V1.0_20260812.xlsx": 190,
+    "【调研】2026年10月展会调研V1.0_20260920.xlsx": 194
+  },
+  "nonempty": {
+    "scaleRaw": 364,
+    "area": 363,
+    "visitors": 311,
+    "exhibitorCount": 321,
+    "exhibitors": 323,
+    "website": 91,
+    "sourceNumber": 384,
+    "sourceCategory": 384
+  },
+  "warnings": [
+    {
+      "row": "2026年9月展会统计 第 177 行",
+      "messages": [
+        "展会名称中的年份与展期不一致，请核对。"
+      ]
+    },
+    {
+      "row": "2026年10月展会统计 第 7 行",
+      "messages": [
+        "展会名称中的年份与展期不一致，请核对。"
+      ]
+    },
+    {
+      "row": "2026年10月展会统计 第 8 行",
+      "messages": [
+        "原表网站缺少协议斜杠，已规范为 http/https 链接并保留原文，请核对。"
+      ]
+    }
+  ],
+  "integrity": "ok",
+  "downloadMatchesAsset": true,
+  "all384RecordsMatchValidatedSources": true,
+  "originalFilesUnchanged": true,
+  "backup": {
+    "backup": "/Users/ebillyibai/Desktop/QIHBG-platform-V2.0/data/backups/exhibitions-repair-20261126-171457",
+    "newPid": 52907,
+    "databaseCount": 6,
+    "accountsPreserved": true,
+    "homepageMatchesBuild": true
+  },
+  "tests": {
+    "exhibitions": 11,
+    "backend": 5,
+    "migrationAndDashboard": 5,
+    "frontendBuild": "passed",
+    "lint": "passed; existing unrelated warnings"
+  },
+  "browser": {
+    "downloadVerified": true,
+    "septemberImportResult": "190 added, 0 skipped, 0 failed",
+    "octoberPersisted": 194,
+    "octoberViewCount": 196,
+    "detailsAndOptionalColumnsVerified": true,
+    "consoleErrors": 0,
+    "screenshot": "docs/验收截图/展会导入修复-20261126/展会更新完成.jpg"
+  }
+}

@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>企划信息 → 拖拽 .pptx 萃取配色 &amp; 多版式原生 PPTX 工作室（PoC V2）</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      min-height: 60px;
+      padding: 8px 16px;
+      background: #111827;
+      border-bottom: 1px solid #1f2937;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      background: linear-gradient(135deg, #2b60ff, #6096e6); color: #fff;
+      font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px;
+    }
+    .brand h1 { font-size: 14.5px; margin: 0; font-weight: 700; color: #f8fafc; }
+    .brand span { font-size: 11.5px; color: #94a3b8; }
+    .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .theme-pills {
+      display: flex; gap: 4px; background: #1e293b; padding: 4px; border-radius: 9px;
+      max-width: 580px; overflow-x: auto; scrollbar-width: none;
+    }
+    .theme-btn {
+      border: 1px solid transparent; background: transparent; color: #cbd5e1;
+      font-size: 11.5px; padding: 5px 9px; border-radius: 6px; cursor: pointer;
+      display: flex; align-items: center; gap: 5px; white-space: nowrap; transition: all .15s;
+    }
+    .theme-btn:hover { background: #334155; color: #fff; }
+    .theme-btn.active { background: #f8fafc; color: #0f172a; font-weight: 700; }
+    .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1px solid rgba(255,255,255,.35); }
+    .extract-btn {
+      background: #1e293b; color: #38bdf8; border: 1px dashed #38bdf8;
+      border-radius: 8px; padding: 7px 12px; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: all .15s; white-space: nowrap;
+    }
+    .extract-btn:hover { background: rgba(56, 189, 248, .15); color: #fff; }
+    .export-btn {
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      color: #fff; border: none; border-radius: 8px; padding: 8px 15px;
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, .35); white-space: nowrap;
+    }
+    .export-btn:hover { opacity: .94; }
+    .export-btn:disabled { opacity: .5; cursor: wait; }
+
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 245px 330px 1fr;
+      min-height: 0;
+    }
+    .sidebar {
+      background: #111827;
+      border-right: 1px solid #1f2937;
+      padding: 10px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .preset-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 4px; }
+    .preset-btn {
+      background: #1e293b; border: 1px solid #334155; color: #cbd5e1;
+      border-radius: 6px; padding: 5px 6px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .preset-btn:hover { border-color: #38bdf8; color: #fff; }
+    .panel-title {
+      font-size: 11px; color: #64748b; padding: 4px 6px; display: flex; justify-content: space-between;
+    }
+    .slide-nav-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 8px 9px; border-radius: 8px; cursor: pointer;
+      border: 1px solid transparent; transition: all .12s;
+    }
+    .slide-nav-item:hover { background: #1f2937; }
+    .slide-nav-item.active { background: #1e293b; border-color: #3b82f6; }
+    .slide-nav-item.disabled { opacity: .45; }
+    .slide-nav-item input[type=checkbox] { margin-top: 3px; accent-color: #3b82f6; cursor: pointer; }
+    .nav-meta { flex: 1; min-width: 0; }
+    .nav-title { font-size: 12.5px; font-weight: 600; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nav-sub { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+
+    .editor-pane {
+      background: #161f30;
+      border-right: 1px solid #1f2937;
+      padding: 14px 15px;
+      overflow-y: auto;
+    }
+    .editor-pane h2 { font-size: 14px; margin: 0 0 4px; color: #f8fafc; }
+    .editor-pane p.hint { font-size: 11.5px; color: #94a3b8; margin: 0 0 12px; line-height: 1.5; }
+    .field-group { margin-bottom: 11px; }
+    .field-group label { display: block; font-size: 11px; color: #cbd5e1; margin-bottom: 4px; font-weight: 600; }
+    .field-group input[type=text], .field-group textarea {
+      width: 100%; background: #0f172a; border: 1px solid #334155; color: #f8fafc;
+      border-radius: 7px; padding: 6px 9px; font-size: 12px; font-family: inherit;
+    }
+    .field-group textarea { min-height: 62px; resize: vertical; line-height: 1.45; }
+    .layout-picker { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 14px; }
+    .layout-opt {
+      text-align: left; background: #0f172a; border: 1px solid #334155; color: #cbd5e1;
+      padding: 8px 10px; border-radius: 7px; cursor: pointer; font-size: 12px;
+    }
+    .layout-opt.active { border-color: #38bdf8; background: rgba(56, 189, 248, .14); color: #f8fafc; font-weight: 700; }
+    .mini-btn {
+      background: #1e293b; color: #e2e8f0; border: 1px solid #334155;
+      border-radius: 6px; padding: 5px 9px; font-size: 11.5px; cursor: pointer;
+    }
+    .mini-btn:hover { background: #334155; }
+    .mini-table-row {
+      background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+      padding: 8px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .mini-table-row-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #94a3b8; }
+
+    .stage-pane {
+      background: #0b1120;
+      padding: 18px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      overflow: auto;
+    }
+    .stage-bar {
+      width: 100%; max-width: 960px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; color: #94a3b8; gap: 10px;
+    }
+    .slide-canvas-wrap {
+      width: 100%; max-width: 960px;
+      aspect-ratio: 16 / 9;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, .55);
+      border: 1px solid rgba(148, 163, 184, .22);
+      background: #fff;
+    }
+    .slide-preview { width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* 全屏拖拽浮层 */
+    .drop-overlay {
+      position: fixed; inset: 0; z-index: 80;
+      background: rgba(15, 23, 42, .86); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center;
+    }
+    .drop-overlay.show { display: flex; }
+    .drop-box {
+      width: 520px; max-width: 90vw; padding: 42px 30px;
+      border: 2px dashed #38bdf8; border-radius: 18px;
+      background: rgba(30, 41, 59, .85); text-align: center;
+    }
+    .drop-box h2 { margin: 0 0 8px; color: #f8fafc; font-size: 20px; }
+    .drop-box p { margin: 0; color: #94a3b8; font-size: 13.5px; line-height: 1.6; }
+
+    /* 萃取结果弹窗 */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 90;
+      background: rgba(2, 6, 23, .76); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      width: 640px; max-width: 96vw; max-height: 90vh; overflow-y: auto;
+      background: #111827; border: 1px solid #334155; border-radius: 14px;
+      padding: 20px 22px; box-shadow: 0 25px 70px rgba(0,0,0,.6);
+    }
+    .modal-card h3 { margin: 0 0 6px; font-size: 16px; color: #f8fafc; }
+    .dna-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0 16px; }
+    .dna-stat { background: #1e293b; border-radius: 8px; padding: 9px 8px; text-align: center; }
+    .dna-stat strong { display: block; font-size: 18px; color: #38bdf8; }
+    .dna-stat span { font-size: 10.5px; color: #94a3b8; }
+    .swatch-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+    .raw-swatch {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #1e293b; border: 1px solid #334155; border-radius: 99px;
+      padding: 4px 10px 4px 5px; font-size: 11px; color: #e2e8f0; cursor: pointer;
+    }
+    .raw-swatch:hover { border-color: #38bdf8; }
+    .raw-swatch i { width: 15px; height: 15px; border-radius: 50%; display: inline-block; border: 1px solid rgba(255,255,255,.3); }
+    .color-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+    .color-pick-box {
+      background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 10px;
+      display: flex; align-items: center; justify-content: space-between; font-size: 12px;
+    }
+    .color-pick-box input[type=color] { width: 32px; height: 24px; border: none; background: transparent; cursor: pointer; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .toast {
+      position: fixed; bottom: 20px; right: 24px; z-index: 99;
+      background: #059669; color: #fff; padding: 10px 16px;
+      border-radius: 8px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0,0,0,.35);
+      opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-badge">PoC V2</span>
+      <div>
+        <h1>企划素材配色萃取 × 多版式自由组合 → 原生 WPS PPTX</h1>
+        <span>直接把任意历史 .pptx 拖进窗口，秒提配色主题并套用到当前企划（纯本机离线运行）</span>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="theme-pills" id="themePills"></div>
+      <input type="file" id="pptxFileInput" accept=".pptx" style="display:none" />
+      <button class="extract-btn" id="extractBtn">+ 拖入/选择 .pptx 萃取主题</button>
+      <button class="export-btn" id="exportBtn">一键导出原生 .pptx</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="preset-row">
+        <button class="preset-btn" id="presetFullBtn">完整系统企划</button>
+        <button class="preset-btn" id="presetCompactBtn">精简单品快报</button>
+      </div>
+      <div class="panel-title">
+        <span>企划章节（勾选裁剪）</span>
+        <span id="pageCountLabel"></span>
+      </div>
+      <div id="slideNav"></div>
+    </aside>
+
+    <section class="editor-pane" id="editorPane"></section>
+
+    <main class="stage-pane">
+      <div class="stage-bar">
+        <span id="stageHint"></span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="mini-btn" id="prevBtn">← 上一页</button>
+          <span id="pageIndicator"></span>
+          <button class="mini-btn" id="nextBtn">下一页 →</button>
+        </div>
+      </div>
+      <div class="slide-canvas-wrap">
+        <div class="slide-preview" id="slidePreview"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 全局拖拽浮层 -->
+  <div class="drop-overlay" id="dropOverlay">
+    <div class="drop-box">
+      <h2>松手即可萃取该 .pptx 的配色主题 &amp; 版式 DNA</h2>
+      <p>仅解析 XML 主题色板与页面结构，自动跳过大图片/视频<br/>100MB 级真实企划文件也在 1~2 秒内离线完成，不上传任何服务器</p>
+    </div>
+  </div>
+
+  <!-- 萃取结果校准弹窗 -->
+  <div class="modal-backdrop" id="extractModal">
+    <div class="modal-card">
+      <h3 id="exTitle">素材 DNA 萃取完成</h3>
+      <div id="exMeta" style="font-size:12px;color:#94a3b8"></div>
+      <div class="dna-grid" id="exDnaGrid"></div>
+
+      <div class="field-group">
+        <label>主题名称（将加入顶部主题库并记住）</label>
+        <input type="text" id="exThemeName" />
+      </div>
+
+      <div style="font-size:11.5px;color:#cbd5e1;font-weight:600;margin-top:8px">
+        从素材中提取的高频色卡（点击色卡可快速设为当前主色）：
+      </div>
+      <div class="swatch-list" id="exSwatches"></div>
+
+      <div class="color-row">
+        <div class="color-pick-box"><span>主色 Primary</span><input type="color" id="pickPrimary" /></div>
+        <div class="color-pick-box"><span>辅色 Accent</span><input type="color" id="pickAccent" /></div>
+        <div class="color-pick-box"><span>表头/深底 Header</span><input type="color" id="pickHeader" /></div>
+      </div>
+
+      <div style="font-size:11.5px;color:#94a3b8;margin-top:4px" id="exPreviewBar"></div>
+
+      <div class="modal-footer">
+        <button class="mini-btn" id="exCancelBtn">取消</button>
+        <button class="export-btn" id="exApplyBtn">应用并加入主题库</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./jszip.min.js"></script>
+  <script src="./pptxgen.bundle.js"></script>
+  <script src="./pptx-extractor.js"></script>
+  <script src="./poc-engine.js"></script>
+  <script>
+    const { THEMES, createDefaultProject, countExportPages, buildPresentation } = window.PlanningPptxPoc;
+    const { extractFromFile, mixHex, luminance } = window.PptxDnaExtractor;
+
+    // 合并内置主题 + 本地持久化用户萃取的主题
+    const STORAGE_KEY = 'planning-pptx-poc-custom-themes-v2';
+    const customThemes = {};
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      saved.forEach(t => { if (t && t.id) customThemes[t.id] = t; });
+    } catch {}
+    const allThemes = () => ({ ...THEMES, ...customThemes });
+    const getTheme = id => allThemes()[id] || THEMES.techBlue;
+
+    let project = createDefaultProject();
+    let themeId = 'govRed'; // 默认先展示萃取自《人大版无纸化》的党政红金，点击可秒切科技蓝白等
+    let activeSlideIdx = 4; // 默认展示支持「表/卡双版式切换」的 AI 功能规划页
+    let subPageIdx = 0;
+    let pendingExtracted = null;
+
+    const $ = id => document.getElementById(id);
+    const hex = c => '#' + String(c || 'FFFFFF').replace(/^#/, '');
+    const esc = str => String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+    function showToast(msg, isError = false) {
+      const t = $('toast');
+      t.style.background = isError ? '#dc2626' : '#059669';
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    function renderThemePills() {
+      const container = $('themePills');
+      container.innerHTML = '';
+      Object.values(allThemes()).forEach(th => {
+        const btn = document.createElement('button');
+        btn.className = 'theme-btn' + (th.id === themeId ? ' active' : '');
+        btn.innerHTML = `<span class="swatch" style="background:${hex(th.primary)}"></span>${esc(th.name)}`;
+        btn.title = th.desc || th.name;
+        btn.onclick = () => { themeId = th.id; renderAll(); };
+        container.appendChild(btn);
+      });
+    }
+
+    function renderNav() {
+      const nav = $('slideNav');
+      nav.innerHTML = '';
+      $('pageCountLabel').textContent = `共导出 ${countExportPages(project)} 页`;
+      project.slides.forEach((s, idx) => {
+        const item = document.createElement('div');
+        item.className = 'slide-nav-item' + (idx === activeSlideIdx ? ' active' : '') + (!s.enabled ? ' disabled' : '');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = s.enabled;
+        cb.onclick = e => { e.stopPropagation(); s.enabled = cb.checked; renderNav(); renderStage(); };
+        const meta = document.createElement('div');
+        meta.className = 'nav-meta';
+        let extra = s.kindLabel;
+        if (s.kind === 'table-paged') extra += ` · ${Math.max(1, Math.ceil(s.rows.length / s.maxRowsPerSlide))}页`;
+        meta.innerHTML = `<div class="nav-title">${s.chapter} ${esc(s.title)}</div><div class="nav-sub">${esc(extra)}</div>`;
+        item.append(cb, meta);
+        item.onclick = () => { activeSlideIdx = idx; subPageIdx = 0; renderAll(); };
+        nav.appendChild(item);
+      });
+    }
+
+    function makeLayoutPicker(s, options) {
+      const wrap = document.createElement('div');
+      const lbl = document.createElement('div');
+      lbl.style.cssText = 'font-size:11.5px;font-weight:700;color:#38bdf8;margin-bottom:6px';
+      lbl.textContent = '一键切换本页版式规则：';
+      const picker = document.createElement('div');
+      picker.className = 'layout-picker';
+      options.forEach(([id, text]) => {
+        const b = document.createElement('button');
+        b.className = 'layout-opt' + (s.layout === id ? ' active' : '');
+        b.textContent = text;
+        b.onclick = () => { s.layout = id; renderAll(); };
+        picker.appendChild(b);
+      });
+      wrap.append(lbl, picker);
+      return wrap;
+    }
+
+    function makeInput(label, value, onInput) {
+      const g = document.createElement('div'); g.className = 'field-group';
+      const l = document.createElement('label'); l.textContent = label;
+      const inp = document.createElement('input'); inp.type = 'text'; inp.value = value;
+      inp.oninput = () => onInput(inp.value);
+      g.append(l, inp);
+      return g;
+    }
+    function makeTextarea(label, value, onInput) {
+      const g = document.createElement('div'); g.className = 'field-group';
+      const l = document.createElement('label'); l.textContent = label;
+      const ta = document.createElement('textarea'); ta.value = value;
+      ta.oninput = () => onInput(ta.value);
+      g.append(l, ta);
+      return g;
+    }
+
+    function renderEditor() {
+      const s = project.slides[activeSlideIdx];
+      const pane = $('editorPane');
+      pane.innerHTML = '';
+      const h2 = document.createElement('h2'); h2.textContent = `阶段 1 编辑：${s.title}`;
+      const hint = document.createElement('p'); hint.className = 'hint';
+      hint.textContent = '修改字段或切换版式，右侧 16:9 预览与导出的 WPS 原生 .pptx 即时保持一致。';
+      pane.append(h2, hint);
+
+      if (s.id === 'cover') {
+        pane.append(
+          makeInput('项目名称', project.meta.title, v => { project.meta.title = v; renderStage(); }),
+          makeInput('副标题', project.meta.subtitle, v => { project.meta.subtitle = v; renderStage(); }),
+          makeInput('企划部门', project.meta.department, v => { project.meta.department = v; renderStage(); }),
+          makeInput('日期', project.meta.date, v => { project.meta.date = v; renderStage(); })
+        );
+      } else if (s.id === 'value') {
+        pane.append(makeLayoutPicker(s, [
+          ['three-columns', '版式 A · 三柱现代卡片（突出对比与指标）'],
+          ['left-summary', '版式 B · 左侧战略深色卡 + 右三行矩阵'],
+          ['horizontal-bands', '版式 C · 三行大色块指标横带']
+        ]));
+        pane.append(makeTextarea('核心总结一句话', s.headline, v => { s.headline = v; renderStage(); }));
+        s.items.forEach(it => {
+          pane.append(makeInput(`${it.key} · 量化指标`, it.metric, v => { it.metric = v; renderStage(); }));
+          pane.append(makeTextarea(`${it.key} · 核心要点（每行一条）`, it.points.join('\n'), v => {
+            it.points = v.split('\n').map(x => x.trim()).filter(Boolean); renderStage();
+          }));
+        });
+      } else if (s.id === 'swot') {
+        pane.append(makeTextarea('底部战略结论（SO 策略）', s.conclusion, v => { s.conclusion = v; renderStage(); }));
+        s.quadrants.forEach(q => {
+          pane.append(makeTextarea(`${q.code} · ${q.name}（每行一条）`, q.points.join('\n'), v => {
+            q.points = v.split('\n').map(x => x.trim()).filter(Boolean); renderStage();
+          }));
+        });
+      } else if (s.id === 'ecosystem') {
+        s.industries.forEach((ind, cIdx) => {
+          const cell = s.cells[`0-${cIdx}`];
+          pane.append(makeInput(`${ind} · 高端场景`, cell.name, v => { cell.name = v; renderStage(); }));
+          pane.append(makeInput(`${ind} · 价格带`, cell.price, v => { cell.price = v; renderStage(); }));
+        });
+      } else if (s.id === 'ai-plan') {
+        pane.append(makeLayoutPicker(s, [
+          ['numbered-cards', '版式 B · 编号 2×2 现代卡片（萃取自人大素材 S29）'],
+          ['native-table', '版式 A · 标准 4 列原生表格（V4.0 模板标准）']
+        ]));
+        s.rows.forEach((row, rIdx) => {
+          const box = document.createElement('div'); box.className = 'mini-table-row';
+          box.innerHTML = `<div class="mini-table-row-head"><strong>0${rIdx + 1} ${esc(row[0])}</strong></div>`;
+          box.append(
+            makeInput('业务场景', row[0], v => { row[0] = v; renderStage(); }),
+            makeTextarea('预期效果（量化）', row[3], v => { row[3] = v; renderStage(); })
+          );
+          pane.append(box);
+        });
+      } else if (s.id === 'certs') {
+        const ctrl = document.createElement('div');
+        ctrl.style.cssText = 'display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap';
+        const addBtn = document.createElement('button'); addBtn.className = 'mini-btn';
+        addBtn.textContent = '+ 新增一行（测自动分页）';
+        addBtn.onclick = () => { s.rows.push(['新增行业专项检测报告', '行业级 · 专项', '2029年12月', '否（规划中）', '中', '行业招标加分']); renderAll(); };
+        const togglePage = document.createElement('button'); togglePage.className = 'mini-btn';
+        const pages = Math.max(1, Math.ceil(s.rows.length / s.maxRowsPerSlide));
+        togglePage.textContent = `切换分页预览 (${subPageIdx + 1}/${pages})`;
+        togglePage.onclick = () => { subPageIdx = (subPageIdx + 1) % pages; renderAll(); };
+        ctrl.append(addBtn, togglePage);
+        pane.append(ctrl);
+        s.rows.forEach((row, rIdx) => {
+          const box = document.createElement('div'); box.className = 'mini-table-row';
+          const head = document.createElement('div'); head.className = 'mini-table-row-head';
+          head.innerHTML = `<span>#${rIdx + 1} ${esc(row[0])}</span>`;
+          const del = document.createElement('button'); del.className = 'mini-btn'; del.textContent = '删除';
+          del.onclick = () => { s.rows.splice(rIdx, 1); subPageIdx = 0; renderAll(); };
+          head.appendChild(del);
+          box.append(head, makeInput('是否拥有', row[3], v => { row[3] = v; renderStage(); }));
+          pane.append(box);
+        });
+      } else if (s.id === 'marketing') {
+        pane.append(makeLayoutPicker(s, [
+          ['hero-target-left', '版式 A · 左侧大数字目标 + 三年阶梯 + 拆解表（人大 S36 风）'],
+          ['kpi-top-table', '版式 B · 顶部 4 枚 KPI 卡 + 全宽拆解原生表']
+        ]));
+        pane.append(
+          makeInput('三年累计金额', s.heroAmount, v => { s.heroAmount = v; renderStage(); }),
+          makeInput('累计销量目标', s.heroVolume, v => { s.heroVolume = v; renderStage(); })
+        );
+        s.yearly.forEach(y => {
+          pane.append(makeInput(`${y.year} · 目标额`, y.amount, v => { y.amount = v; renderStage(); }));
+        });
+      } else if (s.id === 'manpower') {
+        pane.append(makeLayoutPicker(s, [
+          ['split-two-tables', '版式 A · 左右双表并排 + 口径卡（语音转写 S12 风）'],
+          ['stacked-stage-tables', '版式 B · 上下分段全宽多表（人大 S39 风）']
+        ]));
+        s.summaryKpis.forEach(k => {
+          pane.append(makeInput(k.label, k.value, v => { k.value = v; renderStage(); }));
+        });
+      } else if (s.id === 'cost') {
+        pane.append(makeInput('研发总成本', s.totalCost, v => { s.totalCost = v; renderStage(); }));
+        s.chartLabels.forEach((lbl, idx) => {
+          pane.append(makeInput(`${lbl}（万元）`, String(s.chartValues[idx]), v => {
+            const n = parseFloat(v); if (!isNaN(n) && n >= 0) { s.chartValues[idx] = n; renderStage(); }
+          }));
+        });
+      }
+    }
+
+    function renderStage() {
+      const th = getTheme(themeId);
+      const s = project.slides[activeSlideIdx];
+      const box = $('slidePreview');
+      $('pageIndicator').textContent = `${activeSlideIdx + 1} / ${project.slides.length}`;
+      $('stageHint').textContent = `当前主题：${th.name}（主色 #${th.primary} · 表头 #${th.tableHeaderBg}） · ${s.kindLabel}`;
+
+      if (s.id === 'cover') {
+        box.style.background = hex(th.coverBg);
+        box.innerHTML = `
+          <div style="position:relative;width:100%;height:100%;padding:9% 7%;display:flex;flex-direction:column;justify-content:center;color:${hex(th.coverText)}">
+            <div style="position:absolute;right:0;top:0;width:31%;height:100%;background:${hex(th.primary)}2e"></div>
+            <div style="position:absolute;right:5%;top:15%;width:22%;aspect-ratio:1;border-radius:18px;background:${hex(th.primary)};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:28px;color:#fff;text-align:center;line-height:1.15">PLAN<br>V4.0</div>
+            <div style="position:absolute;right:3%;bottom:15%;width:16%;aspect-ratio:1;border-radius:16px;background:${hex(th.accent)}d9"></div>
+            <div style="display:inline-flex;align-self:flex-start;padding:5px 14px;border-radius:99px;background:${hex(th.accent)};color:#0F172A;font-size:11px;font-weight:800;letter-spacing:.06em;margin-bottom:18px">SYSTEM PLANNING DECK</div>
+            <div style="max-width:62%;font-size:34px;font-weight:800;line-height:1.22;margin-bottom:14px">${esc(project.meta.title)}</div>
+            <div style="max-width:60%;font-size:14px;color:${hex(th.coverMuted)};margin-bottom:24px">${esc(project.meta.subtitle)}</div>
+            <div style="display:flex;gap:10px;margin-bottom:36px">
+              ${project.meta.tags.map(t => `<span style="padding:6px 14px;border-radius:99px;border:1px solid ${hex(th.accent)};background:rgba(255,255,255,.08);font-size:12px;font-weight:600">${esc(t)}</span>`).join('')}
+            </div>
+            <div style="max-width:58%;border-top:1px solid rgba(255,255,255,.18);padding-top:14px;font-size:12px;color:${hex(th.coverMuted)}">
+              ${esc(project.meta.department)} &nbsp;|&nbsp; ${esc(project.meta.date)} &nbsp;|&nbsp; 主题：${esc(th.name)}
+            </div>
+          </div>`;
+        return;
+      }
+
+      const chromeTop = (titleOverride) => `
+        <div style="height:5px;background:${hex(th.primary)};flex-shrink:0"></div>
+        <div style="padding:14px 32px 9px;border-bottom:1px solid ${hex(th.border)};display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0">
+          <div style="display:flex;align-items:flex-start;gap:12px;min-width:0">
+            <span style="background:${hex(th.primary)};color:${th.isDark ? '#0B1120' : '#fff'};font-weight:800;font-size:12px;padding:4px 10px;border-radius:6px;margin-top:2px">${esc(s.chapter)}</span>
+            <div>
+              <div style="font-size:19px;font-weight:800;color:${hex(th.text)};line-height:1.2">${esc(titleOverride || s.title)}</div>
+              <div style="font-size:10.5px;color:${hex(th.muted)};margin-top:3px">${esc(s.subtitle || '')}</div>
+            </div>
+          </div>
+          <span style="background:${hex(th.surfaceAlt)};color:${hex(th.primary)};border:1px solid ${hex(th.border)};padding:4px 11px;border-radius:99px;font-size:10px;font-weight:700;white-space:nowrap">${esc(s.kindLabel)}</span>
+        </div>`;
+
+      const chromeBottom = `
+        <div style="padding:5px 32px 9px;display:flex;justify-content:space-between;font-size:9.5px;color:${hex(th.muted)};flex-shrink:0">
+          <span>${esc(project.meta.title)} · ${esc(project.meta.department)}</span>
+          <span style="font-weight:700">WPS 100% 原生可编辑预览</span>
+        </div>`;
+
+      box.style.background = hex(th.bg);
+      let body = '';
+
+      if (s.id === 'value') {
+        const topNote = `<div style="background:${hex(th.surfaceAlt)};border:1px solid ${hex(th.primary)};border-radius:8px;padding:8px 14px;font-size:12px;font-weight:700;color:${th.isDark ? hex(th.primary) : hex(th.primaryDark)};margin-bottom:10px">${esc(s.headline)}</div>`;
+        if (s.layout === 'left-summary') {
+          body = `${topNote}
+            <div style="flex:1;display:grid;grid-template-columns:30% 1fr;gap:12px;min-height:0">
+              <div style="background:${hex(th.coverBg)};color:${hex(th.coverText)};border-radius:10px;padding:16px;display:flex;flex-direction:column;justify-content:space-between">
+                <div><div style="font-size:15px;font-weight:800;margin-bottom:8px">价值闭环总览</div><div style="font-size:10.5px;color:${hex(th.coverMuted)};line-height:1.6">通过「公司商业回报 × 客户采购刚需 × 用户极简体验」三端共振，构建可持续高毛利系统方案。</div></div>
+                <div style="display:flex;flex-direction:column;gap:7px">${s.items.map(it => `<div style="font-size:11.5px;font-weight:700;color:${th.isDark ? hex(th.primary) : '#FDE68A'}">${esc(it.key)}：${esc(it.metric)}</div>`).join('')}</div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:9px">
+                ${s.items.map((it, idx) => `<div style="flex:1;background:${hex(th.surface)};border:1px solid ${hex(th.border)};border-left:5px solid ${hex(idx === 1 ? th.accent : th.primary)};border-radius:9px;padding:9px 13px"><div style="display:flex;justify-content:space-between;margin-bottom:4px"><strong style="font-size:12.5px;color:${hex(th.text)}">${esc(it.key)} · ${esc(it.tag)}</strong><span style="font-size:11.5px;font-weight:700;color:${hex(th.primary)}">${esc(it.metric)}</span></div><div style="font-size:10px;color:${hex(th.muted)};line-height:1.45">${it.points.map(p => '• ' + esc(p)).join('<br>')}</div></div>`).join('')}
+              </div>
+            </div>`;
+        } else if (s.layout === 'horizontal-bands') {
+          body = `${topNote}
+            <div style="flex:1;display:flex;flex-direction:column;gap:9px">
+              ${s.items.map((it, idx) => `<div style="flex:1;background:${hex(th.surface)};border:1px solid ${hex(th.border)};border-radius:10px;padding:9px 13px;display:grid;grid-template-columns:180px 1fr;gap:12px;align-items:center"><div style="background:${hex(idx === 1 ? th.accent : th.primary)};color:${th.isDark ? '#0B1120' : '#fff'};border-radius:8px;padding:9px;text-align:center"><div style="font-size:13.5px;font-weight:800">${esc(it.key)}</div><div style="font-size:11.5px;font-weight:700;margin-top:3px">${esc(it.metric)}</div></div><div style="font-size:10.5px;color:${hex(th.text)};line-height:1.5">${it.points.map((p, i) => `${i + 1}. ${esc(p)}`).join('<br>')}</div></div>`).join('')}
+            </div>`;
+        } else {
+          body = `${topNote}
+            <div style="flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;min-height:0">
+              ${s.items.map((it, idx) => {
+                const topC = idx === 0 ? th.primary : idx === 1 ? th.accent : th.primaryDark;
+                return `<div style="background:${hex(th.surface)};border:1px solid ${hex(th.border)};border-top:5px solid ${hex(topC)};border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:7px"><div style="font-size:9.5px;font-weight:700;color:${hex(th.muted)}">0${idx + 1} · ${esc(it.tag)}</div><div style="font-size:16px;font-weight:800;color:${hex(th.text)}">${esc(it.key)}</div><div style="background:${hex(th.surfaceAlt)};color:${hex(topC)};font-weight:800;font-size:13px;padding:6px 9px;border-radius:7px">${esc(it.metric)}</div><div style="font-size:10.5px;color:${hex(th.text)};line-height:1.5">${it.points.map(p => `<div style="margin-bottom:5px"><span style="color:${hex(topC)};font-weight:700">▸</span> ${esc(p)}</div>`).join('')}</div></div>`;
+              }).join('')}
+            </div>`;
+        }
+      } else if (s.id === 'swot') {
+        const bcs = [[th.semantic.blueBg, th.semantic.blueText], [th.semantic.amberBg, th.semantic.amberText], [th.semantic.greenBg, th.semantic.greenText], [th.semantic.redBg, th.semantic.redText]];
+        body = `
+          <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:11px;margin-bottom:9px">
+            ${s.quadrants.map((q, idx) => `<div style="background:${hex(th.surface)};border:1px solid ${hex(th.border)};border-radius:10px;padding:11px 13px"><div style="display:flex;align-items:center;gap:9px;margin-bottom:7px"><span style="width:28px;height:28px;border-radius:7px;background:${hex(bcs[idx][0])};color:${hex(bcs[idx][1])};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px">${esc(q.code)}</span><strong style="font-size:13px;color:${hex(th.text)}">${esc(q.name)}</strong></div><div style="font-size:10.5px;color:${hex(th.muted)};line-height:1.5">${q.points.map(p => '• ' + esc(p)).join('<br>')}</div></div>`).join('')}
+          </div>
+          <div style="background:${hex(th.coverBg)};color:${hex(th.coverText)};border-radius:8px;padding:8px 13px;font-size:11px;font-weight:700">${esc(s.conclusion)}</div>`;
+      } else if (s.id === 'ecosystem') {
+        const tBg = [th.primary, th.accent, th.surfaceAlt];
+        const tFg = [th.isDark ? '0B1120' : 'FFFFFF', '0F172A', th.text];
+        body = `
+          <div style="flex:1;display:grid;grid-template-columns:84px repeat(4,1fr);grid-template-rows:32px repeat(3,1fr);gap:7px;min-height:0">
+            <div style="background:${hex(th.surfaceAlt)};border:1px solid ${hex(th.border)};border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:700;color:${hex(th.muted)}">定位 \\ 行业</div>
+            ${s.industries.map(ind => `<div style="background:${hex(th.tableHeaderBg)};color:${hex(th.tableHeaderText)};border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">${esc(ind)}</div>`).join('')}
+            ${s.tiers.map((tier, rIdx) => `
+              <div style="background:${hex(tBg[rIdx])};color:${hex(tFg[rIdx])};border:${rIdx === 2 ? '1px solid ' + hex(th.border) : 'none'};border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">${esc(tier)}</div>
+              ${s.industries.map((_, cIdx) => {
+                const cell = s.cells[`${rIdx}-${cIdx}`];
+                return `<div style="background:${hex(th.surface)};border:1px solid ${hex(th.border)};border-radius:7px;padding:6px 8px;display:flex;flex-direction:column;gap:2px;overflow:hidden"><div style="font-size:10.5px;font-weight:800;color:${hex(th.text)}">${esc(cell.name)}</div><span style="align-self:flex-start;background:${hex(th.surfaceAlt)};color:${hex(th.primary)};font-size:9px;font-weight:700;padding:1px 6px;border-radius:5px">${esc(cell.price)}</span><div style="font-size:8.8px;color:${hex(th.muted)};line-height:1.3">形态：${esc(cell.form)}<br>核心：${esc(cell.feat)}</div></div>`;
+              }).join('')}
+            `).join('')}
+          </div>`;
+      } else if (s.id === 'ai-plan') {
+        if (s.layout === 'numbered-cards') {
+          body = `
+            <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:11px;margin-bottom:9px;min-height:0">
+              ${s.rows.slice(0, 4).map((row, idx) => {
+                const ac = idx % 2 === 0 ? th.primary : th.accent;
+                return `<div style="background:${hex(th.surface)};border:1px solid ${hex(th.border)};border-radius:10px;padding:11px 13px;display:flex;flex-direction:column;justify-content:space-between">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:9px;margin-bottom:6px">
+                      <span style="width:30px;height:28px;border-radius:7px;background:${hex(ac)};color:${th.isDark ? '#0B1120' : '#fff'};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">0${idx + 1}</span>
+                      <strong style="font-size:13px;color:${hex(th.text)}">${esc(row[0])}</strong>
+                    </div>
+                    <div style="font-size:9.8px;color:${hex(th.muted)};line-height:1.45">智能体方式：${esc(row[1])}<br/>解决痛点：${esc(row[2])}</div>
+                  </div>
+                  <div style="background:${hex(th.surfaceAlt)};color:${hex(th.primary)};border-radius:6px;padding:6px 9px;font-size:9.5px;font-weight:700;margin-top:6px">量化效果：${esc(row[3])}</div>
+                </div>`;
+              }).join('')}
+            </div>
+            <div style="background:${hex(th.coverBg)};color:${hex(th.coverText)};border-radius:8px;padding:8px 12px;font-size:9.5px">
+              <strong>AI 落地原则：</strong> ${s.principles.map((p, i) => `①②③`[i] + ` ${esc(p.title)}（${esc(p.desc)}）`).join(' &nbsp;|&nbsp; ')}
+            </div>`;
+        } else {
+          body = `
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:9px">
+              ${s.principles.map((p, i) => `<div style="background:${hex(th.surfaceAlt)};border:1px solid ${hex(th.border)};border-radius:8px;padding:7px 9px"><div style="font-size:10.5px;font-weight:800;color:${hex(th.primary)}">${i + 1}. ${esc(p.title)}</div><div style="font-size:9.2px;color:${hex(th.muted)};margin-top:2px">${esc(p.desc)}</div></div>`).join('')}
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:9.8px;flex:1">
+              <thead><tr>${s.columns.map(c => `<th style="background:${hex(th.tableHeaderBg)};color:${hex(th.tableHeaderText)};border:1px solid ${hex(th.border)};padding:6px 7px;text-align:left">${esc(c)}</th>`).join('')}</tr></thead>
+              <tbody>${s.rows.map((r, ri) => `<tr style="background:${hex(ri % 2 ? th.tableStripe : th.surface)}">${r.map((cell, ci) => `<td style="border:1px solid ${hex(th.border)};padding:6px 7px;color:${ci === 3 ? hex(th.primary) : hex(th.text)};font-weight:${ci === 0 ? 700 : 400};line-height:1.38">${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+            </table>`;
+        }
+      } else if (s.id === 'certs') {
+        const size = s.maxRowsPerSlide || 5;
+        const pages = Math.max(1, Math.ceil(s.rows.length / size));
+        const cur = Math.min(subPageIdx, pages - 1);
+        const chunk = s.rows.slice(cur * size, (cur + 1) * size);
+        const titleOverride = pages > 1 ? `${s.title}（${cur + 1}/${pages}）` : s.title;
+        box.innerHTML = chromeTop(titleOverride) + `
+          <div style="flex:1;padding:12px 32px 8px;display:flex;flex-direction:column;justify-content:space-between;min-height:0">
+            <table style="width:100%;border-collapse:collapse;font-size:10.2px">
+              <thead><tr>${s.columns.map(c => `<th style="background:${hex(th.tableHeaderBg)};color:${hex(th.tableHeaderText)};border:1px solid ${hex(th.border)};padding:8px;text-align:center">${esc(c)}</th>`).join('')}</tr></thead>
+              <tbody>${chunk.map((r, ri) => `<tr style="background:${hex(ri % 2 ? th.tableStripe : th.surface)}">${r.map((cell, ci) => {
+                let bg = '', fg = hex(th.text), fw = ci === 0 ? 700 : 400;
+                if (ci === 3) { fw = 700; bg = cell.startsWith('是') ? hex(th.semantic.greenBg) : hex(th.semantic.amberBg); fg = cell.startsWith('是') ? hex(th.semantic.greenText) : hex(th.semantic.amberText); }
+                else if (ci === 4 && cell === '高') { fw = 700; fg = hex(th.semantic.redText); }
+                return `<td style="border:1px solid ${hex(th.border)};padding:9px 8px;text-align:${ci === 0 ? 'left' : 'center'};background:${bg};color:${fg};font-weight:${fw}">${esc(cell)}</td>`;
+              }).join('')}</tr>`).join('')}</tbody>
+            </table>
+            <div style="background:${hex(th.surfaceAlt)};border:1px solid ${hex(th.border)};border-radius:7px;padding:8px 12px;font-size:9.8px;color:${hex(th.muted)}">共 ${s.rows.length} 项资质 · 按每页最多 ${size} 行自动分页并重复表头（当前预览 ${cur + 1}/${pages} 页）</div>
+          </div>` + chromeBottom;
+        return;
+      } else if (s.id === 'marketing') {
+        const tblHtml = `<table style="width:100%;border-collapse:collapse;font-size:9.8px">
+          <thead><tr>${s.columns.map(c => `<th style="background:${hex(th.tableHeaderBg)};color:${hex(th.tableHeaderText)};border:1px solid ${hex(th.border)};padding:6px 8px;text-align:left">${esc(c)}</th>`).join('')}</tr></thead>
+          <tbody>${s.rows.map((r, ri) => `<tr style="background:${hex(ri % 2 ? th.tableStripe : th.surface)}">${r.map((cell, ci) => `<td style="border:1px solid ${hex(th.border)};padding:6px 8px;color:${ci === 1 ? hex(th.primary) : hex(th.text)};font-weight:${ci <= 1 ? 700 : 400}">${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+        </table>`;
+        if (s.layout === 'kpi-top-table') {
+          const cards = [{ k: '三年累计营销目标', v: s.heroAmount, sub: s.heroVolume, hi: true }, ...s.yearly.map(y => ({ k: y.year, v: y.amount, sub: `${y.sets} · ${y.focus}`, hi: false }))];
+          body = `
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px">
+              ${cards.map(c => `<div style="background:${c.hi ? hex(th.coverBg) : hex(th.surface)};border:1px solid ${c.hi ? hex(th.coverBg) : hex(th.border)};border-radius:10px;padding:10px 12px">
+                <div style="font-size:9.5px;font-weight:700;color:${c.hi ? hex(th.coverMuted) : hex(th.muted)}">${esc(c.k)}</div>
+                <div style="font-size:19px;font-weight:800;color:${c.hi ? (th.isDark ? hex(th.primary) : '#FDE68A') : hex(th.primary)};margin:4px 0">${esc(c.v)}</div>
+                <div style="font-size:9px;color:${c.hi ? hex(th.coverText) : hex(th.text)}">${esc(c.sub)}</div>
+              </div>`).join('')}
+            </div>${tblHtml}`;
+        } else {
+          body = `
+            <div style="display:grid;grid-template-columns:34% 1fr;gap:12px;margin-bottom:11px">
+              <div style="background:${hex(th.coverBg)};color:${hex(th.coverText)};border-radius:10px;padding:13px 15px;display:flex;flex-direction:column;justify-content:space-between">
+                <div>
+                  <div style="font-size:10px;color:${hex(th.coverMuted)}">三年累计营销目标</div>
+                  <div style="font-size:27px;font-weight:800;color:${th.isDark ? hex(th.primary) : '#FDE68A'};margin:3px 0 6px">${esc(s.heroAmount)}</div>
+                  <span style="display:inline-block;background:${hex(th.primary)};color:${th.isDark ? '#0B1120' : '#fff'};font-size:10px;font-weight:700;padding:3px 10px;border-radius:7px">${esc(s.heroVolume)}</span>
+                </div>
+                <div style="font-size:9px;color:${hex(th.coverMuted)};margin-top:8px;line-height:1.4">${esc(s.heroNote)}</div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+                ${s.yearly.map((y, idx) => `<div style="background:${hex(th.surface)};border:1px solid ${hex(th.border)};border-top:4px solid ${hex(th.chartColors[idx % th.chartColors.length])};border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between">
+                  <div style="font-size:9.8px;font-weight:700;color:${hex(th.muted)}">${esc(y.year)}</div>
+                  <div style="font-size:20px;font-weight:800;color:${hex(th.primary)}">${esc(y.amount)}</div>
+                  <div style="font-size:11px;font-weight:700;color:${hex(th.text)}">${esc(y.sets)}</div>
+                  <div style="font-size:9px;color:${hex(th.muted)};line-height:1.35">${esc(y.focus)}</div>
+                </div>`).join('')}
+              </div>
+            </div>${tblHtml}`;
+        }
+      } else if (s.id === 'manpower') {
+        const subTable = (title, cols, rows) => `
+          <div>
+            <div style="font-size:11px;font-weight:800;color:${hex(th.text)};margin-bottom:5px">${esc(title)}</div>
+            <table style="width:100%;border-collapse:collapse;font-size:9.5px">
+              <thead><tr>${cols.map(c => `<th style="background:${hex(th.tableHeaderBg)};color:${hex(th.tableHeaderText)};border:1px solid ${hex(th.border)};padding:5px 6px">${esc(c)}</th>`).join('')}</tr></thead>
+              <tbody>${rows.map((r, ri) => `<tr style="background:${hex(ri % 2 ? th.tableStripe : th.surface)}">${r.map((cell, ci) => `<td style="border:1px solid ${hex(th.border)};padding:5px 6px;text-align:${ci === 0 ? 'left' : 'center'};color:${ci === 2 ? hex(th.primary) : hex(th.text)};font-weight:${ci === 0 || ci === 2 ? 700 : 400}">${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+            </table>
+          </div>`;
+        const kpiBar = `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px">
+          ${s.summaryKpis.map((k, idx) => `<div style="background:${idx === 2 ? hex(th.coverBg) : hex(th.surfaceAlt)};border:1px solid ${idx === 2 ? hex(th.coverBg) : hex(th.border)};border-radius:8px;padding:7px 11px"><div style="font-size:9.5px;color:${idx === 2 ? hex(th.coverMuted) : hex(th.muted)}">${esc(k.label)}</div><div style="font-size:15px;font-weight:800;color:${idx === 2 ? (th.isDark ? hex(th.primary) : '#FDE68A') : hex(th.primary)};margin-top:2px">${esc(k.value)}</div></div>`).join('')}
+        </div>`;
+        if (s.layout === 'stacked-stage-tables') {
+          body = kpiBar + `<div style="display:flex;flex-direction:column;gap:10px">${subTable(s.leftTableTitle, s.leftColumns, s.leftRows)}${subTable(s.rightTableTitle, s.rightColumns, s.rightRows)}</div>`;
+        } else {
+          body = kpiBar + `<div style="flex:1;display:grid;grid-template-columns:1.08fr 1fr;gap:14px">
+            ${subTable(s.leftTableTitle, s.leftColumns, s.leftRows)}
+            <div style="display:flex;flex-direction:column;justify-content:space-between;gap:10px">
+              ${subTable(s.rightTableTitle, s.rightColumns, s.rightRows)}
+              <div style="background:${hex(th.surfaceAlt)};border:1px solid ${hex(th.border)};border-radius:8px;padding:9px 11px"><div style="font-size:10px;font-weight:800;color:${hex(th.primary)};margin-bottom:4px">核算口径与排期说明</div><div style="font-size:9.5px;color:${hex(th.muted)};line-height:1.45">${esc(s.footnote)}</div></div>
+            </div>
+          </div>`;
+        }
+      } else if (s.id === 'cost') {
+        const maxVal = Math.max(...s.chartValues, 1);
+        body = `
+          <div style="flex:1;display:grid;grid-template-columns:38% 1fr;gap:14px;min-height:0">
+            <div style="display:flex;flex-direction:column;gap:9px">
+              <div style="background:${hex(th.coverBg)};color:${hex(th.coverText)};border-radius:10px;padding:12px 14px"><div style="font-size:10px;color:${hex(th.coverMuted)}">研发预估总成本（一期 + 首年持续）</div><div style="font-size:25px;font-weight:800;color:${th.isDark ? hex(th.primary) : '#FDE68A'};margin-top:3px">${esc(s.totalCost)}</div></div>
+              ${s.kpis.map((k, idx) => `<div style="flex:1;background:${hex(th.surface)};border:1px solid ${hex(th.border)};border-left:5px solid ${hex(th.chartColors[idx % th.chartColors.length])};border-radius:9px;padding:9px 11px;display:flex;flex-direction:column;justify-content:center"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:10px;font-weight:700;color:${hex(th.muted)}">${esc(k.label)}</span><strong style="font-size:13.5px;color:${hex(th.primary)}">${esc(k.value)}</strong></div><div style="font-size:9px;color:${hex(th.text)};margin-top:3px">${esc(k.sub)}</div></div>`).join('')}
+            </div>
+            <div style="background:${hex(th.surface)};border:1px solid ${hex(th.border)};border-radius:10px;padding:13px 16px;display:flex;flex-direction:column">
+              <div style="font-size:12.5px;font-weight:800;color:${hex(th.text)}">${esc(s.chartTitle)}</div>
+              <div style="font-size:9.2px;color:${hex(th.muted)};margin-bottom:12px">导出后为 WPS 原生可编辑柱状图（双击可直接改数据）</div>
+              <div style="flex:1;display:flex;align-items:flex-end;justify-content:space-around;gap:12px;padding:10px 6px 5px;border-bottom:1px solid ${hex(th.border)}">
+                ${s.chartLabels.map((lbl, i) => `<div style="flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px"><span style="font-size:10.5px;font-weight:700;color:${hex(th.text)}">${s.chartValues[i]}</span><div style="width:52%;height:${Math.max(8, Math.round((s.chartValues[i] / maxVal) * 100))}%;background:${hex(th.primary)};border-radius:6px 6px 0 0"></div></div>`).join('')}
+              </div>
+              <div style="display:flex;justify-content:space-around;gap:12px;padding-top:7px">${s.chartLabels.map(lbl => `<div style="flex:1;text-align:center;font-size:9.5px;color:${hex(th.muted)}">${esc(lbl)}</div>`).join('')}</div>
+            </div>
+          </div>`;
+      }
+
+      box.innerHTML = chromeTop() + `<div style="flex:1;padding:12px 32px 8px;display:flex;flex-direction:column;min-height:0">${body}</div>` + chromeBottom;
+    }
+
+    function renderAll() { renderThemePills(); renderNav(); renderEditor(); renderStage(); }
+
+    // 预设切换（完整系统 vs 精简单品）
+    $('presetFullBtn').onclick = () => {
+      project.slides.forEach(s => s.enabled = true);
+      renderAll(); showToast('已切换为「完整系统企划」全选预设');
+    };
+    $('presetCompactBtn').onclick = () => {
+      const keep = new Set(['cover', 'value', 'ai-plan', 'marketing', 'manpower', 'cost']);
+      project.slides.forEach(s => s.enabled = keep.has(s.id));
+      renderAll(); showToast('已切换为「精简单品快报」6 页预设（参考语音转写结构）');
+    };
+
+    $('prevBtn').onclick = () => { activeSlideIdx = (activeSlideIdx - 1 + project.slides.length) % project.slides.length; subPageIdx = 0; renderAll(); };
+    $('nextBtn').onclick = () => { activeSlideIdx = (activeSlideIdx + 1) % project.slides.length; subPageIdx = 0; renderAll(); };
+
+    // ========== 拖拽 / 上传 .pptx 自动萃取逻辑 ==========
+    function openExtractModal(result) {
+      pendingExtracted = result;
+      const th = result.theme;
+      $('exTitle').textContent = `已从「${result.fileName}」萃取配色主题与版式 DNA`;
+      $('exMeta').textContent = `解析耗时 ${result.elapsedMs}ms · 字体：${result.fonts.major || '系统默认'} · 自动识别 ${th.isDark ? '深色大屏主题' : '清爽浅色主题'}`;
+      const d = result.dnaStats;
+      $('exDnaGrid').innerHTML = [
+        [d.totalSlides, '总页数'],
+        [d.tableSlides, '单大表页'],
+        [d.multiTableSlides, '多表组合页'],
+        [d.cardMatrixSlides, '多卡片/矩阵页'],
+        [d.imageSlides, '多图展示页']
+      ].map(([n, l]) => `<div class="dna-stat"><strong>${n}</strong><span>${l}</span></div>`).join('');
+
+      $('exThemeName').value = th.name;
+      $('pickPrimary').value = hex(th.primary);
+      $('pickAccent').value = hex(th.accent);
+      $('pickHeader').value = hex(th.tableHeaderBg);
+
+      const swWrap = $('exSwatches');
+      swWrap.innerHTML = '';
+      result.rawSwatches.forEach(c => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'raw-swatch';
+        chip.innerHTML = `<i style="background:#${c}"></i>#${c}`;
+        chip.title = '点击设为主色 Primary';
+        chip.onclick = () => { $('pickPrimary').value = '#' + c; syncModalPreview(); };
+        swWrap.appendChild(chip);
+      });
+
+      syncModalPreview();
+      $('extractModal').classList.add('show');
+    }
+
+    function syncModalPreview() {
+      if (!pendingExtracted) return;
+      const p = $('pickPrimary').value.slice(1).toUpperCase();
+      const a = $('pickAccent').value.slice(1).toUpperCase();
+      const h = $('pickHeader').value.slice(1).toUpperCase();
+      $('exPreviewBar').innerHTML = `预览组合：<span style="display:inline-block;padding:2px 10px;border-radius:5px;background:#${p};color:${luminance(p) < 0.45 ? '#fff' : '#0f172a'};font-weight:700;margin-right:6px">主色 #${p}</span><span style="display:inline-block;padding:2px 10px;border-radius:5px;background:#${a};color:${luminance(a) < 0.45 ? '#fff' : '#0f172a'};font-weight:700;margin-right:6px">辅色 #${a}</span><span style="display:inline-block;padding:2px 10px;border-radius:5px;background:#${h};color:${luminance(h) < 0.45 ? '#fff' : '#0f172a'};font-weight:700">表头 #${h}</span>`;
+    }
+
+    ['pickPrimary', 'pickAccent', 'pickHeader'].forEach(id => $(id).addEventListener('input', syncModalPreview));
+    $('exCancelBtn').onclick = () => { $('extractModal').classList.remove('show'); pendingExtracted = null; };
+    $('exApplyBtn').onclick = () => {
+      if (!pendingExtracted) return;
+      const th = { ...pendingExtracted.theme };
+      const p = $('pickPrimary').value.slice(1).toUpperCase();
+      const a = $('pickAccent').value.slice(1).toUpperCase();
+      const h = $('pickHeader').value.slice(1).toUpperCase();
+      th.name = $('exThemeName').value.trim() || th.name;
+      th.primary = p;
+      th.accent = a;
+      th.tableHeaderBg = h;
+      th.tableHeaderText = luminance(h) < 0.45 ? 'FFFFFF' : '0F172A';
+      th.primaryDark = th.isDark ? mixHex(p, '0B1120', 0.75) : mixHex(p, '0F172A', 0.62);
+      th.coverBg = th.isDark ? '060A14' : (luminance(h) < 0.30 ? h : mixHex(p, '0F172A', 0.35));
+      th.surfaceAlt = th.isDark ? '1E293B' : mixHex(p, 'FFFFFF', 0.085);
+      th.tableStripe = th.isDark ? '111A2E' : mixHex(p, 'FFFFFF', 0.045);
+      th.border = th.isDark ? '334155' : mixHex(p, 'CBD5E1', 0.16);
+      th.chartColors = [p, a, th.primaryDark, '14B8A6'];
+      th.desc = `素材萃取 · 主色 #${p} / 辅色 #${a}`;
+
+      customThemes[th.id] = th;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.values(customThemes))); } catch {}
+      themeId = th.id;
+      $('extractModal').classList.remove('show');
+      pendingExtracted = null;
+      renderAll();
+      showToast(`已将「${th.name}」加入主题库并实时套用！`);
+    };
+
+    async function handlePptxFile(file) {
+      if (!file || !/\.pptx$/i.test(file.name)) {
+        showToast('请拖入或选择 .pptx 格式的文件', true);
+        return;
+      }
+      showToast(`正在离线解析「${file.name}」…`);
+      try {
+        const res = await extractFromFile(file, window.JSZip);
+        openExtractModal(res);
+      } catch (err) {
+        console.error(err);
+        showToast('解析失败：' + (err && err.message ? err.message : err), true);
+      }
+    }
+
+    $('extractBtn').onclick = () => $('pptxFileInput').click();
+    $('pptxFileInput').onchange = e => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (f) void handlePptxFile(f);
+    };
+
+    let dragDepth = 0;
+    window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth += 1; $('dropOverlay').classList.add('show'); });
+    window.addEventListener('dragover', e => { e.preventDefault(); });
+    window.addEventListener('dragleave', e => { e.preventDefault(); dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('dropOverlay').classList.remove('show'); });
+    window.addEventListener('drop', e => {
+      e.preventDefault(); dragDepth = 0; $('dropOverlay').classList.remove('show');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) void handlePptxFile(f);
+    });
+
+    $('exportBtn').onclick = async () => {
+      const btn = $('exportBtn');
+      btn.disabled = true; btn.textContent = '正在生成原生 .pptx…';
+      try {
+        const th = getTheme(themeId);
+        const { pptx, totalPages } = buildPresentation(window.PptxGenJS, project, th);
+        const safeTitle = (project.meta.title || '企划报告').replace(/[\\/:*?"<>|]/g, '_');
+        const safeTheme = (th.name || '自定义主题').replace(/[\\/:*?"<>|\s·]+/g, '-');
+        const fileName = `${safeTitle}-${safeTheme}.pptx`;
+        await pptx.writeFile({ fileName });
+        showToast(`已导出 ${totalPages} 页原生 WPS 可编辑 PPTX：${fileName}`);
+      } catch (e) {
+        showToast('导出失败：' + (e && e.message ? e.message : e), true);
+      } finally {
+        btn.disabled = false; btn.textContent = '一键导出原生 .pptx';
+      }
+    };
+
+    renderAll();
+  </script>
+</body>
+</html>

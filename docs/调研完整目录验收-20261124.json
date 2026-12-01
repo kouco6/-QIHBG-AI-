@@ -1,0 +1,59 @@
+{
+  "date": "2026-11-24",
+  "templateVersion": "1.2",
+  "nodeCount": 81,
+  "maxDepth": 5,
+  "backendTests": {
+    "passed": 124,
+    "log": "/tmp/research-outline-final-tests.log"
+  },
+  "build": "passed",
+  "lint": "0 errors; existing warnings retained",
+  "browser": {
+    "passed": true,
+    "log": "/tmp/research-outline-browser.log",
+    "coverage": [
+      "81 native schemas",
+      "inline editable/deletable instructions",
+      "legacy read-only/first save compatibility",
+      "native table row edit",
+      "exports",
+      "409/local backup/retry",
+      "revision preview",
+      "single copy",
+      "15-node deep company copy",
+      "fifth level direct navigation",
+      "desktop/mobile viewport/dark",
+      "no pageerror",
+      "platform theme stylesheet/font applied",
+      "no failed CSS requests",
+      "desktop/mobile screenshots visually reviewed"
+    ]
+  },
+  "completionTests": [
+    "original rows and attachment bytes preserved",
+    "backup verified",
+    "idempotency",
+    "stale fingerprint rejection",
+    "instance lock",
+    "read-only stage",
+    "ambiguous duplicate rejection"
+  ],
+  "limits": [
+    "synthetic accounts/data only for functional tests",
+    "no real models/executors",
+    "no physical mobile/Windows/multimachine/load"
+  ],
+  "deployment": "docs/调研完整目录生效核对-20261124.json",
+  "cleanup": {
+    "temporaryServerStopped": true,
+    "temporaryAccountsAndDataRemoved": true
+  },
+  "buildLog": "/tmp/research-outline-final-build.log",
+  "notes": [
+    "首次沙箱不允许监听，授权后完整HTTP回归通过",
+    "导入工件曾暂置baseline根目录导致合同回归失败，移到docs/templates后124项全部通过",
+    "第五层跳转等待定位已按节点修正",
+    "截图发现验收期间构建输出变化时主题样式未完整应用，固定最终构建并增加CSS加载/平台字体断言后完整专项与人工截图复核通过"
+  ]
+}

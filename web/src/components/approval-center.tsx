@@ -20,6 +20,8 @@ import {
 } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@capability-ui/avatar"
+import { StatusBadge as SharedStatusBadge } from "@capability-ui/status-badge"
+import {statusLabel as sharedStatusLabel} from "@capability-ui/status-catalog"
 import { Badge } from "@capability-ui/badge"
 import { Button } from "@capability-ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@capability-ui/dialog"
@@ -193,15 +195,10 @@ const actionLabel: Record<ReviewAction, string> = {
   rejected: "驳回",
 }
 
-const statusLabel: Record<ReviewStatus, string> = {
-  pending: "待审核",
-  approved: "已通过",
-  returned: "已退回",
-  rejected: "已驳回",
-}
+const statusLabel=Object.fromEntries((['pending','approved','returned','rejected'] as const).map(s=>[s,sharedStatusLabel('approval-demo',s)]))
 
 function StatusBadge({ status }: { status: ReviewStatus }) {
-  return <Badge className={"approval-status-badge is-" + status}>{statusLabel[status]}</Badge>
+  return <SharedStatusBadge domain="approval-demo" value={status}/>
 }
 
 function initialsFor(name: string) {

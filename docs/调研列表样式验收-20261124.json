@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "coverage": [
+    "creation date only",
+    "no sorted body/header column tint in light and dark",
+    "sorting and expanded history",
+    "return preserves sort and expansion",
+    "2021/1600/1024/390 layouts",
+    "long name and no page overflow",
+    "no pageerror"
+  ],
+  "date": "2026-11-24",
+  "scope": "仅前端表格样式与创建日期显示",
+  "beforeBuild": true,
+  "finalBuild": true,
+  "lintErrors": 0,
+  "productionPage": "已在用户原标签页仅刷新并核对创建日期与新外观，无业务写入",
+  "limitations": "未修改后端或真实数据，未重跑后端全套或模型/执行器验收",
+  "screenshots": "docs/验收截图/调研列表样式-20261124",
+  "earlyFailure": "专项曾将子表行计入父表数量及在深色切换动画中读取背景；修正范围并等待动画结束后通过，不将中断计作成功",
+  "temporaryData": "两轮临时账号与数据库，均正常结束服务并清理"
+}

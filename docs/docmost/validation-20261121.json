@@ -1,0 +1,176 @@
+{
+  "date": "2026-11-21",
+  "dataScope": "Only temporary synthetic accounts/projects; no real model or executor acceptance",
+  "backendTests": {
+    "research": 12,
+    "staticDrawingBoundary": 2,
+    "existingProjects": 12,
+    "existingBackend": 5,
+    "realIndependentStartup": 1
+  },
+  "upstreamOriginalTreeTests": 58,
+  "browserSuites": {
+    "general": {
+      "passed": true,
+      "coverage": [
+        "UI create/edit/save/reload",
+        "parent/child independent editors",
+        "native table cells",
+        "slash command",
+        "image upload",
+        "search jump",
+        "preview read-only",
+        "history preview/restore",
+        "ZIP attachments round trip",
+        "account isolation",
+        "727/390 layout",
+        "dark theme"
+      ]
+    },
+    "editing": {
+      "passed": true,
+      "coverage": [
+        "block duplicate",
+        "table add column/row",
+        "table merge/split",
+        "column resize",
+        "Mermaid render",
+        "Excalidraw actual canvas save/reload"
+      ]
+    },
+    "conflictTree": {
+      "passed": true,
+      "coverage": [
+        "actual native directory drag to child/root",
+        "expand/collapse persists",
+        "one 409 stops save queue",
+        "download recovery copy",
+        "load server version",
+        "preview reload creates no writes"
+      ]
+    },
+    "drawio": {
+      "passed": true,
+      "coverage": [
+        "local real canvas",
+        "shape insertion and text",
+        "30s immutable autosave",
+        "save SVG",
+        "reload",
+        "reopen original graph",
+        "no remote requests"
+      ]
+    },
+    "importExport": {
+      "passed": true,
+      "coverage": [
+        "Markdown import native formatting",
+        "sanitized HTML table import",
+        "Docmost-style Markdown/HTML ZIP hierarchy and images",
+        "MD/HTML/JSON export",
+        "invalid import atomicity"
+      ]
+    },
+    "blocksMedia": {
+      "passed": true,
+      "coverage": [
+        "block up/down/copy/delete",
+        "undo/redo",
+        "actual native block drag",
+        "attachment upload/download/reload",
+        "inline node rename",
+        "node delete"
+      ]
+    }
+  },
+  "dependencyAudit": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+  },
+  "provenance": {
+    "upstreamFiles": 326,
+    "installedDependencyLicenseRecords": 840,
+    "commercialImports": 0
+  },
+  "cleanDrawingInstall": {
+    "staticFilesVerified": 3071,
+    "profile": "platform-static-without-libavoid-v1",
+    "optionalLibavoidAbsent": true
+  },
+  "backupRestore": {
+    "research_files": 8,
+    "research_nodes": 14,
+    "research_projects": 5,
+    "research_receipts": 38,
+    "research_versions": 91
+  },
+  "activation": {
+    "activated": true,
+    "pid": 63078,
+    "backup": "/Users/ebillyibai/Desktop/QIHBG-platform-V2.0/data/backups/20261121-research-integration-093805",
+    "databases": 9,
+    "accountCountUnchanged": true,
+    "publicAssetsVerified": 10,
+    "protectedSchedulerAssets": 1,
+    "researchRouteLoaded": true
+  },
+  "cleanup": [
+    {
+      "port": 64649,
+      "pid": 51993,
+      "temporaryDataRemoved": true
+    },
+    {
+      "port": 51208,
+      "pid": 66935,
+      "temporaryDataRemoved": true
+    },
+    {
+      "port": 61081,
+      "pid": 98491,
+      "temporaryDataRemoved": true
+    },
+    {
+      "port": 50590,
+      "pid": 34921,
+      "temporaryDataRemoved": true
+    },
+    {
+      "port": 57089,
+      "pid": 56144,
+      "temporaryDataRemoved": true
+    }
+  ],
+  "locks": {
+    "web/package-lock.json": "392b0cfc227d1d728f0cf7188c953780f951116bfe54a238bf2bb837a571f285"
+  },
+  "limitations": [
+    "All content-node/menu combinations not exhausted",
+    "OS clipboard/system dialogs not accepted",
+    "No Windows, remote multi-machine or large-project pressure acceptance",
+    "Markdown/HTML exports reference platform assets; full ZIP contains attachment bytes"
+  ],
+  "sidebarNavigationFix": {
+    "rootCause": "research omitted from clickable menu whitelist; onClick undefined",
+    "beforeFix": "Real sidebar click fails to show research heading within 7 seconds",
+    "afterFix": {
+      "passed": true,
+      "coverage": [
+        "sidebar projects to research",
+        "research module content visible",
+        "research reload",
+        "sidebar return to projects",
+        "repeat navigation"
+      ]
+    },
+    "currentUserTabVerified": "Refreshed existing 8793 IAB tab and clicked the sidebar; research module displayed",
+    "realDataWrites": false,
+    "backendRestart": false,
+    "buildPassed": true,
+    "lintErrors": 0
+  }
+}

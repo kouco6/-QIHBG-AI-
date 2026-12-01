@@ -1,0 +1,148 @@
+{
+  "date": "2026-11-24",
+  "target": "本机8793现用独立V2",
+  "scope": "只读比较首页、调度入口、入口JS和所有当前CSS；无登录、业务写入或重启",
+  "checks": [
+    {
+      "path": "assets/clsx-B41Kx_Xs.js",
+      "matches": true,
+      "sha256": "4dddcdf4894a0f4c3b35ffaaae8727f7eb4da0b194250e4789e8f14951e70587"
+    },
+    {
+      "path": "assets/dist-C264K8Kf.js",
+      "matches": true,
+      "sha256": "1cfaec237e005f588b2da5810e30cec54b39b6fd7f303098a246a7ac510c7954"
+    },
+    {
+      "path": "assets/dist-_lmLj0i6.js",
+      "matches": true,
+      "sha256": "69f8b86a18498e1d93791f9cdebb366243987ace6360f2b70792dbdf1abef121"
+    },
+    {
+      "path": "assets/events-Cj7Jcu7h.js",
+      "matches": true,
+      "sha256": "595c4536ebb72d1123407e9a6691591565c9beb9bb0208444b4b1bffef7eaa74"
+    },
+    {
+      "path": "assets/excalidraw-utils-DjbPRllT.css",
+      "matches": true,
+      "sha256": "9958db9cf7e2290145fcefe579ea7fbddc2bfe2050136b9fc4c78bb75f8e6606"
+    },
+    {
+      "path": "assets/index.browser-DWm5QoWN.js",
+      "matches": true,
+      "sha256": "50b52b9272b42202bc9606a394ffc90abb0ab6aafb0e2bb4151bb4274a1e8bd9"
+    },
+    {
+      "path": "assets/jsx-runtime-BB9-612F.js",
+      "matches": true,
+      "sha256": "dc7bde87bcbc03fba2efe9ad38acb41349c81051e0b15d0aa62f75fc77c4b4b7"
+    },
+    {
+      "path": "assets/main-BowZa6CX.js",
+      "matches": true,
+      "sha256": "1e09309ea6222af803c32be3eb93370e3930ef9ba2b093cb589a191b8d6e155e"
+    },
+    {
+      "path": "assets/main-CAQvuiNW.css",
+      "matches": true,
+      "sha256": "3a5114ebe6b2fc28f931b8f6883d977287ce1fff12a212a788b5ffb23cb8b302"
+    },
+    {
+      "path": "assets/marked.esm-D6-fQAiI.js",
+      "matches": true,
+      "sha256": "9dfa7e6eeb036439802cbde9156c65d887b6983e83b9e0fd0d0f01cd7c0500e2"
+    },
+    {
+      "path": "assets/react-BWPDF9mI.js",
+      "matches": true,
+      "sha256": "58e4cce2ec5de73c63fae4c33e3d8ab11517a7387172bdd2a733e95d50ab8ac3"
+    },
+    {
+      "path": "assets/react-D5GKZBPI.js",
+      "matches": true,
+      "sha256": "0766665df39676723e0fc4bde4d85457709a5ea9a584cc6015aa4c88b0d32530"
+    },
+    {
+      "path": "assets/research-page-D0u1umDK.css",
+      "matches": true,
+      "sha256": "c06bbbd8d02b2a6e5a0247dad4bd67b3237b70b10c1a9fe2bed52e935ac2220b"
+    },
+    {
+      "path": "assets/research-page-DWEiRm1X.css",
+      "matches": true,
+      "sha256": "78c7b23199a374851439434668b7d30e4128ae0b740f70005753c3fa23f7f9ed"
+    },
+    {
+      "path": "assets/rolldown-runtime-BCiCTKAo.js",
+      "matches": true,
+      "sha256": "f85e715d54a11fa37b7774ad77b536896ed01bfdfc98f485b678c81859fc8e2e"
+    },
+    {
+      "path": "assets/scheduler-BpyF-rFQ.css",
+      "matches": true,
+      "sha256": "88141bb27a73d5504cc37a7a199c2352045370e25f74ec224a2827b23a919ff0"
+    },
+    {
+      "path": "assets/scheduler-D6SSPo0-.js",
+      "matches": true,
+      "sha256": "cca99d2a5c63ccfc054bebf025c564db8527f84bf05685f181a38d6f050a92bf"
+    },
+    {
+      "path": "assets/server-DG4oUfQJ.css",
+      "matches": true,
+      "sha256": "e0e09ace253ff133fd90dc904e57404efaef365cbd9b859f473e57170c9af0d1"
+    },
+    {
+      "path": "assets/server.browser-Btu0Welv.js",
+      "matches": true,
+      "sha256": "e0ce2f0fcff46a5158324ca19ceed5e00e51dd73621aa96d3ce2d4e4f015af71"
+    },
+    {
+      "path": "assets/shim-IYZxwmPZ.js",
+      "matches": true,
+      "sha256": "fc2119145f4770e06f5bdd072d7a7bd4fdb73f5cc57ade446f360475dff5a773"
+    },
+    {
+      "path": "assets/styles-B8V6IyLl.css",
+      "matches": true,
+      "sha256": "ab1870221e3fa9814c0c4b9c901fb617724b36bdd1040ea916d7cab1c7aa4a71"
+    },
+    {
+      "path": "assets/tabs-BvONViRR.js",
+      "matches": true,
+      "sha256": "8f864c0f1c5044f0063a57bbd58f41df46100641b936b6ea58ae91cd268fb27a"
+    },
+    {
+      "path": "assets/use-alt-text-control-Dvj28FP9.css",
+      "matches": true,
+      "sha256": "785bb41514f9ba7282f13f7590a092ec2a6b8a2b1980bd3e76fa402e6c1eb9d9"
+    },
+    {
+      "path": "assets/use-alt-text-control-NKLDkMbB.js",
+      "matches": true,
+      "sha256": "5c1b1367c317bcd13e632feea4207640ac3e27eb080c574d95dca57ed7da2c1d"
+    },
+    {
+      "path": "assets/useTranslation-C_eQ4Nim.js",
+      "matches": true,
+      "sha256": "f094357ebbd845cb8343335f20a89ea53e39c9586be5a694aeecc2e228e7b0f6"
+    },
+    {
+      "path": "assets/v4-J733vUK-.js",
+      "matches": true,
+      "sha256": "d2ac4d94e56cb47d7f64fe2081e9b7ef53724f33bf6b9c1e40d689411ec5a702"
+    },
+    {
+      "path": "index.html",
+      "matches": true,
+      "sha256": "9f95464156a8d6e0ebf40c4aeb9abc7d3aefe6a266f233e06c70a3dacb209e90"
+    },
+    {
+      "path": "scheduler.html",
+      "matches": true,
+      "sha256": "a10be6a9fa78a323f115899239ce9bb006573beecfa5cfc4b529f84c2c960e00"
+    }
+  ],
+  "allMatch": true
+}

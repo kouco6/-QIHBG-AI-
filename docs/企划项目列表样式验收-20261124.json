@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-24",
+  "scope": "企划项目管理列表按当前调研中心样式统一，保留现有业务与十二维工作区协议",
+  "frontend_build": {
+    "before": true,
+    "final": true,
+    "existing_warnings": [
+      "large chunks",
+      "runtime /ai/layout.css"
+    ]
+  },
+  "lint": {
+    "passed": true,
+    "errors": 0,
+    "new_or_changed_project_library_warnings": 0,
+    "existing_research_and_upstream_warnings_retained": true
+  },
+  "browser": {
+    "passed": true,
+    "coverage": [
+      "real API temporary tasks",
+      "unified header/filter/table",
+      "pagination/search/reset/empty",
+      "current/archive filters",
+      "creation date only Shanghai",
+      "single version/status presentation",
+      "submit cancel/confirm and review link",
+      "open project and DIM-03 draft save/release/back",
+      "column sorting no whole-column highlight",
+      "1600/1024/390 light/dark no page overflow",
+      "research shared-shell open/back regression",
+      "no pageerror"
+    ]
+  },
+  "screenshots": "docs/验收截图/企划项目列表样式-20261124",
+  "notes": [
+    "临时账号、临时真实API及临时SQLite服务；未操作现用业务数据",
+    "最终截图人工复核桌面、长标题与手机深色",
+    "初次定位Ant表格隐藏测量行、暂停状态文本及调研返回按钮名称导致验收中断，修正脚本后最终完整通过；中断不计通过",
+    "纯前端，无后端/schema修改，未重跑后端测试、真实模型、执行器、Windows或物理手机验收",
+    "8793首页及20项JS/CSS与最终构建逐字节匹配，未刷新用户正在编辑的标签页"
+  ]
+}

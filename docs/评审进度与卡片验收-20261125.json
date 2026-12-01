@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-25",
+  "scope": "评审进度分类与已确认卡片落地",
+  "files": {
+    "web/src/components/reviews-page.tsx": "4cf131bdb0c970add1a2e9ffc6eda4c67a6421ca5379f4ff062542d155ace486",
+    "web/src/components/reviews-page.css": "e607e167fdd7c94d3c1f28f36afaa5765e6e32aba28d3f8df181de1961dc5461",
+    "底层能力/交互组件/src/ui/review-record-card.tsx": "5bec5af505a4c5a88cf575161b26445824afbca5fe6b862bd8a195ff77ea4a41",
+    "底层能力/交互组件/src/ui/review-record-card.css": "38a843167e93f3f9d61fe1e9b7a6d927d5b5e43e27fa29801f89ad3e4259adc4",
+    "tests/reviews-layout.browser.cjs": "0b089611129b4e2c91f979840e4dde74366c5ee132432ce3cd6e13f4e056930f",
+    "tests/reviews-edits.browser.cjs": "aa47ce9b09fa7f08476cec007745b04c18180e70efe8a9803be6ea49e39f5f07",
+    "tests/reviews.browser.cjs": "17c8aa0b6aaa2d9178bd5612338550e5f84f95d3056612e71b8e63954e7eb56e"
+  },
+  "validation": {
+    "baselineBuild": true,
+    "finalBuild": true,
+    "lint": "0 errors; prior warnings retained",
+    "browserChecks": 9,
+    "browserErrors": 0,
+    "viewports": [
+      "1440x1000 light/dark",
+      "1024x900 dark",
+      "390x844 dark"
+    ],
+    "fixture": "Temporary independent accounts/database; 8 real-API synthetic reviews: 1 pending with unconfirmed draft, 6 pass, 1 fail; legacy compatibility flow generated transfer and establishment results",
+    "filters": "Single category selection retained; effective results only; same predicate for counts and list; compact select includes pass/fail",
+    "cards": "Name/version16px; result14px; no submitted-minutes badge; all four business dispositions verified; keyboard and mobile detail verified",
+    "scripts": "Three existing browser specs updated for labels/selectors/default filter; syntax checked only, not executed via shell browser automation",
+    "live": "28 resources byte-identical to dist",
+    "cleanup": "Browser tab closed, viewport reset, temporary service stopped and directory removed"
+  },
+  "limitations": [
+    "No backend/schema or production business writes",
+    "No model/executor/physical device validation",
+    "Temporary fixture seed initially had a wrong planning API path and missing local helper; resumed with the verified endpoint/helper and validated only the completed final fixture"
+  ]
+}

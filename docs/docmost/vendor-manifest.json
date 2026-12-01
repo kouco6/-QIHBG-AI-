@@ -1,0 +1,1981 @@
+{
+  "upstreamCommit": "6d117f8c52e54e810d5931f153eb2d31c904efb3",
+  "license": "AGPL-3.0",
+  "date": "2026-11-20",
+  "files": [
+    {
+      "source": "apps/client/src/features/editor/extensions/document.ts",
+      "sha256": "d9c816ef80e5d7f2d318c1d946adf569bd5a029bc4f45e6facf88e9f8f843c1d",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/extensions/document.ts",
+      "adaptedSha256": "410b6c2872514f066d164496a99b6e8ab19f4759080edad8030f89ac72e55fc0"
+    },
+    {
+      "source": "apps/client/src/features/editor/extensions/placeholder.ts",
+      "sha256": "e32f65447b3490cea2aefbe6b88d851bdc1ce334160f3138d6244dd109f247b2",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/extensions/placeholder.ts",
+      "adaptedSha256": "6921dd2fbdc26d9f0fba210369740677cf3b48e784f93dc1ed3d0d02296d9cbf"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/slash-menu/types.ts",
+      "sha256": "ef4afc97b32b630574b1b248bf61dfd4562e0f2d5760771a2bff001144a01bf4",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/slash-menu/types.ts",
+      "adaptedSha256": "447707fcbfd0decfc46902979ba34e2e1c45c3134749a487ec2e3987b615700a"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/slash-menu/slash-menu.module.css",
+      "sha256": "3f94e18a5519c46eb177ac3fa936512e76149d53cb775718c9fa067625af22c2",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/slash-menu/slash-menu.module.css",
+      "adaptedSha256": "3f94e18a5519c46eb177ac3fa936512e76149d53cb775718c9fa067625af22c2"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/slash-menu/command-list.tsx",
+      "sha256": "d84b6358472d316ec0e16d90c4b7b71cde35c406489ab55f06791a13fe3da8c7",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/slash-menu/command-list.tsx",
+      "adaptedSha256": "975aa205f9208398e02b09b3838f2b32540bf522064690fd355bdd7976761add"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/slash-menu/render-items.ts",
+      "sha256": "1681e0aa87c670876f88def977fbd7f17c31539ed1534d199aa1230ef913debf",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/slash-menu/render-items.ts",
+      "adaptedSha256": "65c471794aeabd6c9f273d11b158c4ee2da36830f400cec89b7f7e93ba42d5d6"
+    },
+    {
+      "source": "apps/client/src/lib/utils.tsx",
+      "sha256": "0606a14c79656bb33007f991564459bc4d0eab34ed7edfe92e199d894720e9aa",
+      "target": "底层能力/交互组件/src/ui/research/docmost/lib/utils.tsx",
+      "adaptedSha256": "0122c3b679526898f8f135020418cb387446aa12207cf5a96fd229f9c92b6713"
+    },
+    {
+      "source": "apps/client/src/lib/api-error.ts",
+      "sha256": "e88721bbcba23bd82be33a5886ba6688ed9415b14eb33f7a1b0bb3bcb8dedf09",
+      "target": "底层能力/交互组件/src/ui/research/docmost/lib/api-error.ts",
+      "adaptedSha256": "744c75f9acd72b68d93918399d3a08d539273ced051e5dd4e06ce9ce7e3c7891"
+    },
+    {
+      "source": "apps/client/src/lib/index.ts",
+      "sha256": "a060bc9c7ee41b4045ce6639be313d8bb8fda3ba978ac06bb837bf7d71c3f745",
+      "target": "底层能力/交互组件/src/ui/research/docmost/lib/index.ts",
+      "adaptedSha256": "c7afdee8a4d0011104376bf1b4515e435c3c44a451c08b62078b0342a8378e81"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/image/upload-image-action.tsx",
+      "sha256": "968b7d8346a3a9d1bf4633ac17144a78a6c2b8724e0bbae74b8fb3669a0cdecf",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/image/upload-image-action.tsx",
+      "adaptedSha256": "7b99e0887ee2c6a651af36447d706cf060ac8103e46436fb5f8dde33d6f33da3"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/video/upload-video-action.tsx",
+      "sha256": "398744680dce8ccd7d1a1af8d7c1db1600d0ad1481851acfa04a35bc52e1ace6",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/video/upload-video-action.tsx",
+      "adaptedSha256": "f5bfaa712849b16fb45027b1cec0b9d60bcd7224132b2edfe9e569e8ec8ee1d9"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/audio/upload-audio-action.tsx",
+      "sha256": "35272228f60db3e6e3a6b51b35a99649a80f9ef2bb2bb023328f037aed33d10b",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/audio/upload-audio-action.tsx",
+      "adaptedSha256": "bddfcca268960d06aa6cb6b2d7854a178cf4b2d8d8b1d03f7e0155ded3326216"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/attachment/upload-attachment-action.tsx",
+      "sha256": "b9888cdb62dbad9718ef75fc4cb6f79db98a023e2f92025fc7a57e9333abb1d6",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/attachment/upload-attachment-action.tsx",
+      "adaptedSha256": "c588e7e09e117a20b1d773f4bd0ea6d047b478dfe844b01779b4e9c25f0fedaf"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/pdf/upload-pdf-action.tsx",
+      "sha256": "a06386a54dffadb42609af0a31393db2af91c790fc12b28cd7a3f36506dfb4a9",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/pdf/upload-pdf-action.tsx",
+      "adaptedSha256": "2c7519998f497daf2066a1e2b31196499267a2107452d25f9029671544423414"
+    },
+    {
+      "source": "apps/client/src/components/icons/icon-excalidraw.tsx",
+      "sha256": "c20fe4bcba3a8ce32bdfe4735e7eaef4fd10e8d97b7f605adf68a8306c2d9abc",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/icon-excalidraw.tsx",
+      "adaptedSha256": "ed3b888ee4747240020cb7bc74e14f51691ddcbcae887c0209a167075803c057"
+    },
+    {
+      "source": "apps/client/src/components/icons/icon-mermaid.tsx",
+      "sha256": "efc308e12719431288fa7c0c9a00fc748e527f7599ecb81130323b83554a4b2b",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/icon-mermaid.tsx",
+      "adaptedSha256": "f08086b91ab164d7d30d3c25e85835422a48c734ad879042371b897024e4f24c"
+    },
+    {
+      "source": "apps/client/src/components/icons/icon-drawio.tsx",
+      "sha256": "bda2530c0134d0285e4f7bd71af3c5c53e22e941e1a8d8b304186d3ea24533db",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/icon-drawio.tsx",
+      "adaptedSha256": "58a059b93671858f24e40a99036063e167cb6d451a411afbecb501d991bf0f7a"
+    },
+    {
+      "source": "apps/client/src/components/icons/icon-columns-4.tsx",
+      "sha256": "b6ba06d3a4302487c5634eb591e290f5990a560e888c06480990fe335536b70c",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/icon-columns-4.tsx",
+      "adaptedSha256": "9b5b781424220a80e2636f10a47129201e50de5e69edfaaa5b96fccc1367a141"
+    },
+    {
+      "source": "apps/client/src/components/icons/icon-columns-5.tsx",
+      "sha256": "7aa05539ae77f5ea66ae11ea9045f59dc67be5ad6faa7b45cf703de60774551f",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/icon-columns-5.tsx",
+      "adaptedSha256": "3c46a5c08d8c31d143519042591cba8dc43019e2d2bbafb591440268c46d27c5"
+    },
+    {
+      "source": "apps/client/src/components/icons/airtable-icon.tsx",
+      "sha256": "26245ab2f3ba8a626de319c6818a4e88893b42bd7c8ced7f9de42a65fe5ea1e4",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/airtable-icon.tsx",
+      "adaptedSha256": "c1c1b9e7e2c7a2179bf003a69ab04b63f1c2bede2f3854ffa2c22c30c1497704"
+    },
+    {
+      "source": "apps/client/src/components/icons/azure-devops-icon.tsx",
+      "sha256": "eba31438c7ab3f7e5194db0974b9067fde699de683d77f25467aa2f325efc736",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/azure-devops-icon.tsx",
+      "adaptedSha256": "81ed7efafc382e2d642351da8d5beb2dc5e3a9ee6c8bd335a31df34023f15713"
+    },
+    {
+      "source": "apps/client/src/components/icons/figma-icon.tsx",
+      "sha256": "be25fd0242e3c098057c41b15444afb8fd3b57b852e7c5f962d5cdb45eb0efe1",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/figma-icon.tsx",
+      "adaptedSha256": "b302b43e8cfbc6f67297edcd029db13e08e316dbaf752b182a78d828589bad54"
+    },
+    {
+      "source": "apps/client/src/components/icons/github-icon.tsx",
+      "sha256": "c139bcb728d0b38c0553880e1005b8af4d708e96b6a872ed5cfa8a03cb027326",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/github-icon.tsx",
+      "adaptedSha256": "248f712516e211b42e316e25ab80b260f53d8471214c7a44fbaf6fbd72a74679"
+    },
+    {
+      "source": "apps/client/src/components/icons/gitlab-icon.tsx",
+      "sha256": "a10db14fa405a72ec17e025ec60bd76d6a5b3ebe965f7c099145514b445fac52",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/gitlab-icon.tsx",
+      "adaptedSha256": "2592c7465728ee7658c21a4f7275e8b77bfa8c4541a64a2b5cf23cbed8b0d7df"
+    },
+    {
+      "source": "apps/client/src/components/icons/google-docs-icon.tsx",
+      "sha256": "636a2a470f79900f483794c3a5ea537c059aacbbb421fe535d92b85e2cea12cd",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/google-docs-icon.tsx",
+      "adaptedSha256": "b65223760a5305bdb84a2655e9c7bcd001bc6c95d53f50c31db04025e75c427f"
+    },
+    {
+      "source": "apps/client/src/components/icons/google-drive-icon.tsx",
+      "sha256": "09c017e87b8e4d87fed5d69ebe3cf00ae9fc5af599f3a94e6cae943c8530ef4d",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/google-drive-icon.tsx",
+      "adaptedSha256": "04b23bbceabfc11d7501cd19f503c276739eec4f7c57f74967e8ecec78373474"
+    },
+    {
+      "source": "apps/client/src/components/icons/google-sheets-icon.tsx",
+      "sha256": "d5393880d035a1ebc80bba26d622fff19ed6f6b88cb8496117b0296a83057784",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/google-sheets-icon.tsx",
+      "adaptedSha256": "e0d70494d04d35008d4836923bfae709377e731a36d512d0cd57d3d104a70d2c"
+    },
+    {
+      "source": "apps/client/src/components/icons/jira-icon.tsx",
+      "sha256": "694f7a241700a012d0c5a5d11adab7d5b905108f9ee574b2bb4160b48cb70011",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/jira-icon.tsx",
+      "adaptedSha256": "61dc15b2c5b6478e9d82254c024c7047df410eb724b47aaa54e2087c8b6ea8d2"
+    },
+    {
+      "source": "apps/client/src/components/icons/linear-icon.tsx",
+      "sha256": "23b2f1f2a6e7ff036e9342293fc8142ecf9a27b7cd0835bb37f97a6b17b7eda5",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/linear-icon.tsx",
+      "adaptedSha256": "b7cb3bda9f07a3439d6fe62700475e5d66bd1067e21112fbdd96b2b7c800aee2"
+    },
+    {
+      "source": "apps/client/src/components/icons/typeform-icon.tsx",
+      "sha256": "d2dd63b7f941bc4422779fb4b7428888b61771ac6e0cc11de62dd480eba6990a",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/typeform-icon.tsx",
+      "adaptedSha256": "869d5a965557e7ed455044607667599e0c07abdd95e24132cf06a3d77efc29ef"
+    },
+    {
+      "source": "apps/client/src/components/icons/vimeo-icon.tsx",
+      "sha256": "0e71a6747f348b0b6e31f56989209bfb7296516b171e65feaa9da68fde6daaee",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/vimeo-icon.tsx",
+      "adaptedSha256": "a942048a56831ecf11d09dacadb5d7bd068ddd80524a1967d3db38417f3c9789"
+    },
+    {
+      "source": "apps/client/src/components/icons/miro-icon.tsx",
+      "sha256": "d530894f554f5bb22d1d1ee4e73766fece9e02b1c88433461d594e3552f3b4f8",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/miro-icon.tsx",
+      "adaptedSha256": "e216e02bc22d4adac152cc0064df1b8422ebae69373ae68c178bec45c8eda1c0"
+    },
+    {
+      "source": "apps/client/src/components/icons/slack-icon.tsx",
+      "sha256": "4d7902bdc20eaa261c6b245d671f1e38975350f02e7f0104e60ef6abebd8b4a2",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/slack-icon.tsx",
+      "adaptedSha256": "51ba8c0265ca2e316ce1532d7155eefb0ebb70a40f516586a6f5eb53b26388ce"
+    },
+    {
+      "source": "apps/client/src/components/icons/framer-icon.tsx",
+      "sha256": "c5a7591b41271d4de81f74445ba10cff8feb968e5925480f899b3cbf95836908",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/framer-icon.tsx",
+      "adaptedSha256": "0fee1509c593f84cfb9ca15d02333a1b50daa26e37866de104757239faaeb6c3"
+    },
+    {
+      "source": "apps/client/src/components/icons/loom-icon.tsx",
+      "sha256": "de950dfe795e41ef4c5403e59fbb86a82b4a7cb5c6f7099f95cacd46249307f3",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/loom-icon.tsx",
+      "adaptedSha256": "4b8cf1c46401625c88a3fe53020b00c81530406a94db03aaafc1fc5595c848f3"
+    },
+    {
+      "source": "apps/client/src/components/icons/youtube-icon.tsx",
+      "sha256": "67ebf25e080ecc75533e96dc09ea4568cce056332ee7584156548b966e49a3d7",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/youtube-icon.tsx",
+      "adaptedSha256": "6d15ed0022545e4dc7469d98221951115ff9544089188f9317676c24c27c5261"
+    },
+    {
+      "source": "apps/client/src/components/icons/index.ts",
+      "sha256": "f9d334a84244e340375ddbc31d2e201e3d531c57e9e95cbd2def03005854c22e",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/icons/index.ts",
+      "adaptedSha256": "cf7c82133617bb678e05776c06774b0f361608f832c89b09899b50851711229b"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/slash-menu/menu-items.ts",
+      "sha256": "ccffa42784791afa3c15d4c493776ca46b8918d79deca695636b6df8ef851ac8",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/slash-menu/menu-items.ts",
+      "adaptedSha256": "c1ccfb3adea5eb9a62814fd48028866a10dee52d4f8bf61e93660e515661d7a0"
+    },
+    {
+      "source": "apps/client/src/features/editor/extensions/slash-command.ts",
+      "sha256": "1ef24574edb068bd80475f20713d4d974950235221fbc86fe8a0781bda425cb4",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/extensions/slash-command.ts",
+      "adaptedSha256": "98b7d2268a0d96aacc606d154fd81a08b53cc2f460ba494b9a4a5dd66467f5c9"
+    },
+    {
+      "source": "apps/client/src/features/editor/extensions/utils.ts",
+      "sha256": "3911c755f51f42c30d8471fa6ef8d6e1f079e855f5317b76031cb8cd655e6a4f",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/extensions/utils.ts",
+      "adaptedSha256": "91da4c4f862551b5cda5280ea011135fd03a1beb5b3624503cbfd3e613829d18"
+    },
+    {
+      "source": "apps/client/src/features/workspace/types/workspace.types.ts",
+      "sha256": "fcc906099e185d5c0ab80ec6b33c95073935f1b7eff3779df96df069abbcbc81",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/workspace/types/workspace.types.ts",
+      "adaptedSha256": "f10492dc2a7baf7bb59cdaf83a253fbc339672f6a485d47c41993de3fdf99a02"
+    },
+    {
+      "source": "apps/client/src/features/user/types/user.types.ts",
+      "sha256": "e82b186c3a7d939e4694200067d10c1fd0a93af9162853fa1d645c83a17bd793",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/user/types/user.types.ts",
+      "adaptedSha256": "995ca29975e8242647b91d5b51e12a93da02cf167c6c4d15e6506b7467cf0c33"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/common/node-resize.module.css",
+      "sha256": "22ee71fe6f89cb7fdaa04d8037750f2180e1326da1d95ab754656b079b16ec7f",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/common/node-resize.module.css",
+      "adaptedSha256": "22ee71fe6f89cb7fdaa04d8037750f2180e1326da1d95ab754656b079b16ec7f"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/common/node-resize-handles.ts",
+      "sha256": "e17dc50d0b1807d0dac28c8981c7449c10bd9c6a8e7865aca2ec703a53481aee",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/common/node-resize-handles.ts",
+      "adaptedSha256": "26807c81919e02d0a4e07598cad69cc7e054d9370c5e657467a2276d29315e46"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/image/image-resize-handles.ts",
+      "sha256": "22b2117f7efc93ec9e980a53ac6b2ffb751d1ed3ca856f7ddd4510d88c3b33da",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/image/image-resize-handles.ts",
+      "adaptedSha256": "6834e1ebac4f548b579a1d9da111a666cf81f1c4777701e9dceaf60e5b7fe997"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/math/math.module.css",
+      "sha256": "f501da8dcb10772288b63bce14777d2bf21cd7b3f41a8f32fbfa0e28dc447730",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/math/math.module.css",
+      "adaptedSha256": "f501da8dcb10772288b63bce14777d2bf21cd7b3f41a8f32fbfa0e28dc447730"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/math/math-inline.tsx",
+      "sha256": "fbf3d27f481e614338ec4aef4cd028e4fba2ff73b824e78d5d3dfd865cecc4fc",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/math/math-inline.tsx",
+      "adaptedSha256": "18f1e7401cd854a1eafaacf1ed58cd2129481fc9533d9d6000ba9117a8c5d4e8"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/math/math-block.tsx",
+      "sha256": "12ca8e2a4081551c120d79b08cc6cf7dc23387a7790aeb729de8949efd693dca",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/math/math-block.tsx",
+      "adaptedSha256": "8b47517c181ace8ff25b192ae43f2ce143cba10234e4326bd4afa3d3048c4bfc"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/image/image-view.module.css",
+      "sha256": "4459a0487b0aca4338218e817241cf47e94b1fa216327ded9182e3b1e0d26dab",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/image/image-view.module.css",
+      "adaptedSha256": "4459a0487b0aca4338218e817241cf47e94b1fa216327ded9182e3b1e0d26dab"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/image/image-view.tsx",
+      "sha256": "68098f885e895eaa9bbf661129b8421918e93be26204ee660b0ec69f271bc497",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/image/image-view.tsx",
+      "adaptedSha256": "7da329e084192cd01751c79c0726f0c6aa1fe31d73e229c1921de70542ec80d6"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/callout/callout.module.css",
+      "sha256": "9ce0103e08047433983cb84878ce1fc1382bf1b7d9f986cd8e3d2dad91aa094a",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/callout/callout.module.css",
+      "adaptedSha256": "9ce0103e08047433983cb84878ce1fc1382bf1b7d9f986cd8e3d2dad91aa094a"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/callout/callout-view.tsx",
+      "sha256": "253b9c3fb1d9a5050244b2bf25c49bb3f502eb434645b8f617fe60b913062cc6",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/callout/callout-view.tsx",
+      "adaptedSha256": "6ec1ba812a9cd2db1da0a24b60b4b539225966e2866d33abdd5fda41a8828c31"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/status/status.module.css",
+      "sha256": "1001968233b3c2957879400144892b536c0836fe4f91151237ffce8b4bca0daa",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/status/status.module.css",
+      "adaptedSha256": "1001968233b3c2957879400144892b536c0836fe4f91151237ffce8b4bca0daa"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/status/status-view.tsx",
+      "sha256": "79eeaee2b207f6a740f6dc1f9b9df74f806d980b5d54b8834305be560860f4c2",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/status/status-view.tsx",
+      "adaptedSha256": "2effe78c8e54b7b81c79c1ab2c0b747ff7649bf9f389694383e2eb88ac40f782"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/video/video-view.module.css",
+      "sha256": "b67522b0ab0eef19f4565b046c78d4af6cf5ff917a609a9a85861e42ea156c14",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/video/video-view.module.css",
+      "adaptedSha256": "b67522b0ab0eef19f4565b046c78d4af6cf5ff917a609a9a85861e42ea156c14"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/video/video-view.tsx",
+      "sha256": "8093bbcdb742f9fc567c65d6500ea9fedca922a537610deddd4eaa6d9dd621e2",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/video/video-view.tsx",
+      "adaptedSha256": "4d9b49866c13f6eadd51ac502a24face90699a82588f76430c78c4d01f46e7f5"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/audio/audio-view.module.css",
+      "sha256": "05f45b0079306f76cf94a07b92fe6e6d70127af74daa47f160a545db5810cf1a",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/audio/audio-view.module.css",
+      "adaptedSha256": "05f45b0079306f76cf94a07b92fe6e6d70127af74daa47f160a545db5810cf1a"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/audio/audio-view.tsx",
+      "sha256": "c4b94864866a49b3bcc16cf0276eea3bddf97062c96e69d4f3fec48ac9c815fb",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/audio/audio-view.tsx",
+      "adaptedSha256": "fc31922fbdbd82509b33b115343a72bd72b9f5c263258552026dbe784385ae30"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/attachment/attachment-view.tsx",
+      "sha256": "ddce9f399bc72daad8fe1fdfc306422a23389c96a40f3d5acdd3889d2b1cd500",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/attachment/attachment-view.tsx",
+      "adaptedSha256": "7e468302a20f7a28d89d6ac4c28ec84e0e638919b2e1ab10f5f02d3f9209427a"
+    },
+    {
+      "source": "apps/client/src/hooks/use-clipboard.ts",
+      "sha256": "20c3d96019c3d65c45644638b6a875af76f36073ea7760d61ba544620d2d1ff5",
+      "target": "底层能力/交互组件/src/ui/research/docmost/hooks/use-clipboard.ts",
+      "adaptedSha256": "a1919f4549a50e50b2df6866c78acaf1f6ab039e910e0af4fa1f36eb597f0fcb"
+    },
+    {
+      "source": "apps/client/src/components/common/copy-button.tsx",
+      "sha256": "0dfe2d43d0bbecd45bda0ae8ca861f35e814aa1fc7c4d71b5165b2cae4e5bb75",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/common/copy-button.tsx",
+      "adaptedSha256": "7f3766a500a6620422e97ad055015831571534ead1e15b58ca4272b88cfcc9f0"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/code-block/code-block.module.css",
+      "sha256": "828eab1f3508b720d11c2ad019d02cc4eae498708061156eb0231fe91776f16f",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/code-block/code-block.module.css",
+      "adaptedSha256": "828eab1f3508b720d11c2ad019d02cc4eae498708061156eb0231fe91776f16f"
+    },
+    {
+      "source": "apps/client/src/lib/lazy-prefetch.ts",
+      "sha256": "b9450554c6b4ceca4bd1b699a1644a90adfb4d354d418c667998cc3d5238d283",
+      "target": "底层能力/交互组件/src/ui/research/docmost/lib/lazy-prefetch.ts",
+      "adaptedSha256": "1781c70a08f012a990178c9d518d5643d8dfda67759f38caaa387dc0276714e2"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/code-block/mermaid-view.tsx",
+      "sha256": "d7d7ed792db4a23fb2bf9cdeda1f41bd340bd3369c7b78c88a291cf6c08e53b3",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/code-block/mermaid-view.tsx",
+      "adaptedSha256": "25d0bccbcaed83af124aa07bdb8267643ae75aad086c31ba878f7373da03ca7a"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/code-block/code-block-view.tsx",
+      "sha256": "86e65178287b91271024ddd837c00b6c00e1598e96c7d57eac6e10e17d1ce4e3",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/code-block/code-block-view.tsx",
+      "adaptedSha256": "d8fd69792e388ecfbebe30328410c528f7693eb7b2353118da806f3f48bd19e1"
+    },
+    {
+      "source": "apps/client/src/features/attachments/types/attachment.types.ts",
+      "sha256": "f4780f288b9bc9548c1f6c7dfbf5318d71c33e44706616b4c1b941da0cb5c5d9",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/attachments/types/attachment.types.ts",
+      "adaptedSha256": "5ec4f0b0a8120864e8a2db449eb222f43125b6af409ffe07acdfa430602f5bdb"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/drawio/drawio-view.tsx",
+      "sha256": "2d1ff294df3dbc9c42a2618bedc064c3b2616cbf1dd9837465edb5b1a4e7a833",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/drawio/drawio-view.tsx",
+      "adaptedSha256": "2b9221d682cc11e65bea5c42403b4530393e2c24e801bf041f05912d8556544d"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/excalidraw/excalidraw-utils.ts",
+      "sha256": "e2d76c6c6f3a2e92c875a32cf4898fd88efd15dd1a2017e85f3fc56cca0b2897",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/excalidraw/excalidraw-utils.ts",
+      "adaptedSha256": "bba4719ed6e90725dbccc055a6ce57d78eef8d4e912fbe97364ac8275342a885"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/excalidraw/excalidraw-view.tsx",
+      "sha256": "7e4baab04ca1b5a979e8c448f39163e13acf7fed331dd9e8cb4cc1a370d43383",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/excalidraw/excalidraw-view.tsx",
+      "adaptedSha256": "5e894ff004cd99766fe79a47953c02c341d44a6b94884638ad17a459af82b26e"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/excalidraw/excalidraw-view-lazy.tsx",
+      "sha256": "ae6614b9a32b597c226f94b6b0c2c3a278f4e76d4cdfe04cbe5a07af469da092",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/excalidraw/excalidraw-view-lazy.tsx",
+      "adaptedSha256": "2d3c8a7dc8e114cfaab9b8f8711fb4c21cfa5009b0052d56d15f81cca534ad31"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/common/resizable-wrapper.module.css",
+      "sha256": "f6f3f4b106aac818d722518203312968d985c3615d9bd6ceab4578db0b09338a",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/common/resizable-wrapper.module.css",
+      "adaptedSha256": "f6f3f4b106aac818d722518203312968d985c3615d9bd6ceab4578db0b09338a"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/common/resizable-wrapper.tsx",
+      "sha256": "5f7ec8a302ec7acc56119e3818baed521dc63e9d9c59ba81cd1da89d4a9bc407",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/common/resizable-wrapper.tsx",
+      "adaptedSha256": "2ee6dc03adcd38035e7650eb526050c4709132c48cd56f37fd0a32ddd78f1cea"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/embed/embed-view.module.css",
+      "sha256": "bd13e045df4eaed45a15e810c8d02817718d94a7e1c65a35315cd9e204be6745",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/embed/embed-view.module.css",
+      "adaptedSha256": "bd13e045df4eaed45a15e810c8d02817718d94a7e1c65a35315cd9e204be6745"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/embed/embed-view.tsx",
+      "sha256": "416e9a1c6bd95313f499fb2520156b28bdcfca1c3033553c83cff3fcc59f8da5",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/embed/embed-view.tsx",
+      "adaptedSha256": "c7e1ea16455c7720102d3046569fa47e6462cf98ea66010dc38b99e45776417c"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/pdf/pdf-view.module.css",
+      "sha256": "d5ac7433ffc6a712a6feb78641d229666f95162088227e4bccaa07149ea6db4e",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/pdf/pdf-view.module.css",
+      "adaptedSha256": "d5ac7433ffc6a712a6feb78641d229666f95162088227e4bccaa07149ea6db4e"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/pdf/pdf-view.tsx",
+      "sha256": "14ecc9c3baf30a8bd6a8a2140ef003a907e4c7313afc6d2ab486b9ddcc85aab5",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/pdf/pdf-view.tsx",
+      "adaptedSha256": "a01bd9ce8bd1de0c180e8a1ced7fa17675378c99f9ce168db23f4640946cbeb7"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/tabs/tabs.types.ts",
+      "sha256": "103e1f9346199cec6ac936537d240d880b877b3bb4e8fb5ba490ec297417fd3f",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/tabs/tabs.types.ts",
+      "adaptedSha256": "4d0e6133792b8de9b0a6459f9c546652aaca7af76fbe5c56f63018c78dcfe737"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/tabs/tab-actions-menu.tsx",
+      "sha256": "3e6c46f84425cc518595d11fd187ef787aa9fd04a64365c85f12f74078401b01",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/tabs/tab-actions-menu.tsx",
+      "adaptedSha256": "b96406ab4049103e5600eb24812c6f47524b164671e15d6bab13cf35e928a8da"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/tabs/tab-rename-input.tsx",
+      "sha256": "a5aed7dd964953c24241cae2a21f820185168a9718e3e5b402eb8437fcd1a316",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/tabs/tab-rename-input.tsx",
+      "adaptedSha256": "fff6d1c30a53bbb0d092af9f0c50290d83d8fdb99aee865d94ed10fbda554a3b"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/tabs/tab-slot.tsx",
+      "sha256": "a7b57c5b972271cee34c0e0fe8731a81ed35b092adef977534b7f15043de9e80",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/tabs/tab-slot.tsx",
+      "adaptedSha256": "3ecbffe70b9dc3c4d48347fa52d6c5ba3be7e81fd08251c6e9885823434e063e"
+    },
+    {
+      "source": "apps/client/src/features/editor/utils/is-custom-node-selected.ts",
+      "sha256": "a94869bcd8fab854272ed40738f794e76d2981983cda0e4f68cc4bc6f79237b3",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/utils/is-custom-node-selected.ts",
+      "adaptedSha256": "b7088d715c1b51e96b47b38cb4e9d759b8223bcbb3e4a8da8fcff1a5a6306bb5"
+    },
+    {
+      "source": "apps/client/src/features/editor/utils/is-text-selected.ts",
+      "sha256": "a4de1a31fa8af7ddd264be9eefec4bb9b02135e47505903cb3bc6dbce89e1823",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/utils/is-text-selected.ts",
+      "adaptedSha256": "18f55c02c4dd1f6fcca1e4b507330e137877d76139b9ea03334e8564ea820128"
+    },
+    {
+      "source": "apps/client/src/features/editor/utils/copy-node-to-clipboard.ts",
+      "sha256": "930261ad859d0d1ea5829c517bd0fea2f3b3470ff318babb7731ad31a935eda8",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/utils/copy-node-to-clipboard.ts",
+      "adaptedSha256": "63747bff40031fc8eed29baa81de2c4a7c265b555a4d853c0669e5f47bad71bd"
+    },
+    {
+      "source": "apps/client/src/features/editor/utils/show-tab-at-element.ts",
+      "sha256": "b811f416f6f30d3d4e80197dd9c4cc25039aad6cbcc5a7fd831a7c1ddd7b18e5",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/utils/show-tab-at-element.ts",
+      "adaptedSha256": "8c53b73c025bc78261be4b6e1fd620edbb3e02f20e0ecec733381bddf064c385"
+    },
+    {
+      "source": "apps/client/src/features/editor/utils/index.ts",
+      "sha256": "18d6c80d7428368a0e55083116e2e303c4f5e823f5f1f223abf1209c2104abf9",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/utils/index.ts",
+      "adaptedSha256": "f8b020ecf54e45d034b0a9350c6e2bc62c0fe994c53e34cb500c93dbc27339a3"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/common/toolbar-menu.module.css",
+      "sha256": "d9416f18cc52a7085c6da803be281ff9e7ccd7563ca4652c72cded814419f9cb",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/common/toolbar-menu.module.css",
+      "adaptedSha256": "d9416f18cc52a7085c6da803be281ff9e7ccd7563ca4652c72cded814419f9cb"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/tabs/tabs-toolbar.tsx",
+      "sha256": "9b6aeec9b27313aa49f93fd647593fdc938a68e13eea046dbd297084deed4273",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/tabs/tabs-toolbar.tsx",
+      "adaptedSha256": "ee1765c04e6a694ef53c03d8ee6c90b7f6beda12827d91128e7918d48aa212b3"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/tabs/tabs-view.tsx",
+      "sha256": "49d60022acdbd10b06deec7b349cdba5b03694a34fe8446a0e1a3ae6cb8012ed",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/tabs/tabs-view.tsx",
+      "adaptedSha256": "e7ea23812788102fed18b0e944868bff4fa77e663333a9ce27d43fac0ce0c186"
+    },
+    {
+      "source": "apps/client/src/features/editor/extensions/markdown-clipboard.ts",
+      "sha256": "47cc447e3a99510306086f483e5283d6bc2a893fa46f7c296482bf445f59a846",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/extensions/markdown-clipboard.ts",
+      "adaptedSha256": "683631f95c842339e3c18cfdc0d688c225a3a5ac5b352874ca5d71d5867498a1"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/emoji-menu/types.ts",
+      "sha256": "2624a26cb13220eda22d5969253ae107bafde8ccf5fb4a3639298eb93caeb8cb",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/emoji-menu/types.ts",
+      "adaptedSha256": "8672d55e01d5cf6f389bd3b902a5667f85424d835a8295743507c15fbbc8bd4b"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/emoji-menu/utils.ts",
+      "sha256": "0e92d9dec8591803317e22ebacc3b111b26dca7d4b64238f174f8eb8dc174375",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/emoji-menu/utils.ts",
+      "adaptedSha256": "411e01add0e0148e68d2d075d3f2c9d3f6c3b74cbc050169788de1c0db590c37"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/emoji-menu/emoji-items.ts",
+      "sha256": "66047da95b6a351e1fa66d86bcd607bc7aa7411665cebd2e7e3e5a852b230beb",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/emoji-menu/emoji-items.ts",
+      "adaptedSha256": "be4ad3ddbb4ea567e1f3585017e6ff87240796d32d6d5701709dc01a59e90b0f"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/emoji-menu/emoji-menu.module.css",
+      "sha256": "523d97749d16788fd23bada952ddb9d79edf3282ce9d8cdae35cc11566c42f16",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/emoji-menu/emoji-menu.module.css",
+      "adaptedSha256": "523d97749d16788fd23bada952ddb9d79edf3282ce9d8cdae35cc11566c42f16"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/emoji-menu/emoji-list.tsx",
+      "sha256": "29847beef86dd2fb91947027abb88de33f29670d035fb3299997aea26c0a175f",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/emoji-menu/emoji-list.tsx",
+      "adaptedSha256": "424331e82e4acd2e4aeea910ef436ead88a583b2448ef1b6fe89aa3dc4ed4227"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/emoji-menu/render-emoji-items.ts",
+      "sha256": "84db9aab65fa48c9930f5b5c1c0c92996838483d4ddd7be230e1b9c4e722de80",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/emoji-menu/render-emoji-items.ts",
+      "adaptedSha256": "2e6e935c2d8355a27e05bb8e542174e4925101020249abacad1d7298da8b1118"
+    },
+    {
+      "source": "apps/client/src/features/editor/extensions/emoji-command.ts",
+      "sha256": "93f219280153ae1439f850b94a4479fd3a5dde0420a69ac5621aafcd3cf3e9c6",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/extensions/emoji-command.ts",
+      "adaptedSha256": "871e076752f58cd5051ab3e9fa64cc27297c59e93d047203146428649af937eb"
+    },
+    {
+      "source": "apps/client/src/features/editor/extensions/autojoiner.ts",
+      "sha256": "d46b62c32dc52d1f9f87e946c41c60409fb0af45581d9c008897689a02c5d1d7",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/extensions/autojoiner.ts",
+      "adaptedSha256": "cb062ba3fbd2e39a9d4f6bb9a2ffb868f17c9a2b6100aed497352299d1e9cdef"
+    },
+    {
+      "source": "apps/client/src/features/editor/extensions/drag-handle.ts",
+      "sha256": "c7f1d9eb2b8538ce2aaac12f889407d7f378174a8f9c6881201c0e0fc7259e23",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/extensions/drag-handle.ts",
+      "adaptedSha256": "729c3e96c61dff3c0aca11c8a13270fc8883084f887b28913b696155f51ed523"
+    },
+    {
+      "source": "apps/client/src/features/editor/extensions/clean-styles.ts",
+      "sha256": "938566d6d6146e6e71dd2a4f018767b63912a02e7dad5727dd70d078e0139178",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/extensions/clean-styles.ts",
+      "adaptedSha256": "18e458de20ebd78c5663a1b8cc599a91315a965ffbede98932006b1795b95901"
+    },
+    {
+      "source": "apps/client/src/features/editor/extensions/extensions.ts",
+      "sha256": "79db57f22717feec5cb5d665cf26ff7bbe6aab02c0e4edc3e4b1bc90b1086040",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/extensions/extensions.ts",
+      "adaptedSha256": "316dbaf2a204957cac0c09b226b937bb414c7c15a88d1130c6a6ff9b69802452"
+    },
+    {
+      "source": "apps/client/src/features/editor/atoms/editor-atoms.ts",
+      "sha256": "7968b06fa6a0061c62a8a058f6646f384c697567a40ddfad5e195c2c7d22d3e6",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/atoms/editor-atoms.ts",
+      "adaptedSha256": "f3bef412fdf4d47662ca178fedbea7f3e36e397fdf0e1608c0975cc2bce0f9b7"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/fixed-toolbar/use-toolbar-state.ts",
+      "sha256": "2f9881211adb125cf959c2a9294de13d8633babf541eda38e76f5bb4b2976993",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/fixed-toolbar/use-toolbar-state.ts",
+      "adaptedSha256": "cb2c388194ae5b785872af6253f50682f0839cd2b55fd1adc7e2d8564551bce8"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/fixed-toolbar/groups/block-type-group.tsx",
+      "sha256": "5aa8888769e3ae4da758e763ad92d6ab27ca54ec8cb4db4c55ce34ea23e68c29",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/fixed-toolbar/groups/block-type-group.tsx",
+      "adaptedSha256": "68c6f71fae7dafce2ab7182793936da81eb9d6d9f80b1b860e699fa7e408a3bf"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/fixed-toolbar/fixed-toolbar.module.css",
+      "sha256": "ad67f92895568b733d3bc0d3c53446e61d4a45fbc8f0d91207a9be1ec1679ae1",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/fixed-toolbar/fixed-toolbar.module.css",
+      "adaptedSha256": "ad67f92895568b733d3bc0d3c53446e61d4a45fbc8f0d91207a9be1ec1679ae1"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/fixed-toolbar/groups/inline-marks-group.tsx",
+      "sha256": "27dcaeb8c97c0ef3d51aa291628ab5844b2981cf65fff07cab1319fc6eabdb7a",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/fixed-toolbar/groups/inline-marks-group.tsx",
+      "adaptedSha256": "c1a35f12e2dae81680a111994ab99e4337122ab6725d5f2769f98949b381ab14"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/bubble-menu/bubble-menu.module.css",
+      "sha256": "3fea00385d7ba13d0c5fee8c1fee8405c4658bd644d0c83e9a963f7def00aa5e",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/bubble-menu/bubble-menu.module.css",
+      "adaptedSha256": "3fea00385d7ba13d0c5fee8c1fee8405c4658bd644d0c83e9a963f7def00aa5e"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/bubble-menu/color-selector.tsx",
+      "sha256": "8820e1aa2c6cdbb4ffc189a7fddfac154e82f6c5e9808934b746da21478aca4d",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/bubble-menu/color-selector.tsx",
+      "adaptedSha256": "105075a225ce758401d2879741bc5f64b1bcf27de609772cb81b44ec4cd90660"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/fixed-toolbar/groups/color-group.tsx",
+      "sha256": "d5a04c0e7c717da97efc0a2300747973fe75eee8ff94d22552b173a4d95b690f",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/fixed-toolbar/groups/color-group.tsx",
+      "adaptedSha256": "01fc0f1b0120703acf20c50f8bb2597c18c0be4cce5f8a375feda799aef730e5"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/fixed-toolbar/groups/lists-group.tsx",
+      "sha256": "0c984e8cdab096b7d84e7346573ebdb73642a30f076890966cca02fc2f4084a0",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/fixed-toolbar/groups/lists-group.tsx",
+      "adaptedSha256": "30974eedffcfd5e2a03dd632145440b4e5233f283d3bf47b062516dcebfc3d2c"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/bubble-menu/text-alignment-selector.tsx",
+      "sha256": "8ac91351fbd299b4dde208f250c23dcd33dcc0696fca2e01e100687325690707",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/bubble-menu/text-alignment-selector.tsx",
+      "adaptedSha256": "7358f88b3e1bbe4f536957f76dfcf134af2dc2ba617e77134965ec0cc9383862"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/fixed-toolbar/groups/alignment-group.tsx",
+      "sha256": "2b81453cf49d3f1de4d81066a1b3f7d5d0d10fc94e7489202e8bfbfc6b72e5c7",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/fixed-toolbar/groups/alignment-group.tsx",
+      "adaptedSha256": "07732cfc84e8b50f7c9ff097a708dd9fe6f0ae1ceac05bc591eee599a234fd3f"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/fixed-toolbar/groups/media-group.tsx",
+      "sha256": "8d1701195d21a1857422a3d23f0054a8263e3d3edd5a9e3acebdc4dc8e153cc0",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/fixed-toolbar/groups/media-group.tsx",
+      "adaptedSha256": "140d6cfec25af93c36e7241236e4e43c922600e1df00a49e53dc68a9cef54e85"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/fixed-toolbar/groups/quick-inserts-group.tsx",
+      "sha256": "59a02793354e0d4c7bc6658ace09f62e96808adeefae32b26eb63f31d8284ee1",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/fixed-toolbar/groups/quick-inserts-group.tsx",
+      "adaptedSha256": "4bbed7843e181f81d389f88f2e2b675fb1156322c569cb0c9fde6848283dba98"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/fixed-toolbar/groups/more-inserts-group.tsx",
+      "sha256": "7bf91899cd9d5f8ece8e01243374c74346a4a5be93deb8cd43c22fad313024fb",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/fixed-toolbar/groups/more-inserts-group.tsx",
+      "adaptedSha256": "1ad95601507fb1fd33a766b402bb48347b1823d3cc22a71dc22229dcfd727016"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/fixed-toolbar/groups/history-group.tsx",
+      "sha256": "c61726bf33d17ad1cf4655cae1349dc2689e0763eb7c46aaaa0e73fd8e857c78",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/fixed-toolbar/groups/history-group.tsx",
+      "adaptedSha256": "b71742f99f8fca1c491b3f37500538eaa48c74d60f82d77c67e8389ccf1b70b5"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/fixed-toolbar/fixed-toolbar.tsx",
+      "sha256": "095c1e8cd573dd7260cb657532b04a83238c15c33c6b74b73f8c12c9c80e1334",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/fixed-toolbar/fixed-toolbar.tsx",
+      "adaptedSha256": "319dbdd7b57edf50390e82032352e0d6be3e5276e26d2d08cb8779203806abe8"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/bubble-menu/node-selector.tsx",
+      "sha256": "6b54e34ef4d5aab3eb791a8c689cbe75f34f85ab63da4b172d0042e8597c18b0",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/bubble-menu/node-selector.tsx",
+      "adaptedSha256": "e8483f63a8ce311b462fad81eb36944b1b3c2f8b7e68db38d8974dc45af959ba"
+    },
+    {
+      "source": "apps/client/src/features/comment/atoms/comment-atom.ts",
+      "sha256": "6940071bab06a8e16b0f0e23350709298006e8c6908a5f196115b6830c9c3510",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/comment/atoms/comment-atom.ts",
+      "adaptedSha256": "d3416c0440b112c41a3505e35ae23d2f13721d33a82d56d6df623f960e570e1e"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/bubble-menu/bubble-menu.tsx",
+      "sha256": "c548cd2d69f7740282c91e7436996bc52593bc6870200a69981ba17dbb1c5163",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/bubble-menu/bubble-menu.tsx",
+      "adaptedSha256": "5b81225d34fe6d7ec11d5f121c786a8e71d4b59fc4656c4abe9d72dc3390c56b"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/types/types.ts",
+      "sha256": "ad9acb74cc0e850d87bf05ceca32f1b9c389c91e7ea06376ee909af62eb96784",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/types/types.ts",
+      "adaptedSha256": "dc079224833d3608c09bd2983e30bb9f42292929c51205ea0a969b1cf0fc94be"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/table-menu.tsx",
+      "sha256": "2d8a8867d3584bd8e6b40582e3c4279692c418db4f6af1a1f831f2c8b7247ec5",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/table-menu.tsx",
+      "adaptedSha256": "6fd1e61e3154d75f04c681ff9c492cbb08c2baa4d3924f3a7c8c4e3c3f144031"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/hooks/use-table-handle-state.ts",
+      "sha256": "f8eef97a7fe4bd6f8f1fe111cea29d014bf044d088d22dc14147965a491dc807",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/hooks/use-table-handle-state.ts",
+      "adaptedSha256": "216c25f85763895343ef31f35cabb1a2d048edde0ae3389b16bcf265383346ea"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/hooks/use-table-handle-drag.ts",
+      "sha256": "8f63feb6b8d7b75f8065d8ee8a7bc5c8ba7a9676ad9d70334d09fae219726a96",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/hooks/use-table-handle-drag.ts",
+      "adaptedSha256": "fbd618496db8a224df58dc7d7cb63a319cda932225138b8696f8e09f61d10fb2"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/lib/select-row-column.ts",
+      "sha256": "af7891163a9335fdc191dd4851b221ee935690daa376952e219930d92fd13a32",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/lib/select-row-column.ts",
+      "adaptedSha256": "8f77499798034beca26b517bc92703e70e99a196f77e9ff075dc3973ff9c9a92"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/hooks/use-column-row-menu-lifecycle.ts",
+      "sha256": "da011bcb969d6fa0a5303eed40800c8404a411639d004e70c9a7ea5e34ee4ade",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/hooks/use-column-row-menu-lifecycle.ts",
+      "adaptedSha256": "c14ffafbcc578cbe8dd4438f60941d00b8d8f6141b1bf07b5494477a6a5167bc"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/table-background-color.tsx",
+      "sha256": "362a7fdc10bb8de4e59b7fd312c3a41047427fbbdd1b805f984f513354a5da39",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/table-background-color.tsx",
+      "adaptedSha256": "776fca7247221536988582de948a9459e5d111cadaa1f926303ca270e25d0bc3"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/hooks/use-table-move-row-column.ts",
+      "sha256": "100fac08d4ca86d60a32e6d6bacdc26b2622180251f6aeec051f623a81c0cbc4",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/hooks/use-table-move-row-column.ts",
+      "adaptedSha256": "d010e1a56add473375087434bffeec5e05712b04af7f6112f7bd67db8486243f"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/hooks/use-table-clear.ts",
+      "sha256": "63cfe0c9d5921f664317efaef2840f5852868e83db5c54f19842ff8d39277905",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/hooks/use-table-clear.ts",
+      "adaptedSha256": "f5a916b704571b05e57077030f89359b371a16fae7fe0f0953b3f331df1a78b0"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/lib/sort-cells.ts",
+      "sha256": "b86d6cb56be3487d3fdf7d8a07a641083047dc5b30a1fdff294d5b0b229e00af",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/lib/sort-cells.ts",
+      "adaptedSha256": "df99dfcc050d7ad1e352d4310d35e9ecec15f1dfac106f0f39e1d7a1494cf597"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/hooks/use-table-sort.ts",
+      "sha256": "9fe91ef89c5907b98b8dc3747d658d3b66798757eb7d0a31fa71190f6d8d6474",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/hooks/use-table-sort.ts",
+      "adaptedSha256": "1a0dc51da40dabd57b75df25dc25fbf6a2071e69469627f938ce2a3f03823a58"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/menus/alignment-submenu.tsx",
+      "sha256": "ee36e2787d8bf2ae4a3e05ed6496f59ddf64a38319da7619541972f4f75c83d0",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/menus/alignment-submenu.tsx",
+      "adaptedSha256": "b037e169905bebae0b48954243dba9bfecb6e547dd2b86333302521ad4e8aecc"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/menus/column-handle-menu.tsx",
+      "sha256": "b4168bb81c14890aeac266bb906d9a5ae31ce18f9518c06ff04891d16b60d4ed",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/menus/column-handle-menu.tsx",
+      "adaptedSha256": "66217259fd5c3326715794e5ec1a2ad49bb139d17666ae050bcd46df23c9fcf9"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/handle.module.css",
+      "sha256": "132893bdfce620d9a67b2214b654accf756fe2ef44cead855faaa8373806d9ff",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/handle.module.css",
+      "adaptedSha256": "132893bdfce620d9a67b2214b654accf756fe2ef44cead855faaa8373806d9ff"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/column-handle.tsx",
+      "sha256": "76ddd1376ba9a2d48be9aec3cb674849539da6d7ddb0cae1248d33da6a063fc2",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/column-handle.tsx",
+      "adaptedSha256": "95580a7d8256e4a244020142fae84b720e6d582bd4ec61f81ac712c6e79ff34a"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/menus/row-handle-menu.tsx",
+      "sha256": "a9a90ded8f98eb227535b7a6ea6ccbcd34894ef3ff2e14706ccb0ab7522623d4",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/menus/row-handle-menu.tsx",
+      "adaptedSha256": "801885d45118acafa091053a4413de19e2bfaea436b3fec26394d83be4936f72"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/row-handle.tsx",
+      "sha256": "9b445c7f0cd919f9d72f93ad5e9d8af8b8f7c715e88565ec34e1d2e45f216cd0",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/row-handle.tsx",
+      "adaptedSha256": "953b18834235982013b22d5a12c559163b6c20aff32aa60d2d27fe3ad2e1764c"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/menus/cell-chevron-menu.tsx",
+      "sha256": "0afa42ddf7c984d2aaff87e9ac99f16890be9e54c32ff5f95006db6387681d98",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/menus/cell-chevron-menu.tsx",
+      "adaptedSha256": "242313e865d12266f4e50fec6a4959789d8f023b1a866cb6e7c96e284fa300cd"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/cell-chevron.tsx",
+      "sha256": "d8f698dbeb495fa7d472304ebf21e3c04b5a14863981dde7be14fd68f3113715",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/cell-chevron.tsx",
+      "adaptedSha256": "887f12c899868950603128e99ffc79d5b6e7cb29b0d490aefa352434d71e3b35"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/table/handle/table-handles-layer.tsx",
+      "sha256": "21ee4270a376b47339827f1460ee27ef9e3204856156573e71777a1574117c69",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/table/handle/table-handles-layer.tsx",
+      "adaptedSha256": "4a52070d3b08a35e1b48e53f6fdae2d6f3da14995d5024740b95ad54f8fad0a7"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/common/use-alt-text-control.tsx",
+      "sha256": "1c942c4d78e1df8deb2e0110a8706f41e26d08c8ea00aa537a1db5fb0def793f",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/common/use-alt-text-control.tsx",
+      "adaptedSha256": "cd56d6f3eacc1e01f16d43e9df03538e2216afd6e567aef2c6a1e44c23f4b95b"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/image/image-menu.tsx",
+      "sha256": "7dd13a6c239b88d0f376922df80c1ed6bef8e16fe94c579e5164f5387e69cfb5",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/image/image-menu.tsx",
+      "adaptedSha256": "f3fbaedf1456a24605234e5fe02bb8af76164117a725884ffab5eeb59f7bb92b"
+    },
+    {
+      "source": "apps/client/src/components/ui/emoji-picker.tsx",
+      "sha256": "32a98290757268973fead3a82886a3db2e7e3eb7d5210544f2c5e34de7c24500",
+      "target": "底层能力/交互组件/src/ui/research/docmost/components/ui/emoji-picker.tsx",
+      "adaptedSha256": "c19e299a80bf6e65e083727968a02b8cb0c9bedb91e27bdbbd3351afe7f87de8"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/callout/callout-menu.tsx",
+      "sha256": "c1e76ac684f82021f41bd87ea9459377a52fb47e03e1c528e5c0c2ad4783925d",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/callout/callout-menu.tsx",
+      "adaptedSha256": "856829c098c31213ed5a3486fccf763d08a227c4b0cb46778e481741bdaec5a1"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/video/video-menu.tsx",
+      "sha256": "f2502852be26c2c7c24565987b21bcf8b33566396fffd5778f2baa9f1d236bd3",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/video/video-menu.tsx",
+      "adaptedSha256": "639f40d7664a7b19237c5ff3f42c597511a47ae55bbb8fd8bab08cd48ac81739"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/pdf/pdf-menu.tsx",
+      "sha256": "a0dec98102c2d821bbdd3d2aa542079f2f52aea9b140c0e3a4e9b0f1156edc30",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/pdf/pdf-menu.tsx",
+      "adaptedSha256": "8080d32c33a1d3fef07f73eda96a288321c2c8bb186dddd257dce936fa86c642"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/drawio/drawio-menu.tsx",
+      "sha256": "f693a52a924573df67d8e479f3e2fbf02e3febde1e99810c1dff508383c86c9a",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/drawio/drawio-menu.tsx",
+      "adaptedSha256": "f88078cdc4a34445fdb1e522f03d3574a57a46a7d9ee5792dbb5839a34a6c2f5"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/excalidraw/excalidraw-menu.tsx",
+      "sha256": "4559cd20389820975449ce0b101bb6ceae05af8066c6f960e92cfadae6f918a0",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/excalidraw/excalidraw-menu.tsx",
+      "adaptedSha256": "e523da135685f960d4c3063337a43b0c38464801db6a229d661b33a3312375ce"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/excalidraw/excalidraw-menu-lazy.tsx",
+      "sha256": "bc7df7df952eedecaed2d119ae3df8c13b47a2b59c294ef3ba05b8aba6b2163d",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/excalidraw/excalidraw-menu-lazy.tsx",
+      "adaptedSha256": "791716498a010da4010545330054dbf792bfaf7b4549b74cf811404810d631cf"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/columns/columns-menu.tsx",
+      "sha256": "6d120d5bd0a60d910aa5928fb333751ab76be5e7d311f0afabf042c24773a036",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/columns/columns-menu.tsx",
+      "adaptedSha256": "d20601981a1df845a4669e558e05276d9e6ff30202b70fd4562badb496bfdbe8"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/search-and-replace/atoms/search-and-replace-state-atom.ts",
+      "sha256": "a4264433333aed1ea62d108ee41d23d79992003d9ac0a6e4c5a8d5f1def7beca",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/search-and-replace/atoms/search-and-replace-state-atom.ts",
+      "adaptedSha256": "ea0d9719d8471c6b9a56e5f5d97fab728048ed3a52e86ab5060d9e98d206842c"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/search-and-replace/search-replace.module.css",
+      "sha256": "83365bffb983d9de6e1529edc73ec6024cf0d1b0c50fb456af9b3db324e75ade",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/search-and-replace/search-replace.module.css",
+      "adaptedSha256": "83365bffb983d9de6e1529edc73ec6024cf0d1b0c50fb456af9b3db324e75ade"
+    },
+    {
+      "source": "apps/client/src/features/editor/components/search-and-replace/search-and-replace-dialog.tsx",
+      "sha256": "b587bced2a37311355f9e2fb7d8cf5e82b32e04b3bd244ecc18876e5856e4b0f",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/components/search-and-replace/search-and-replace-dialog.tsx",
+      "adaptedSha256": "78190e6f903696db1a8af0d807845d42ef7db4adedfef1d11a6a93e499b3a7fa"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/editor.module.css",
+      "sha256": "de800f0df379f19efe5aa2291d09fc40c8c0dfefdef42c5c080a8d5fe5e1d4b7",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/editor.module.css",
+      "adaptedSha256": "de800f0df379f19efe5aa2291d09fc40c8c0dfefdef42c5c080a8d5fe5e1d4b7"
+    },
+    {
+      "source": "apps/client/src/features/page/tree/model/tree-model.types.ts",
+      "sha256": "aa01dd9a88c4dba03560f355ccf791dcc0cfa2f46f32d484b6da88ff11e17a15",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/page/tree/model/tree-model.types.ts",
+      "adaptedSha256": "563fbed7f4bacaebc715c154b5c40f913c049825e9f05d9fba391dc215c55c8a"
+    },
+    {
+      "source": "apps/client/src/features/page/tree/model/tree-model.ts",
+      "sha256": "de949955b961c4e1f8b7a0552a993ae7bd08261ea067d49104e9767ceb17aa8e",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/page/tree/model/tree-model.ts",
+      "adaptedSha256": "9cbe8f617445f69d13c75b92724c4c88651544bb3e032f0fa1ba941f33ffce3e"
+    },
+    {
+      "source": "apps/client/src/features/page/tree/styles/tree.module.css",
+      "sha256": "20701b9c37e6c805628cefeb0e355559ba73762de6ce82cd14bb3624582b32b6",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/page/tree/styles/tree.module.css",
+      "adaptedSha256": "20701b9c37e6c805628cefeb0e355559ba73762de6ce82cd14bb3624582b32b6"
+    },
+    {
+      "source": "apps/client/src/features/page/tree/components/doc-tree-drop-indicator.tsx",
+      "sha256": "acc26eaaf157bc454fe9615f6641f9a8758bcf3910fc36dd5713eed496d3629d",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/page/tree/components/doc-tree-drop-indicator.tsx",
+      "adaptedSha256": "60c7bbeba07b77be4c1638b8b26078c98886250f5312f6bfd5d9083f8cb0821d"
+    },
+    {
+      "source": "apps/client/src/features/page/tree/components/doc-tree-drag-preview.module.css",
+      "sha256": "5584f26129c60078541afcb6b2270b2b9f0e6726f1dd00b9e84668fe680d6cd2",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/page/tree/components/doc-tree-drag-preview.module.css",
+      "adaptedSha256": "5584f26129c60078541afcb6b2270b2b9f0e6726f1dd00b9e84668fe680d6cd2"
+    },
+    {
+      "source": "apps/client/src/features/page/tree/components/doc-tree-drag-preview.tsx",
+      "sha256": "5a58d6010e3f513e602242b9ba1bde8e160e6b805f30b0c9d3cc993c25d379b8",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/page/tree/components/doc-tree-drag-preview.tsx",
+      "adaptedSha256": "9e71d1296e62bd4103c1056c86e90106942a1101c2ad3e9d51db7247292715f9"
+    },
+    {
+      "source": "apps/client/src/features/page/tree/components/doc-tree-row.tsx",
+      "sha256": "292d5ebd84740533f6f25b871a8a84bd78cb963089f6b7360e3af80a0c73e945",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/page/tree/components/doc-tree-row.tsx",
+      "adaptedSha256": "889941b753d16631dea889991a2030d2898ad8953894545ad787ad639d417c32"
+    },
+    {
+      "source": "apps/client/src/features/page/tree/components/doc-tree.tsx",
+      "sha256": "08506459e937593f2ce95e10486e7e0cd7529cec63211f10fa8d2fec806baf7c",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/page/tree/components/doc-tree.tsx",
+      "adaptedSha256": "ac77731aeb4bacc33008238528521a0297dccd4a0beec6a19d1b3b8655e6475b"
+    },
+    {
+      "source": "packages/editor-ext/src/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/index.ts",
+      "sha256": "cf171bbd68544ba88d816d38ec1f50753c3b872fc44a0759f1552f8b28ff580b",
+      "adaptedSha256": "005f5a96f2a92a4bbe2ddf7a8ce73870b1a414e1f531cfa3b8b0252b0a00dd6c"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/attachment/attachment-upload.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/attachment/attachment-upload.ts",
+      "sha256": "a737214c005e0429d3302873de80cf2433bb57cc7fbb13673a2f277b227a372b",
+      "adaptedSha256": "4a270b545d5f14294b93c29eec50b8d0c602fc2de852ba3555afa6756f09de9f"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/attachment/attachment.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/attachment/attachment.ts",
+      "sha256": "3ea675a025358c4ae1c6c1601e84058321a1c389478ad5dfa628229df2b821d6",
+      "adaptedSha256": "5bc6a34bee5e3a1ce0b4826364b55eeaf47489e7350132160c922807ffd20515"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/attachment/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/attachment/index.ts",
+      "sha256": "dc1bfb10eebdfc89d46956fec9670806be36624002c4e48bcedc118f4754f20b",
+      "adaptedSha256": "11f5e1de3afb52f42a7cda62a505236a8195345011c3ab4063e8afe582c4d7be"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/audio/audio-upload.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/audio/audio-upload.ts",
+      "sha256": "c239a482e6dd1211a850cb8fa483b2a5b2579af3b85ea93bbd58706afbd49aba",
+      "adaptedSha256": "bf74154bff27b2c1f5d4fd709c13b53a17c26b3cf15986b1f5cefb60927ec778"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/audio/audio.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/audio/audio.ts",
+      "sha256": "f80d23e76764c1ea206c74b07a06cb88b976b2ca613a237a10bed371d4a8ab6c",
+      "adaptedSha256": "15a691f7d01de7f93d65c406137fa4c92c74fabcebec9ad69afddecfbeeed889"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/audio/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/audio/index.ts",
+      "sha256": "c86989938531c271dc694074aebce309f30ae35ac180daf68cdf6719bef0a9b8",
+      "adaptedSha256": "247dd0eab683455df7c22bd2404c174423a9ba951f7113b6a3a64dcb43e4a995"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/base-embed/base-embed.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/base-embed/base-embed.ts",
+      "sha256": "28b01df6fb90e4758b290a25295ee3d29200c4c3cabcaf15fc0b92edd1a3eb7f",
+      "adaptedSha256": "8de8498c45ca9546af80df2669f93e19edfcd3d7ad8b0b2a3c720c59526a5706"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/base-embed/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/base-embed/index.ts",
+      "sha256": "b3b066e23036d91d521ec5509653b6a36a121d519c7e0938f262526dd3e39e4e",
+      "adaptedSha256": "e05c1530fe9daf006f511b97502e41eca31338ffb05bd248912dc9b6f83e1b55"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/callout/callout.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/callout/callout.ts",
+      "sha256": "26b6547fd04a6513ea5a103487899f4653e7c18dfa64d180657ab37cf121a5c4",
+      "adaptedSha256": "b7abf1b470da08fb97975a37a82bff32ca2716bfb540e98ae12c69842939e5b7"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/callout/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/callout/index.ts",
+      "sha256": "b33752dd0f7dd525833263268dc6199716ee88989d3b89e8624efa581fdce6d8",
+      "adaptedSha256": "04215d227616337e376dedcb3aac555c04ae5d59221498443927fa8f71971239"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/callout/utils.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/callout/utils.ts",
+      "sha256": "fc1d52a72374a1ebc419036bb5d7d701ff3f089caf81dc067fa970652bf0b32b",
+      "adaptedSha256": "65cb81673901ba0ffcada6e5f08dfde02a7e138475a832088869183c86fc1c18"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/columns/column.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/columns/column.ts",
+      "sha256": "8b4090166210b77e4f3fee2a866b22cb72f57180b051834071d4d0c32d7466a8",
+      "adaptedSha256": "607123ba0a142494c7030b82834a84d118c810edb04063ce7b3b7978ea7f1e53"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/columns/columns.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/columns/columns.ts",
+      "sha256": "30769b2da830b6181491636082c8d61804dcd415d441185f1f7b70341fa36582",
+      "adaptedSha256": "9f1f992028a2b86f8d2123c9006a4e9eac5dad066c026c454e3721f83a5ea390"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/columns/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/columns/index.ts",
+      "sha256": "0215825432e472a57f0b8cbc82bdcd2bfac6585c483cb332f005fca3b361798c",
+      "adaptedSha256": "c8f250f76806fbeaf7cf4e561b47563e67cb643a0fb2f615988aa82373ab7f3a"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/comment/comment-decoration.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/comment/comment-decoration.ts",
+      "sha256": "a7ee3949ae4b7340fe1e1ba5f6622f870e122db1886548eb488fa4af7ce6f987",
+      "adaptedSha256": "7f60dd2b5330f612407a76f67ceb251422b1feaa4c475690c494696440811b75"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/comment/comment.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/comment/comment.ts",
+      "sha256": "9a00cafcf170b25f9817a480ca2323e408b5783c47fd2ec5b87e95bf2f992c7e",
+      "adaptedSha256": "b7825d479f88a3c75b4319212d38d5d62865560e9e22fec66790026d882a6fe3"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/custom-code-block/custom-code-block.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/custom-code-block/custom-code-block.ts",
+      "sha256": "7dd2b8d08ab886358024fc5c2e9619e780eb4cf727db0350350683fadf4f0872",
+      "adaptedSha256": "7391972d00f00bee89a03ab6a5db219c88e4876be8633509a9b0b3a815751ebe"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/custom-code-block/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/custom-code-block/index.ts",
+      "sha256": "5012114e9d400304168e16736bb14ea44e78d4eb1e0c0984a8a88fcbff0f43ad",
+      "adaptedSha256": "5b1ba1c4518fb4087775b233bd8fa63b8c186f4a3e2e29ea1f9dd31f8b100da9"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/custom-code-block/lowlight-plugin.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/custom-code-block/lowlight-plugin.ts",
+      "sha256": "f1e2d5d0cd921500cc4ffd9776cc742c23a4e97f1f10f11d9a1ce067497e0cae",
+      "adaptedSha256": "0bb82711d631b1572f8593649beefba7e558defa9e9d371e3e37dfe818007b2b"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/details/details-content.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/details/details-content.ts",
+      "sha256": "3bff7b548d8b14e8dc5bdf40fd812b5a62f2f2eb58b2ffc49ec2a7d708c6c672",
+      "adaptedSha256": "aee90c50990d7c8b078f32f2f86dc36ad7be8c03267ecc9d2868d50e724e691c"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/details/details-summary.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/details/details-summary.ts",
+      "sha256": "485aee78807634a321ae12bcdfd3b6719821084bc7b49500df46a8d8c28e7ef3",
+      "adaptedSha256": "68a7dd7fdfe54f6fef84537595c7b3cacc073ac51dbbdba028f713f51d5ab5aa"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/details/details.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/details/details.ts",
+      "sha256": "d25d59828f75765f88bfeb5cc94625029061b16e4e88e90c6b9ae5cccf10b7f9",
+      "adaptedSha256": "eae62080cdd7c3b85bbd6e59f330641083e83066844306d896e3984b11a34aa1"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/details/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/details/index.ts",
+      "sha256": "b64b1c9a8dc7d5d21e30d2b421966fea62734443478e59e8d2ee19dc94733b73",
+      "adaptedSha256": "c302028edc092d091563f191be2e23f69f0ab98731ce5d26f0d5b573f0c32a36"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/drawio.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/drawio.ts",
+      "sha256": "694143f5cad496f1ba646eea883f7737d0e1f5e8e09a20cfdbaf989f91dd557a",
+      "adaptedSha256": "cd5b6575316c87f297741d990bd76a42d5914414b954f0c582c145e458d0af72"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/embed-provider.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/embed-provider.ts",
+      "sha256": "c90aca622fd6c25a6f5a52228ff7657b1bd8f3069422443103ada5efe7ba5663",
+      "adaptedSha256": "49a3daa5303f9d4328fb47dcf9f7448a0934a7e6e2ad0a803590a5dde08cc877"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/embed.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/embed.ts",
+      "sha256": "1e7e6361681253556a2597146fe1b7a0d94bda8244cd443ba0370792cdb0c0ed",
+      "adaptedSha256": "1f943e0e04410b67e494d8276f49980067694ced30231165b389bbb89beacd24"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/excalidraw.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/excalidraw.ts",
+      "sha256": "05fc082c607b3f24596cfa8ef8545dd003087577167455efd6a04e8c0a1e603f",
+      "adaptedSha256": "e1c863f100f0f79cfe78ae0ca7b0de5b851bd8d187f83d70ce29fedd3116ac35"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/footnotes/footnote.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/footnotes/footnote.ts",
+      "sha256": "c6726007c8af8a39f482e06957cc70f82e7f4c9328c91816cd768ced6297d6b1",
+      "adaptedSha256": "7b090dae9c186377e95c25414a2c9fcba94f801603223d849bc3f80f502273b1"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/footnotes/footnotes.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/footnotes/footnotes.ts",
+      "sha256": "8233ec0a6003e967c224387f95c3ae9312d74ad23841721ae82b5814876104d7",
+      "adaptedSha256": "a5bdc842e1b561ceec59747efb250977f9054ea35a990e074f2b28f3a07c66c4"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/footnotes/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/footnotes/index.ts",
+      "sha256": "afb944a2c0c7435fc829ed10b4db0bbfd23d1b6d4124a4ed39004cfea19b6de1",
+      "adaptedSha256": "cea9fbacd1c01f12f991426838b41c9aa62b8d36a640de68584b436bb90ab1eb"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/footnotes/reference.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/footnotes/reference.ts",
+      "sha256": "52a565064e877367ac6be636acb407d8a1d6a10c7f4631af2b80c441a7251da2",
+      "adaptedSha256": "f815acadbc0a3cea60cea95af29d8076b2b2286cee8a04ee3474c6d2bebafda0"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/footnotes/rules.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/footnotes/rules.ts",
+      "sha256": "b565e44c5d9eb5fead6b8ece0e7ab6abc62d6fcdebdf0a22a1c7990b99a98918",
+      "adaptedSha256": "0316edb6970f1154d57d9193b8b0febf728ea07e612a46bdc468b1f832f9f91c"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/footnotes/utils.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/footnotes/utils.ts",
+      "sha256": "2f08999183f803d878c963bc6ba7036bf6c9e177054ff1bf88d415fe874733eb",
+      "adaptedSha256": "7e244004797711d2e73ad07b388b157c35b25337da30deb6df3b81f5659ebb2a"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/heading/heading.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/heading/heading.ts",
+      "sha256": "cb6e82b1b0da3703ede4ac0b8b8fee0e5786ef4ddd81afbeb001d79f67ec9780",
+      "adaptedSha256": "342194d8b8ac2ab6dd966fb59a0b8d034897356cbdc6f3277a5c354bde37d114"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/highlight.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/highlight.ts",
+      "sha256": "add6930a6d86ccbf97f298518b108a943240a5bd4299c06d4d1653984129bacd",
+      "adaptedSha256": "3f2b04b969c4aa78d447194641b8a62a0b5e922bba65690cd883b4da06d18540"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/image/image-upload.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/image/image-upload.ts",
+      "sha256": "5a27e34ddeecbb9dee47258813c1af887af5da08ba1a73c2798cfa4dc0b46220",
+      "adaptedSha256": "725a8f0baac35f059d0d5666e7e003bf2e4bcdc3dce2ac36650bc6856286fbe3"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/image/image.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/image/image.ts",
+      "sha256": "b5b8fbbc1e15e65a78344aa6b025237b40aad9bbc43aa85d05717df83baa2300",
+      "adaptedSha256": "281f151b366a873806b9168ad484e2b9096dcdd7634c99c7ab7e3e4bf7ac66f8"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/image/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/image/index.ts",
+      "sha256": "037897acfb8f37565e2ed5d6210d46e561c80c309bce20854dd41cb543a0eb34",
+      "adaptedSha256": "2e8c1768a6d7d444d25663d365fffe8590cba9985ed76e57a25124dcfa7c59bc"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/indent.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/indent.ts",
+      "sha256": "360fd622741691af347d2e71901db82b19f35551dea66b3148496805d722c859",
+      "adaptedSha256": "2062cfa2aeadadaf52eebe350ce4ad94d65b5964f887bd49f8ac75bf1e4c1082"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/integration-link/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/integration-link/index.ts",
+      "sha256": "b28035ad3cb699a52189a5b1b91fddef75ccd9391721f54d779a063c9058866c",
+      "adaptedSha256": "78134ab01e4fccff62c4d7054172ff0134362c6e91c785e514adece1cdf12493"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/integration-link/integration-card.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/integration-link/integration-card.ts",
+      "sha256": "9c6e321edecb8209329baab2ee9c8a328f17f506e27387d0b1db11bac2e6d60d",
+      "adaptedSha256": "edabe2400c7b8579581a3ff783a1fe66a504d3bdc22f1483f1b19015c6be9f73"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/integration-link/integration-link-patterns.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/integration-link/integration-link-patterns.ts",
+      "sha256": "915437e479e09a102d4ab19c17cf7c9bdad5e07829373d539b68b2cfdbe3dadb",
+      "adaptedSha256": "119119ed1666f07442374c8867eea2bed26e4618c80af3810988a75f1a407879"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/integration-link/integration-link.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/integration-link/integration-link.ts",
+      "sha256": "6cab0e7a4782672646c42e38ea2f4c8fb700298c3293744e33f1a3b686fb894e",
+      "adaptedSha256": "73ab82d1202340c7157f2f2f1138dec941aea029209dbc5051daa2be8cf5d7c4"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/integration-link/integration-mention.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/integration-link/integration-mention.ts",
+      "sha256": "7e2aaecbd1ef031f7e20b6493d79ce2ec0bb1739f01fc3310de1184889150168",
+      "adaptedSha256": "e5f44d35501de3224dd95ec51cd08fcfe3699f2aa65dc0f53291ccad04f90be8"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/link.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/link.ts",
+      "sha256": "5258ad7be3472fbe01b6e4fdaccb7c4203568572d7f09cb973a39cf235ee8c12",
+      "adaptedSha256": "34ffe13edfdab95758e3c6d3f93ac51d175f0524d73ed4a65fdd8e0c6dea8291"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/markdown/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/markdown/index.ts",
+      "sha256": "052f0301c93877ee202b08c14f6fecec45cb15aaf6810e2e232448b4e248aa05",
+      "adaptedSha256": "3f7822aaf68be53d1a99cc1bb2aa3b39ef0e2ebd7ae880908bc4c8083e6d7736"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/markdown/utils/basename.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/markdown/utils/basename.ts",
+      "sha256": "11f4a8914741837e5869aaf1e5a6b0053c3a20b9a90a9459df2216a081fdeee5",
+      "adaptedSha256": "59b98adc5d03e03fda47074fb7d3a027f531d0c2bbf1f149d863a6c6c7381cba"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/markdown/utils/callout.marked.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/markdown/utils/callout.marked.ts",
+      "sha256": "1af43ba8e17a8d7e232d6735d699767840cf74d3ee700d55d9e2b5c48bfb441a",
+      "adaptedSha256": "88e3a6431a36b4cfd081d09c7d3dbc90d1757888cf7e3d16c457a687d8982a39"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/markdown/utils/footnotes.marked.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/markdown/utils/footnotes.marked.ts",
+      "sha256": "c85dafa9437c61bf8573f15803691b9ff8bf71a6a377cc1eb50d296a89f789bd",
+      "adaptedSha256": "b1c81e07acbdcda69b3e68cc514a640b319bd0a3fab002047065151dc6d97b91"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/markdown/utils/marked.utils.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/markdown/utils/marked.utils.ts",
+      "sha256": "7228b17fcc69042a8100b92d64273d7b250513c64290604d890d80bdcfbf90ff",
+      "adaptedSha256": "745c598b25a3064a47374bf362bec0b0b7af9d709aceabd6a9417a05391b0a78"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/markdown/utils/math-block.marked.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/markdown/utils/math-block.marked.ts",
+      "sha256": "5ba5a6a5885351d45b0da52cb6a154c14bcc84147967593749e2faf6d9fbe50c",
+      "adaptedSha256": "5a61db23ad5f409a7d136ddee381a861cfbd3b182c15d240081e3a4f78189654"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/markdown/utils/math-inline.marked.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/markdown/utils/math-inline.marked.ts",
+      "sha256": "bdf7f5b270104f895bf06d3d9bf2b49283be83c4a77704e5a5748b2c09751393",
+      "adaptedSha256": "c231a37219da027ce5ac5fde2da4e3057b5df3da0d69ae6ff8fcd6c02fc4956e"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/markdown/utils/turndown.d.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/markdown/utils/turndown.d.ts",
+      "sha256": "a88bbe0a44b8f4c4d27efc1bb9d5878a3b7bfbed7ffe3c3077789441dd887570",
+      "adaptedSha256": "63cd282a48eb6f0b80bc0c9ff0c1de2ba0f3024c16d86304d87078a857d11bc2"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/markdown/utils/turndown.utils.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/markdown/utils/turndown.utils.ts",
+      "sha256": "649991ede4a2b2ae57c053d7c605313aba1a194c71288843e112d066748eaea9",
+      "adaptedSha256": "e1a09a1964a028d98f9f1b4764ff7705738ae2656cabf2ccf4f6529bdb2ab905"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/math/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/math/index.ts",
+      "sha256": "2022ebfd959505b839734aac8255694dba2c149c1ae241fc4e30b4bd02e0343f",
+      "adaptedSha256": "e13cfa19b02bc5ee7c94b4ce7a4e34d6a00ab99db464d745a2876e85f351911c"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/math/math-block.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/math/math-block.ts",
+      "sha256": "7cd7b8b22dfce51f187dd2726bef191f1448762f4d6502121aef8f03bec1fda2",
+      "adaptedSha256": "741efeca3a1955284ce4f3a7f6625bef5a453f42d12e95aad36af6175d69645b"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/math/math-inline.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/math/math-inline.ts",
+      "sha256": "f11094132ca80a4356ba55e1ecabc701e081d3bc4d9910e480dbb3ca15c076f9",
+      "adaptedSha256": "69755abc13c42068619e9f4e2c89b297deb96947960d1b26e77e98de30b551bc"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/media-utils.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/media-utils.ts",
+      "sha256": "e937b56290101b7ead7188cb335f8a6c63197d384996ffdd57795a4710f13feb",
+      "adaptedSha256": "d045c09cfc8b6d5bf3ecbe4408401411060af486aaead2d856316be525d53460"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/mention.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/mention.ts",
+      "sha256": "67d2b725ddba52e263c4f5da297bcd5c3cc5682846133d2a647b684afdc68838",
+      "adaptedSha256": "bbc7533e3d6a99d8d1ee72372d245f2a478a101674ec3dcdc8adb96a95d8d62f"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/page-break/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/page-break/index.ts",
+      "sha256": "f083d42a9f523b50b2df7a28dac8d1186e6938c1a3069e3d72ae3ee5de350067",
+      "adaptedSha256": "cd24d48ff14dfb138b5a5bd405f78978c1703b20c013fd6a1061365c46dfe026"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/page-break/page-break.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/page-break/page-break.ts",
+      "sha256": "96a240440c90c6b3e14690cc3f54dbc80747866d5da5fd736581795e8a25e2b4",
+      "adaptedSha256": "2a4afe67e178e451f53db3dc02d5af10cf654eb8656f457120f6af1024fb3c41"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/pdf/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/pdf/index.ts",
+      "sha256": "aac9eb74b40758daccb751a560f79ec5a2dbdeabef6312aaddea20696d600927",
+      "adaptedSha256": "771ca4b396dcab55fb855d6bf3a1639845bb4bf3ba981c04a6e43a4c20b7e226"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/pdf/pdf-upload.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/pdf/pdf-upload.ts",
+      "sha256": "d9b495b2abde359340786342531de761c99dd8f5d96249ecb1ebe59c81b4884c",
+      "adaptedSha256": "681265f01bce25a3c071287b5a0e77888428214836185e4f0752398934c55ad7"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/pdf/pdf.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/pdf/pdf.ts",
+      "sha256": "e49c261884db20792b97246d6797b34f0549f52abfb1d9a4eb638d7192180ee7",
+      "adaptedSha256": "bcd21b452d1cbed0a6b4c306f8e3f107cb84aab26ef809dba67f6ac00936beae"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/prosemirror-docx/README.md",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/prosemirror-docx/README.md",
+      "sha256": "ff344d38d40489cdb7cea907af5513daddc004b593fdbdb0a9a1dd6cf9f56d2a",
+      "adaptedSha256": "ff344d38d40489cdb7cea907af5513daddc004b593fdbdb0a9a1dd6cf9f56d2a"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/prosemirror-docx/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/prosemirror-docx/index.ts",
+      "sha256": "becab3b98e9738a9541b1d70a7053fbbe0d18fb44a0c37535aeec1af4c1af712",
+      "adaptedSha256": "bcf8d22eac88935732b62ac0957d56d986884485c06f5fa41dbee128d9524340"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/prosemirror-docx/numbering.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/prosemirror-docx/numbering.ts",
+      "sha256": "814ccd6dde13b84783feb255023697361973d928afa9772935b1e8143a702410",
+      "adaptedSha256": "c9359a52291de33f37d79ec5b7057107ea2e3d1f1c3b48fd85cf92ca3d05f019"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/prosemirror-docx/schema.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/prosemirror-docx/schema.ts",
+      "sha256": "3bc72357dcf0bd2759daa868001b625c2032e7570713be7a89606387612d6937",
+      "adaptedSha256": "a8142a8de20d6b6ea9dd1c567ee74426950869824691c99df42edf8add828754"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/prosemirror-docx/serializer.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/prosemirror-docx/serializer.ts",
+      "sha256": "03f3de544456dcd695ef9ec196fe20fd92fb3b939e0c58cdb766b3cf900db038",
+      "adaptedSha256": "e36022337d2d6680f4de2d2d622783be206c2d0076401095ca9e8fcf69376c60"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/prosemirror-docx/types.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/prosemirror-docx/types.ts",
+      "sha256": "285e5ee64d3dc10c539572f9710c9be49798a9372b949fe5136273853af0c8d6",
+      "adaptedSha256": "d8d13ba2225cd0a2a250ac3b29f07d336144d10387fda13d765cad85ef110240"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/prosemirror-docx/utils.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/prosemirror-docx/utils.ts",
+      "sha256": "aa87aac628c592b1e8f3d2b41250a730987f65a45d5a9300a3f582d99500ea80",
+      "adaptedSha256": "d8958c11d0f0a221cc35ff1ef1054a07cc7aa21c9d94f81810650a4c64733b26"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/recreate-transform/copy.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/recreate-transform/copy.ts",
+      "sha256": "997b89e8fab7da1f9de442b4e44c4c1bc1a5dba7daf591834e63a565401f86fd",
+      "adaptedSha256": "dc811a24d48b67b4655c1a0d36abf0d5776734d4f6b805e4771286376e83e31e"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/recreate-transform/getFromPath.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/recreate-transform/getFromPath.ts",
+      "sha256": "9454d8e1c583237b5897bde9d045b544093e91eb7ddc1784326de4c44142df3b",
+      "adaptedSha256": "318b80e473e87f0703eaea47402a57f411fe6cc6d4bde4102d42fe4c41ce52b6"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/recreate-transform/getReplaceStep.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/recreate-transform/getReplaceStep.ts",
+      "sha256": "df820e75e8694afad71a971a3ee253c520f4f4b1e04b5ce9b2182d0018fcbae0",
+      "adaptedSha256": "b170f9f5d08fe4a84d29bc2979ff6dae3447c98817fa1ef240d69df19f94d585"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/recreate-transform/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/recreate-transform/index.ts",
+      "sha256": "38535aadb8c14d8746f8a48c4f1b744999433ff00b8373396ab246daed1ecfcd",
+      "adaptedSha256": "4733a14ccb08ba714f3853cd6b848671db089d8402dbbb31bf861c29acb2b134"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/recreate-transform/recreateTransform.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/recreate-transform/recreateTransform.ts",
+      "sha256": "2714849f4264ab9a849db734fdc43cd97667c46138013c1b58364d429c13fba0",
+      "adaptedSha256": "25ec0805b3fb0405ab3e3e6d0fcff7c42313e39840db35264f4ed0ae1d4dd28e"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/recreate-transform/removeMarks.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/recreate-transform/removeMarks.ts",
+      "sha256": "bb9348f566522b0e9cb4637b745956200b0bbf65fbc3a10588a626f471e07f03",
+      "adaptedSha256": "3e9b620b7ae94b3cab77389da5d95b060ce570bb5341c01f073f25b7be2846be"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/recreate-transform/simplifyTransform.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/recreate-transform/simplifyTransform.ts",
+      "sha256": "0c166e6a131c22c7a2495f0016dd5e873905227eeb06438631cd988bf678b16c",
+      "adaptedSha256": "e739844af4ab3b2c5e0a75e1789f384a60f1e5a61113a8fe371fc755673af644"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/recreate-transform/types.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/recreate-transform/types.ts",
+      "sha256": "0fb69c933e9033fa32904b7536106396beafa3116067e72ba1847b72e40bec5b",
+      "adaptedSha256": "c786d73d38f9704a6abff1118970e0c05a50cbaad9b3dec551601ea6d221e307"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/resizable-nodeview.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/resizable-nodeview.ts",
+      "sha256": "a773e54e2cad4695707b0fd05ff6812e78a858ccf6483d954416c8d4a1add25b",
+      "adaptedSha256": "ac691ca229fe859d48aaad1dce7d9cb0aa70b1ded9ab93511d02570ecdcf632d"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/search-and-replace/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/search-and-replace/index.ts",
+      "sha256": "74d1f9a6f4992781b8b751e2d236db906994a0c7f258c2ffd7e1d46423f1558c",
+      "adaptedSha256": "c5a387d9c0a9f634391a0deb28140189fbbd69006942285f3771826790d3f0fa"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/search-and-replace/search-and-replace.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/search-and-replace/search-and-replace.ts",
+      "sha256": "1635db0ca362b2910b6e0bf10e28650e01ef83750c83f161bd7a79a70ebabe7b",
+      "adaptedSha256": "23b98e8b44fbf51dcad78e2e4547913ebf145856b6c607f99202725c34b6ec26"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/selection.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/selection.ts",
+      "sha256": "6819ff16b938bf021cf66d4a7483c8cc7044f899784db0b9e0d92e68ad949a76",
+      "adaptedSha256": "87d7b7716e8e1bcf5e28e2934ff52b4ef0e587c2f0544ebaf506760ca1873ed3"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/shared-storage/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/shared-storage/index.ts",
+      "sha256": "e3716e49b5e74942924807dbcc43b76e547d148b0e92e116d97bd0d29f64b4bb",
+      "adaptedSha256": "d65b1b8c2d9dbf3819d038f820eab0d8012906ce5a99305685afc05ea3f55456"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/shared-storage/shared-storage.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/shared-storage/shared-storage.ts",
+      "sha256": "a161f451b351f64750f1daa76b897bfb6adfa6b5bef172333b61e39bbc807b98",
+      "adaptedSha256": "ea30f6845711236656c6662047ffb8d0668199b34145ad4ca0e06be0df519157"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/status.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/status.ts",
+      "sha256": "2bd3658c60ae5c7b8ce81ec0798ddf098004087403f8384f01221067a6bad75e",
+      "adaptedSha256": "55e67968d678936fcf7b135412c95cf2d76bde9031f1b54ef73ae2537cfa2829"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/subpages/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/subpages/index.ts",
+      "sha256": "d6a9d711beadcf95071c3abc1d9c73b80614e68e2ef4a77a6c89aafae751de86",
+      "adaptedSha256": "5835c4fe48dff2350e9d033063c430e6e2c1320df1eff8ebc6a8fcab670e6bd7"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/subpages/subpages.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/subpages/subpages.ts",
+      "sha256": "f1c314ca00283017789f00bd9eaeaf70bb8d84c8fc2379c534fc923f273c1bce",
+      "adaptedSha256": "93d859d0680aff1b443fcc66a8236f8bc2d7b5b50dc08b3b0ffb681f7eadc80d"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/cell.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/cell.ts",
+      "sha256": "40f2c9594f63ed0c2f627120b62bdf94c18aeb75ac8e6d25dcc51d7038ef68f6",
+      "adaptedSha256": "57fba8b31e6ae1da667862c833159c0f27275049006a08b7543dfb832221bc23"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/dnd/calc-drag-over.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/dnd/calc-drag-over.ts",
+      "sha256": "a4bbc8644b24c4950983d2794f51919a8ebe29cd5085ef80f8ce8270703eb499",
+      "adaptedSha256": "fabc7591d4907f2bacdf156fecd00b7dad23481a537dd1adcbd4a58f22e56987"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/dnd/dnd-extension.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/dnd/dnd-extension.ts",
+      "sha256": "d5896d36f0b26fefd363a3b606abd6042702c37229d5b8c14709fb9bf30e8d9d",
+      "adaptedSha256": "1088612410b6cea8629a2c33ab886cdccc1fda74a3c14dbe2f9cf1697544fc11"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/dnd/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/dnd/index.ts",
+      "sha256": "7c300c04b6b4ed86ed4aa4f6e01086b94d5214df2928c8cf9e0e59d19b8586e2",
+      "adaptedSha256": "6909c71dca4f95fcf996a0385a1794246f835bc542209fa37638982ec36253d1"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/dnd/preview/drop-indicator-controller.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/dnd/preview/drop-indicator-controller.ts",
+      "sha256": "314760e9ab438811f272900acdd5845e91e226146353350eab634a26ed8debd9",
+      "adaptedSha256": "909724390131f3c4748f37438dd8254f7777983474f3072f085281f8978a6698"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/dnd/preview/preview-controller.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/dnd/preview/preview-controller.ts",
+      "sha256": "331e0f5802ed025720ae6d6942f90457c74b462e4e692d2d456f69974ffcd13d",
+      "adaptedSha256": "45ade41a40eb7c0054b54039094a5f6407d20bb3e915aa0621649251f4b6cb10"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/dnd/preview/render-preview.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/dnd/preview/render-preview.ts",
+      "sha256": "d757fe017487835e636f1df381ca413dbcd1079aa16f8507018c5f31218e0fef",
+      "adaptedSha256": "1d6666805835aab826a3e1e58141742de358bd2d6a0b70dc5bfaf858fe72af29"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/dnd/utils.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/dnd/utils.ts",
+      "sha256": "457f309b69920aa11bc21a942b10e371721d61b3f506f60b5a940493d522eb5b",
+      "adaptedSha256": "afa34a6c892f99cdf8f75307cc813061274be23f709e8c3f578b3c0d3c3c73e8"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/header-pin/controller.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/header-pin/controller.ts",
+      "sha256": "76d0389c9e9bf9dd4d6168626876e245dcd789791d683094051e34dde0bd7974",
+      "adaptedSha256": "4d6297d67109dbcae8e510bd73bf9ae7d0e3755bece31621215fbeff146bd862"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/header-pin/extension.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/header-pin/extension.ts",
+      "sha256": "a611deb867314292bb8fa9b138237391700103c6174ed35c950651b75d472a8f",
+      "adaptedSha256": "91ca46a55e13fa8138effbc5fcc1ad429603d79fe3d447b91fcface4622134ad"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/header-pin/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/header-pin/index.ts",
+      "sha256": "d04012fc215d9cfe8e6174bf8ee1e120d32291f00a8d1608f6fdcfa04d313241",
+      "adaptedSha256": "9ea0a3309a40308ba972ea0ff70fa2d85ea19b31b52f2be36a68e656ffe20a44"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/header-pin/offset.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/header-pin/offset.ts",
+      "sha256": "8184df9c10df07e42f5f43bc75e8c5bf1be383a96d359b5bd3f28fdb475f727b",
+      "adaptedSha256": "8b41002774ac87f4c3fc05d13234e9cf146f2998a5839416014e57935969d456"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/header.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/header.ts",
+      "sha256": "ef298d37ed473ae8c0652868295b48ee45ced3818e24fdccd41608bb6fa3ce4a",
+      "adaptedSha256": "8d996285816f19d4110962b52b96056309da9dff0d10edd26fe8bb00d684f955"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/index.ts",
+      "sha256": "18216c9c0ad389a4dbe012c32a43242b831211f12068926e8234f5d42209ae2c",
+      "adaptedSha256": "83fb41bde9737cfc5f207879f7b08063581496907f99b430e8ffa181434fc28c"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/row.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/row.ts",
+      "sha256": "0cd16dcbab896334799b1536bad551fa31446b902caa984c3172fc6140ad31f2",
+      "adaptedSha256": "df7a9e57e2e3c0a7b06076988c44c48e3cf613d4efc06fb351021980e403ed80"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/table-readonly-sort.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/table-readonly-sort.ts",
+      "sha256": "038dcd207ead5298256923c166c88d5c36945b0ee85c4e25854bc128043b0d6e",
+      "adaptedSha256": "b1f39c7f4fd05364a7a404cde9d8bbffb1cc4bbb7aff12ddb5ba51e94f1d024a"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/table-view.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/table-view.ts",
+      "sha256": "1be29045e32a3796ce3ccbd8df0b78358016bbd1eda34ed108c709b6ce472cdf",
+      "adaptedSha256": "f1a1d1dddc071d09c8f23ece0e1a900230b8a8d347ae4f59cf28d2791c2b5788"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/table.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/table.ts",
+      "sha256": "fefb0796d6ac14d6e9ab9e1a2e18476150f19085b50bc1f85a221deef4721be7",
+      "adaptedSha256": "69faa64878d7491eb76bc745b9a184a962e64edc388b9a4122258495793a3736"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/col-style.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/col-style.ts",
+      "sha256": "f4a2e1ca694a166fb3b226a50cdc3817796b30b7c6ded8d775dfb2a56ece8aaa",
+      "adaptedSha256": "848a294f20c8e1089edb79f18ff9403fa1f5dbf292087fb3d82fbc5d0c76280b"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/convert-array-of-rows-to-table-node.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/convert-array-of-rows-to-table-node.ts",
+      "sha256": "8eaf1d40f3ed7fac81c834c05d57ef582e745d337ab3550764d95da29a8fa1d9",
+      "adaptedSha256": "c222531097eef5ca0cd5b7f037b85d55af3514bd8dfd58bfe41a82675f29ed02"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/convert-table-node-to-array-of-rows.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/convert-table-node-to-array-of-rows.ts",
+      "sha256": "05fac0677d83b30a2310bf65b6bb176f3a83997748efe7165fceae40e2f4c4c3",
+      "adaptedSha256": "3f8f2401b56655db9d16bcedbd133d0542a8c4c7f4f92d6d362b3efa7a2341f6"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/get-cells-in-column.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/get-cells-in-column.ts",
+      "sha256": "f8519ac64b9f2b26f1681883f49445efc5d31b160ad0df857252c1fa04b300ff",
+      "adaptedSha256": "ea4c352ff8208fa703e56385d2417ce516aafed0d8f8dd7b464181ff6d4cebe6"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/get-cells-in-row.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/get-cells-in-row.ts",
+      "sha256": "9dd3f13b85c5cc8a21fcd3323dea3dba4f21b799ea40588b553169d89e9f3eb4",
+      "adaptedSha256": "15f666bdb83790272b706899a306590613c3daeee5e9b5281471dc0e7125cfa8"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/get-selection-range-in-column.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/get-selection-range-in-column.ts",
+      "sha256": "826f3ba5db15b9d11214725a436e5630ac4b685fa4f343cec1f6d2528e38cde7",
+      "adaptedSha256": "0b69dc7933c1be71320ef15af97003d63be2daefa38a55908b97fe407262c68f"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/get-selection-range-in-row.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/get-selection-range-in-row.ts",
+      "sha256": "25048f96968f075eca7081efb796752d73ca2002a8ce4e41c639e56d9b94d150",
+      "adaptedSha256": "bc9c57e0d0cb766b3b249b04420cec75e4f215b18617769a7b24762a82310ce1"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/index.ts",
+      "sha256": "79217dff7ce07c9d649c63f3f3c337146e469159f04bc1bd8fc41ee2a26859f8",
+      "adaptedSha256": "839d3ca4dd6d972cf8873ab5c9d75f5a238de2bf3610c5cf363a658f7c8a15bc"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/move-column.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/move-column.ts",
+      "sha256": "ec03d384f5b3572dcbb60f32c9ac6dd0034676f33faab868651397e347f1e45e",
+      "adaptedSha256": "8fc41ef44d7119e4109e5bd0319da1458793f4fd4e447a18adfb947b349dd742"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/move-row-in-array-of-rows.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/move-row-in-array-of-rows.ts",
+      "sha256": "6dfa7e84d1240639d8132018a67ce9fbe55f44841e4bbf0ebbcc39c69ca6b1ca",
+      "adaptedSha256": "bf295386478221222d536863797798a579bccc0477d30aae8f0c2dd08c673d15"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/move-row.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/move-row.ts",
+      "sha256": "db5638ed4febc1f18d1f062dbebb1f0a32eb0774848ac593675c6f6ecf690526",
+      "adaptedSha256": "4ce331a30c4e7172febf41de7a2d6691f52d84df089bdd3550caee80d1c3a5e4"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/query.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/query.ts",
+      "sha256": "aec2f3c4148e086236dfcea0ddb532d0da7c9c479f61691aad3aaf87c2b9a0ef",
+      "adaptedSha256": "a54ba7a684ad9dbb2e972a1628fb47ae5f32ed6ac9ae73627b6750c47d0aa273"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/transpose.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/transpose.ts",
+      "sha256": "f0947220e03eeec26835019bb76f131778ff7e19bd87c49186a95ba62b01506b",
+      "adaptedSha256": "d1e8364348542b9923a19d4e2eac179e4fa228fe31338283b1d4e11074928985"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/table/utils/types.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/table/utils/types.ts",
+      "sha256": "964608b0569866c730fa8e73c441ec4fa56c7a2f0583658772b2ad2cce678f8f",
+      "adaptedSha256": "c9aad3a963281a20bc961972f8dea425bb7319a7fd387d0b77ea154e0662a998"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/tabs/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/tabs/index.ts",
+      "sha256": "6f82b4f160f3632c4636efd07cddbb3fa9ca4eca025a3799e40b333421c1633c",
+      "adaptedSha256": "7a718cdfb2c667f61c15a3da5fc6acccc0deac9d986658e957516d7256b148dc"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/tabs/tab-label.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/tabs/tab-label.ts",
+      "sha256": "eceb6dfd44a61cf4d9f7a4a10a834c65e5f8a9d94e3d147a7388e947c4e54c09",
+      "adaptedSha256": "cf37beaad0dc5d53c23996097259d0ffc272614a1ecdd63d8690156ae3ea1e9d"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/tabs/tab-panel.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/tabs/tab-panel.ts",
+      "sha256": "810f2b37790a21bf57c5bd7e8aa8d7a653dae3504b2e352389c1741d3211ab03",
+      "adaptedSha256": "99ae0256d5eed3ebc20e07b434488107b635ffe89d121da060eee887323956d2"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/tabs/tab.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/tabs/tab.ts",
+      "sha256": "0d2c4f8e553b122e0a6bf20e29fa536fa684116eba5666b466e20af1ddeecc9e",
+      "adaptedSha256": "21097fd412ae12e2ec57589129efc7f5682c6925b8a4d12d7a1065c760c855dc"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/tabs/tabs-state.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/tabs/tabs-state.ts",
+      "sha256": "ad1babc1ecd481b8fced861b66c54d44250b6a8071856b543e895e8c7852da51",
+      "adaptedSha256": "d5f25bdb5eee6c3e71cc8270e8d9935324b2e376c74dafaf4c4775ee5813663c"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/tabs/tabs.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/tabs/tabs.ts",
+      "sha256": "9e85ef05204d881ea567644a0386b9ca7f8335265fe887fce2fbcc8337476ebe",
+      "adaptedSha256": "67fb1bc3478c91195a3cfedada230ebe36cbedb1fb879fd6e20c53ddb0f20a9a"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/tabs/tabs.utils.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/tabs/tabs.utils.ts",
+      "sha256": "417ffa9571c64df3333483b6764a872191212a37524c7475d170c5f7229f8739",
+      "adaptedSha256": "821762b82888486e8a09ad5a3450bed2c7b29dd1e31944af23d1d47f4e5cc67c"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/trailing-node.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/trailing-node.ts",
+      "sha256": "997690753b4ca4ba3c870e9bef0e7582ce70df3baca0dbd016881c4ff2458937",
+      "adaptedSha256": "360535b86083431aab72059cfe322625332c8d27d61bc4fc874f80834705a850"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/transclusion/constants.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/transclusion/constants.ts",
+      "sha256": "7ce31a1e6c82a32a5f2ae2b1385e90a32a6a8598dde96ec679530646e1688be4",
+      "adaptedSha256": "f275b6325e949a54ff1fca3127253758b8bc8b18ddfbcb88acd560796ec7b262"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/transclusion/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/transclusion/index.ts",
+      "sha256": "0544178ee2e5045ceb8b5603b5f091119aef565cdec77b71f84b4fe019a152a3",
+      "adaptedSha256": "84a2ce3910a59ff549af74a08ca9337bb06cb4404b26e3faf1e1a579ca1d2271"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/transclusion/transclusion-reference.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/transclusion/transclusion-reference.ts",
+      "sha256": "2b4b7621b1275c02e1728f6e9f33d18f2206347903250f53ee6eaf8a27001838",
+      "adaptedSha256": "fed282b6ae19f20374f29e33296b6fff11d30f1a6fabd5e8d1af88574aed6a35"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/transclusion/transclusion-source.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/transclusion/transclusion-source.ts",
+      "sha256": "2c0be41c4850dc249eb403867c9e2d51c554f0b876b36996bdf5e9c04359b9f3",
+      "adaptedSha256": "2f74861c0fdd4d6fb957a32718478d9ebbc785820be8642effb22550d1a6fe8f"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/types.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/types.ts",
+      "sha256": "7885899d981cbff003dabc69fe38f6ff8c9769ef86c936fca7a61bbf3edb1eda",
+      "adaptedSha256": "87ace1ddb24d7b646be41a9ae956417cf9f8d687eb9e7cc7c1b27d93a8e8672a"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/unique-id/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/unique-id/index.ts",
+      "sha256": "50e64a1435646ee1ca979fe42d9ebe3eb8c37cc8469fb6381829d020b5366a6f",
+      "adaptedSha256": "55f9262ba1d030180e5c7802b68f98be1530c6d978072e5160a0d59eccb9a9b1"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/unique-id/unique-id.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/unique-id/unique-id.ts",
+      "sha256": "d211b2bf266593094f237fb86c388ad6c35196426b1a97688cd7a9249597d905",
+      "adaptedSha256": "c6b9bcda54238849b1d8e9f25852330926e5679a0daa39350f316d7fd85e6662"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/unique-id/unique-id.util.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/unique-id/unique-id.util.ts",
+      "sha256": "5139ce1be748a5310500e5d2db4c81e8ecf518fc1bf68aae6c4f646123cb5bc2",
+      "adaptedSha256": "169f86119be5a64fbe44ca9103fe8e0df8aabfbcfb661d2ef3f92741d5580588"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/utils.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/utils.ts",
+      "sha256": "4d97d37a714ceb42df8af1f6cb0348433484b51c526effbde2ab65ef130208cb",
+      "adaptedSha256": "f47aa503e601f32f824108c4c766dfd3e68755061fef93f1c28ee721aad3d6d6"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/video/index.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/video/index.ts",
+      "sha256": "aba78f4c98fc8164251c5ae7207b1630b8ffe6d886536846ffec60ed57ca38a6",
+      "adaptedSha256": "5eab6c91ee7a9471b784f792dffa76b36776272e295db37f07b7c892d664d52f"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/video/video-upload.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/video/video-upload.ts",
+      "sha256": "2def053b248a61c63919d80c6e1b8b822ba7bd4393da0470268bf63caf18bc57",
+      "adaptedSha256": "56509b3e91309e85471a06c89d55e074e72c59efd7d8b86a5642d0dd9566aba8"
+    },
+    {
+      "source": "packages/editor-ext/src/lib/video/video.ts",
+      "target": "底层能力/交互组件/src/ui/research/editor-ext/lib/video/video.ts",
+      "sha256": "272fbd904e69d6054e91b3fce26bb5e19ae21e1b5f96a48138da2e3edeb78a6b",
+      "adaptedSha256": "124f33616970de94bac2b936b3d66e0aee57052e9d874c845088d57b72777883"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/base-embed.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/base-embed.css",
+      "sha256": "dc9c274d0cd54934ad4b7469bfcb6e9710f4480ff590bd2374cff4402979f295",
+      "adaptedSha256": "dc9c274d0cd54934ad4b7469bfcb6e9710f4480ff590bd2374cff4402979f295"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/code.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/code.css",
+      "sha256": "a8fb09b53e33fbb2ab00d1d312365e8601949647e7f5a62d58caa00524ca8ada",
+      "adaptedSha256": "a8fb09b53e33fbb2ab00d1d312365e8601949647e7f5a62d58caa00524ca8ada"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/collaboration.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/collaboration.css",
+      "sha256": "6f1aa9c79da7c1315981d79560a8413a7aadcaee2e68548206f0f5196e9767da",
+      "adaptedSha256": "6f1aa9c79da7c1315981d79560a8413a7aadcaee2e68548206f0f5196e9767da"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/columns.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/columns.css",
+      "sha256": "8f0a0193e12e2994e3b554878d1afc83b87993cca9912e06d5ef3bb57f00c18c",
+      "adaptedSha256": "8f0a0193e12e2994e3b554878d1afc83b87993cca9912e06d5ef3bb57f00c18c"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/core.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/core.css",
+      "sha256": "f6e3599374f1b1f41eef1b319fd6fa9604fb18444e2d7c08291952cf212577ad",
+      "adaptedSha256": "f6e3599374f1b1f41eef1b319fd6fa9604fb18444e2d7c08291952cf212577ad"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/details.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/details.css",
+      "sha256": "d79f7c2b36b10f900d09655d17c75d979039096f353b0f14006a4098f8f6b0ab",
+      "adaptedSha256": "d79f7c2b36b10f900d09655d17c75d979039096f353b0f14006a4098f8f6b0ab"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/drag-handle.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/drag-handle.css",
+      "sha256": "607b325150f5d14ead29d464306f9445b2535ea5f90f9d7deb4a241c562055b4",
+      "adaptedSha256": "9a14bace2ee7b18b160586aafa638f173fcf8c2f682b62b9e154bc9491828b33"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/find.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/find.css",
+      "sha256": "e34be6c5b3a34194f0193eb54a3cc0bd095a63665faf192e0c8f7f2c30cd4494",
+      "adaptedSha256": "e34be6c5b3a34194f0193eb54a3cc0bd095a63665faf192e0c8f7f2c30cd4494"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/footnotes.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/footnotes.css",
+      "sha256": "91d1aa8760ed69708eddeeab942d2e5e73c66b4bd3ab0479a0d51791d98a981d",
+      "adaptedSha256": "91d1aa8760ed69708eddeeab942d2e5e73c66b4bd3ab0479a0d51791d98a981d"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/highlight.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/highlight.css",
+      "sha256": "a1916979e6475d3a30081cbb94ad37ebc94dcfead3eb4fe19fba722721467440",
+      "adaptedSha256": "a1916979e6475d3a30081cbb94ad37ebc94dcfead3eb4fe19fba722721467440"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/indent.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/indent.css",
+      "sha256": "7f386586a6aee35fc8c87448a31a6c57bb1a8942fc539b2959343840fd542d7b",
+      "adaptedSha256": "7f386586a6aee35fc8c87448a31a6c57bb1a8942fc539b2959343840fd542d7b"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/index.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/index.css",
+      "sha256": "8b38115554488f4908a89f0958ff5a0b649601aec4e763d8ba301a99254496e5",
+      "adaptedSha256": "8b38115554488f4908a89f0958ff5a0b649601aec4e763d8ba301a99254496e5"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/media.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/media.css",
+      "sha256": "35700b133c6c3e48481df5adf0b7364633181f28b9b29c40d42e527db74d610d",
+      "adaptedSha256": "35700b133c6c3e48481df5adf0b7364633181f28b9b29c40d42e527db74d610d"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/mention.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/mention.css",
+      "sha256": "423f08e4424451369df60b83bf2256754647bf369039503acf6608a60bceae95",
+      "adaptedSha256": "423f08e4424451369df60b83bf2256754647bf369039503acf6608a60bceae95"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/ordered-list.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/ordered-list.css",
+      "sha256": "dff4b9be229e7f4e4b59dd1ffb905bb6498ccc0224166a5b64ded4b439626dce",
+      "adaptedSha256": "dff4b9be229e7f4e4b59dd1ffb905bb6498ccc0224166a5b64ded4b439626dce"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/page-break.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/page-break.css",
+      "sha256": "d7bae40569e59efbfa57300a79fcc34d0f6faba512166c9f102ce9879b700f77",
+      "adaptedSha256": "d7bae40569e59efbfa57300a79fcc34d0f6faba512166c9f102ce9879b700f77"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/placeholder.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/placeholder.css",
+      "sha256": "cee42ddac248f429d1a0951677d96ae8812d1026b1cdf2788ffd26fdf7a0b843",
+      "adaptedSha256": "cee42ddac248f429d1a0951677d96ae8812d1026b1cdf2788ffd26fdf7a0b843"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/print.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/print.css",
+      "sha256": "a27ea23230fb97d2e433a84663b7323d68523cb093de75d615df9b13e4de8861",
+      "adaptedSha256": "a27ea23230fb97d2e433a84663b7323d68523cb093de75d615df9b13e4de8861"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/status.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/status.css",
+      "sha256": "d11c3ca4dc81f6d136bef748920b30ca45139a0c5c737a46a77ba27e0dc3abc6",
+      "adaptedSha256": "d11c3ca4dc81f6d136bef748920b30ca45139a0c5c737a46a77ba27e0dc3abc6"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/table.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/table.css",
+      "sha256": "cd24b79c2bcd00d7afe8b3457a4d6d8d03d2ec6af629ce4b8c98196a3381ffc0",
+      "adaptedSha256": "3a7ffdb2e2a7bf5e6d8bcd67ca68e31a641e2ee9bc62e9696be826e7886efb32"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/tabs.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/tabs.css",
+      "sha256": "6cd9531be8abb99f419c46ed8fb15913c8193c7aa9ca46cfa61479ab3c4f8843",
+      "adaptedSha256": "6cd9531be8abb99f419c46ed8fb15913c8193c7aa9ca46cfa61479ab3c4f8843"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/task-list.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/task-list.css",
+      "sha256": "1a6d98eb00dfaf58f8747e5afc43e2d7a6c1ed09c2a877a4580ee2d9118d0f88",
+      "adaptedSha256": "1a6d98eb00dfaf58f8747e5afc43e2d7a6c1ed09c2a877a4580ee2d9118d0f88"
+    },
+    {
+      "source": "apps/client/src/features/editor/styles/youtube.css",
+      "target": "底层能力/交互组件/src/ui/research/docmost/features/editor/styles/youtube.css",
+      "sha256": "2a6753ef0748685a3981d5bb1027c637bd81d785692a5738278479b481def153",
+      "adaptedSha256": "2a6753ef0748685a3981d5bb1027c637bd81d785692a5738278479b481def153"
+    },
+    {
+      "source": "apps/client/public/locales/zh-CN/translation.json",
+      "target": "底层能力/交互组件/src/ui/research/docmost/zh-CN.json",
+      "sha256": "cb4614ea93c24279b35fb033205663c9ea324ce77e5f1646a35b10fe06aca6fe",
+      "adaptedSha256": "cb4614ea93c24279b35fb033205663c9ea324ce77e5f1646a35b10fe06aca6fe"
+    }
+  ],
+  "adapters": [
+    "i18n.ts",
+    "main.tsx",
+    "lib/config.ts",
+    "lib/api-client.ts",
+    "features/page/services/page-service.ts",
+    "features/user/atoms/current-user-atom.ts",
+    "features/editor/components/bubble-menu/link-selector.tsx",
+    "features/editor/components/common/editor-paste-handler.tsx",
+    "features/editor/components/link/link-editor-panel.tsx"
+  ],
+  "modificationSummary": [
+    "Rebased aliases to local vendored source; kept AGPL license and upstream hashes.",
+    "Excluded EE/Base-formula, AI/comments/member navigation and their imports.",
+    "Platform-owned file URLs, immutable uploads, local single-user Yjs persistence and account-scoped drawing library.",
+    "Per-editor slash keyboard handling and scoped find dialog for continuous multi-node editing.",
+    "Removed subpages from table cell schema because that business node is not installed."
+  ]
+}

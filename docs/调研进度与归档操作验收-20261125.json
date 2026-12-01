@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-25",
+  "scope": "调研中心进度与操作、独立可恢复归档",
+  "status": "implemented_and_verified_backend_reload_completed_in_followup",
+  "validation": {
+    "baselineBuild": true,
+    "finalBuild": true,
+    "lintErrors": 0,
+    "relatedBackendTests": 59,
+    "allBackendTests": 171,
+    "browserScriptSyntax": "tests/research-management.browser.cjs",
+    "browserEvidence": "docs/验收截图/调研进度与归档操作-20261125"
+  },
+  "live": {
+    "port": 8793,
+    "oldPid": 71806,
+    "reloaded": true,
+    "compatibility": "Old backend missing library_archived disables filing actions until reload.",
+    "priorBlock": "Automatic approval review could not complete due to usage limit; precheck not executed. No safety determination.",
+    "newPid": 13493,
+    "resolvedBy": "docs/评审阶段统一配色验收-20261125.json"
+  },
+  "cleanup": {
+    "temporaryServer": "Ctrl+C exit 0",
+    "temporaryDataRemoved": true,
+    "iabTestTabClosed": true,
+    "viewportReset": true,
+    "chromeConnectionLost": true
+  },
+  "notPerformed": [
+    "Production business writes",
+    "Models or executors",
+    "Windows or physical mobile verification",
+    "Production backend reload"
+  ]
+}

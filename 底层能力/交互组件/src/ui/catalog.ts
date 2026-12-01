@@ -30,4 +30,5 @@ export const foundationComponents = [
   ["sidebar", "Sidebar", "侧栏", "平台导航与折叠布局"],
   ["skeleton", "Skeleton", "加载占位", "内容加载过程"],
   ["chart", "Chart", "图表", "图表容器、图例和提示"],
+  ["status-badge", "StatusBadge", "状态栏", "统一状态目录、语义样式及调度适配"],
 ] as const

@@ -45,6 +45,12 @@
       ],
       "@capability-table/*": [
         "../底层能力/表格组件/src/*"
+      ],
+      "@research-docmost/*": [
+        "../底层能力/交互组件/src/ui/research/docmost/*"
+      ],
+      "@docmost/editor-ext": [
+        "../底层能力/交互组件/src/ui/research/editor-ext/index.ts"
       ]
     },
     "noUnusedLocals": true,

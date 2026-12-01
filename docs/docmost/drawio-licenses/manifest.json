@@ -1,0 +1,22 @@
+[
+  {
+    "path": "img/LICENSE",
+    "sha256": "55f8931a59e1f6e3ffff6c950c44339981c4806925ac0d97517a71164b0ca2ea"
+  },
+  {
+    "path": "js/libavoid-js/LICENSE",
+    "sha256": "6da7ddf40cfea6f568961825b14478e879875f6ad033fad57889ae5bd52103f4"
+  },
+  {
+    "path": "shapes/LICENSE",
+    "sha256": "55f8931a59e1f6e3ffff6c950c44339981c4806925ac0d97517a71164b0ca2ea"
+  },
+  {
+    "path": "stencils/LICENSE",
+    "sha256": "f4098ff053b5954abbf69b15811ef06cd277847ca49934beda355c3d841ebdac"
+  },
+  {
+    "path": "templates/LICENSE",
+    "sha256": "ee8790799bd0e807be1058ab1db714b61d5908ded4f8ed3c239f9827c52c1076"
+  }
+]

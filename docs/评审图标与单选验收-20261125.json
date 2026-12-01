@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-25",
+  "status": "implemented",
+  "changes": [
+    "待评审卡片按level使用共享ClipboardList/Stamp图标及阶段徽标语义",
+    "九类分类统一单选状态；顶部下拉同步合并"
+  ],
+  "validation": {
+    "baselineBuild": "pass",
+    "finalBuild": "pass",
+    "lint": "0 errors; existing warnings retained",
+    "browserChecks": 14,
+    "assertionsPassed": true,
+    "browserErrors": [],
+    "backendTests": "not run: frontend-only change"
+  },
+  "evidence": "docs/验收截图/评审图标与单选-20261125/metrics.json",
+  "cleanup": {
+    "testTabClosed": true,
+    "viewportReset": true,
+    "temporaryServer": "normal Ctrl+C exit",
+    "liveRestarted": false,
+    "realProjectWrites": false
+  }
+}

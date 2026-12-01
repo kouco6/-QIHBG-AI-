@@ -1,0 +1,17 @@
+{
+  "date": "2026-11-24",
+  "url": "http://127.0.0.1:8793/",
+  "indexMatched": true,
+  "assetsMatched": [
+    "./assets/main-BJMjJJ0u.js",
+    "./assets/rolldown-runtime-BCiCTKAo.js",
+    "./assets/react-BWPDF9mI.js",
+    "./assets/clsx-B41Kx_Xs.js",
+    "./assets/jsx-runtime-BB9-612F.js",
+    "./assets/server.browser-BEcibn4p.js",
+    "./assets/server-9XLtsMSH.css",
+    "./assets/main-C2kJ1A86.css"
+  ],
+  "restart": false,
+  "dataChanged": false
+}

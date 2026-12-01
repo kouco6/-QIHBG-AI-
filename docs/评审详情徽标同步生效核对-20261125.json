@@ -1,0 +1,148 @@
+{
+  "date": "2026-11-25",
+  "target": "本机8793现用独立V2",
+  "scope": "只读比较首页、调度入口、入口JS和所有当前CSS；无登录、业务写入或重启",
+  "checks": [
+    {
+      "path": "assets/clsx-B41Kx_Xs.js",
+      "matches": true,
+      "sha256": "4dddcdf4894a0f4c3b35ffaaae8727f7eb4da0b194250e4789e8f14951e70587"
+    },
+    {
+      "path": "assets/dist-B3J9K2Xl.js",
+      "matches": true,
+      "sha256": "0e57550263cc6a53e794fd39ab631b0ff490e99e66b14672aa66f879b2cfcae7"
+    },
+    {
+      "path": "assets/dist-C264K8Kf.js",
+      "matches": true,
+      "sha256": "1cfaec237e005f588b2da5810e30cec54b39b6fd7f303098a246a7ac510c7954"
+    },
+    {
+      "path": "assets/events-Cj7Jcu7h.js",
+      "matches": true,
+      "sha256": "595c4536ebb72d1123407e9a6691591565c9beb9bb0208444b4b1bffef7eaa74"
+    },
+    {
+      "path": "assets/excalidraw-utils-DjbPRllT.css",
+      "matches": true,
+      "sha256": "9958db9cf7e2290145fcefe579ea7fbddc2bfe2050136b9fc4c78bb75f8e6606"
+    },
+    {
+      "path": "assets/index.browser-DWm5QoWN.js",
+      "matches": true,
+      "sha256": "50b52b9272b42202bc9606a394ffc90abb0ab6aafb0e2bb4151bb4274a1e8bd9"
+    },
+    {
+      "path": "assets/jsx-runtime-BB9-612F.js",
+      "matches": true,
+      "sha256": "dc7bde87bcbc03fba2efe9ad38acb41349c81051e0b15d0aa62f75fc77c4b4b7"
+    },
+    {
+      "path": "assets/main-BEslh-ft.css",
+      "matches": true,
+      "sha256": "f91fe4d217ed69751182d43e876a8119b71b274e7dc59c1d9b20d4adfb20d21c"
+    },
+    {
+      "path": "assets/main-BWMthivq.js",
+      "matches": true,
+      "sha256": "07b631d849ff170aec437bf791f7b376b3fe39f9345ee3befd37cd37a2cbb72b"
+    },
+    {
+      "path": "assets/marked.esm-D6-fQAiI.js",
+      "matches": true,
+      "sha256": "9dfa7e6eeb036439802cbde9156c65d887b6983e83b9e0fd0d0f01cd7c0500e2"
+    },
+    {
+      "path": "assets/react-BWPDF9mI.js",
+      "matches": true,
+      "sha256": "58e4cce2ec5de73c63fae4c33e3d8ab11517a7387172bdd2a733e95d50ab8ac3"
+    },
+    {
+      "path": "assets/react-D5GKZBPI.js",
+      "matches": true,
+      "sha256": "0766665df39676723e0fc4bde4d85457709a5ea9a584cc6015aa4c88b0d32530"
+    },
+    {
+      "path": "assets/research-page-BVHRYZdG.css",
+      "matches": true,
+      "sha256": "aea0654952d2a97f7ba0a984bd0592139f1d1a79e51ec4904ab6b25d061f0adf"
+    },
+    {
+      "path": "assets/research-page-CE45y6NF.css",
+      "matches": true,
+      "sha256": "c9ab06642a0ed318e568d80c71d77f1bac194d940d3d3fd44a43d1b0b9ba8a24"
+    },
+    {
+      "path": "assets/rolldown-runtime-BCiCTKAo.js",
+      "matches": true,
+      "sha256": "f85e715d54a11fa37b7774ad77b536896ed01bfdfc98f485b678c81859fc8e2e"
+    },
+    {
+      "path": "assets/scheduler-BpyF-rFQ.css",
+      "matches": true,
+      "sha256": "88141bb27a73d5504cc37a7a199c2352045370e25f74ec224a2827b23a919ff0"
+    },
+    {
+      "path": "assets/scheduler-C1gHRyW1.js",
+      "matches": true,
+      "sha256": "1f0f14b0978e7f2c800320f63286ebeb4f89337ca66bd3af18d078bf7e09a766"
+    },
+    {
+      "path": "assets/server-B4vpmMYH.css",
+      "matches": true,
+      "sha256": "6b1b03a2098737880f2d51e6f8b2d0915121b7ef49204338da3bdfe9edc1df5c"
+    },
+    {
+      "path": "assets/server.browser-Cl6a7l0C.js",
+      "matches": true,
+      "sha256": "2c47c75bf52aed6b385f6b2a3ad50f12a6073f34047514bd7e167c381b708223"
+    },
+    {
+      "path": "assets/shim-IYZxwmPZ.js",
+      "matches": true,
+      "sha256": "fc2119145f4770e06f5bdd072d7a7bd4fdb73f5cc57ade446f360475dff5a773"
+    },
+    {
+      "path": "assets/styles-B8V6IyLl.css",
+      "matches": true,
+      "sha256": "ab1870221e3fa9814c0c4b9c901fb617724b36bdd1040ea916d7cab1c7aa4a71"
+    },
+    {
+      "path": "assets/tabs-BD9d6kMt.js",
+      "matches": true,
+      "sha256": "df15f4c2b94b7f939f469784f6062a44d75aa3b0013ec201c2fff703cd2d99bc"
+    },
+    {
+      "path": "assets/use-alt-text-control-BcktTKtY.js",
+      "matches": true,
+      "sha256": "5e5ee75b679ebfecb1df1f509a6be0882e659a1cbc4c9f2699b8c251cfd7f619"
+    },
+    {
+      "path": "assets/use-alt-text-control-Dvj28FP9.css",
+      "matches": true,
+      "sha256": "785bb41514f9ba7282f13f7590a092ec2a6b8a2b1980bd3e76fa402e6c1eb9d9"
+    },
+    {
+      "path": "assets/useTranslation-C_eQ4Nim.js",
+      "matches": true,
+      "sha256": "f094357ebbd845cb8343335f20a89ea53e39c9586be5a694aeecc2e228e7b0f6"
+    },
+    {
+      "path": "assets/v4-J733vUK-.js",
+      "matches": true,
+      "sha256": "d2ac4d94e56cb47d7f64fe2081e9b7ef53724f33bf6b9c1e40d689411ec5a702"
+    },
+    {
+      "path": "index.html",
+      "matches": true,
+      "sha256": "08a1c8f0bcb41465319f7020777cc05158484ae9a1f4db5cf5a54dba613357c0"
+    },
+    {
+      "path": "scheduler.html",
+      "matches": true,
+      "sha256": "a020d30cb71dc0198107702ef17545c3c1c416f705d04d5f13125a476482ac95"
+    }
+  ],
+  "allMatch": true
+}

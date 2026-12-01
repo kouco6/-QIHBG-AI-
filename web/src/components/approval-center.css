@@ -385,13 +385,7 @@
 .approval-row-id { overflow: hidden; margin-left: auto; color: color-mix(in srgb, var(--muted-foreground) 80%, transparent); font-size: 9px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 
 .approval-status-badge { padding: 1px 6px; font-size: 9px; }
-.approval-status-badge.is-pending { border-color: color-mix(in srgb, var(--primary) 22%, var(--border)); background: color-mix(in srgb, var(--primary) 7%, var(--card)); color: var(--primary); }
-.approval-status-badge.is-approved { border-color: color-mix(in srgb, #24956f 25%, var(--border)); background: color-mix(in srgb, #24956f 9%, var(--card)); color: #248262; }
-.approval-status-badge.is-returned { border-color: color-mix(in srgb, #c4852d 27%, var(--border)); background: color-mix(in srgb, #c4852d 9%, var(--card)); color: #a96c19; }
-.approval-status-badge.is-rejected { border-color: color-mix(in srgb, var(--destructive) 24%, var(--border)); background: color-mix(in srgb, var(--destructive) 7%, var(--card)); color: var(--destructive); }
 
-html.dark .approval-status-badge.is-approved { color: #62c89f; }
-html.dark .approval-status-badge.is-returned { color: #e6b35e; }
 
 .approval-empty {
   display: flex;

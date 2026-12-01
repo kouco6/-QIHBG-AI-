@@ -1,0 +1,77 @@
+{
+  "date": "2026-11-23",
+  "scope": "评审单选分类、禁用撤回、纪要编辑留痕",
+  "frontend": {
+    "beforeAndFinalBuild": "passed",
+    "lint": "passed: zero errors; existing warnings retained",
+    "provenanceFiles": 326,
+    "newDependencies": false
+  },
+  "backend": {
+    "reviewsTests": 26,
+    "researchTests": 15,
+    "planningTests": 12,
+    "existingBackendTests": 5,
+    "total": 58,
+    "result": "passed",
+    "auditTable": "wf_minutes_edits",
+    "additiveMigration": "existing rows preserved, no backfilled history",
+    "businessVersionAndDecisionUnchangedOnEdit": true,
+    "withdrawal": "409, no writes",
+    "legacyWithdrawn": "preserved, excluded from effective list, editable history without reactivation"
+  },
+  "browser": {
+    "newEditsSuite": "passed",
+    "fullFlow": "passed with updated no-withdrawal and editable-minutes expectations",
+    "draftConflicts": "passed",
+    "coverage": [
+      "single sidebar and compact category",
+      "no all-business/withdrawn controls",
+      "valid counts",
+      "submitted minutes edit",
+      "before/after contents, actor and timestamp",
+      "immutable business version/state/snapshot/decision",
+      "legacy invalid record editing",
+      "direct refresh",
+      "desktop/mobile/dark no horizontal overflow",
+      "two-window edit conflict and window-local recovery",
+      "unsaved departure protection"
+    ],
+    "scripts": [
+      "tests/seed_review_edits.py",
+      "tests/reviews-edits.browser.cjs",
+      "tests/reviews.browser.cjs",
+      "tests/review-conflicts.browser.cjs"
+    ],
+    "screenshots": "docs/验收截图/评审编辑-20261123",
+    "data": "temporary accounts and synthetic SQLite data only",
+    "realSessionWrites": false
+  },
+  "deployment": {
+    "backup": "data/backups/20261123-review-edits-140323",
+    "oldPid": 51538,
+    "newPid": 77250,
+    "databaseCount": 13,
+    "oldTablesUnchanged": true,
+    "accountsUnchanged": true,
+    "existingWorkflowRecordsUnchanged": true,
+    "minutesAuditTableInitiallyEmpty": true,
+    "unauthenticated": {
+      "platform/v2/reviews": 401,
+      "platform/v2/research/projects": 401,
+      "platform/v2/planning-projects": 401,
+      "platform/v2/research/source": 401
+    },
+    "assetsMatched": 12,
+    "scope": "Backed up all existing SQLite stores, added empty minutes audit table; retained all original accounts, research/planning/workflow/minutes/material records; no synthetic business actions against real data."
+  },
+  "temporaryFixturesCleaned": true,
+  "sourcePackage": "release/research-corresponding-source.zip; final checksum in adjacent SHA file",
+  "notIncluded": [
+    "progress module",
+    "team permissions or legacy enrollment",
+    "real model/executor",
+    "dependency re-audit/frozen install",
+    "Windows/remote multi-machine/large material stress"
+  ]
+}

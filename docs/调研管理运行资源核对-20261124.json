@@ -1,0 +1,21 @@
+{
+  "assetsMatched": 15,
+  "protectedUnauthenticated401": 4,
+  "paths": [
+    "assets/clsx-B41Kx_Xs.js",
+    "assets/jsx-runtime-BB9-612F.js",
+    "assets/main-C2kJ1A86.css",
+    "assets/main-CyE0SU_4.js",
+    "assets/react-BWPDF9mI.js",
+    "assets/research-page-CuIVJYAA.js",
+    "assets/research-page-CxZQ6p1a.css",
+    "assets/rolldown-runtime-BCiCTKAo.js",
+    "assets/scheduler-BpyF-rFQ.css",
+    "assets/scheduler-DG_Lh6-g.js",
+    "assets/server-9XLtsMSH.css",
+    "assets/server.browser-BEcibn4p.js",
+    "favicon.svg",
+    "index.html",
+    "scheduler.html"
+  ]
+}

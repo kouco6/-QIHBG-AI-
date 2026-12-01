@@ -1,0 +1,66 @@
+{
+  "date": "2026-11-24",
+  "timezone": "Asia/Shanghai",
+  "authorization": "用户确认Q1—Q17及完整Q18方案后明确开始实施",
+  "template": {
+    "id": "industry-research",
+    "version": "1.0",
+    "roots": 6,
+    "nodes": 27,
+    "existingProjectsReseeded": false
+  },
+  "frontend": {
+    "buildBefore": true,
+    "buildFinal": true,
+    "lintErrors": 0,
+    "existingWarningsRetained": true
+  },
+  "backendTests": {
+    "template": 8,
+    "research": 15,
+    "unifiedTasks": 18,
+    "reviews": 26,
+    "researchManagement": 9,
+    "taskProgress": 30,
+    "total": 106
+  },
+  "browser": {
+    "passed": true,
+    "coverage": [
+      "27 versioned chapters",
+      "default expanded separate instructions",
+      "instruction autosave and persistence",
+      "native blank table input saves",
+      "empty template blocks empty-material submission",
+      "Control+D directory leaf copy",
+      "Meta+C/V enterprise copy",
+      "Meta+D subtree copy",
+      "editor/input shortcuts untouched",
+      "JSON/MD/HTML omit instructions",
+      "review material omits instructions",
+      "mobile drawer and no page overflow",
+      "dark and desktop screenshots",
+      "instruction conflict pause/local backup/complete-edit guard/retry",
+      "requirement collapse/expand",
+      "no pageerror"
+    ]
+  },
+  "screenshots": "docs/验收截图/行业调研模板-20261124",
+  "fixture": "tests/serve.py temporary accounts/data only",
+  "earlyFailuresResolved": [
+    "sandbox localhost bind restriction; rerun with allowed local listener",
+    "review HTTP fixture updated to submit all new template node revisions",
+    "virtual directory scroll handled before focusing offscreen rows"
+  ],
+  "limitations": [
+    "No full backend suite",
+    "No real model/research/executor",
+    "No physical mobile/Windows/multi-machine/load validation"
+  ],
+  "liveDeployment": "docs/行业调研模板生效核对-20261124.json",
+  "postRestartDifference": "迁移启动前全部旧行不变；启动后观察到一项任务相关行删除，来源未判定，未回滚。",
+  "cleanup": {
+    "temporaryServerStopped": true,
+    "temporaryAccountAndDatabaseDirectoryRemoved": true
+  }
+}

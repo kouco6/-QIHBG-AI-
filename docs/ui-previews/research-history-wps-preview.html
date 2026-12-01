@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>调研「历史版本」极简交互方案对比示例</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --muted: #f1f4fa;
+      --border: #e2e8f0;
+      --fg: #1e293b;
+      --fg-muted: #64748b;
+      --primary: #2c76f5;
+      --primary-soft: rgba(44, 118, 245, 0.1);
+      --success: #15803d;
+      --success-soft: rgba(21, 128, 61, 0.12);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.1);
+      --warn: #b45309;
+      --warn-soft: rgba(180, 83, 9, 0.1);
+      --font: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 14px/1.6 var(--font);
+      color: var(--fg);
+      background: var(--bg);
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 12px 24px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    .topbar p { margin: 2px 0 0; font-size: 12px; color: var(--fg-muted); }
+    .mode-switch {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--muted);
+      border: 1px solid var(--border);
+      gap: 4px;
+    }
+    .mode-switch button {
+      border: 0;
+      background: transparent;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font: 600 13px/1.2 var(--font);
+      color: var(--fg-muted);
+      cursor: pointer;
+    }
+    .mode-switch button.active {
+      background: var(--card);
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .stage {
+      max-width: 1280px;
+      margin: 20px auto;
+      padding: 0 20px 40px;
+    }
+    .note-strip {
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: #1d4ed8;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .app-frame {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+      min-height: 640px;
+      display: flex;
+      flex-direction: column;
+    }
+    .doc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+    }
+    .doc-header-left { display: flex; align-items: center; gap: 10px; }
+    .doc-title { font-size: 16px; font-weight: 700; }
+    .ver-pill {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--primary);
+      color: #fff;
+    }
+    .save-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(21, 128, 61, 0.28);
+      background: var(--success-soft);
+      color: var(--success);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font: 500 12.5px/1 var(--font);
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--muted); }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #1d64e0; }
+    .btn-ghost { border-color: transparent; background: transparent; color: var(--fg-muted); }
+    .btn-ghost:hover { background: var(--muted); color: var(--fg); }
+
+    /* ===== Plan B: WPS / Google Docs In-Place Preview + Right Narrow Rail ===== */
+    .wps-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 20px;
+      background: #eff6ff;
+      border-bottom: 1px solid #bfdbfe;
+      color: #1e40af;
+      font-size: 13px;
+    }
+    .wps-banner-left { display: flex; align-items: center; gap: 10px; }
+    .wps-banner-actions { display: flex; align-items: center; gap: 8px; }
+    .wps-body {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      min-height: 560px;
+    }
+    .wps-canvas {
+      background: var(--bg);
+      padding: 24px 28px;
+      overflow-y: auto;
+    }
+    .paper {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px 36px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .paper-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+    .paper h2 { margin: 0 0 12px; font-size: 22px; }
+    .paper p { margin: 0 0 10px; color: #334155; }
+    .callout {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+    .callout strong { display: block; color: #6d28d9; margin-bottom: 4px; }
+    .diff-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .diff-line { padding: 6px 12px; font-size: 13px; border-bottom: 1px solid #f1f5f9; }
+    .diff-line.add { background: var(--success-soft); color: #14532d; }
+    .diff-line.del { background: var(--danger-soft); color: #991b1b; text-decoration: line-through; }
+
+    .right-rail {
+      border-left: 1px solid var(--border);
+      background: #fafbfd;
+      display: flex;
+      flex-direction: column;
+    }
+    .rail-head {
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .rail-head-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .rail-head-top strong { font-size: 14px; }
+    .chapter-select {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font: 600 13px var(--font);
+      color: var(--fg);
+    }
+    .seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 2px;
+      background: var(--muted);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      padding: 5px 6px;
+      border-radius: 6px;
+      font: 500 12px var(--font);
+      color: var(--fg-muted);
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: var(--card);
+      color: var(--fg);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+    .rail-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .day-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--fg-muted);
+      padding: 4px 2px 0;
+    }
+    .v-card {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.14s, background-color 0.14s;
+    }
+    .v-card:hover { border-color: #93c5fd; }
+    .v-card.selected {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+    .v-card-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .v-time { font-size: 13px; font-weight: 700; color: var(--fg); }
+    .badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--muted);
+      color: var(--fg-muted);
+    }
+    .badge.cur { background: var(--success-soft); color: var(--success); }
+    .badge.pin { background: var(--primary-soft); color: var(--primary); }
+    .v-sub { font-size: 12.5px; color: #334155; font-weight: 500; }
+    .v-hint { font-size: 11.5px; color: var(--fg-muted); }
+
+    .rail-foot {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* ===== Plan A: Dual-pane Slide-over Drawer ===== */
+    .drawer-backdrop {
+      position: relative;
+      flex: 1;
+      background: rgba(15, 23, 42, 0.18);
+      display: flex;
+      justify-content: flex-end;
+      min-height: 580px;
+    }
+    .drawer-sheet {
+      width: min(920px, 100%);
+      background: var(--card);
+      display: flex;
+      flex-direction: column;
+      box-shadow: -8px 0 30px rgba(15, 23, 42, 0.14);
+    }
+    .drawer-head {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .drawer-split {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+    }
+    .drawer-preview {
+      padding: 20px 24px;
+      overflow-y: auto;
+      background: var(--card);
+    }
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: #0f172a;
+      color: #fff;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+      display: none;
+      z-index: 99;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>调研「历史版本」极简交互方案对比（可点击体验）</h1>
+      <p>目标：彻底去掉研发感，像 WPS / 飞书一样 2 秒看懂、一步恢复</p>
+    </div>
+    <div class="mode-switch" role="tablist">
+      <button id="btnPlanB" class="active" onclick="switchPlan('B')">方案 B（推荐）：WPS 右侧极简时间轴 + 主画布直接预览</button>
+      <button id="btnPlanA" onclick="switchPlan('A')">方案 A：右侧双栏预览抽屉（所见即所得优先）</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div id="planNote" class="note-strip"></div>
+    <div id="mount" class="app-frame"></div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const CHAPTERS = [
+      { id: 'c1', label: '1 行业概况' },
+      { id: 'c2', label: '2 市场分析' },
+      { id: 'c3', label: '3 招投标分析' },
+      { id: 'c4', label: '4 龙头企业分析' },
+      { id: 'c5', label: '5 产品分析' },
+      { id: 'c6', label: '6 总结' },
+    ];
+
+    const AUTO_VERSIONS = {
+      c1: [
+        {
+          id: 'v3', day: '今天', time: '13:51', badge: '当前最新', isCurrent: true,
+          sub: '1.1 行业定义',
+          summary: '补充了 2026 年低空巡检规模化结论',
+          callout: '界定行业定义、研究地域、时间范围及纳入/排除的产品和业务。',
+          paragraphs: [
+            '核心结论：2026 年低空巡检市场进入规模化无人值守期，电网与油气管网成为首批百亿级落地场景。',
+            '纳入范围：工业级多旋翼/垂起固定翼无人机、自动机场及巡检 AI 算法平台。',
+          ],
+          diff: [
+            { t: 'eq', s: '纳入范围：工业级多旋翼/垂起固定翼无人机、自动机场及巡检 AI 算法平台。' },
+            { t: 'del', s: '核心结论：2025 年低空巡检仍处于试点阶段。' },
+            { t: 'add', s: '核心结论：2026 年低空巡检市场进入规模化无人值守期，电网与油气管网成为首批百亿级落地场景。' },
+          ],
+        },
+        {
+          id: 'v2', day: '今天', time: '13:35', badge: '自动保存', isCurrent: false,
+          sub: '1.1 行业定义',
+          summary: '初稿：写入纳入范围与试点阶段判断',
+          callout: '界定行业定义、研究地域、时间范围及纳入/排除的产品和业务。',
+          paragraphs: [
+            '核心结论：2025 年低空巡检仍处于试点阶段。',
+            '纳入范围：工业级多旋翼/垂起固定翼无人机、自动机场及巡检 AI 算法平台。',
+          ],
+          diff: [
+            { t: 'del', s: '核心结论：2026 年低空巡检市场进入规模化无人值守期，电网与油气管网成为首批百亿级落地场景。' },
+            { t: 'add', s: '核心结论：2025 年低空巡检仍处于试点阶段。' },
+          ],
+        },
+        {
+          id: 'v1', day: '昨天', time: '18:10', badge: '最初版本', isCurrent: false,
+          sub: '1.2 发展历程',
+          summary: '梳理了 2018-2026 三个阶段',
+          callout: '梳理行业从萌芽、成长到成熟的关键时间节点与标志性事件。',
+          paragraphs: [
+            '2018-2021：人工飞手外业作业阶段；2022-2024：固定机库示范试点阶段；2025起：全域无人值守网格化巡检。',
+          ],
+          diff: [
+            { t: 'add', s: '2018-2021：人工飞手外业作业阶段；2022-2024：固定机库示范试点阶段；2025起：全域无人值守网格化巡检。' },
+          ],
+        },
+      ],
+      c2: [
+        {
+          id: 'm1', day: '今天', time: '11:20', badge: '当前最新', isCurrent: true,
+          sub: '2.1.1 总体市场规模',
+          summary: '更新了 2024-2028 市场规模测算表',
+          callout: '注明口径与数据来源，推算值说明方法与假设。',
+          paragraphs: ['2025 年国内低空工业巡检整体市场规模约 186 亿元，预计 2028 年达到 420 亿元（CAGR 31.2%）。'],
+          diff: [{ t: 'add', s: '2025 年国内低空工业巡检整体市场规模约 186 亿元，预计 2028 年达到 420 亿元（CAGR 31.2%）。' }],
+        },
+      ],
+    };
+
+    const MANUAL_VERSIONS = [
+      {
+        id: 's1', day: '今天', time: '13:40', label: '汇报前初稿', note: '给研发总监评审前留底，共 81 章',
+        chapters: ['1.1 行业定义', '1.2 发展历程', '2.1.1 总体市场规模', '4.1 龙头企业分析'],
+      },
+      {
+        id: 's2', day: '昨天', time: '19:00', label: '第一轮资料汇总', note: '完成行业概况与政策收集，共 81 章',
+        chapters: ['1.1 行业定义', '1.7.1 利好政策'],
+      },
+    ];
+
+    let state = {
+      plan: 'B',
+      chapter: 'c1',
+      tab: 'auto', // 'auto' | 'manual' | 'trash'
+      selectedId: 'v2',
+      showDiff: false,
+    };
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function switchPlan(p) {
+      state.plan = p;
+      document.getElementById('btnPlanB').classList.toggle('active', p === 'B');
+      document.getElementById('btnPlanA').classList.toggle('active', p === 'A');
+      render();
+    }
+
+    function currentAutoList() {
+      return AUTO_VERSIONS[state.chapter] || [];
+    }
+
+    function currentAutoItem() {
+      const list = currentAutoList();
+      return list.find(x => x.id === state.selectedId) || list[0] || null;
+    }
+
+    function currentManualItem() {
+      return MANUAL_VERSIONS.find(x => x.id === state.selectedId) || MANUAL_VERSIONS[0];
+    }
+
+    function renderListCards() {
+      if (state.tab === 'manual') {
+        return MANUAL_VERSIONS.map(s => `
+          <button class="v-card ${state.selectedId === s.id ? 'selected' : ''}" onclick="selectItem('${s.id}')">
+            <div class="v-card-row">
+              <span class="v-time">${s.day} ${s.time}</span>
+              <span class="badge pin">手动留底</span>
+            </div>
+            <div class="v-sub">${s.label}</div>
+            <div class="v-hint">${s.note}</div>
+          </button>
+        `).join('');
+      }
+      const list = currentAutoList();
+      if (!list.length) return `<p style="color:var(--fg-muted);text-align:center;padding:24px 8px;font-size:12.5px">本大章暂无修改记录</p>`;
+      let html = '';
+      let lastDay = '';
+      for (const v of list) {
+        if (v.day !== lastDay) {
+          lastDay = v.day;
+          html += `<div class="day-label">${v.day}</div>`;
+        }
+        html += `
+          <button class="v-card ${currentAutoItem()?.id === v.id ? 'selected' : ''}" onclick="selectItem('${v.id}')">
+            <div class="v-card-row">
+              <span class="v-time">${v.time}</span>
+              <span class="badge ${v.isCurrent ? 'cur' : ''}">${v.badge}</span>
+            </div>
+            <div class="v-sub">${v.sub}</div>
+            <div class="v-hint">${v.summary}</div>
+          </button>
+        `;
+      }
+      return html;
+    }
+
+    function renderDocumentBody() {
+      if (state.tab === 'trash') {
+        return `
+          <div class="paper">
+            <div class="paper-tag">章节回收站</div>
+            <h2>已删除的章节（2）</h2>
+            <p style="color:var(--fg-muted);margin-bottom:16px">误删的章节会保留在这里，点「恢复」即可原样放回目录。</p>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid var(--border);border-radius:10px">
+                <div><strong>1.4 核心技术</strong><div style="font-size:12px;color:var(--fg-muted)">删除于 今天 13:22 · 原位置：1 行业概况</div></div>
+                <button class="btn btn-primary" onclick="toast('已将「1.4 核心技术」恢复回 1 行业概况')">恢复章节</button>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid var(--border);border-radius:10px">
+                <div><strong>4.2 某竞品公司分析（含 14 个下级）</strong><div style="font-size:12px;color:var(--fg-muted)">删除于 昨天 17:45 · 原位置：4 龙头企业分析</div></div>
+                <button class="btn btn-primary" onclick="toast('已恢复整个 15 章分支回 4 龙头企业分析')">恢复整支</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      if (state.tab === 'manual') {
+        const s = currentManualItem();
+        return `
+          <div class="paper">
+            <div class="paper-tag">手动保存版本 · 永久保留</div>
+            <h2>${s.label}</h2>
+            <p style="color:var(--fg-muted);margin-bottom:16px">保存于 ${s.day} ${s.time} · ${s.note}</p>
+            <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap">
+              <button class="btn btn-primary" onclick="toast('已将整份调研恢复至「${s.label}」（当前内容已自动留底）')">恢复整份调研到此版本</button>
+              <button class="btn" onclick="toast('已删除手动版本标记')">删除此版本</button>
+            </div>
+            <div style="font-size:12.5px;font-weight:600;color:var(--fg-muted);margin-bottom:8px">包含的主要已填章节（点击可单独恢复某一章）：</div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${s.chapters.map(ch => `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:9px">
+                  <strong>${ch}</strong>
+                  <div style="display:flex;gap:6px">
+                    <button class="btn btn-ghost" onclick="toast('预览「${ch}」在该版本时的正文')">查看正文</button>
+                    <button class="btn" onclick="toast('已单独恢复「${ch}」')">只恢复这一章</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+      const item = currentAutoItem();
+      if (!item) return `<div class="paper"><p style="color:var(--fg-muted)">暂无可预览的历史内容</p></div>`;
+      return `
+        <div class="paper">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            <span class="paper-tag">${item.day} ${item.time} · ${item.badge}</span>
+            <button class="btn" onclick="toggleDiff()">${state.showDiff ? '👁 返回正文预览' : '⇄ 对比改了哪里'}</button>
+          </div>
+          <h2>${item.sub}</h2>
+          ${state.showDiff ? `
+            <p style="font-size:12.5px;color:var(--fg-muted)">红色为删去的内容，绿色为新增的内容：</p>
+            <div class="diff-box">
+              ${item.diff.map(d => `<div class="diff-line ${d.t}">${d.t === 'add' ? '+ ' : d.t === 'del' ? '− ' : '  '}${d.s}</div>`).join('')}
+            </div>
+          ` : `
+            <div class="callout"><strong>填写要求</strong>${item.callout}</div>
+            ${item.paragraphs.map(p => `<p>${p}</p>`).join('')}
+          `}
+        </div>
+      `;
+    }
+
+    function renderRail() {
+      return `
+        <aside class="right-rail">
+          <div class="rail-head">
+            <div class="rail-head-top">
+              <strong>历史版本</strong>
+              <button class="btn btn-primary" style="height:28px;padding:0 10px;font-size:12px" onclick="toast('已将当前调研手动存为「汇报前定稿」')">＋ 存个版本</button>
+            </div>
+            <div class="seg">
+              <button class="${state.tab === 'auto' ? 'active' : ''}" onclick="setTab('auto')">按大章记录</button>
+              <button class="${state.tab === 'manual' ? 'active' : ''}" onclick="setTab('manual')">手动保存 (2)</button>
+            </div>
+            ${state.tab === 'auto' ? `
+              <select class="chapter-select" onchange="setChapter(this.value)" aria-label="选择一级大章">
+                ${CHAPTERS.map(c => `<option value="${c.id}" ${c.id === state.chapter ? 'selected' : ''}>${c.label}</option>`).join('')}
+              </select>
+            ` : ''}
+          </div>
+          <div class="rail-list">${renderListCards()}</div>
+          <div class="rail-foot">
+            <button class="btn btn-ghost" style="height:28px;font-size:12px;color:${state.tab === 'trash' ? 'var(--primary)' : ''}" onclick="setTab('trash')">🗑 回收站 (2)</button>
+            <span style="font-size:11px;color:var(--fg-muted)">每 5 分钟自动合并 1 条</span>
+          </div>
+        </aside>
+      `;
+    }
+
+    function render() {
+      const note = document.getElementById('planNote');
+      const mount = document.getElementById('mount');
+      const item = currentAutoItem();
+
+      if (state.plan === 'B') {
+        note.innerHTML = `<span><strong>方案 B（最像 WPS / 飞书 / Google Docs）</strong>：不弹厚重弹窗！点顶栏「已保存 13:51」后，右侧只滑出一条 <strong>310px 窄时间轴</strong>，左侧原本的文档画布<strong>直接就地变成那一刻的正文</strong>，顶部一条蓝色提示栏只有两个按钮：「恢复到这一版」和「退出历史」。</span>`;
+        mount.innerHTML = `
+          <div class="doc-header">
+            <div class="doc-header-left">
+              <span class="doc-title">低空经济巡检无人机行业调研</span>
+              <span class="ver-pill">V1.0</span>
+              <span class="save-pill">✓ 已保存 13:51</span>
+            </div>
+            <button class="btn" onclick="toast('退出历史版本，回到正常编辑')">✕ 退出历史版本</button>
+          </div>
+          ${state.tab === 'auto' && item ? `
+            <div class="wps-banner">
+              <div class="wps-banner-left">
+                <span>🕒 正在查看 <strong>${item.day} ${item.time}</strong> 的历史版本（${item.sub}）</span>
+              </div>
+              <div class="wps-banner-actions">
+                <button class="btn" onclick="toast('已另存为副本章节，不影响现在正文')">另存为新章节</button>
+                <button class="btn btn-primary" onclick="toast('已恢复到 ${item.day} ${item.time} 的版本（当前内容已自动留底）')">恢复到这一版</button>
+              </div>
+            </div>
+          ` : ''}
+          <div class="wps-body">
+            <div class="wps-canvas">${renderDocumentBody()}</div>
+            ${renderRail()}
+          </div>
+        `;
+      } else {
+        note.innerHTML = `<span><strong>方案 A（右侧双栏大抽屉）</strong>：保持原页面在背景不动，右侧滑出一个宽抽屉；左侧选大章和时间点，右侧直接看正文预览，点顶部「恢复到这一版」即可生效。</span>`;
+        mount.innerHTML = `
+          <div class="doc-header">
+            <div class="doc-header-left">
+              <span class="doc-title">低空经济巡检无人机行业调研</span>
+              <span class="ver-pill">V1.0</span>
+              <span class="save-pill">✓ 已保存 13:51</span>
+            </div>
+            <span style="font-size:12px;color:var(--fg-muted)">背景主页面</span>
+          </div>
+          <div class="drawer-backdrop">
+            <div class="drawer-sheet">
+              <div class="drawer-head">
+                <div>
+                  <strong style="font-size:15px">历史版本</strong>
+                  <span style="font-size:12px;color:var(--fg-muted);margin-left:8px">点击左侧时间点直接看当时正文</span>
+                </div>
+                <div style="display:flex;gap:8px">
+                  ${state.tab === 'auto' && item ? `
+                    <button class="btn" onclick="toast('已另存为副本章节')">另存为新章节</button>
+                    <button class="btn btn-primary" onclick="toast('已恢复到 ${item.day} ${item.time} 的版本')">恢复到这一版</button>
+                  ` : ''}
+                </div>
+              </div>
+              <div class="drawer-split">
+                ${renderRail()}
+                <div class="drawer-preview">${renderDocumentBody()}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    window.setChapter = id => { state.chapter = id; state.selectedId = (AUTO_VERSIONS[id]?.[0]?.id) || ''; state.showDiff = false; render(); };
+    window.setTab = t => { state.tab = t; state.showDiff = false; if (t === 'manual') state.selectedId = MANUAL_VERSIONS[0].id; if (t === 'auto') state.selectedId = currentAutoList()[0]?.id || ''; render(); };
+    window.selectItem = id => { state.selectedId = id; state.showDiff = false; render(); };
+    window.toggleDiff = () => { state.showDiff = !state.showDiff; render(); };
+
+    render();
+  </script>
+</body>
+</html>

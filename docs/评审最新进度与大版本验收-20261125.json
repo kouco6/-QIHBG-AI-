@@ -1,0 +1,55 @@
+{
+  "date": "2026-11-25",
+  "rules": {
+    "list": "按project选择创建时间最新的有效评审；同时间使用rowid倒序；归并后再筛选与计数",
+    "version": "内部/最终不通过均major+1、minor=0；通过转终审仍是同版；草稿/文字编辑/撤回不升级；旧编号不迁移",
+    "history": "完整评审、纪要编辑记录与快照保留；指定项目版本入口取该版本最新有效评审"
+  },
+  "checks": {
+    "baselineBuild": "passed",
+    "finalBuild": "passed",
+    "lint": "0 errors; existing warnings",
+    "backend": "167 tests passed; additional 2 HTTP tests passed after adding query validation assertions",
+    "browser": {
+      "checks": 11,
+      "errors": 0,
+      "coverage": [
+        "latest-per-project",
+        "full-history-preserved",
+        "level-excludes-old-internal",
+        "internal-rejection-major",
+        "resubmission-replaces-history",
+        "final-replaces-internal-same-version",
+        "three-reviews-retained",
+        "final-rejection-major",
+        "historical-version-context",
+        "old-review-direct-read",
+        "mobile-latest-list"
+      ]
+    },
+    "existingBrowserScripts": "6 scripts updated to latest-list counts/major versions; node --check passed; not directly executed"
+  },
+  "liveReload": {
+    "oldPid": 60789,
+    "newPid": 71806,
+    "port": 8793,
+    "dataDir": "/Users/ebillyibai/Desktop/QIHBG-platform-V2.0/data",
+    "gracefulStop": true,
+    "rootMatchesDist": true,
+    "activeTasks": 0,
+    "activeFlows": 0,
+    "noBusinessRequests": true
+  },
+  "limits": [
+    "synthetic temporary accounts/data only",
+    "no real project writes or renumbering",
+    "no real model/executor calls",
+    "no Windows/multi-machine/physical-device validation"
+  ],
+  "cleanup": {
+    "temporaryServiceStopped": true,
+    "temporaryDataRemoved": true,
+    "testTabClosed": true,
+    "viewportReset": true
+  }
+}

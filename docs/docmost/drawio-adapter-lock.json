@@ -1,0 +1,8 @@
+{
+  "reactDrawioVersion": "1.0.7",
+  "license": "MIT",
+  "originalSha256": "003348c9eea1f924b0449e676156b74600d24961651cc8ff1ff7bd495a412544",
+  "adaptedPath": "底层能力/交互组件/src/ui/research/drawio-embed.tsx",
+  "adaptation": "Check exact iframe source and origin before handling messages; send data only to its configured origin.",
+  "adaptedSha256": "cd178354403d38a660343b75f4f5bc50cc3d619e8f892c3ad2459145bebf2096"
+}

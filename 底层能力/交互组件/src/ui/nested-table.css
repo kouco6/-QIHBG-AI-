@@ -1,0 +1,36 @@
+.capability-nested-table {
+  --nested-header: color-mix(in srgb, var(--muted) 26%, var(--card));
+  --nested-hover: color-mix(in srgb, var(--primary) 3%, var(--card));
+  min-width: 0;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+.capability-nested-table .ant-table-cell { overflow-wrap: anywhere; white-space: normal; vertical-align: middle; }
+.capability-nested-table .ant-table-thead > tr > th,
+.capability-nested-table .ant-table-thead > tr > th.ant-table-column-sort,
+.capability-nested-table .ant-table-thead > tr > th.ant-table-column-has-sorters:hover {
+  background: var(--nested-header);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.capability-nested-table .ant-table-tbody > tr > td.ant-table-column-sort { background: transparent; }
+.capability-nested-table .ant-table-tbody > tr.ant-table-row:hover > td,
+.capability-nested-table .ant-table-tbody > tr > td.ant-table-cell-row-hover { background: var(--nested-hover); }
+.capability-nested-table .ant-table-expanded-row > .ant-table-cell {
+  background: color-mix(in srgb, var(--muted) 24%, var(--card));
+  padding: 16px 20px 20px 36px;
+}
+.capability-nested-table .ant-table-expanded-row .ant-table {
+  margin: 0 !important;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.capability-nested-table .ant-table-expanded-row .ant-table-thead > tr > th { font-size: 12px; }
+.capability-nested-table .ant-table-expanded-row .ant-table-cell { padding-block: 10px; }
+.capability-nested-table .ant-pagination { flex-wrap: wrap; }
+.capability-nested-table button { font-family: inherit; }
+@media (max-width: 640px) {
+  .capability-nested-table .ant-table-expanded-row > .ant-table-cell { padding: 12px; }
+}

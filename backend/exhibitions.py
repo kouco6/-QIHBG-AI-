@@ -16,7 +16,8 @@ GROUPS = ('强相关', '推荐', '不相关')
 NS = {'m': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
 REL = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
 FIELDS = ('name', 'industry', 'venue', 'city', 'reason', 'level', 'content',
-          'area', 'visitors', 'exhibitorCount', 'exhibitors', 'website', 'source', 'sourceRow')
+          'area', 'visitors', 'exhibitorCount', 'exhibitors', 'website', 'source', 'sourceRow',
+          'scaleRaw', 'sourceNumber', 'sourceCategory', 'websiteRaw')
 
 
 class ExhibitionError(ValueError):
@@ -96,10 +97,42 @@ def validate(raw):
 
 
 def warnings_for(item):
+    warnings = []
     years = re.findall(r'(?<!\d)(20\d{2})(?!\d)', item['name'])
     if item['startDate'] and years and item['startDate'][:4] not in years:
-        return ['展会名称中的年份与展期不一致，请核对。']
-    return []
+        warnings.append('展会名称中的年份与展期不一致，请核对。')
+    original = item.get('websiteRaw', '')
+    if original and not item['website']:
+        warnings.append('原表网站格式无效，已保留原文，请核对后填写官网。')
+    elif re.match(r'^https?:(?!//)', original, re.I):
+        warnings.append('原表网站缺少协议斜杠，已规范为 http/https 链接并保留原文，请核对。')
+    return warnings
+
+
+def scale_fields(scale, exhibitors):
+    """Keep units/qualifiers; only extract an exhibitor total at the start of its cell."""
+    def labeled(pattern):
+        matched = re.search(pattern + r'\s*[：:]?\s*([^；;\n]+)', scale)
+        return clean(matched[1]) if matched else ''
+    count = labeled(r'参展商(?:数量)?')
+    if not count:
+        number = r'\d+(?:,\d{3})*(?:\.\d+)?(?:万|千)?\s*(?:\+|余|多)?'
+        matched = re.match(
+            r'(?:(?:预计|本届|约|近|超过|超|共有|共|总计)\s*)*' + number
+            + r'(?:家(?:参展企业|参展商|企业|展商)?|参展企业|参展商|企业|展商)?(?=$|[（(、，,；;\s])',
+            exhibitors)
+        count = clean(matched[0]) if matched else ''
+    return {'area': labeled(r'展览面积'),
+            'visitors': labeled(r'(?:预计观众|参展观众|观众数量)'), 'exhibitorCount': count}
+
+
+def import_website(value):
+    # Repair only the unambiguous missing protocol slashes. Other invalid values stay plain text.
+    candidate = re.sub(r'^(https?):/*', r'\1://', value, flags=re.I) if re.match(r'^https?:(?!//)', value, re.I) else value
+    try:
+        return safe_url(candidate)
+    except ExhibitionError:
+        return ''
 
 
 def signature(item):
@@ -144,7 +177,7 @@ class Exhibitions:
 
     def listing(self, account):
         with self.db() as db:
-            items = [{**json.loads(r['data']), 'id': r['id'], 'revision': r['revision']}
+            items = [{**dict.fromkeys(FIELDS, ''), **json.loads(r['data']), 'id': r['id'], 'revision': r['revision']}
                      for r in db.execute('SELECT * FROM exhibition ORDER BY id')]
             topics = [dict(r) for r in db.execute('SELECT * FROM exhibition_topic ORDER BY name')]
         return {'items': items, 'topics': topics, 'canManage': self.can_manage(account),
@@ -254,7 +287,7 @@ class Exhibitions:
 
     def import_xlsx(self, payload, filename, account):
         records = read_xlsx(payload)
-        result = {'added': 0, 'skipped': 0, 'failed': 0, 'errors': [], 'warnings': []}
+        result = {'added': 0, 'skipped': 0, 'failed': 0, 'errors': [], 'warnings': [], 'months': []}
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
             for source, row_number, raw, topics, error in records:
@@ -265,6 +298,8 @@ class Exhibitions:
                     raw['source'] = filename[:300]
                     raw['sourceRow'] = locator
                     item = validate(raw)
+                    if item['startDate']:
+                        result['months'].append(item['startDate'][:7])
                     if db.execute('SELECT 1 FROM exhibition WHERE signature=?', (signature(item),)).fetchone():
                         result['skipped'] += 1
                         continue
@@ -283,6 +318,7 @@ class Exhibitions:
                 except ExhibitionError as exc:
                     result['failed'] += 1
                     result['errors'].append({'row': locator, 'message': str(exc)})
+        result['months'] = sorted(set(result['months']))
         return result
 
 
@@ -351,9 +387,15 @@ def read_xlsx(payload):
                         address = cell.attrib['r']
                         column = re.match(r'[A-Z]+', address).group()
                         value = cell.find('m:v', NS)
-                        value = value.text if value is not None else ''
+                        value = (value.text or '') if value is not None else ''
                         if cell.get('t') == 's':
-                            value = strings[int(value)]
+                            if value.strip():
+                                index = int(value)
+                                if index < 0 or index >= len(strings):
+                                    raise ExhibitionError('工作簿共享字符串索引无效：' + address)
+                                value = strings[index]
+                            else:
+                                value = ''
                         elif cell.get('t') == 'inlineStr':
                             value = ''.join(t.text or '' for t in cell.findall('.//m:t', NS))
                         cells[column] = (clean(value), links.get(address, ''), cell.find('m:f', NS) is not None)
@@ -397,6 +439,7 @@ def read_xlsx(payload):
                                'group': '强相关' if category.startswith('强相关') else '不相关' if category.startswith('不相关') else '推荐',
                                'city': field('城市'), 'reason': field('推荐理由'), 'level': field('级别'),
                                'content': field('主要内容'), 'exhibitors': field('参展商'),
+                               'scaleRaw': field('展会规模'), 'sourceNumber': field('序号'), 'sourceCategory': category,
                                'rating': field('推荐度').count('★') or None, 'schedule': 'scheduled'}
                         if field('展会时间') in ('待定', '日期待定'):
                             raw.update(startDate='', endDate='', schedule='tbd')
@@ -408,11 +451,10 @@ def read_xlsx(payload):
                             raw['startDate'], raw['endDate'] = excel_date(field('开始日期')), excel_date(field('结束日期'))
                         else:
                             raw['startDate'], raw['endDate'] = date_range(field('展会时间'))
-                        for key, label in [('area', '展览面积'), ('visitors', '参展观众'), ('exhibitorCount', '参展商')]:
-                            matched = re.search(label + r'\s*[：:]\s*([^；;\n]+)', field('展会规模'))
-                            raw[key] = clean(matched[1]) if matched else ''
+                        raw.update(scale_fields(raw['scaleRaw'], raw['exhibitors']))
                         website_cell = cells.get(headers.get('网站'), ('', '', False))
-                        raw['website'] = website_cell[1] or website_cell[0]
+                        raw['websiteRaw'] = clean(website_cell[1] or website_cell[0])
+                        raw['website'] = import_website(raw['websiteRaw'])
                         if category == 'AI机器人展会':
                             topics.append('AI机器人')
                         topics += [t.strip() for t in re.split(r'[,，、;；]', field('专题标签')) if t.strip()]

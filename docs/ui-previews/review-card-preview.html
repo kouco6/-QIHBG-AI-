@@ -1,0 +1,86 @@
+<div id="review-card-preview">
+  <div class="preview-states">
+    <label for="review-result-example">结果示例</label>
+    <select id="review-result-example">
+      <option value="pending">待评审</option>
+      <option value="planning" selected>通过，转企划</option>
+      <option value="end">通过，任务结束</option>
+      <option value="final">通过，转最终评审</option>
+      <option value="establish">通过，正式立项</option>
+      <option value="fail">未通过，继续优化</option>
+    </select>
+  </div>
+  <div class="preview-stage viz-dotted-background">
+    <article class="review-sample" aria-label="评审卡片样式" data-state="pass">
+      <div class="sample-heading"><strong>测试单品2</strong><span class="sample-version" aria-label="业务版本 V1.0">V1.0</span></div>
+      <div class="sample-decision"><span class="sample-status"><span class="sample-symbol" aria-hidden="true">✓</span><span class="sample-status-label" aria-live="polite">通过，转企划</span></span><span class="sample-level">最终评审</span></div>
+      <div class="sample-meta"><span class="sample-kind">调研评审</span><time datetime="2026-11-24">11/24</time></div>
+    </article>
+  </div>
+</div>
+<style>
+  #review-card-preview {color-scheme:light dark;--sample-bg:light-dark(#fff,#171d30);--sample-text:light-dark(#15224c,#e8ecff);--sample-muted:light-dark(#5b6b89,#a6b3cf);--sample-line:light-dark(#d8e0ef,#343f5b);--sample-blue:light-dark(#2563eb,#91b5ff);--sample-blue-bg:light-dark(#eaf1ff,#223759);--sample-pending:light-dark(#855609,#f3c66d);--sample-pending-bg:light-dark(#fff5dc,#3c311d);--sample-pass:light-dark(#157347,#7bdeaf);--sample-pass-bg:light-dark(#e9f7ef,#193e31);--sample-fail:light-dark(#b52c3a,#ffa2ac);--sample-fail-bg:light-dark(#fff0f1,#452831);font-family:"Inter","PingFang SC","Microsoft YaHei",sans-serif;color:var(--sample-text);font-size:14px;line-height:1.5;}
+  #review-card-preview * {box-sizing:border-box;}
+  #review-card-preview .preview-states {display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:16px;}
+  #review-card-preview .preview-states label {font-size:13px;color:var(--sample-muted);}
+  #review-card-preview .preview-states select {background:var(--sample-bg);color:var(--sample-text);border:1px solid var(--sample-line);border-radius:8px;padding:8px 12px;font:inherit;min-height:40px;max-width:100%;}
+  #review-card-preview .preview-states select:focus-visible {outline:2px solid var(--sample-blue);outline-offset:3px;}
+  #review-card-preview .preview-stage {padding:32px 16px;display:flex;justify-content:center;}
+  #review-card-preview .review-sample {--sample-version-size:16px;--sample-padding:18px;width:330px;max-width:100%;padding:var(--sample-padding);border:1px solid var(--sample-line);border-radius:12px;background:var(--sample-bg);box-shadow:0 3px 12px light-dark(#15224c0a,#00000020);display:grid;gap:18px;}
+  #review-card-preview .sample-heading {display:flex;align-items:flex-start;gap:12px;justify-content:space-between;}
+  #review-card-preview .sample-heading strong {font-size:16px;font-weight:600;line-height:1.6;overflow-wrap:anywhere;}
+  #review-card-preview .sample-version {font-size:var(--sample-version-size);font-weight:700;line-height:1.5;color:var(--sample-blue);background:var(--sample-blue-bg);padding:2px 9px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  #review-card-preview .sample-decision {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  #review-card-preview .sample-status {display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:6px;font-weight:600;background:var(--sample-pending-bg);color:var(--sample-pending);}
+  #review-card-preview .sample-symbol {font-size:16px;line-height:1;}
+  #review-card-preview .sample-level {color:var(--sample-muted);font-size:13px;}
+  #review-card-preview .sample-meta {display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--sample-muted);}
+  #review-card-preview .sample-meta time {font-variant-numeric:tabular-nums;}
+  #review-card-preview [data-state="pass"] .sample-status {color:var(--sample-pass);background:var(--sample-pass-bg);}
+  #review-card-preview [data-state="fail"] .sample-status {color:var(--sample-fail);background:var(--sample-fail-bg);}
+  @media(max-width:400px){#review-card-preview .preview-stage{padding:24px 8px;}#review-card-preview .preview-states select{font-size:16px;min-height:44px;}}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('review-card-preview');
+  const card = root.querySelector('.review-sample');
+  const picker = root.querySelector('#review-result-example');
+  const definitions = {
+    pending:['待评审','◷','pending','内部评审','调研评审'],
+    planning:['通过，转企划','✓','pass','最终评审','调研评审'],
+    end:['通过，任务结束','✓','pass','最终评审','调研评审'],
+    final:['通过，转最终评审','✓','pass','内部评审','调研评审'],
+    establish:['通过，正式立项','✓','pass','最终评审','企划评审'],
+    fail:['未通过，继续优化','×','fail','内部评审','调研评审']
+  };
+  const design = {versionSize:16,padding:18};
+  let selected = 'planning';
+  function render(state) {
+    selected = Object.hasOwn(definitions,state) ? state : 'planning';
+    card.dataset.state = definitions[selected][2];
+    card.querySelector('.sample-status-label').textContent = definitions[selected][0];
+    card.querySelector('.sample-symbol').textContent = definitions[selected][1];
+    card.querySelector('.sample-level').textContent = definitions[selected][3];
+    card.querySelector('.sample-kind').textContent = definitions[selected][4];
+    picker.value = selected;
+  }
+  render(window.openai?.widgetState?.modelContent?.reviewState);
+  picker.addEventListener('change',() => {
+    render(picker.value);
+    if(window.openai?.setWidgetState) window.openai.setWidgetState({modelContent:{reviewState:selected},privateContent:null}).catch(() => {});
+  });
+  window.addEventListener('openai:set_globals',event => {
+    const saved = event.detail?.globals?.widgetState;
+    if(saved) render(saved.modelContent?.reviewState);
+  });
+  const applyDesign = () => {
+    card.style.setProperty('--sample-version-size',design.versionSize+'px');
+    card.style.setProperty('--sample-padding',design.padding+'px');
+  };
+  if(globalThis.Tweak) {
+    const tweak = new Tweak({container:card,onChange:applyDesign});
+    tweak.addSlider(design,'versionSize',{label:'版本字号',min:14,max:18,unit:'px'});
+    tweak.addSlider(design,'padding',{label:'卡片留白',min:12,max:22,unit:'px'});
+  }
+})();
+</script>

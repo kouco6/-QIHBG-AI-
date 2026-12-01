@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-24",
+  "beforeBuild": true,
+  "finalBuild": true,
+  "lint": "0 errors; existing warnings only",
+  "browser": {
+    "passed": true,
+    "coverage": [
+      "Shanghai date format YYYY/MM/DD",
+      "latest pause rather than old pause",
+      "cross-midnight 6 minutes counts one calendar day",
+      "same day zero days",
+      "open list duration refresh",
+      "restore preserves state and version",
+      "pause again resets date",
+      "read failure has no fabricated dates",
+      "1024/390 layout",
+      "no pageerror"
+    ]
+  },
+  "source": "latest pause event for current subject via existing authenticated progress detail API; fetched only while paused list is open",
+  "dayRule": "Shanghai calendar days, same day zero; latest pause resets counter; update every minute while open",
+  "backendChanged": false,
+  "realDataChanged": false,
+  "temporaryFixtureCleaned": true,
+  "limits": [
+    "No backend full suite or full workflow rerun",
+    "No model/executor or physical mobile acceptance"
+  ],
+  "local": {
+    "matched": [
+      "index.html",
+      "data-table-BzP_WnTh.js",
+      "main-tcOxxvDp.js",
+      "rolldown-runtime-BCiCTKAo.js",
+      "data-table-C9t-P_Tq.css",
+      "main-CcNNCow3.css",
+      "react-BWPDF9mI.js",
+      "floating-ui.react-dom-B-dIv19f.js"
+    ],
+    "restart": false
+  }
+}

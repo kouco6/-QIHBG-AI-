@@ -1,0 +1,112 @@
+{
+  "date": "2026-11-24",
+  "timezone": "Asia/Shanghai",
+  "oldPid": 49250,
+  "newPid": 27366,
+  "dataPreserved": true,
+  "backup": "data/backups/industry-template-20261124-172203",
+  "databases": [
+    "exhibitions.sqlite3",
+    "identity.sqlite3",
+    "migrations/exhibitions-dashboard-20261119/88366d9ae44d38ae66ba5e50242c8971-source.sqlite3",
+    "migrations/exhibitions-dashboard-20261119/exhibitions-source.sqlite3",
+    "migrations/exhibitions-dashboard-20261119/projected/90b2241ad70e173b8005553870de012d.sqlite3",
+    "migrations/exhibitions-dashboard-20261119/projected/exhibitions.sqlite3",
+    "planning-projects.sqlite3",
+    "planning-statistics/90b2241ad70e173b8005553870de012d.sqlite3",
+    "planning-templates/planning-templates/registry.sqlite3",
+    "research.sqlite3"
+  ],
+  "integrity": "ok",
+  "foreignKeys": "ok",
+  "allPreexistingColumnsAndRowsUnchangedBeforeRestart": true,
+  "postRestartDifferences": [
+    {
+      "database": "research.sqlite3",
+      "table": "research_projects",
+      "beforeRows": 6,
+      "afterRows": 5,
+      "rowsNoLongerPresent": 1,
+      "rowsAddedOrChanged": 0
+    },
+    {
+      "database": "research.sqlite3",
+      "table": "research_nodes",
+      "beforeRows": 6,
+      "afterRows": 5,
+      "rowsNoLongerPresent": 1,
+      "rowsAddedOrChanged": 0
+    },
+    {
+      "database": "research.sqlite3",
+      "table": "wf_flows",
+      "beforeRows": 8,
+      "afterRows": 7,
+      "rowsNoLongerPresent": 1,
+      "rowsAddedOrChanged": 0
+    },
+    {
+      "database": "research.sqlite3",
+      "table": "wf_subjects",
+      "beforeRows": 8,
+      "afterRows": 7,
+      "rowsNoLongerPresent": 1,
+      "rowsAddedOrChanged": 0
+    },
+    {
+      "database": "research.sqlite3",
+      "table": "wf_events",
+      "beforeRows": 19,
+      "afterRows": 18,
+      "rowsNoLongerPresent": 1,
+      "rowsAddedOrChanged": 0
+    },
+    {
+      "database": "research.sqlite3",
+      "table": "wf_tasks",
+      "beforeRows": 8,
+      "afterRows": 7,
+      "rowsNoLongerPresent": 1,
+      "rowsAddedOrChanged": 0
+    }
+  ],
+  "postRestartDifferenceNote": "Initial offline migration verified all old columns/rows equal before starting new process. Subsequent live read found task-related deletions after startup; this verification did not write or roll back live business data. Actor/source not established.",
+  "schemaAdded": {
+    "research_projects": [
+      "template_id",
+      "template_version"
+    ],
+    "research_nodes": [
+      "requirements"
+    ],
+    "research_versions": [
+      "requirements"
+    ]
+  },
+  "existingProjectsReseeded": 0,
+  "verifiedAssets": [
+    "/",
+    "/assets/clsx-B41Kx_Xs.js",
+    "/assets/jsx-runtime-BB9-612F.js",
+    "/assets/main-BL1bh55j.js",
+    "/assets/main-C2kJ1A86.css",
+    "/assets/react-BWPDF9mI.js",
+    "/assets/research-page-BV9p3IRJ.js",
+    "/assets/research-page-DcSbcrKD.css",
+    "/assets/rolldown-runtime-BCiCTKAo.js",
+    "/assets/scheduler-BpyF-rFQ.css",
+    "/assets/scheduler-CrA9aq7B.js",
+    "/assets/server-C02wJsrB.css",
+    "/assets/server.browser-D7cz7sT2.js",
+    "/favicon.svg",
+    "/scheduler.html"
+  ],
+  "unauthenticatedChecks": {
+    "/platform/v2/research/projects": 401,
+    "/platform/v2/reviews/tasks": 401,
+    "/platform/v2/reviews/progress": 401
+  },
+  "realBusinessActionsPerformed": false,
+  "userTabsRefreshed": false,
+  "verificationCorrection": "First asset check failed to normalize ./assets URL after successful restart; corrected read-only verification passed without another restart."
+}

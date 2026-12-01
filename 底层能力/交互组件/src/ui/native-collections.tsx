@@ -2,11 +2,12 @@ import { createRoot, type Root } from "react-dom/client"
 import { flushSync } from "react-dom"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "./card"
 import { Button } from "./button"
+import {StatusBadge} from "./status-badge"
 import { Badge } from "./badge"
 import { Avatar, AvatarImage, AvatarFallback } from "./avatar"
 
 type Tone = "success" | "danger"
-type Tag = { label: string; tone?: Tone; variant?: "outline" | "default" | "secondary" | "destructive" }
+type Tag = { label: string; status?:{domain:string;value:string}; tone?: Tone; variant?: "outline" | "default" | "secondary" | "destructive" }
 type Action = { label: string; variant?: "outline" | "default" | "ghost" | "destructive"; attributes?: Record<string, string>; onClick?: () => void }
 export type NativeRecord = { title: string; avatar?: { src?: string; fallback: string }; name?: string; description?: string; tags?: Tag[]; meta?: string; actions?: Action[]; onOpen?: () => void }
 
@@ -39,7 +40,7 @@ export function createNativeRecordCard(record: NativeRecord) {
       {record.description && <CardDescription className="leading-7 [overflow-wrap:anywhere]">{record.description}</CardDescription>}
     </CardHeader>
     {(record.tags?.length || record.meta) ? <CardContent className="flex min-w-0 flex-col gap-3">
-      {!!record.tags?.length && <div className="flex flex-wrap gap-2">{record.tags.map((tag, index) => <Badge key={index} variant={tag.variant || "outline"} data-tone={tag.tone} className="max-w-full whitespace-normal text-[13px] leading-5 [overflow-wrap:anywhere]">{tag.label}</Badge>)}</div>}
+      {!!record.tags?.length && <div className="flex flex-wrap gap-2">{record.tags.map((tag, index) => tag.status ? <StatusBadge key={index} domain={tag.status.domain} value={tag.status.value}>{tag.label}</StatusBadge> : <Badge key={index} variant={tag.variant || "outline"} data-tone={tag.tone} className="max-w-full whitespace-normal text-[13px] leading-5 [overflow-wrap:anywhere]">{tag.label}</Badge>)}</div>}
       {record.meta && <p className="text-[13px] leading-6 text-muted-foreground [overflow-wrap:anywhere]">{record.meta}</p>}
     </CardContent> : null}
     {!!record.actions?.length && <CardFooter className="mt-auto flex-wrap gap-3">{record.actions.map((action, index) => <Button key={index} variant={action.variant || "outline"} {...action.attributes}

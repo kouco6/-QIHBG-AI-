@@ -1,0 +1,367 @@
+{
+  "date": "2026-11-24",
+  "timezone": "Asia/Shanghai",
+  "kind": "只读首页样式排查",
+  "environment": "本机8793现用平台、Chrome独立巡检标签、当前桌面浅色视口；源码只读取本V2工程",
+  "coverage": {
+    "main_entries": 22,
+    "extra_subviews": [
+      "模版管理/企划模版（调研模版为默认首页）",
+      "审核中心/其他事项演示（任务重启审核为默认首页）"
+    ],
+    "inventory": [
+      {
+        "module": "产品企划中心",
+        "page": "任务进度",
+        "titleSize": "24px",
+        "titleWeight": "600",
+        "titleLineHeight": "32px",
+        "notes": "独立标题与统计摘要；无图标页头；桌面额外8px内边距"
+      },
+      {
+        "module": "产品企划中心",
+        "page": "调研中心",
+        "titleSize": "26px",
+        "titleWeight": "700",
+        "titleLineHeight": "41.6px",
+        "notes": "ProjectLibraryHeader：46px图标、说明、右侧操作；NestedTable"
+      },
+      {
+        "module": "产品企划中心",
+        "page": "企划项目",
+        "titleSize": "26px",
+        "titleWeight": "700",
+        "titleLineHeight": "41.6px",
+        "notes": "与调研共用页头和表格外壳；离开调研后部分工具栏控件发生字体继承差异"
+      },
+      {
+        "module": "产品企划中心",
+        "page": "评审项目",
+        "titleSize": "16px",
+        "titleWeight": "650",
+        "titleLineHeight": "按工作区继承",
+        "notes": "可见模块名为reviews-brand-title的span；h1为sr-only；保留三栏业务布局"
+      },
+      {
+        "module": "产品企划中心",
+        "page": "展会情况",
+        "titleSize": "24px",
+        "titleWeight": "700",
+        "titleLineHeight": "32px",
+        "notes": "额外上方小标签；无标题字距收紧；范围和视图均为Button组"
+      },
+      {
+        "module": "产品企划中心",
+        "page": "模版管理",
+        "titleSize": "24px",
+        "titleWeight": "700",
+        "titleLineHeight": "32px",
+        "notes": "白底边框页头卡片；RubberSegment分类；调研子页为DataTable、企划子页为十二维预览"
+      },
+      {
+        "module": "产品企划中心",
+        "page": "数据看板",
+        "titleSize": "24px",
+        "titleWeight": "700",
+        "titleLineHeight": "32px",
+        "notes": "额外上方小标签；无标题字距收紧；RubberSegment时间范围"
+      },
+      {
+        "module": "产品企划中心",
+        "page": "产出管理",
+        "titleSize": "24px",
+        "titleWeight": "600",
+        "titleLineHeight": "32px",
+        "notes": "标题、说明、搜索、DataTable显示列分行排列"
+      },
+      {
+        "module": "产品企划中心",
+        "page": "总览",
+        "titleSize": "24px",
+        "titleWeight": "700",
+        "titleLineHeight": "32px",
+        "notes": "仅标题，无同层说明；演示统计卡片与图表"
+      },
+      {
+        "module": "工作空间管理",
+        "page": "人员管理",
+        "titleSize": "24px",
+        "titleWeight": "700",
+        "titleLineHeight": "32px",
+        "notes": "标题说明与右侧动作；DataTable toolbar内有搜索和FacetedFilter"
+      },
+      {
+        "module": "工作空间管理",
+        "page": "审核中心",
+        "titleSize": "24px",
+        "titleWeight": "600",
+        "titleLineHeight": "32px",
+        "notes": "默认h1为任务重启审核；顶部为两个Button切换；演示子视图h1为队列名17px/650"
+      },
+      {
+        "module": "底层能力",
+        "page": "表格组件",
+        "titleSize": "24px",
+        "titleWeight": "700",
+        "titleLineHeight": "32px",
+        "notes": "与交互、文字共用标题类；可编辑表格与DataTable示例"
+      },
+      {
+        "module": "底层能力",
+        "page": "交互组件",
+        "titleSize": "24px",
+        "titleWeight": "700",
+        "titleLineHeight": "32px",
+        "notes": "与表格、文字共用标题类；演示多种交互控件"
+      },
+      {
+        "module": "底层能力",
+        "page": "文字",
+        "titleSize": "24px",
+        "titleWeight": "700",
+        "titleLineHeight": "32px",
+        "notes": "与表格、交互共用标题类；正文示例属能力演示"
+      },
+      {
+        "module": "底层能力",
+        "page": "状态栏",
+        "titleSize": "24px",
+        "titleWeight": "600",
+        "titleLineHeight": "32px",
+        "notes": "额外8px内边距；与其他三个能力页标题字重不同"
+      },
+      {
+        "module": "AI调度中心",
+        "page": "任务执行",
+        "titleSize": "22px",
+        "titleWeight": "650",
+        "titleLineHeight": "29.7px",
+        "notes": "iframe内统一scheduler页头；平台字体栈正常；与外层24/26px体系不同"
+      },
+      {
+        "module": "AI调度中心",
+        "page": "协作",
+        "titleSize": "22px",
+        "titleWeight": "650",
+        "titleLineHeight": "29.7px",
+        "notes": "iframe内统一scheduler页头；平台字体栈正常；与外层24/26px体系不同"
+      },
+      {
+        "module": "AI调度中心",
+        "page": "产出库",
+        "titleSize": "22px",
+        "titleWeight": "650",
+        "titleLineHeight": "29.7px",
+        "notes": "iframe内统一scheduler页头；平台字体栈正常；与外层24/26px体系不同"
+      },
+      {
+        "module": "AI调度中心",
+        "page": "工作方法",
+        "titleSize": "22px",
+        "titleWeight": "650",
+        "titleLineHeight": "29.7px",
+        "notes": "iframe内统一scheduler页头；平台字体栈正常；与外层24/26px体系不同"
+      },
+      {
+        "module": "AI调度中心",
+        "page": "执行器",
+        "titleSize": "22px",
+        "titleWeight": "650",
+        "titleLineHeight": "29.7px",
+        "notes": "iframe内统一scheduler页头；平台字体栈正常；与外层24/26px体系不同"
+      },
+      {
+        "module": "AI调度中心",
+        "page": "统计",
+        "titleSize": "22px",
+        "titleWeight": "650",
+        "titleLineHeight": "29.7px",
+        "notes": "iframe内统一scheduler页头；平台字体栈正常；与外层24/26px体系不同"
+      },
+      {
+        "module": "AI调度中心",
+        "page": "设置",
+        "titleSize": "22px",
+        "titleWeight": "650",
+        "titleLineHeight": "29.7px",
+        "notes": "iframe内统一scheduler页头；平台字体栈正常；与外层24/26px体系不同"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "F01",
+      "priority": "优先修复",
+      "title": "调研全局样式泄漏，页面访问顺序改变平台字体和共享控件排版",
+      "evidence": [
+        "任务进度直接刷新：h1为Noto Sans SC平台字体栈；看板按钮12px/500，暂停按钮14px/500，搜索14px。",
+        "进入调研中心、等待列表加载后返回任务进度：h1及控件变为-system/system-ui字体栈；看板、暂停、搜索均为16px，按钮字重400。",
+        "此时body为系统字体栈/16px，--mantine-font-family恢复为Mantine默认栈。再次刷新任务进度，平台字体和原控件指标恢复。"
+      ],
+      "cause": "research-page.tsx按需引入未分层@mantine/core/styles.css。该CSS含全局body字体及input/button/textarea/select的font:inherit；优先级覆盖Tailwind分层工具类。调研MantineProvider向:root注入主题变量，离开后这些变量撤销，已加载的全局CSS继续作用。",
+      "source": [
+        "web/src/components/research-page.tsx:42",
+        "web/src/components/research-page.tsx:184",
+        "web/src/components/research-template-detail.tsx:31",
+        "web/src/components/research-template-detail.tsx:77",
+        "web/src/index.css:12",
+        "web/src/index.css:150",
+        "web/node_modules/@mantine/core/styles.css:11",
+        "web/node_modules/@mantine/core/styles.css:24"
+      ],
+      "limit": "CSS字体栈为浏览器computed style；未做每个中文字形实际命中字体的逐字分析。调研路径已实际复现；模版详情具同类引入，为源码风险，未在本次打开编辑器单独复现。"
+    },
+    {
+      "id": "F02",
+      "priority": "统一规范",
+      "title": "模块标题缺少统一字号、字重、行高和字距",
+      "evidence": [
+        "主标题出现26px/700、24px/700、24px/600、22px/650；评审可见模块名16px/650，审核演示队列名17px/650。",
+        "调研/企划行高41.6px；大部分页面32px；调度29.7px。",
+        "标题字距有-0.6px、-0.5px及normal。"
+      ],
+      "source": [
+        "底层能力/交互组件/src/ui/project-library.css:3",
+        "web/src/components/task-progress-page.tsx:83",
+        "web/src/components/status-page.tsx:24",
+        "web/src/components/personnel-page.tsx:147",
+        "web/src/scheduler.css:10",
+        "web/src/components/reviews-page.css:4",
+        "web/src/components/approval-center.css:230"
+      ]
+    },
+    {
+      "id": "F03",
+      "priority": "统一规范",
+      "title": "页头容器、图标槽、说明层级与留白不一致",
+      "evidence": [
+        "调研/企划：46px图标块+标题说明，标题外侧无整块白卡；模版：页头整块白底卡片；任务/人员/产出：普通页头；调度：通栏标题区和下边线；评审：工作区内部品牌区。",
+        "同一桌面视口下，普通标题基线起点分别位于y95、y103、y108、y115；调研/企划字号及图标槽使文本x330，普通x272，任务x280。图标自然占位不单独视为错误，问题在于未定义页头变体和统一外边距。",
+        "总览无说明；展会/看板在h1上方多一层小标签；任务为统计摘要。需统一层级规则，保留有用业务信息。"
+      ],
+      "source": [
+        "web/src/App.tsx:145",
+        "底层能力/交互组件/src/ui/project-library.tsx:5",
+        "web/src/components/templates-page.tsx:98",
+        "web/src/components/dashboard-page.tsx:41",
+        "web/src/components/exhibitions-page.tsx:131",
+        "web/src/scheduler.css:9"
+      ]
+    },
+    {
+      "id": "F04",
+      "priority": "统一同类控件",
+      "title": "同为互斥切换，组件和选中反馈不一致",
+      "evidence": [
+        "任务看板/列表使用SegmentedControl。",
+        "模版分类及看板时间范围使用RubberSegment。",
+        "展会范围、列表/日历及审核中心真实/演示页使用独立Button组。",
+        "各组在连续底轨、选中滑块、实心/描边、图标、尺寸上不同。用途虽有视图/范围/分类之别，应形成明确变体规则。"
+      ],
+      "source": [
+        "web/src/components/task-progress-page.tsx:11",
+        "web/src/components/templates-page.tsx:104",
+        "web/src/components/dashboard-page.tsx:42",
+        "web/src/components/exhibitions-page.tsx:134",
+        "web/src/components/exhibitions-page.tsx:135",
+        "web/src/components/task-requests.tsx:14"
+      ]
+    },
+    {
+      "id": "F05",
+      "priority": "统一同类控件",
+      "title": "共享列表入口已有两种适配，但表格外壳和工具栏没有统一呈现协议",
+      "evidence": [
+        "调研/企划通过同一@capability-table/data-table入口使用NestedTable；其他通用列表主要用DataTable。两者都是共享实现，不能把适配器数量本身判为违规。",
+        "NestedTable为紧凑Ant分页，项目数在工具栏；DataTable使用独立分页、每页行数、已选计数及显示列。",
+        "人员/调研模版将搜索放DataTable toolbar；产出搜索单独一行，自动显示列又占一行；重启审核的刷新与显示列再次各占一行。",
+        "无批量业务的正式成果、重启审核、调研模版列表仍带选择列和已选计数，项目列表已去掉。DataTable目前无关闭selection开关。"
+      ],
+      "source": [
+        "底层能力/表格组件/src/data-table.tsx:10",
+        "底层能力/表格组件/src/data-table.tsx:35",
+        "底层能力/表格组件/src/data-table.tsx:51",
+        "底层能力/交互组件/src/ui/nested-table.tsx:16",
+        "底层能力/交互组件/src/ui/project-library.tsx:9",
+        "web/src/components/task-artifacts.tsx:17",
+        "web/src/components/task-requests.tsx:22",
+        "web/src/components/research-templates-list.tsx:100",
+        "web/src/components/personnel-page.tsx:150"
+      ]
+    },
+    {
+      "id": "F06",
+      "priority": "统一同类控件",
+      "title": "搜索与筛选密度混用，局部CSS再次覆盖共享尺寸",
+      "evidence": [
+        "项目列表搜索32px、共享Select36px；展会/看板的planning-page将Input/Select统一强制40px；任务FacetedFilter为28px；评审另有36px搜索/29px筛选。",
+        "任务与人员采用FacetedFilter，项目/模版采用普通Select；搜索有图标/无图标、圆角输入/输入组、不同宽度。",
+        "这些差异部分有紧凑工作区理由，但当前缺少标准/紧凑尺寸及单选/多选用途映射；F01还会使共享字号与字重失效。"
+      ],
+      "source": [
+        "底层能力/交互组件/src/ui/select.tsx:11",
+        "web/src/components/planning-pages.css:3",
+        "web/src/components/reviews-page.css:7",
+        "web/src/components/task-progress-page.tsx:84",
+        "web/src/components/personnel-page.tsx:150"
+      ]
+    },
+    {
+      "id": "F07",
+      "priority": "统一操作层级",
+      "title": "项目名称和行内操作的呈现不一致",
+      "evidence": [
+        "调研/企划项目名称经capability-library-name为前景色500字重、悬停变主色；模版列表名称为主色链接；产出列表使用另一套行内按钮。",
+        "调研内部/最终评审入口为文字按钮；企划提交内部评审为描边按钮；其他操作有文字、图标更多菜单。业务语义不同不宜全部改同一按钮，但应统一查看/提交/更多的视觉映射。"
+      ],
+      "source": [
+        "底层能力/交互组件/src/ui/project-library.css:14",
+        "web/src/components/research-project-library.tsx",
+        "web/src/components/planning-project-library.tsx",
+        "web/src/components/research-templates-list.tsx",
+        "web/src/components/task-artifacts.tsx",
+        "web/src/components/workflow-actions.tsx"
+      ]
+    },
+    {
+      "id": "F08",
+      "priority": "维护性问题",
+      "title": "已有共享能力，缺少统一页面规范入口；部分共享交互仍从实现目录直接引用",
+      "evidence": [
+        "ProjectLibraryHeader/Panel目前仅调研和企划使用，其他首页各自定义h1、说明和动作区。",
+        "RubberSegment从底层能力src/bits直接相对路径引用，未经@capability-ui公共入口。",
+        "交互能力页同时展示多种组件，但没有把页头、列表工具栏、切换控件和尺寸规则组成可遵循的首页规范。"
+      ],
+      "source": [
+        "底层能力/交互组件/src/ui/project-library.tsx",
+        "web/src/components/dashboard-page.tsx:10",
+        "web/src/components/templates-page.tsx:10",
+        "web/src/components/capability-pages.tsx:169"
+      ]
+    }
+  ],
+  "recommended_order": [
+    "先解决F01样式泄漏，再判断其余页面实际字体与控件差异",
+    "制定并复用基础页头、工作区页头与标准/紧凑密度规则",
+    "按同类场景统一切换、搜索筛选、列表外壳与查看/提交/更多操作映射",
+    "保留看板、评审三栏、文档编辑及调度业务布局，不改权限、保存、版本、状态含义和历史协议"
+  ],
+  "verification": {
+    "performed": [
+      "22个主菜单首页导航及DOM观察",
+      "模版企划子视图及审核演示子视图导航",
+      "总览、模版、审核、调研、企划、评审及执行器截图人工观察（会话内）",
+      "标题及控件computed style读取",
+      "任务页刷新→调研→返回任务→再次刷新对照复现",
+      "共享组件、局部CSS与Mantine全局CSS源码比对"
+    ],
+    "not_performed": [
+      "前端修改/构建/lint",
+      "后端测试/业务回归",
+      "深色/手机/Windows专项",
+      "打开模版详情编辑器单独复现同类泄漏",
+      "真实模型或执行器调用"
+    ],
+    "writes": "仅新增本排查JSON并更新进度&规则.md；未提交业务操作、修改现用账号/数据库、重启服务或操作用户原编辑标签。"
+  }
+}

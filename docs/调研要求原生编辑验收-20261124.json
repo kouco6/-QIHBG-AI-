@@ -1,0 +1,59 @@
+{
+  "date": "2026-11-24",
+  "timezone": "Asia/Shanghai",
+  "scope": "把要求直接移到原生正文工具栏下面，可像正文一样改写/删除；移除独立提示栏",
+  "templateVersion": "1.1",
+  "frontend": {
+    "buildBefore": true,
+    "buildFinal": true,
+    "lintErrors": 0,
+    "existingWarningsRetained": true
+  },
+  "browser": {
+    "passed": true,
+    "coverage": [
+      "27 native instruction documents pass editor schema",
+      "no separate requirement region or edit button",
+      "instructions live below toolbar in actual editor",
+      "legacy view is read-only and preserves body",
+      "legacy first save clears old field",
+      "native text edit",
+      "rewritten guidance is preserved as actual content in export",
+      "native delete block saves and stays deleted after reload",
+      "native table input/add row",
+      "JSON/MD/HTML strip instruction blocks",
+      "synthetic409 pause/local backup/complete guard/retry",
+      "revision preview inside native document",
+      "Control+D copies instruction and research data",
+      "desktop/mobile/dark without page overflow",
+      "no pageerror"
+    ]
+  },
+  "backendTests": {
+    "research": 15,
+    "unified": 18,
+    "reviews": 26,
+    "management": 9,
+    "progress": 30,
+    "template": 9,
+    "total": 107
+  },
+  "existingData": "No bulk migration; legacy instructions are rendered inline without writes, moved on first normal node save using same revision/key. Deletion clears legacy field. Historical snapshots unchanged.",
+  "exportSemantics": "Unchanged original guidance excluded; user-rewritten content retained. Internal marker/source/plain excluded from final material.",
+  "screenshots": "docs/验收截图/调研要求原生编辑-20261124",
+  "fixture": "Temporary accounts/data only",
+  "limitations": [
+    "No real model/research/executor",
+    "No Windows/physical mobile/multi-machine/load tests"
+  ],
+  "earlyTestFixes": [
+    "Synthetic project title accidentally matched exclusion assertion",
+    "Responsive viewport needed layout stabilization"
+  ],
+  "backendPassed": true,
+  "cleanup": {
+    "temporaryServersStopped": true,
+    "temporaryAccountDatabaseDirectoriesRemoved": true
+  },
+  "liveDeployment": "docs/调研要求原生编辑生效核对-20261124.json"
+}

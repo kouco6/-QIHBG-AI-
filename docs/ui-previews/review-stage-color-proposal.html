@@ -1,0 +1,82 @@
+<div id="review-stage-color-proposal" class="viz-dotted-background cursor-interaction">
+  <div class="rscp-product" aria-label="内部评审与最终评审配色建议">
+    <div class="rscp-stages" aria-label="评审阶段递进">
+      <section class="rscp-stage rscp-internal" aria-labelledby="rscp-internal-title">
+        <div class="rscp-stage-heading"><span class="rscp-order">01</span><h3 id="rscp-internal-title">内部评审</h3></div>
+        <div class="rscp-swatch" aria-hidden="true"></div>
+        <div class="rscp-color-name">紫罗兰 <span class="rscp-code">浅色 #7C3AED</span></div>
+        <div class="rscp-purpose">过程校验 · 团队内审</div>
+      </section>
+      <div class="rscp-direction" aria-hidden="true"><i data-lucide="chevron-right"></i></div>
+      <section class="rscp-stage rscp-final" aria-labelledby="rscp-final-title">
+        <div class="rscp-stage-heading"><span class="rscp-order">02</span><h3 id="rscp-final-title">最终评审</h3></div>
+        <div class="rscp-swatch" aria-hidden="true"></div>
+        <div class="rscp-color-name">深紫 <span class="rscp-code">浅色 #4C1D95</span></div>
+        <div class="rscp-purpose">最终决策 · 结论确认</div>
+      </section>
+    </div>
+    <div class="rscp-examples">
+      <div class="rscp-example-row rscp-internal"><span class="rscp-form">列表色点</span><span class="rscp-dot"><i aria-hidden="true"></i>内部评审</span><span class="rscp-dot rscp-final"><i aria-hidden="true"></i>最终评审</span></div>
+      <div class="rscp-example-row"><span class="rscp-form">阶段标签</span><span class="rscp-badge rscp-internal"><i data-lucide="clipboard-list" aria-hidden="true"></i>内部评审</span><span class="rscp-badge rscp-final"><i data-lucide="stamp" aria-hidden="true"></i>最终评审</span></div>
+      <div class="rscp-example-row"><span class="rscp-form">阶段入口</span><button type="button" class="rscp-entry rscp-internal" data-stage="内部评审">查看评审<i data-lucide="arrow-up-right" aria-hidden="true"></i></button><button type="button" class="rscp-entry rscp-final" data-stage="最终评审">查看评审<i data-lucide="arrow-up-right" aria-hidden="true"></i></button></div>
+    </div>
+    <div class="rscp-card-context">
+      <div class="rscp-record"><div class="rscp-record-heading"><strong>调研项目 A</strong><span>V2.0</span></div><div class="rscp-record-meta"><span class="rscp-badge rscp-internal"><i data-lucide="clipboard-list" aria-hidden="true"></i>内部评审</span><span class="rscp-outcome">通过，转最终评审</span></div></div>
+      <div class="rscp-record"><div class="rscp-record-heading"><strong>调研项目 A</strong><span>V2.0</span></div><div class="rscp-record-meta"><span class="rscp-badge rscp-final"><i data-lucide="stamp" aria-hidden="true"></i>最终评审</span><span class="rscp-outcome">通过，任务结束</span></div></div>
+    </div>
+    <div class="rscp-selection" role="status" aria-live="polite">阶段配色建议 · 随当前主题显示</div>
+  </div>
+</div>
+<style>
+#review-stage-color-proposal{padding:12px;--rscp-bg:light-dark(#ffffff,#142343);--rscp-fg:light-dark(#111d49,#e2eafb);--rscp-muted:light-dark(#5c6b8a,#a5b4cf);--rscp-border:light-dark(#d5def5,#30466c);--rscp-internal:light-dark(#7c3aed,#a78bfa);--rscp-internal-bg:light-dark(#f3edff,#28203c);--rscp-internal-line:light-dark(#d5c3fc,#68528a);--rscp-final:light-dark(#4c1d95,#ddd6fe);--rscp-final-bg:light-dark(#e9dff8,#3b2462);--rscp-final-line:light-dark(#b39bd7,#aa8ad4);--rscp-success:light-dark(#15803d,#86efac);font-family:"Noto Sans SC","MiSans","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.5;color:var(--rscp-fg)}
+#review-stage-color-proposal .rscp-product{background:var(--rscp-bg);border:1px solid var(--rscp-border);border-radius:12px;padding:22px;display:grid;gap:22px}
+#review-stage-color-proposal .rscp-internal{--rscp-tone:var(--rscp-internal);--rscp-tone-bg:var(--rscp-internal-bg);--rscp-tone-line:var(--rscp-internal-line)}
+#review-stage-color-proposal .rscp-final{--rscp-tone:var(--rscp-final);--rscp-tone-bg:var(--rscp-final-bg);--rscp-tone-line:var(--rscp-final-line)}
+#review-stage-color-proposal .rscp-stages{display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:12px;align-items:center}
+#review-stage-color-proposal .rscp-stage{display:grid;gap:8px;min-width:0}
+#review-stage-color-proposal .rscp-stage-heading{display:flex;align-items:center;gap:8px;color:var(--rscp-tone)}
+#review-stage-color-proposal h3{margin:0;font-size:17px;font-weight:600}
+#review-stage-color-proposal .rscp-order{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+#review-stage-color-proposal .rscp-swatch{height:36px;background:var(--rscp-tone);border-radius:6px}
+#review-stage-color-proposal .rscp-color-name{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:500}
+#review-stage-color-proposal .rscp-code{font-family:ui-monospace,monospace;font-size:12px;color:var(--rscp-muted)}
+#review-stage-color-proposal .rscp-purpose{font-size:12px;color:var(--rscp-muted)}
+#review-stage-color-proposal .rscp-direction{display:flex;justify-content:center;color:var(--rscp-muted)}
+#review-stage-color-proposal .rscp-examples{border-top:1px solid var(--rscp-border);border-bottom:1px solid var(--rscp-border);padding:12px 0;display:grid;gap:12px}
+#review-stage-color-proposal .rscp-example-row{display:grid;grid-template-columns:88px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center}
+#review-stage-color-proposal .rscp-form{font-size:12px;color:var(--rscp-muted)}
+#review-stage-color-proposal .rscp-dot{display:inline-flex;align-items:center;gap:6px;color:var(--rscp-tone);font-size:13px;font-weight:600}
+#review-stage-color-proposal .rscp-dot i{width:7px;height:7px;border-radius:100%;background:currentColor}
+#review-stage-color-proposal .rscp-badge{display:inline-flex;align-items:center;justify-self:start;gap:5px;max-width:100%;border:1px solid var(--rscp-tone-line);border-radius:6px;padding:4px 8px;background:var(--rscp-tone-bg);color:var(--rscp-tone);font-size:13px;font-weight:600;white-space:nowrap}
+#review-stage-color-proposal .rscp-badge svg,#review-stage-color-proposal .rscp-entry svg{width:14px;height:14px;flex:none}
+#review-stage-color-proposal .rscp-entry{display:inline-flex;align-items:center;justify-self:start;gap:4px;border:0;border-radius:6px;background:transparent;color:var(--rscp-tone);font-family:inherit;font-size:13px;font-weight:600;padding:5px 0;cursor:inherit}
+#review-stage-color-proposal .rscp-entry:hover{text-decoration:underline;text-underline-offset:4px}
+#review-stage-color-proposal .rscp-entry:focus-visible{outline:2px solid var(--rscp-tone);outline-offset:3px}
+#review-stage-color-proposal .rscp-card-context{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#review-stage-color-proposal .rscp-record{border:1px solid var(--rscp-border);border-radius:10px;padding:12px;min-width:0;display:grid;gap:10px}
+#review-stage-color-proposal .rscp-record-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#review-stage-color-proposal .rscp-record-heading strong{font-weight:600}
+#review-stage-color-proposal .rscp-record-heading>span{font-size:12px;color:var(--rscp-muted);font-variant-numeric:tabular-nums}
+#review-stage-color-proposal .rscp-record-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#review-stage-color-proposal .rscp-outcome{color:var(--rscp-success);font-size:12px;font-weight:500}
+#review-stage-color-proposal .rscp-selection{color:var(--rscp-muted);font-size:12px;min-height:18px}
+@media(max-width:520px){#review-stage-color-proposal{padding:8px}#review-stage-color-proposal .rscp-product{padding:14px;gap:18px}#review-stage-color-proposal .rscp-stages{gap:8px;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr)}#review-stage-color-proposal h3{font-size:15px}#review-stage-color-proposal .rscp-card-context{grid-template-columns:minmax(0,1fr)}#review-stage-color-proposal .rscp-example-row{grid-template-columns:1fr 1fr;gap:8px}#review-stage-color-proposal .rscp-form{grid-column:1/-1}}
+@media(pointer:coarse){#review-stage-color-proposal .rscp-entry{min-height:44px}}
+</style>
+<script>
+(()=>{
+ const root=document.getElementById('review-stage-color-proposal');
+ const output=root.querySelector('.rscp-selection');
+ root.addEventListener('click',event=>{
+  const button=event.target.closest('[data-stage]');
+  if(button)output.textContent='阶段入口示例：'+button.dataset.stage;
+ });
+ const state={appearance:'跟随系统'};
+ function render(){root.style.colorScheme=state.appearance==='浅色'?'light':state.appearance==='深色'?'dark':'light dark'}
+ render();
+ if(globalThis.Tweak){
+  const tweak=new Tweak({container:root,onChange:render});
+  tweak.addSelect(state,'appearance',{label:'预览主题',options:['跟随系统','浅色','深色']});
+ }
+})();
+</script>

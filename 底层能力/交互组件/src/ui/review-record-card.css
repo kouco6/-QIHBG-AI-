@@ -1,0 +1,11 @@
+.capability-review-record{display:flex;width:100%;min-width:0;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);text-align:left;white-space:normal;line-height:1.5}
+.capability-review-record:hover{background:color-mix(in srgb,var(--muted) 55%,var(--card))}
+.capability-review-record[aria-current=true]{background:color-mix(in srgb,var(--primary) 8%,var(--card));border-color:color-mix(in srgb,var(--primary) 40%,var(--border))}
+.capability-review-record-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
+.capability-review-record-heading>strong{min-width:0;overflow-wrap:anywhere;font-size:16px;font-weight:600;line-height:1.6}
+.capability-review-record-version{flex-shrink:0;padding:2px 9px;border-radius:6px;background:color-mix(in srgb,var(--primary) 10%,var(--card));color:var(--primary);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.capability-review-record-decision{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 10px}
+.capability-review-record .capability-review-record-decision [data-slot=status-badge]{max-width:100%;font-size:14px;line-height:20px;white-space:normal;overflow-wrap:anywhere}
+.capability-review-record-level{color:var(--muted-foreground);font-size:13px;white-space:nowrap}
+.capability-review-record-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--muted-foreground);font-size:12px}
+.capability-review-record-meta>time{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}

@@ -1,0 +1,77 @@
+{
+  "date": "2026-11-24",
+  "timezone": "Asia/Shanghai",
+  "scope": [
+    "进度与计划四分区并迁入版本历史/评审历史",
+    "去掉打开任务进度",
+    "历史草稿接入章节已保存编辑记录"
+  ],
+  "buildBefore": true,
+  "buildFinal": true,
+  "lint": {
+    "errors": 0,
+    "newDraftProgressPlanHistoryWarnings": 0,
+    "existingWarningsRetained": true
+  },
+  "browserSuites": {
+    "draftsAndProgress": {
+      "passed": true,
+      "coverage": [
+        "four progress/history modules with empty states",
+        "removed open-task shortcut",
+        "real plan save",
+        "chapter draft history deduplicates stored pre-save copies",
+        "pagination and chapter selection",
+        "readonly preview causes no writes",
+        "restore cancellation and confirmed restore preserve original revisions/other chapters",
+        "real409 prevents overwriting another writer",
+        "synthetic503 explicit preview error",
+        "shared chapter-menu history viewer",
+        "1600/1024/390/dark/no overflow",
+        "no pageerror"
+      ]
+    },
+    "researchDetailRegression": {
+      "passed": true,
+      "project": "39e3f4e0361c199f7f83b97ef4ecc322",
+      "coverage": [
+        "project/title/version/owner and continuous document",
+        "remediation full text",
+        "plan save and history tab",
+        "business history readonly and complete attachment",
+        "return list context",
+        "real autosave and concurrent output selection without editor remount",
+        "chapter revisions",
+        "selected-subtree JSON export",
+        "409 conflict/local download/server recovery and complete-edit guard",
+        "directory collapse/select",
+        "2021/1600/1024/390 and dark",
+        "mobile drawer/selection/full-width progress",
+        "real UI submit confirmation",
+        "internal/final editing",
+        "final output lock",
+        "completed readonly",
+        "no pageerror"
+      ]
+    }
+  },
+  "previewStability": "后台保存修订号变化不重置不可变草稿预览",
+  "draftSource": "当前目录章节的既有服务端修订；未保存本机副本保留原恢复流程，不另建全项目快照",
+  "restore": "编辑模式确认后先保存当前内容，沿revision/key/restore协议恢复单章，保留历史/其他章节并拒绝陈旧覆盖",
+  "assets": "docs/调研进度与草稿本机核对-20261124.json",
+  "screenshots": "docs/验收截图/调研进度与历史草稿-20261124",
+  "earlyIssues": [
+    "按进入编辑后的真实保存修订数更新固定断言",
+    "等待保存队列稳定后检查外部冲突；修复后台保存导致预览回到列表，最终专项完整通过"
+  ],
+  "cleanup": {
+    "temporaryServiceStopped": true,
+    "temporaryAccountsAndDatabaseRemoved": true
+  },
+  "limits": [
+    "仅临时账号/数据库",
+    "503为合成故障，保存和409冲突来自真实平台API",
+    "未修改后端/schema/身份/保存协议，未重跑后端全套",
+    "未执行模型/执行器、物理手机、Windows、多机、压力验收"
+  ]
+}

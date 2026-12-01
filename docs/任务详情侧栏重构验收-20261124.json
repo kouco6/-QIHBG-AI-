@@ -1,0 +1,99 @@
+{
+  "date": "2026-11-24",
+  "scope": "approved task detail layout; title version badge; current/history tabs; reusable shared path and tabs",
+  "checks": {
+    "beforeBuild": true,
+    "finalBuild": true,
+    "lint": "0 errors; existing warnings only",
+    "detail": {
+      "passed": true,
+      "coverage": [
+        "title version badge / stage path / tabs / expanded timeline",
+        "five shared stages / real fields / primary routes",
+        "single current version",
+        "natural height and scroll",
+        "collapsed settings and history",
+        "final artifact preview",
+        "internal withdrawal no version bump",
+        "real rejection summary",
+        "18 plan events / historical version preview",
+        "long title / 1024 / 390 / dark",
+        "no pageerror"
+      ]
+    },
+    "settings": {
+      "passed": true,
+      "coverage": [
+        "real plan save and event",
+        "real artifact designation",
+        "real research publication association",
+        "history read failure visible (synthetic409)",
+        "keyboard tabs",
+        "no pageerror"
+      ]
+    },
+    "workflow": {
+      "passed": true,
+      "coverage": [
+        "five columns/card fields",
+        "UI independent research/planning creation",
+        "dnd-kit whole-card drag persisted",
+        "cross-column drag blocked",
+        "filtered sort hidden slots preserved",
+        "pause/resume",
+        "list/search/filter",
+        "business submission and editable pending content",
+        "unique final artifact",
+        "two-stage publication",
+        "completed minutes readonly",
+        "output immutable view",
+        "real admin reopen",
+        "1600/1024/390/dark/detail",
+        "admin403/foreign404/anonymous401",
+        "no pageerror"
+      ]
+    },
+    "board": {
+      "passed": true,
+      "coverage": [
+        "representative 13 tasks / all five columns",
+        "raised 1.5deg overlay",
+        "neighbour sortable transform",
+        "Escape cancels without save",
+        "409 optimistic rollback",
+        "whole-card click opens detail",
+        "menu click does not drag",
+        "native segmented view selection",
+        "1600/1024/390 and dark",
+        "no pageerror"
+      ]
+    }
+  },
+  "local": {
+    "matched": [
+      "index.html",
+      "/assets/data-table-BcMWmngS.js",
+      "/assets/floating-ui.react-dom-B-dIv19f.js",
+      "/assets/main-CcNNCow3.css",
+      "/assets/react-BWPDF9mI.js",
+      "/assets/data-table-DaYrZjgk.css",
+      "/assets/main-BUf-YKwu.js",
+      "/assets/rolldown-runtime-BCiCTKAo.js"
+    ],
+    "finalSidebarBundle": true,
+    "backendRestart": false
+  },
+  "businessDataChanged": false,
+  "backendChanged": false,
+  "temporaryFixtureCleaned": true,
+  "limits": [
+    "No backend full suite rerun",
+    "No real model/executor",
+    "No physical mobile or Windows acceptance"
+  ],
+  "testCorrections": [
+    "Nested history locator corrected",
+    "Wait for Radix keyboard auto activation",
+    "Read actual publication association when reusing fixture"
+  ]
+}

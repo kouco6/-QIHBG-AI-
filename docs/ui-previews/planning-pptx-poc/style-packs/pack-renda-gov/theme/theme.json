@@ -1,0 +1,19 @@
+{
+  "id": "pack-renda-gov-theme",
+  "name": "人大党政红金",
+  "source": "人大版无纸化企划-20260611-V4.0.pptx",
+  "ratioRule": "80%白底留白 / 15%黑灰层级 / 5%党政红主强调 + 暖金点缀",
+  "colors": {
+    "dk1": "000000",
+    "lt1": "FFFFFF",
+    "dk2": "2B2B2B",
+    "lt2": "F7F7F7",
+    "accent1": "C00000",
+    "accent2": "EBA64B",
+    "accent3": "9F0D18",
+    "accent4": "595959",
+    "accent5": "0A5CBD",
+    "accent6": "018B33"
+  },
+  "font": "思源黑体 CN"
+}

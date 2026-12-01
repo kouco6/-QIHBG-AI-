@@ -1,0 +1,56 @@
+{
+  "date": "2026-11-23",
+  "repository": "kouco6/-QIHBG-AI-",
+  "branch": "v2.0",
+  "head": "0ad65cada1e90a7e2c9a4cab6d312ba248332f5b",
+  "before": {
+    "same": 424,
+    "different": 26,
+    "remote_only": 5
+  },
+  "files": {
+    "web/src/App.tsx": "3d06ca22254828e7e3b1ce492483e7598c96235b929b1a3c68a10f88502c9766",
+    "web/src/components/app-sidebar.tsx": "72cdde36a7919850f06aba8218ab38136baf761a7864bf45b0e0fb479b95a79b",
+    "web/src/components/approval-center.tsx": "97fdc2e14506c3b1d2c20c1223388005b37edad7fddeaecfc0c893cc49832e9a",
+    "web/src/components/approval-center.css": "ebd253731ff2f90fb01def3bb02e5cef2235683ebb75079f1c0ecaadb02fdb1c",
+    "web/src/components/login-page.tsx": "b506e7332a3b401fed2c3118b5283d2ee81db137c5a4248a1cb9113b1c97a032",
+    "web/public/login-brand-logo-dark.png": "f30debbbd5072e917f6950b597d72a895093fe24dd15fea7afd37f00d8e3c240",
+    "web/public/login-brand-logo-light.png": "b29896be637ca71c2008be075861d2380bb8a621414f13c798cf50edfbda7b11"
+  },
+  "build": true,
+  "lint": "0 errors; existing warnings",
+  "browser_passed": [
+    "light/dark login logos",
+    "admin entry",
+    "search/clear/list selection",
+    "synthetic approval with zero backend writes",
+    "1600/1024/390 no overflow",
+    "mobile detail/back",
+    "tasks/research/reviews entry regression",
+    "ordinary user no approval entry",
+    "no pageerror"
+  ],
+  "production": {
+    "index_matches": true,
+    "public_assets_match": [
+      "./assets/data-table-B6_tNs1L.css",
+      "./assets/data-table-BNOIVapa.js",
+      "./assets/floating-ui.react-dom-B-dIv19f.js",
+      "./assets/main-CcNNCow3.css",
+      "./assets/main-DlehpiOh.js",
+      "./assets/react-BWPDF9mI.js",
+      "./assets/rolldown-runtime-BCiCTKAo.js",
+      "/login-brand-logo-dark.png",
+      "/login-brand-logo-light.png"
+    ],
+    "port": 8793,
+    "restart_required": false
+  },
+  "limits": [
+    "synthetic approval only",
+    "no full backend/business/Windows/model/executor acceptance",
+    "no backend or data migration",
+    "no GitHub writes"
+  ],
+  "backup": "/private/tmp/qihbg-before-sync-20261123"
+}

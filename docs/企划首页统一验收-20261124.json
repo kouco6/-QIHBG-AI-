@@ -1,0 +1,322 @@
+{
+  "date": "2026-11-24",
+  "timezone": "Asia/Shanghai",
+  "scope": [
+    "任务进度",
+    "调研中心",
+    "企划项目",
+    "评审项目",
+    "展会情况",
+    "模版管理",
+    "数据看板",
+    "产出管理",
+    "总览"
+  ],
+  "status": "实施完成，现用前端资源核对通过",
+  "changes": [
+    "Mantine统一使用styles.layer.css，明确theme/base/mantine/components/utilities顺序；index.css明确平台body字体、行高、颜色及色彩模式，Provider退出后不会恢复为Mantine系统默认字体，编辑器组件仍在preflight之上。",
+    "共享PageHeader/PageToolbar/PageSearch位于底层交互能力，通过@capability-ui引用；九页名称统一24px/600/32px行高，说明13px/20px，统一图标槽和页头间距。ProjectLibraryHeader委托同一实现。",
+    "共享SegmentedControl承载任务视图、展会范围/视图、模版分类、统计时间范围。支持按钮组或单选组语义；保持模版离开守卫取消时当前项不变。",
+    "搜索和标准筛选统一32px；FacetedFilter提供可选标准尺寸，评审保留紧凑工作区控件。移除planning-page对共享输入40px的覆盖。",
+    "DataTable增加可选library外壳和selectable开关，本批首页无批量操作列表隐藏选择列及已选计数，默认调用保留原样。搜索/显示列集中工具栏，正式成果加载时也保留外壳；两种共享表格保留各自排序、嵌套及分页能力。",
+    "统一名称链接、版本、日期和查看类操作层级；保留提交、状态颜色及真实权限语义。分页行数选择器最小64px，页码按钮28px，不将行数选择器压成图标宽度。",
+    "评审三栏移至共享页头下方，保留小屏列表/详情切换；任务看板、调研/企划列表和十二维模版画布保持既有业务布局。总览补充演示数据标识。"
+  ],
+  "changedFiles": [
+    "web/src/components/dashboard-page.tsx",
+    "web/src/components/exhibitions-page.tsx",
+    "web/src/components/overview.tsx",
+    "web/src/components/planning-pages.css",
+    "web/src/components/planning-project-library.tsx",
+    "web/src/components/projects-page.tsx",
+    "web/src/components/research-material.tsx",
+    "web/src/components/research-page.tsx",
+    "web/src/components/research-project-library.tsx",
+    "web/src/components/research-template-detail.tsx",
+    "web/src/components/research-templates-list.tsx",
+    "web/src/components/reviews-page.css",
+    "web/src/components/reviews-page.tsx",
+    "web/src/components/task-artifacts.tsx",
+    "web/src/components/task-progress-page.tsx",
+    "web/src/components/templates-page.tsx",
+    "web/src/components/workflow-actions.tsx",
+    "web/src/index.css",
+    "底层能力/交互组件/src/ui/faceted-filter.tsx",
+    "底层能力/交互组件/src/ui/page-header.tsx",
+    "底层能力/交互组件/src/ui/page-layout.css",
+    "底层能力/交互组件/src/ui/page-search.tsx",
+    "底层能力/交互组件/src/ui/project-library.css",
+    "底层能力/交互组件/src/ui/project-library.tsx",
+    "底层能力/交互组件/src/ui/segmented-control.tsx",
+    "底层能力/表格组件/src/data-table.tsx"
+  ],
+  "validation": {
+    "build": "修改前及最终npm --prefix web run build通过；既有大chunk和/ai/layout.css运行时提示保留。",
+    "lint": "npm --prefix web run lint通过，0错误；保留调研页/上游等既有警告，新增共享文件无警告。",
+    "isolatedFixture": "tests/serve.py在127.0.0.1临时端口使用临时账号/数据库；真实独立API建立24项合成任务、待评审、两级评审正式成果，并使用合成展会/历史统计夹具；未调用模型或执行器。",
+    "browser": "Chrome连接中断后使用IAB继续；45项首页样式矩阵及12项专项，在合并同期修改后额外完成9页字体/标题/无横溢和模版详情退出复核；错误日志0。",
+    "matrix": {
+      "1439px浅色": 9,
+      "1439px深色": 9,
+      "1024px浅色": 9,
+      "727px浅色": 9,
+      "727px深色": 9
+    },
+    "checks": [
+      {
+        "name": "任务→调研→任务字体/按钮字号字重稳定",
+        "before": {
+          "buttons": [
+            {
+              "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+              "size": "12px",
+              "text": "看板",
+              "weight": "500"
+            },
+            {
+              "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+              "size": "12px",
+              "text": "列表",
+              "weight": "500"
+            }
+          ],
+          "header": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+          "search": "14px"
+        },
+        "after": {
+          "buttons": [
+            {
+              "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+              "size": "12px",
+              "text": "看板",
+              "weight": "500"
+            },
+            {
+              "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+              "size": "12px",
+              "text": "列表",
+              "weight": "500"
+            }
+          ],
+          "header": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+          "search": "14px"
+        }
+      },
+      {
+        "name": "任务列表搜索空态/清除/分页",
+        "pass": true
+      },
+      {
+        "name": "企划/调研搜索空结果、恢复及企划第二页",
+        "pass": true
+      },
+      {
+        "name": "调研原生编辑/完成编辑/返回再打开保存回读",
+        "pass": true
+      },
+      {
+        "name": "模版分类/只读预览/临时试填取消复位及确认离开",
+        "pass": true
+      },
+      {
+        "name": "模版详情挂载卸载后任务字体稳定",
+        "pass": true
+      },
+      {
+        "name": "展会列表/日历切换与日期待定范围",
+        "pass": true
+      },
+      {
+        "name": "看板预设/自定义范围切换与日期框呈现",
+        "pass": true,
+        "limit": "IAB原生日期fill未触发完整业务输入事件，不计自定义日期计算通过"
+      },
+      {
+        "name": "正式成果只读预览及返回字体稳定",
+        "pass": true
+      },
+      {
+        "name": "无选择列任务列表排序及第二页当前页状态",
+        "pass": true
+      },
+      {
+        "name": "模版列表显示列隐藏及恢复（等待渲染后）",
+        "pass": true
+      },
+      {
+        "name": "所有library表格分页行数宽度/可读数值与1024/727浅深色复核",
+        "pass": true
+      }
+    ],
+    "fontRegression": "直接进入任务、访问调研列表/原生编辑器、模版预览/临时试填、正式成果只读预览后返回，任务切换按钮保持12px/500、搜索14px及Noto Sans SC平台字体栈。",
+    "visualFixDuringQA": "截图复核发现分页行数下拉被通用页码宽度压窄，已限定页码规则并设置行数选择器最小64px；对受影响列表完成桌面浅深色、1024及727复核。",
+    "interruptedRuns": "初次临时API登录使浏览器旧会话失效；Chrome连接中断；日期fill事件、窄屏鼠标坐标及列恢复渲染等待导致早期专项中断。修正会话/浏览器、用键盘激活及等待渲染后复验，不计中断为成功。",
+    "limits": [
+      "IAB缩放和最小物理视口限制，390px未完成实际浏览器验证；没有物理手机、Windows、多机或压力验收。",
+      "IAB原生日期fill未触发完整业务输入事件；仅计预设/自定义范围切换和日期框呈现，不计自定义日期计算验收。",
+      "本批未重跑完整任务拖动/发布/重启闭环、后端全套或真实模型/执行器。后端、业务状态及保存协议无修改。"
+    ],
+    "measurements": "docs/验收截图/企划首页统一-20261124/metrics.json",
+    "screenshots": "docs/验收截图/企划首页统一-20261124",
+    "mergeFinal": {
+      "homes": [
+        {
+          "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+          "overflow": false,
+          "size": "24px",
+          "title": "调研中心",
+          "weight": "600"
+        },
+        {
+          "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+          "overflow": false,
+          "size": "24px",
+          "title": "企划项目",
+          "weight": "600"
+        },
+        {
+          "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+          "overflow": false,
+          "size": "24px",
+          "title": "评审项目",
+          "weight": "600"
+        },
+        {
+          "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+          "overflow": false,
+          "size": "24px",
+          "title": "展会情况",
+          "weight": "600"
+        },
+        {
+          "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+          "overflow": false,
+          "size": "24px",
+          "title": "模版管理",
+          "weight": "600"
+        },
+        {
+          "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+          "overflow": false,
+          "size": "24px",
+          "title": "数据看板",
+          "weight": "600"
+        },
+        {
+          "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+          "overflow": false,
+          "size": "24px",
+          "title": "产出管理",
+          "weight": "600"
+        },
+        {
+          "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+          "overflow": false,
+          "size": "24px",
+          "title": "总览",
+          "weight": "600"
+        },
+        {
+          "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+          "overflow": false,
+          "size": "24px",
+          "title": "任务进度",
+          "weight": "600"
+        }
+      ],
+      "fontBefore": {
+        "body": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+        "controls": [
+          {
+            "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+            "size": "12px",
+            "text": "看板",
+            "weight": "500"
+          },
+          {
+            "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+            "size": "12px",
+            "text": "列表",
+            "weight": "500"
+          }
+        ],
+        "search": "14px"
+      },
+      "fontAfter": {
+        "body": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+        "controls": [
+          {
+            "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+            "size": "12px",
+            "text": "看板",
+            "weight": "500"
+          },
+          {
+            "family": "\"Noto Sans SC\", MiSans, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+            "size": "12px",
+            "text": "列表",
+            "weight": "500"
+          }
+        ],
+        "search": "14px"
+      },
+      "templatePreviewUnmount": true,
+      "errors": []
+    }
+  },
+  "live": {
+    "port": 8793,
+    "staticResources": 28,
+    "matches": true,
+    "serviceRestarted": false,
+    "realBusinessWrites": false,
+    "record": "docs/企划首页统一生效核对-20261124.json"
+  },
+  "cleanup": {
+    "temporaryServerStopped": true,
+    "temporaryDataDirectoryRemoved": true,
+    "iabViewportReset": true,
+    "iabTestTabClosed": true,
+    "mergeTemporaryServerStopped": true,
+    "mergeTemporaryDataDirectoryRemoved": true
+  },
+  "correspondingSource": "随本批进度记录收尾重新生成并自校验release/research-corresponding-source.zip；现用数据库/账号不进入源码包。",
+  "concurrentWorkspaceChanges": {
+    "preserved": [
+      "web/src/components/research-detail-header.tsx",
+      "web/src/components/research-history-detail.tsx",
+      "web/src/components/research-page.css"
+    ],
+    "sharedFile": "web/src/components/research-page.tsx",
+    "action": "保留同期调研详情重构；仅重新合并本批Mantine分层导入及首页前往任务进度的次级操作样式，不将他批详情变更计为本批改造。",
+    "validation": "保留同期调研详情变更，重新合并后构建/lint通过；额外新临时账号遍历9页并验证模版详情退出字体稳定，日志0错误。25个本批独占文件指纹未变，共享research-page仅核对本批分层导入及首页次级入口片段，其余详情更新不回退。"
+  },
+  "sourceFingerprints": {
+    "web/src/components/dashboard-page.tsx": "e79404110e976b0312344e84dca095207e589ede061c9938b44fd3cc69a38ecd",
+    "web/src/components/exhibitions-page.tsx": "d4b2e5e8431c9df6a99d778724ebdfa66ac2639c6b80b461b52bad7089693eac",
+    "web/src/components/overview.tsx": "c729c35fffe6845b2628e6826490948d6c8680147d24e186fb7c81495a58dc80",
+    "web/src/components/planning-pages.css": "f7d6f19cc9c52202b53d2df73906595f1d218ff402d4fb63775a6624ab829eac",
+    "web/src/components/planning-project-library.tsx": "20b30a91e4f6d10c54d889862ea4ab621131dcaaa5e1c42397dd520acb8d15df",
+    "web/src/components/projects-page.tsx": "bb8c019cf44dd8618d8f35d4816a6b075d2e546847c8e2e427f605595236ed0d",
+    "web/src/components/research-material.tsx": "fad558891c0912fafb4011c5388cf97456ef97f68f128a7d4886b93798e58af9",
+    "web/src/components/research-page.tsx": "d0bb14d3804e8eba7ef98bdcc144f03ca894ae44f8c26755716ea106e8356204",
+    "web/src/components/research-project-library.tsx": "3cd34490f2049f4b6c990c7b7f5dff6866adee15030fb6094bc86b1ddf813326",
+    "web/src/components/research-template-detail.tsx": "39360517bc9ce95d97abf787d4621edeadc3d74c89eb9805890ad4bf6fa70090",
+    "web/src/components/research-templates-list.tsx": "50151aaa3daa003302dc25a76a5750b54dcd1fe90ef562ab3c8fd46df39c224b",
+    "web/src/components/reviews-page.css": "ecb37bd24193480666d060e18a6fa23215d7272b73f6054953c5b3f8f06c2c0a",
+    "web/src/components/reviews-page.tsx": "7ec693654ea967b669fbc0cd7478499b26b5356abdc46de0a0a94d25ab3bff3c",
+    "web/src/components/task-artifacts.tsx": "2a961dee48fefb991501349cdfb4cde44fa69fe76baa0202e18f94777c9b8f0a",
+    "web/src/components/task-progress-page.tsx": "7cb54806d5262933c715d160c601333501321cf22e6c3088b47cc2519f692463",
+    "web/src/components/templates-page.tsx": "1be8270f818ad6ee22737426fe683f9b826e9361d3ab667924dd8db0c11fef2f",
+    "web/src/components/workflow-actions.tsx": "8019f106ee6befc844d27bb7b9bd4131d46248600bfe10508f0ed04693ee681d",
+    "web/src/index.css": "6b84e6f4e5736d324affbc9eb0a6c678f799b9c09df2514ef4635f1207cd33e3",
+    "底层能力/交互组件/src/ui/faceted-filter.tsx": "7e157d2cb18bf20be8f9a7f52c4e31210945a48d1bf9ea2dbff76555ec4bc966",
+    "底层能力/交互组件/src/ui/page-header.tsx": "0db50f54c9afc8563ae21d94e170e6c49ef879f12e54d1c417cf7c57ed5e4002",
+    "底层能力/交互组件/src/ui/page-layout.css": "2730e87a1da46016915b352b1716250e0e0c743f897fdb299e40e2370e064312",
+    "底层能力/交互组件/src/ui/page-search.tsx": "16c7dcdf628cd8009545a182155c766eaeb2a57e7f4156db958270b8e31e02f6",
+    "底层能力/交互组件/src/ui/project-library.css": "00633af8e622478886521bceb4da8acf84f64b3969d04e680cf1ae683d89ce86",
+    "底层能力/交互组件/src/ui/project-library.tsx": "480c8e1ac34335650952505e55a8f93c76b6543aa38abf1281c881953764a18d",
+    "底层能力/交互组件/src/ui/segmented-control.tsx": "d4eec5223342387ee49a1fc79dbb9ae1f556412ace2b11b478317a3d928acb35",
+    "底层能力/表格组件/src/data-table.tsx": "4072875e58bd11680131b63642135f769a4f1467d7ecc2dba417cd82745070a7"
+  }
+}

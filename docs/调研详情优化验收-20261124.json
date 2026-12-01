@@ -1,0 +1,120 @@
+{
+  "date": "2026-11-24",
+  "timezone": "Asia/Shanghai",
+  "scope": "用户确认的调研详情设计，含阅读/编辑、目录正文、输出、评审入口、历史只读及窄屏；列表不在本批重构。",
+  "authorization": "用户审阅交互示例后明确：效果可以，按照这种整体效果来设计。",
+  "frontendBuild": {
+    "before": true,
+    "final": true,
+    "warnings": [
+      "既有 /ai/layout.css 运行时解析提示",
+      "既有超过500kB的chunk提示"
+    ]
+  },
+  "lint": {
+    "errors": 0,
+    "newSharedAndDetailComponentsWarnings": 0,
+    "existingWarningsRetained": true
+  },
+  "browserSuites": {
+    "detail": {
+      "passed": true,
+      "project": "90a98419fdaf453a662749a5c1338fe3",
+      "coverage": [
+        "project/title/version/owner and continuous document",
+        "remediation full text",
+        "plan save and history tab",
+        "business history readonly and complete attachment",
+        "return list context",
+        "real autosave and concurrent output selection without editor remount",
+        "chapter revisions",
+        "selected-subtree JSON export",
+        "409 conflict/local download/server recovery and complete-edit guard",
+        "directory collapse/select",
+        "2021/1600/1024/390 and dark",
+        "mobile drawer/selection/full-width progress",
+        "real UI submit confirmation",
+        "internal/final editing",
+        "final output lock",
+        "completed readonly",
+        "no pageerror"
+      ]
+    },
+    "nativeEditor": {
+      "passed": true,
+      "project": "8e2eab60e57e09f86041f5d3c17745a9",
+      "coverage": [
+        "block duplicate",
+        "table add column/row",
+        "table merge/split",
+        "column resize",
+        "Mermaid render",
+        "Excalidraw actual canvas save/reload"
+      ]
+    },
+    "conflictAndTree": {
+      "passed": true,
+      "coverage": [
+        "actual native directory drag to child/root",
+        "expand/collapse persists",
+        "one 409 stops save queue",
+        "download recovery copy",
+        "load server version",
+        "preview reload creates no writes"
+      ]
+    },
+    "unifiedWorkflow": {
+      "passed": true,
+      "coverage": [
+        "five columns/card fields",
+        "UI independent research/planning creation",
+        "dnd-kit whole-card drag persisted",
+        "cross-column drag blocked",
+        "filtered sort hidden slots preserved",
+        "pause/resume",
+        "list/search/filter",
+        "business submission and editable pending content",
+        "unique final artifact",
+        "two-stage publication",
+        "completed minutes readonly",
+        "output immutable view",
+        "real admin reopen",
+        "1600/1024/390/dark/detail",
+        "admin403/foreign404/anonymous401",
+        "no pageerror"
+      ]
+    }
+  },
+  "provenance": {
+    "upstreamFilesVerified": 326,
+    "commercialImports": 0
+  },
+  "changes": [
+    "共享DocumentWorkspace/DocumentSection提供桌面可收起目录和移动Sheet目录，沿用平台主题字体及Radix交互",
+    "标题突出项目和业务版本；按阶段呈现编辑及评审入口；提交沿用原保存检查与确认",
+    "连续章节去除厚重卡框，正文舒适行宽，空章节简短占位，原生表格和绘图不改协议",
+    "顶部汇总真实节点保存状态及未确认副本，异常定位章节且保留本机下载/恢复/重试/服务器载入",
+    "调研详情输出摘要按需设置；任务/评审同组件保持原内联呈现；输出更新仅刷新流程元数据，保留正文编辑器实例",
+    "进度/计划和历史记录放页内侧栏双页签，退回意见摘要可展开全文",
+    "目录项/章节菜单、所选子树导入导出、章节修订与业务历史清楚区分",
+    "历史版本共享阅读骨架并完整显示留存附件，编辑/提交/配置入口不出现"
+  ],
+  "validationLimits": [
+    "全部业务动作仅独立临时账号/数据库；本机现用页面仅刷新与只读观察",
+    "前端批次未修改后端/schema/身份/API及业务存储；未运行后端全套测试",
+    "未执行真实模型、物理执行器、Windows、远程多机、物理手机或规模压力验收"
+  ],
+  "earlyFailures": [
+    "原高级编辑和冲突脚本的旧创建请求缺少现行必填产品类型，补齐测试type字段及新入口名称后完整回归通过",
+    "早期沙箱限制启动浏览器/第二个临时服务，授权范围内独立进程重试成功，不计失败为通过"
+  ],
+  "artifacts": {
+    "screenshots": "docs/验收截图/调研详情优化-20261124",
+    "localAssets": "docs/调研详情本机资源核对-20261124.json"
+  },
+  "cleanup": {
+    "temporaryServicesStopped": 2,
+    "temporaryDirectoriesRemoved": true,
+    "temporaryAccountsAndDatabasesRemoved": true
+  }
+}

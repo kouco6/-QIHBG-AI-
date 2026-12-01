@@ -1,0 +1,48 @@
+{
+  "port": 8793,
+  "indexMatches": true,
+  "resources": [
+    {
+      "path": "/assets/clsx-B41Kx_Xs.js",
+      "sha256": "4dddcdf4894a0f4c3b35ffaaae8727f7eb4da0b194250e4789e8f14951e70587"
+    },
+    {
+      "path": "/assets/jsx-runtime-BB9-612F.js",
+      "sha256": "dc7bde87bcbc03fba2efe9ad38acb41349c81051e0b15d0aa62f75fc77c4b4b7"
+    },
+    {
+      "path": "/assets/main-Bla_K4fo.js",
+      "sha256": "d953aa34f30d32d3b95094c550fedaa34f1e0b107e1266f197eb7b8d3b2a84ce"
+    },
+    {
+      "path": "/assets/main-C2kJ1A86.css",
+      "sha256": "12fb75109d674a94baa81966eabbc45f9b9148c153154959edee0f48cd5cf321"
+    },
+    {
+      "path": "/assets/react-BWPDF9mI.js",
+      "sha256": "58e4cce2ec5de73c63fae4c33e3d8ab11517a7387172bdd2a733e95d50ab8ac3"
+    },
+    {
+      "path": "/assets/research-page-BUb9fTIC.js",
+      "sha256": "99811d3b1061f5d48bf657a69794c2c986f809d39462df16c5b9f40e9692c112"
+    },
+    {
+      "path": "/assets/research-page-BflEpj6p.css",
+      "sha256": "19b0358d23541ed19f106314d271524698fe25538bed5ce64084ef11b025e38b"
+    },
+    {
+      "path": "/assets/rolldown-runtime-BCiCTKAo.js",
+      "sha256": "f85e715d54a11fa37b7774ad77b536896ed01bfdfc98f485b678c81859fc8e2e"
+    },
+    {
+      "path": "/assets/server-DIA8YsGF.css",
+      "sha256": "ab5b530a7420a96efa00bcee81deb47823e33fcc86586d15ef5c6b20ac04d179"
+    },
+    {
+      "path": "/assets/server.browser-COZUK0C2.js",
+      "sha256": "a11a79cc0a51f42bd09e4cd69bdecdb43f37211f25c2cf38579633a32e3cbcb1"
+    }
+  ],
+  "restartRequired": false,
+  "realBusinessWrites": false
+}

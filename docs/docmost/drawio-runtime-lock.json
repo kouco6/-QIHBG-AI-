@@ -1,0 +1,27 @@
+{
+  "repository": "https://github.com/jgraph/drawio",
+  "tag": "v32.7.4",
+  "tagObject": "da27e65fe940f122c53e32325b06baef2348b721",
+  "commit": "f411a11f4f6b8994d869bdbc45f4d4d9e2284f34",
+  "license": "Apache-2.0 editor; original asset notices retained; optional LGPL libavoid is excluded from served output",
+  "url": "https://github.com/jgraph/drawio/releases/download/v32.7.4/draw.war",
+  "apiAssetUrl": "https://api.github.com/repos/jgraph/drawio/releases/assets/759634637",
+  "size": 51194251,
+  "sha256": "caf784637155f444e0b6fb7c154cae5dbad27cfc31cb16286054d43f996be42f",
+  "retrievedOn": "2026-11-21",
+  "deploymentProfile": "platform-static-without-libavoid-v1",
+  "profile": {
+    "excludePrefixes": [
+      "js/libavoid-js/"
+    ],
+    "excludeFiles": [
+      "js/integrate.min.js",
+      "js/diagramly/LibavoidRouting.js"
+    ],
+    "extensionPath": "js/extensions.min.js",
+    "extensionOriginalSha256": "d37a59ccd49fa59c4b8ff2d9e5b2ef9e54c6db3054c470e656dbe7a744684957",
+    "extensionRetainedBytes": 4073775,
+    "reason": "Exclude the optional libavoid engine and binding tail: its preferred C++/embind sources and patches are not present in this release. Basic drawing, native connectors and other extension engines remain. Upstream Menus.js and EditorUi.js guard the omitted engine with typeof LibavoidRouting.",
+    "extensionServedSha256": "dba99ac499e73f3cc3298f3875dc20c6fd176e998c7897d99a7f81756972b15e"
+  }
+}

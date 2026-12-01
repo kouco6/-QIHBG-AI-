@@ -1,0 +1,40 @@
+{
+  "format": "qihbg-ppt-style-pack-v1",
+  "id": "pack-voice-tech",
+  "name": "便携科技硬件企划素材包",
+  "theme": "theme/theme.json",
+  "layouts": "layouts/slides.pptx",
+  "layoutSlides": [
+    {
+      "slideNo": 1,
+      "origSlide": 1,
+      "type": "cover",
+      "name": "极简现代科技封面"
+    },
+    {
+      "slideNo": 2,
+      "origSlide": 3,
+      "type": "hero-summary",
+      "name": "项目概述/定位/价值/优势四合页"
+    },
+    {
+      "slideNo": 3,
+      "origSlide": 4,
+      "type": "split-compare",
+      "name": "市场与招投标案例分析"
+    },
+    {
+      "slideNo": 4,
+      "origSlide": 9,
+      "type": "card-grid",
+      "name": "三大核心应用场景卡片"
+    },
+    {
+      "slideNo": 5,
+      "origSlide": 11,
+      "type": "kpi-dashboard",
+      "name": "研发总成本明细看板"
+    }
+  ],
+  "washedColorNodes": 124
+}

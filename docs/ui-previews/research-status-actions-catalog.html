@@ -1,0 +1,73 @@
+<div id="research-status-actions-catalog" class="cursor-interaction">
+  <section aria-labelledby="rsc-progress">
+    <h2 id="rsc-progress">任务进度 · 4 种文字，3 种颜色</h2>
+    <div class="rsc-surface">
+      <div class="rsc-row rsc-head"><span>当前样式</span><span>出现条件</span></div>
+      <div class="rsc-row"><span class="rsc-dot rsc-info"><i aria-hidden="true"></i>内容完善</span><span>新建、继续完善，或评审不通过后返回修改</span></div>
+      <div class="rsc-row"><span class="rsc-dot rsc-review"><i aria-hidden="true"></i>内部评审</span><span>当前处于内部评审</span></div>
+      <div class="rsc-row"><span class="rsc-dot rsc-review"><i aria-hidden="true"></i>最终评审</span><span>当前处于最终评审</span></div>
+      <div class="rsc-row"><span class="rsc-dot rsc-success"><i aria-hidden="true"></i>已完成</span><span>已结束、已转企划、已正式立项，均合并为此样式</span></div>
+    </div>
+  </section>
+  <section aria-labelledby="rsc-actions">
+    <h2 id="rsc-actions">主列表操作 · 4 种阶段情况</h2>
+    <div class="rsc-surface">
+      <div class="rsc-row rsc-head"><span>当前样式</span><span>点击后的用途</span></div>
+      <div class="rsc-row"><div class="rsc-actions"><button type="button" class="rsc-link" data-explain="内容完善阶段：打开内部评审提交确认；确认材料后才会提交。">内部评审</button><button type="button" class="rsc-more" aria-label="内容完善的更多操作" aria-expanded="false">···</button><div class="rsc-menu" hidden><button type="button" data-explain="打开该项目的当前调研详情。">调研详情</button></div></div><span>内容完善阶段：提交内部评审</span></div>
+      <div class="rsc-row"><div class="rsc-actions"><button type="button" class="rsc-link" data-explain="内部评审阶段：进入已经创建的内部评审，查看或填写纪要。">内部评审</button><button type="button" class="rsc-more" aria-label="内部评审的更多操作" aria-expanded="false">···</button><div class="rsc-menu" hidden><button type="button" data-explain="打开该项目的当前调研详情。">调研详情</button></div></div><span>内部评审阶段：打开内部评审详情</span></div>
+      <div class="rsc-row"><div class="rsc-actions"><button type="button" class="rsc-link" data-explain="最终评审阶段：进入已经创建的最终评审，查看或填写纪要。">最终评审</button><button type="button" class="rsc-more" aria-label="最终评审的更多操作" aria-expanded="false">···</button><div class="rsc-menu" hidden><button type="button" data-explain="打开该项目的当前调研详情。">调研详情</button></div></div><span>最终评审阶段：打开最终评审详情</span></div>
+      <div class="rsc-row"><div class="rsc-actions"><button type="button" class="rsc-link" data-explain="已完成阶段：打开项目关联的评审记录；按钮文字统一写最终评审。">最终评审</button><button type="button" class="rsc-more" aria-label="已完成的更多操作" aria-expanded="false">···</button><div class="rsc-menu" hidden><button type="button" data-explain="打开该项目的当前调研详情。">调研详情</button></div></div><span>已完成阶段：查看关联评审记录</span></div>
+      <div class="rsc-row"><div class="rsc-actions"><button type="button" class="rsc-link" disabled>内部评审</button><button type="button" class="rsc-link" disabled>最终评审</button></div><span>非内容完善阶段缺少关联评审：对应入口降低透明度并禁用；更多操作仍可用</span></div>
+    </div>
+    <div class="rsc-feedback" role="status" aria-live="polite">点击样例可查看用途；“···”可展开现有菜单。</div>
+  </section>
+  <section aria-labelledby="rsc-history">
+    <h2 id="rsc-history">展开历史版本后的操作 · 2 种组合</h2>
+    <div class="rsc-surface">
+      <div class="rsc-row rsc-head"><span>当前样式</span><span>出现条件</span></div>
+      <div class="rsc-row"><div class="rsc-actions"><button type="button" class="rsc-link" data-explain="打开该历史业务版本的只读调研详情。">调研详情</button><button type="button" class="rsc-link" data-explain="打开该历史业务版本对应的评审详情。">评审详情</button></div><span>该历史版本有关联评审</span></div>
+      <div class="rsc-row"><div class="rsc-actions"><button type="button" class="rsc-link" data-explain="打开该历史业务版本的只读调研详情。">调研详情</button><button type="button" class="rsc-link" disabled>评审详情</button></div><span>该历史版本没有关联评审</span></div>
+    </div>
+  </section>
+</div>
+<style>
+#research-status-actions-catalog{--rsc-bg:light-dark(#fff,#142343);--rsc-fg:light-dark(#142444,#e2eafb);--rsc-muted:light-dark(#566b8f,#a5b4cf);--rsc-border:light-dark(#d5dff3,#30466c);--rsc-header:light-dark(#f3f6ff,#1b2e4e);--rsc-link:light-dark(#2c76f5,#edf3ff);--rsc-info:light-dark(#1d4ed8,#93c5fd);--rsc-review:light-dark(#6d28d9,#c4b5fd);--rsc-success:light-dark(#15803d,#86efac);color:var(--rsc-fg);font-family:"Noto Sans SC","MiSans","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.5;display:grid;gap:22px;color-scheme:light dark}
+#research-status-actions-catalog h2{font-size:16px;font-weight:600;margin:0 0 10px}
+#research-status-actions-catalog .rsc-surface{background:var(--rsc-bg);border:1px solid var(--rsc-border);border-radius:12px;overflow:visible}
+#research-status-actions-catalog .rsc-row{display:grid;grid-template-columns:210px minmax(0,1fr);align-items:center;gap:16px;padding:14px 16px;border-bottom:1px solid var(--rsc-border)}
+#research-status-actions-catalog .rsc-row:last-child{border-bottom:0}
+#research-status-actions-catalog .rsc-head{background:var(--rsc-header);color:var(--rsc-muted);border-radius:11px 11px 0 0;font-weight:500}
+#research-status-actions-catalog .rsc-dot{display:inline-flex;align-items:center;gap:.4rem;font-size:12px;font-weight:600}
+#research-status-actions-catalog .rsc-dot i{width:.45rem;height:.45rem;border-radius:100%;background:currentColor;flex:none}
+#research-status-actions-catalog .rsc-info{color:var(--rsc-info)}
+#research-status-actions-catalog .rsc-review{color:var(--rsc-review)}
+#research-status-actions-catalog .rsc-success{color:var(--rsc-success)}
+#research-status-actions-catalog button{font-family:inherit;line-height:1.5;cursor:inherit}
+#research-status-actions-catalog button:focus-visible{outline:2px solid var(--rsc-info);outline-offset:2px}
+#research-status-actions-catalog .rsc-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px;position:relative}
+#research-status-actions-catalog .rsc-link{height:28px;border:1px solid transparent;border-radius:8px;padding:0 10px;background:transparent;color:var(--rsc-link);font-size:12.8px;font-weight:500;white-space:nowrap}
+#research-status-actions-catalog .rsc-link:hover:not(:disabled){text-decoration:underline;text-underline-offset:4px}
+#research-status-actions-catalog .rsc-link:disabled{opacity:.5}
+#research-status-actions-catalog .rsc-more{width:28px;height:28px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--rsc-fg);font-size:20px;letter-spacing:1px}
+#research-status-actions-catalog .rsc-more:hover,#research-status-actions-catalog .rsc-more[aria-expanded=true]{background:var(--rsc-header)}
+#research-status-actions-catalog .rsc-menu{position:absolute;z-index:4;top:32px;left:60px;min-width:128px;background:var(--rsc-bg);border:1px solid var(--rsc-border);border-radius:8px;padding:4px;box-shadow:0 6px 20px #0002}
+#research-status-actions-catalog .rsc-menu button{display:block;width:100%;padding:6px 8px;text-align:left;border:0;border-radius:4px;background:transparent;color:var(--rsc-fg);font-size:14px}
+#research-status-actions-catalog .rsc-menu button:hover{background:var(--rsc-header)}
+#research-status-actions-catalog .rsc-feedback{margin-top:10px;color:var(--rsc-muted);font-size:12px;min-height:36px}
+@media(max-width:520px){#research-status-actions-catalog .rsc-row{grid-template-columns:minmax(0,1fr);gap:6px}#research-status-actions-catalog .rsc-head span+span{display:none}}
+@media(pointer:coarse){#research-status-actions-catalog .rsc-link,#research-status-actions-catalog .rsc-more{min-height:44px}#research-status-actions-catalog .rsc-more{min-width:44px}#research-status-actions-catalog .rsc-menu{top:48px}}
+</style>
+<script>
+(()=>{
+const root=document.getElementById('research-status-actions-catalog');
+const close=()=>root.querySelectorAll('.rsc-more').forEach(b=>{b.setAttribute('aria-expanded','false');b.nextElementSibling.hidden=true});
+root.addEventListener('click',e=>{
+ const more=e.target.closest('.rsc-more');
+ if(more){const open=more.getAttribute('aria-expanded')==='true';close();more.setAttribute('aria-expanded',String(!open));more.nextElementSibling.hidden=open;return}
+ const explanation=e.target.closest('[data-explain]');
+ close();
+ if(explanation)root.querySelector('.rsc-feedback').textContent=explanation.dataset.explain;
+});
+root.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+})();
+</script>

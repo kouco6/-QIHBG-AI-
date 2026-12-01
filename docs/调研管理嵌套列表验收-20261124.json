@@ -1,0 +1,130 @@
+{
+  "date": "2026-11-24",
+  "scope": "已确认的调研管理嵌套列表、调研输出及历史业务版本只读",
+  "frontend": {
+    "beforeBuild": true,
+    "finalBuild": true,
+    "lintErrors": 0,
+    "notes": "保留现有上游/研究工作台提示；新增嵌套表格、输出、历史详情、任务摘要与改动WorkflowActions无lint提示"
+  },
+  "backend": {
+    "independentTestsPassed": 132,
+    "newResearchManagementTests": 9,
+    "unifiedTaskTests": 18,
+    "notes": "临时SQLite与临时HTTP/身份/启动回归；132为总数，不是新增用例数"
+  },
+  "browserMain": {
+    "passed": true,
+    "coverage": [
+      "real workflow and attachment snapshots",
+      "semantic history sort V1.10 > V1.9",
+      "one expanded project",
+      "paused excluded",
+      "combined search/status",
+      "page/filter/expansion/scroll restoration across research/review details",
+      "version-scoped review history and readonly",
+      "current research output and plans",
+      "submit cancellation/confirmation",
+      "same-version internal/final pass and completed readonly",
+      "1600/1024/390/dark/no pageerror"
+    ]
+  },
+  "browserOutput": {
+    "passed": true,
+    "coverage": [
+      "external document upload and effective selection",
+      "switch output back to platform research",
+      "history edit rejected by real HTTP",
+      "cross-owner admin no bypass",
+      "anonymous 401",
+      "wrong version context rejected",
+      "expanded table 1600/1024/390/dark",
+      "user sort restored",
+      "paused-while-away removed and invalid expansion cleared",
+      "fresh entry resets filters and expansion"
+    ]
+  },
+  "browserTaskRegression": {
+    "passed": true,
+    "coverage": [
+      "five columns/card fields",
+      "UI independent research/planning creation",
+      "dnd-kit whole-card drag persisted",
+      "cross-column drag blocked",
+      "filtered sort hidden slots preserved",
+      "pause/resume",
+      "list/search/filter",
+      "business submission and editable pending content",
+      "unique final artifact",
+      "two-stage publication",
+      "completed minutes readonly",
+      "output immutable view",
+      "real admin reopen",
+      "1600/1024/390/dark/detail",
+      "admin403/foreign404/anonymous401",
+      "no pageerror"
+    ]
+  },
+  "provenance": {
+    "upstreamFiles": 326,
+    "installedPackagesInventoried": 906,
+    "commercialImports": 0
+  },
+  "dependencyAudit": {
+    "antd": "6.7.2",
+    "moderate": 1,
+    "package": "existing i18next 25.10.1",
+    "note": "审计告警为既有依赖；未未经验证升级编辑器相关主版本"
+  },
+  "deployment": {
+    "backup": "data/backups/20261124-research-management-114951",
+    "databases": 10,
+    "defaultOutputUpdates": 2,
+    "previousPid": 45296,
+    "pid": 49250,
+    "allOtherTablesAndSchemasUnchanged": true,
+    "integrity": "ok",
+    "dataDirectoryVerified": true
+  },
+  "assets": {
+    "assetsMatched": 15,
+    "protectedUnauthenticated401": 4,
+    "paths": [
+      "assets/clsx-B41Kx_Xs.js",
+      "assets/jsx-runtime-BB9-612F.js",
+      "assets/main-C2kJ1A86.css",
+      "assets/main-CyE0SU_4.js",
+      "assets/react-BWPDF9mI.js",
+      "assets/research-page-CuIVJYAA.js",
+      "assets/research-page-CxZQ6p1a.css",
+      "assets/rolldown-runtime-BCiCTKAo.js",
+      "assets/scheduler-BpyF-rFQ.css",
+      "assets/scheduler-DG_Lh6-g.js",
+      "assets/server-9XLtsMSH.css",
+      "assets/server.browser-BEcibn4p.js",
+      "favicon.svg",
+      "index.html",
+      "scheduler.html"
+    ]
+  },
+  "data": "未使用真实业务记录进行评审、删除、上传或流程测试；仅保留原data更新并迁移默认调研输出。",
+  "limitations": [
+    "未执行真实模型/执行器",
+    "未做真实物理手机、Windows、多机或压力验收",
+    "现用真实账号页面未作写入验收"
+  ],
+  "earlyFailures": "首轮浏览器脚本计入Ant测量行、把折叠DOM计作可见、未等待列表刷新等断言已修正；滚动恢复补齐初始化事件保护后，在全新临时环境最终复验通过。沙箱内HTTP监听/Chrome启动受限，授权后实际复验通过；不把中断结果视作通过。",
+  "oldRecordCleanup": {
+    "legacyResearch": 0,
+    "action": "旧协议/未纳管调研为0，无需删除；现有统一任务及历史备份保留"
+  },
+  "cleanup": {
+    "temporaryServersStopped": 2,
+    "temporaryAccountDataDirectoriesRemoved": true
+  },
+  "sourcePackage": {
+    "verified": true,
+    "file": "release/QIHBG-platform-V2.0-standalone-source-20261119.zip",
+    "note": "源码清单、逐文件字节及ZIP自校验通过；SHA以最终ZIP旁文件为准"
+  }
+}

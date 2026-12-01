@@ -1,0 +1,31 @@
+import {StatusBadge} from '@capability-ui/status-badge'
+import {ReviewStage} from '@capability-ui/review-stage'
+import {type RefObject} from 'react'
+import {Button} from '@capability-ui/button'
+import {type ProgressDetail,dateText} from '@/lib/task-progress'
+
+export function TaskHistory({detail,eventNames,versionsRef,reviewsRef,onVersion,busy,showTimeline=true,showOperations=true,showEmptyGroups=false,className=''}:{detail:ProgressDetail;eventNames:Record<string,string>;versionsRef:RefObject<HTMLDetailsElement|null>;reviewsRef:RefObject<HTMLDetailsElement|null>;onVersion:(major:number,minor:number)=>void;busy:boolean;showTimeline?:boolean;showOperations?:boolean;showEmptyGroups?:boolean;className?:string}){
+ const events=[...detail.events].sort((a,b)=>Date.parse(b.created)-Date.parse(a.created))
+ const important=new Set(['created','submit','decision','reopen','withdraw','pause','resume','reopen_request','archive','unarchive'])
+ const flow=events.filter(e=>important.has(e.action))
+ const eventLabel=(e:typeof events[number])=>{
+  const review=detail.reviews.find(r=>r.id===e.body.review)
+  const level=review?<ReviewStage level={review.level}/>:'评审'
+  return e.action==='decision'?<>{level}<span>{e.body.outcome==='fail'?'不通过，退回整改':e.body.outcome==='pass'?'通过':'结论已确认'}</span></>:e.action==='submit'?<>提交{level}</>:eventNames[e.action]||'历史操作'
+ }
+ const eventBody=(e:typeof events[number])=><div className="grid gap-3 pt-3 text-sm text-muted-foreground">
+  {e.action==='plan'?<p>{String(e.body.before||'未设计划')} → {String(e.body.after||'未设计划')} · {String(e.body.actorName||'')}</p>:<>{!!(e.body.reason||e.body.remediation)&&<p className="whitespace-pre-wrap break-words">{String(e.body.reason||e.body.remediation)}</p>}{!!e.body.version&&<p>版本：{String(e.body.version)}</p>}</>}
+  {detail.reviews.filter(r=>r.id===e.body.review).map(r=><div key={r.id} className="grid gap-2"><p>V{r.major}.{r.minor} · <ReviewStage level={r.level}/> · <StatusBadge domain="review" value={r.status}/></p>{r.minutes&&<><p><StatusBadge domain="outcome" value={r.minutes.outcome}>{r.minutes.outcome==='pass'?'评审通过':'评审不通过'}</StatusBadge></p>{r.minutes.remediation&&<p className="whitespace-pre-wrap break-words">{r.minutes.remediation}</p>}</>}<Button variant="link" size="content" className="justify-start" onClick={()=>{location.hash='planning/reviews/'+r.id}}>查看纪要与材料</Button></div>)}
+  {!(e.body.reason||e.body.remediation||e.body.version||e.body.review||e.action==='plan')&&<p>{eventNames[e.action]||'历史操作'}已记录。</p>}
+ </div>
+ const timeline=(items:typeof events)=><ol className="grid gap-0">{items.map(e=><li key={e.id} className="relative ml-1 border-l pb-5 pl-5 last:border-transparent last:pb-0 before:absolute before:-left-1 before:top-2 before:size-2 before:rounded-full before:bg-border first:before:bg-primary"><details><summary className="cursor-pointer text-sm"><span className="font-medium">{eventLabel(e)}</span><time className="mt-1 block text-xs text-muted-foreground">{new Date(e.created).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})}</time></summary>{eventBody(e)}</details></li>)}</ol>
+ return <section aria-label="业务历史" className={"grid min-w-0 gap-6 "+className}>
+  {showTimeline&&<><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-medium">流转记录</h3><span className="text-xs text-muted-foreground">最近发生的在前</span></div>
+  {flow.length?timeline(flow):<p className="text-sm text-muted-foreground">暂无流转记录</p>}</>}
+  {(detail.versions.length>0||showEmptyGroups)&&<details ref={versionsRef} className="border-t pt-4"><summary className="cursor-pointer text-sm">版本历史（{detail.versions.length}）</summary><div className="grid gap-2 pt-3">{!detail.versions.length&&<p className="text-sm text-muted-foreground">暂无历史业务版本</p>}{detail.versions.map(v=><Button key={`${v.major}.${v.minor}`} variant="ghost" className="justify-start" disabled={busy} onClick={()=>onVersion(v.major,v.minor)}>V{v.major}.{v.minor} · 只读历史</Button>)}</div></details>}
+  {(detail.reviews.length>0||showEmptyGroups)&&<details ref={reviewsRef} className="border-t pt-4"><summary className="cursor-pointer text-sm">评审历史（{detail.reviews.length}）</summary><div className="grid gap-3 pt-3">{!detail.reviews.length&&<p className="text-sm text-muted-foreground">暂无评审记录</p>}{detail.reviews.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>V{r.major}.{r.minor} · <ReviewStage level={r.level}/> · <StatusBadge domain={r.minutes?'outcome':'review'} value={r.minutes?.outcome||r.status}>{r.minutes?(r.minutes.outcome==='pass'?'通过':r.minutes.outcome==='fail'?'不通过':'结果未确认'):'待评审'}</StatusBadge></span><Button variant="link" size="sm" onClick={()=>{location.hash='planning/reviews/'+r.id}}>查看纪要与材料</Button></div>)}</div></details>}
+  {detail.publications.length>0&&<details className="border-t pt-4"><summary className="cursor-pointer text-sm">正式成果（{detail.publications.length}）</summary><div className="grid gap-2 pt-3">{detail.publications.map(p=><Button key={p.id} variant="ghost" className="justify-start" onClick={()=>{location.hash='planning/outputs/'+p.id}}>V{p.major}.{p.minor} · {dateText(p.created)}</Button>)}</div></details>}
+  {showOperations&&events.length>0&&<details className="border-t pt-4"><summary className="cursor-pointer text-sm">完整操作记录（{events.length}）</summary><div className="pt-5">{timeline(events)}</div></details>}
+  {!showEmptyGroups&&!showTimeline&&!showOperations&&!detail.versions.length&&!detail.reviews.length&&!detail.publications.length&&<p className="text-sm text-muted-foreground">暂无版本或评审历史</p>}
+ </section>
+}

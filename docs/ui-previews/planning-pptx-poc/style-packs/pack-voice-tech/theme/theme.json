@@ -1,0 +1,19 @@
+{
+  "id": "pack-voice-tech-theme",
+  "name": "语音转写科技蓝白",
+  "source": "便携式语音转写企划-20260512-V4.0.pptx",
+  "ratioRule": "85%纯白留白 / 10%极夜深蓝黑层级 / 5%电光蓝+柔科技蓝强调",
+  "colors": {
+    "dk1": "000000",
+    "lt1": "FFFFFF",
+    "dk2": "0F1423",
+    "lt2": "F4F5F7",
+    "accent1": "2B60FF",
+    "accent2": "6096E6",
+    "accent3": "56CA95",
+    "accent4": "FFBA55",
+    "accent5": "0F1423",
+    "accent6": "1E69D5"
+  },
+  "font": "MiSans Light"
+}

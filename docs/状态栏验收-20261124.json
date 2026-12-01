@@ -1,0 +1,78 @@
+{
+  "date": "2026-11-24",
+  "statuses": 157,
+  "groups": 32,
+  "palette": "7 semantic tones; light/dark tokens in web/src/index.css",
+  "catalogue": "docs/平台状态目录-20261124.json",
+  "route": "/#capabilities/status",
+  "build": {
+    "before": true,
+    "final": true,
+    "log": "/private/tmp/status-build.log",
+    "knownWarnings": [
+      "layout.css runtime resolution",
+      "large chunks"
+    ]
+  },
+  "lint": {
+    "errors": 0,
+    "newStatusFilesWarnings": 0,
+    "otherExistingWarningsRetained": true
+  },
+  "tests": {
+    "statusBrowser": {
+      "passed": true,
+      "statuses": 157,
+      "groups": 32,
+      "coverage": [
+        "direct route and reload",
+        "all entries have labels, icons and seven styles",
+        "search, scope and semantic colour filters",
+        "light and dark themes",
+        "390 horizontal table without page overflow",
+        "real pause display and restore",
+        "native scheduler bridge and escaped unknown values",
+        "actual saved and cancelled synthetic AI draft with shared badge",
+        "no pageerror"
+      ]
+    },
+    "taskWorkflowBrowser": {
+      "passed": true,
+      "coverage": [
+        "five columns/card fields",
+        "UI independent research/planning creation",
+        "dnd-kit whole-card drag persisted",
+        "cross-column drag blocked",
+        "filtered sort hidden slots preserved",
+        "pause/resume",
+        "list/search/filter",
+        "business submission and editable pending content",
+        "unique final artifact",
+        "two-stage publication",
+        "completed minutes readonly",
+        "output immutable view",
+        "real admin reopen",
+        "1600/1024/390/dark/detail",
+        "admin403/foreign404/anonymous401",
+        "no pageerror"
+      ]
+    }
+  },
+  "notes": [
+    "Early concurrent research-table changes temporarily prevented full typecheck; final build passed after those changes settled.",
+    "Status test navigation was corrected to reload across AI module; all final assertions passed.",
+    "Original workflow selector required explicit artifact designation; current research output defaults to platform research. Existing test updated to assert current label and effective artifact=document. The successful full run used the same UI flow in an isolated temporary copy.",
+    "Historical fixed template packages, arbitrary document prose and offline report presentation are not rewritten; finite content statuses have standard catalogue styles."
+  ],
+  "backendChangedByThisBatch": false,
+  "realDataChangedByThisBatch": false,
+  "temporaryFixturesCleaned": true,
+  "realModelsOrExecutorsInvoked": false,
+  "scopeLimits": [
+    "No full backend suite rerun",
+    "No real physical mobile/Windows testing",
+    "AI draft saved and cancelled only; no model dispatch"
+  ],
+  "localVerification": "docs/状态栏本机核对-20261124.json",
+  "screenshots": "docs/验收截图/状态栏-20261124"
+}

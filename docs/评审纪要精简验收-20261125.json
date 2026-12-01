@@ -1,0 +1,44 @@
+{
+  "date": "2026-11-25",
+  "scope": "评审详情摘要和会议纪要工作区精简，移除固定材料及任务进度展示入口",
+  "files": {
+    "web/src/components/reviews-page.tsx": "28faf4a6ab409571eaed76f43b0f424912074fa1739763feb9fc85625a1f76ae",
+    "web/src/components/reviews-page.css": "3e720506eb933100eebb7027c1893ed86b8d3656d09d26f3dfa64ad5fad64f56",
+    "tests/reviews.browser.cjs": "cd668173bbe4fe7080e419121acff017d42064e183fbcf27cd1fbff90f079a75",
+    "tests/reviews-layout.browser.cjs": "31438736aa1e6d40a41eafaf67206b4908dd505f97d34f6d14b142b4b537e828",
+    "tests/reviews-edits.browser.cjs": "5cd3078e33f2cecf6ee9c64b61d2379b9ef3a4f7d99d6f6b868900a11244b2ff"
+  },
+  "validation": {
+    "baselineBuild": true,
+    "finalBuild": true,
+    "lint": "0 errors; existing warnings retained",
+    "uiChecks": 14,
+    "browserErrors": 0,
+    "viewports": [
+      "1440x1000 light",
+      "1920x1080 dark",
+      "1024x900 dark",
+      "390x844 light/dark"
+    ],
+    "summaryHeight1440": 79.59375,
+    "textareaHeight1440": 340,
+    "textareaHeight390": 300,
+    "protocol": "Temporary independent API fixtures only. Artifact setting preserves dirty minutes; draft save/reload, confirmation cancel/submit, effective minutes edits, history and mobile leave guard checked.",
+    "removedUI": [
+      "固定评审材料",
+      "查看任务进度",
+      "当前账号冒充负责人展示",
+      "材料快照编号",
+      "重复版本阶段信息块"
+    ],
+    "output": "After minutes form, collapsed by default; missing planning artifact opens necessary setting. Artifact callback updates only artifact and preserves unsaved form.",
+    "tests": "3 existing browser specs adjusted to removed entries/renamed history action; node --check passed; standalone browser scripts not executed in this batch",
+    "live": "28 entries/JS/CSS byte-identical to final dist",
+    "cleanup": "Owned tab closed, viewport reset, temporary service stopped and data directory removed"
+  },
+  "limitations": [
+    "No backend/schema change or production business writes",
+    "Existing frozen material/history data and API retained, UI removal only",
+    "No model/executor or physical-device validation"
+  ]
+}

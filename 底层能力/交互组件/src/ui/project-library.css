@@ -1,0 +1,16 @@
+.capability-library-header { margin-bottom:24px; }
+.capability-library-panel { min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:var(--card);box-shadow:0 2px 8px color-mix(in srgb,var(--foreground) 3%,transparent); }
+.capability-library-toolbar { display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:16px;border-bottom:1px solid var(--border); }
+.capability-library-count { margin-left:auto;color:var(--muted-foreground);font-size:13px;white-space:nowrap; }
+.capability-library-panel > .capability-nested-table > .ant-table-wrapper > .ant-spin-nested-loading > .ant-spin-container > .ant-table { border-radius:0; }
+.capability-library-panel .ant-table-container { border-start-start-radius:0;border-start-end-radius:0; }
+/* Keep the table last-row divider; pagination adds no extra line or outer gap. */
+.capability-library-panel .ant-table-wrapper .ant-table-pagination { margin:0;padding:16px;border-top:0; }
+.capability-library-panel .capability-library-name { color:var(--foreground);font-weight:500;line-height:1.6;text-decoration:none; }
+.capability-library-panel .capability-library-name:hover { color:var(--primary);text-decoration:underline;text-underline-offset:4px; }
+.capability-library-panel .capability-library-version { font-weight:500;font-variant-numeric:tabular-nums; }
+.capability-library-panel .capability-library-date { color:var(--muted-foreground);font-size:13px;font-variant-numeric:tabular-nums; }
+@media(max-width:640px){.capability-library-header{margin-bottom:20px}.capability-library-toolbar{padding:12px;gap:8px}.capability-library-count{width:100%;margin:0}.capability-library-panel .ant-table-wrapper .ant-table-pagination{padding:12px}}
+
+.capability-library-panel .ant-table-thead>tr>th{background:color-mix(in srgb,var(--muted) 45%,var(--card))}
+.capability-library-panel .ant-table-tbody>tr>td{padding-block:14px}

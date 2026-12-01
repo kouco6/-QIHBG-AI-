@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-25",
+  "scope": "取消整改要求填写与后端必填；只读核对列表分页",
+  "files": {
+    "backend/reviews.py": "a08365ddc0607c2e22b50bf28e91158c5b9d362bf1a15ae138d965fc8f173bac",
+    "web/src/components/reviews-page.tsx": "4bb134ad014ff4310213ed1397b30401e270be618614bc887d499b9c1d00b7ff",
+    "tests/test_reviews.py": "f42f9be0201a326ce5ee535aa30529e2a1ef4d7ed723e826b698f43062313c17",
+    "tests/test_unified_tasks.py": "d0cf939d286ce22f23b7afc12cd5b307ec1b3b04f96a9c19280a7cc241c09cd6",
+    "tests/reviews.browser.cjs": "adbb630873f1c06b3a79c146960a9c185b17b7792389252bf283c68c9725aa8d"
+  },
+  "validation": {
+    "baselineBuild": true,
+    "finalBuild": true,
+    "lint": "0 errors; existing warnings retained",
+    "backend": "46 tests passed: test_reviews and test_unified_tasks; omitted/empty remediation accepted; invalid type/oversize rejected; legacy text retained; internal/final version rules preserved",
+    "browserChecks": 5,
+    "browserErrors": 0,
+    "browser": "Temporary independent API/account only; fail draft save and reload, confirm without remediation, readback and 390 result; 1440 screenshot",
+    "pagination": "Backend returns all accessible effective review rows; frontend shows first50, append50 on Load more; query/category/level changes reset display limit; no numbered/server pagination; no change made",
+    "reload": {
+      "oldPid": 82619,
+      "newPid": 60789,
+      "port": 8793,
+      "dataDir": "/Users/ebillyibai/Desktop/QIHBG-platform-V2.0/data",
+      "rootMatchesDist": true,
+      "gracefulStop": true,
+      "node": "/Users/ebillyibai/Documents/Codex/.runtime/node-v22.23.5-darwin-arm64/bin/node",
+      "validation": "No business requests; root static resource only"
+    },
+    "reloadPrecheck": {
+      "activeTaskCounts": {},
+      "activeFlowCounts": {},
+      "healthRunning": 0,
+      "healthQueued": 0
+    },
+    "live": "28 resources byte-identical to final dist after normal reload",
+    "cleanup": "Temporary tab closed, viewport reset, temporary server stopped and data directory removed"
+  },
+  "limitations": [
+    "No real review submission or business-data edits performed",
+    "Existing historical remediation fields retained for compatibility",
+    "No model/executor or physical-device acceptance",
+    "Existing browser script expectation updated and syntax checked; standalone script not run"
+  ]
+}
