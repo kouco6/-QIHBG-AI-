@@ -23,12 +23,20 @@ import { TaskProgressPage } from "@/components/task-progress-page"
 import { ReviewsPage } from "@/components/reviews-page"
 import { TaskApprovalWorkspace } from "@/components/task-requests"
 import { PersonnelPage } from "@/components/personnel-page"
+import { HubPage } from "@/components/hub-page"
 
 const ResearchPage = lazy(() => import("@/components/research-page").then(module => ({default:module.ResearchPage})))
 const PlanningCenterPage = lazy(() => import("@/components/planning-center-page").then(module => ({default:module.PlanningCenterPage})))
 
 type ModuleId = "planning" | "capabilities" | "ai"
-type PageId = "outputs" | "approval-center" | "progress" | "reviews" | "research" | "planning-center" | "projects" | "overview" | "table" | "interaction" | "type" | "status" | "templates" | "people" | "exhibitions" | "dashboard" | `ai-${AiPageId}`
+type PageId = "hub" | "hub-workspace" | "hub-admin" | "outputs" | "approval-center" | "progress" | "reviews" | "research" | "planning-center" | "projects" | "overview" | "table" | "interaction" | "type" | "status" | "templates" | "people" | "exhibitions" | "dashboard" | `ai-${AiPageId}`
+
+
+function hubPageFromHash(hash: string): PageId | null {
+  if (!hash.startsWith("#hub/")) return null
+  const part = hash.slice(5)
+  return part === "workspace" ? "hub-workspace" : part === "admin" ? "hub-admin" : "hub"
+}
 
 const modules: { id: ModuleId; label: string }[] = [
   { id: "planning", label: "产品企划中心" },
@@ -41,7 +49,7 @@ export default function App() {
   const [account, setAccount] = useState<PlatformAccount | null>(null)
   const [signedIn, setSignedIn] = useState(false)
   const [moduleId, setModuleId] = useState<ModuleId>(location.hash.startsWith("#ai/") ? "ai" : location.hash.startsWith("#capabilities") ? "capabilities" : "planning")
-  const [pageId, setPageId] = useState<PageId>(location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : location.hash === "#capabilities" ? "table" : location.hash.startsWith("#ai/") && ["worksite","collab","artifacts","templates","runner","stats","settings"].includes(location.hash.slice(4)) ? `ai-${location.hash.slice(4) as AiPageId}` : location.hash.startsWith("#ai/") ? "ai-worksite" : (location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : location.hash.startsWith("#planning/research") ? "research" : location.hash.startsWith("#planning/center") ? "planning-center" : location.hash.startsWith("#planning/projects") ? "projects" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : "overview")
+  const [pageId, setPageId] = useState<PageId>(hubPageFromHash(location.hash) || (location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : location.hash === "#capabilities" ? "table" : location.hash.startsWith("#ai/") && ["worksite","collab","artifacts","templates","runner","stats","settings"].includes(location.hash.slice(4)) ? `ai-${location.hash.slice(4) as AiPageId}` : location.hash.startsWith("#ai/") ? "ai-worksite" : (location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : location.hash.startsWith("#planning/research") ? "research" : location.hash.startsWith("#planning/center") ? "planning-center" : location.hash.startsWith("#planning/projects") ? "projects" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : "overview"))
   const [sessionError, setSessionError] = useState("")
   const leaveGuard = useRef<LeaveGuard | null>(null)
   const registerGuard = useCallback((guard: LeaveGuard | null) => { leaveGuard.current = guard }, [])
@@ -50,7 +58,7 @@ export default function App() {
       const next = await platformApi<PlatformAccount>('/platform/session')
       setAccount(next)
       setSignedIn(!next.must_change_password)
-      if (next.role !== 'admin') setPageId(page => (page === 'people' || page === 'approval-center') ? 'overview' : page)
+      if (next.role !== 'admin') setPageId(page => (page === 'people' || page === 'approval-center' || page === 'hub-admin') ? 'overview' : page)
       setSessionError('')
     } catch (reason) {
       if (reason instanceof PlatformApiError && reason.status === 401) { setAccount(null); setSignedIn(false) }
@@ -71,7 +79,7 @@ export default function App() {
   useEffect(() => {
     const followHash = async () => {
       const capabilityPage = location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : null
-      const next = capabilityPage || ((location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : location.hash.startsWith("#planning/research") ? "research" : location.hash.startsWith("#planning/center") ? "planning-center" : location.hash.startsWith("#planning/projects") ? "projects" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : null)
+      const next = hubPageFromHash(location.hash) || capabilityPage || ((location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : location.hash.startsWith("#planning/research") ? "research" : location.hash.startsWith("#planning/center") ? "planning-center" : location.hash.startsWith("#planning/projects") ? "projects" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : null)
       if (!next || next === pageId) return
       if (leaveGuard.current && !await leaveGuard.current()) { history.replaceState(null, "", "#planning/" + pageId); return }
       setModuleId(capabilityPage ? "capabilities" : "planning")
@@ -91,7 +99,7 @@ export default function App() {
   }, [signedIn])
 
   if (!signedIn) {
-    return <LoginPage onSuccess={next => { setAccount(next); setSignedIn(true); if (next.role !== 'admin' && (pageId === 'people' || pageId === 'approval-center')) setPageId('overview'); setSessionError('') }} />
+    return <LoginPage onSuccess={next => { setAccount(next); setSignedIn(true); if (next.role !== 'admin' && (pageId === 'people' || pageId === 'approval-center' || pageId === 'hub-admin')) setPageId('overview'); setSessionError('') }} />
   }
 
   async function openModule(next: ModuleId) {
@@ -101,7 +109,7 @@ export default function App() {
     history.replaceState(null, "", next === "ai" ? "#ai/worksite" : "#" + next)
   }
   async function openPage(id: string) {
-    if ((id === 'people' || id === 'approval-center') && account?.role !== 'admin') return
+    if ((id === 'people' || id === 'approval-center' || id === 'hub-admin') && account?.role !== 'admin') return
     if (id === pageId) return
     if (leaveGuard.current && !await leaveGuard.current()) return
     setPageId(id as PageId)
@@ -110,6 +118,7 @@ export default function App() {
     else if (id === "overview") history.replaceState(null, "", "#planning/overview")
     else if (id === "planning-center") history.replaceState(null, "", "#planning/center")
     else if (id === "outputs" || id === "progress" || id === "reviews" || id === "research" || id === "projects" || id === "exhibitions" || id === "dashboard") history.replaceState(null, "", "#planning/" + (id === "progress" ? "tasks" : id))
+    else if (id.startsWith("hub")) history.replaceState(null, "", "#hub/" + (id === "hub" ? "square" : id.slice(4)))
     else if (["table","interaction","type","status"].includes(id)) history.replaceState(null, "", "#capabilities/" + id)
     else if (location.hash.startsWith("#planning/")) history.replaceState(null, "", "#planning")
   }
@@ -157,6 +166,9 @@ export default function App() {
             {pageId === "templates" ? <TemplatesPage account={account} registerGuard={registerGuard} /> : null}
             {pageId === "approval-center" && account?.role === "admin" ? <TaskApprovalWorkspace /> : null}
             {pageId === "people" && account?.role === "admin" ? <PersonnelPage account={account} refreshAccount={refreshAccount} registerGuard={registerGuard} /> : null}
+            {pageId === "hub" && account ? <HubPage view="square" account={account} /> : null}
+            {pageId === "hub-workspace" && account ? <HubPage view="workspace" account={account} /> : null}
+            {pageId === "hub-admin" && account ? <HubPage view="admin" account={account} /> : null}
           </main>
         </SidebarInset>
         <PlatformOpenSource />

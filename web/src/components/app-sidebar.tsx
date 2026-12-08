@@ -12,7 +12,7 @@ import {
   Sparkles,
   Table2,
   Type,
-  Bot, Workflow, Users, Monitor, Settings2,
+  Bot, Workflow, Users, Monitor, Settings2, Boxes, ShieldCheck,
   type LucideIcon,
 } from "lucide-react"
 
@@ -42,6 +42,8 @@ const planningItems = [
   { id: "templates", title: "模版管理", icon: LayoutTemplate },
   { id: "outputs", title: "产出管理", icon: Package },
   { id: "overview", title: "数据总览", icon: LayoutDashboard },
+  { id: "hub", title: "能力广场", icon: Package },
+  { id: "hub-workspace", title: "我的工作台", icon: Boxes },
 ]
 
 const capabilityItems = [
@@ -98,7 +100,7 @@ export function AppSidebar({
           activeId={activeId}
           onSelect={onSelect}
         />
-        {account?.role === "admin" && <SidebarMenuList label="工作空间管理" items={[{ id: "people", title: "人员管理", icon: Users }, { id: "approval-center", title: "审核中心", icon: ClipboardCheck }]} activeId={activeId} onSelect={onSelect} />}
+        {account?.role === "admin" && <SidebarMenuList label="工作空间管理" items={[{ id: "people", title: "人员管理", icon: Users }, { id: "approval-center", title: "审核中心", icon: ClipboardCheck }, { id: "hub-admin", title: "能力库管理", icon: ShieldCheck }]} activeId={activeId} onSelect={onSelect} />}
       </SidebarContent>
       <SidebarFooter>
         <UserMenu compact account={account} />
@@ -130,7 +132,7 @@ function SidebarMenuList({
                 className="h-9"
                 isActive={item.id === activeId}
                 tooltip={item.title}
-                onClick={item.id.startsWith("ai-") || item.id === "progress" || item.id === "outputs" || item.id === "reviews" || item.id === "research" || item.id === "planning-center" || item.id === "projects" || item.id === "overview" || item.id === "templates" || item.id === "exhibitions" || item.id === "dashboard" || item.id === "people" || item.id === "approval-center" || label === "底层能力" ? () => onSelect(item.id) : undefined}
+                onClick={item.id.startsWith("hub") || item.id.startsWith("ai-") || item.id === "progress" || item.id === "outputs" || item.id === "reviews" || item.id === "research" || item.id === "planning-center" || item.id === "projects" || item.id === "overview" || item.id === "templates" || item.id === "exhibitions" || item.id === "dashboard" || item.id === "people" || item.id === "approval-center" || label === "底层能力" ? () => onSelect(item.id) : undefined}
               >
                 <item.icon />
                 <span>{item.title}</span>

@@ -19,6 +19,7 @@ from research_templates import PREFIX as RESEARCH_TEMPLATE_PREFIX
 from research_templates_http import handle as handle_research_templates
 from reviews import PREFIX as REVIEW_PREFIX
 from reviews_http import handle as handle_reviews
+from hub_http import handle as handle_hub
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_PREFIX = V2_TEMPLATE_PREFIX
 COOKIE = "bg_platform_session"
@@ -550,6 +551,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._accounts(path,account,cookie)
         if path == V2_TEMPLATE_PREFIX or path.startswith(V2_TEMPLATE_PREFIX+'/'):
             return self._templates(parsed,account,cookie)
+        if path == '/platform/hub' or path.startswith('/platform/hub/'):
+            return handle_hub(self, parsed, cookie)
         if path == REVIEW_PREFIX or path.startswith(REVIEW_PREFIX + '/'):
             return handle_reviews(self, parsed, cookie)
         if path == RESEARCH_TEMPLATE_PREFIX or path.startswith(RESEARCH_TEMPLATE_PREFIX + '/'):
