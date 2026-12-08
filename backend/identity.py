@@ -11,7 +11,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 
-MODULES = ("bg", "capabilities", "ai")
+MODULES = ("bg", "capabilities", "ai", "management")
 TAGS = {"体验": ("ai", "capabilities"), "企划": ("bg", "ai", "capabilities"),
         "产品": ("ai", "capabilities"), "UI": ("ai", "capabilities")}
 FIXED_LOGIN = DEFAULT_LOGIN = "bg"

@@ -19,6 +19,8 @@ from research_templates import PREFIX as RESEARCH_TEMPLATE_PREFIX
 from research_templates_http import handle as handle_research_templates
 from reviews import PREFIX as REVIEW_PREFIX
 from reviews_http import handle as handle_reviews
+from management import PREFIX as MANAGEMENT_PREFIX, Management
+from management_http import handle as handle_management
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_PREFIX = V2_TEMPLATE_PREFIX
 COOKIE = "bg_platform_session"
@@ -31,9 +33,21 @@ class Server(ThreadingHTTPServer):
         self.settings, self.identity, self.modules = settings, identity, modules
         self.template_lock = threading.RLock()
         self.template_tickets = {}
+        self.management = Management(settings.data)
+        self.management_stop = threading.Event()
         super().__init__(("127.0.0.1", settings.port), Handler)
+        threading.Thread(target=self._management_autosync, name='management-autosync', daemon=True).start()
+
+    def _management_autosync(self):
+        # A background failure must never take the request server down.
+        while not self.management_stop.wait(30):
+            try:
+                self.management.autosync_due()
+            except Exception:
+                pass
 
     def server_close(self):
+        self.management_stop.set()
         assets = getattr(self, 'drawio_assets', None)
         if assets:
             assets.close()
@@ -562,6 +576,8 @@ class Handler(BaseHTTPRequestHandler):
             return handle_planning_center(self, parsed, cookie)
         if path == EXHIBITION_PREFIX or path.startswith(EXHIBITION_PREFIX + '/'):
             return self._exhibitions(parsed, account, cookie)
+        if path == MANAGEMENT_PREFIX or path.startswith(MANAGEMENT_PREFIX + '/'):
+            return handle_management(self, parsed, account, cookie)
         if path == '/platform/v2/work-overview':
             if not account: return self._error(401, '请登录平台。')
             if account['must_change_password'] or 'bg' not in account['modules']:
