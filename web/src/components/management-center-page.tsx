@@ -15,7 +15,7 @@ import "./planning-pages.css"
 
 const API = "/platform/v2/management"
 export type ManagementDataset = "annual" | "tasks" | "weekly" | "monthly"
-type Field = { key: string; label: string; kind: "text" | "textarea" | "date" | "number" | "select"; required?: boolean; max?: number; options?: string[] }
+type Field = { key: string; label: string; kind: "text" | "textarea" | "date" | "number" | "select" | "user" | "percent"; required?: boolean; max?: number; options?: string[]; computed?: boolean }
 type Row = Record<string, string | number | boolean | undefined> & {
   id?: string; revision?: number; dirty?: boolean; remote?: boolean; updatedAt?: string; updatedBy?: string
 }
@@ -41,8 +41,8 @@ const STATUS = ["未开始", "进行中", "已完成", "已延期"]
 const meta: Record<ManagementDataset, { title: string; description: string; icon: typeof CalendarRange; columns: string[] }> = {
   annual: {
     title: "年度任务", icon: CalendarRange,
-    description: "年度重点任务的负责人、进度与状态，可接入钉钉多维表双向同步。",
-    columns: ["title", "owner", "year", "end", "progress", "status", "priority"],
+    description: "年度目标拆解任务、负责人、数据指标与完成度，自动记录上次填写时间与变化分析，可接入钉钉多维表双向同步。",
+    columns: ["year", "goal", "title", "owner", "metric", "completed", "ratio", "previousAt", "changes"],
   },
   tasks: {
     title: "管理任务", icon: ClipboardList,
@@ -65,11 +65,16 @@ const post = <T,>(path: string, body: object) => platformApi<T>(API + path, {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 })
 const stamp = (value?: string) => value ? new Date(value).toLocaleString("zh-CN", { hour12: false }) : "尚未同步"
+const filled = (value?: string) => value ? new Date(value).toLocaleString("zh-CN", { hour12: false }) : "—"
 const brief = (value: unknown, max = 90) => {
   const text = String(value ?? "").replace(/\s+/g, " ").trim()
   return text.length > max ? text.slice(0, max) + "…" : text
 }
 const emptyForm = (fields: Field[]) => Object.fromEntries(fields.map(field => [field.key, ""])) as Record<string, string | number>
+const selectOptions = (field: Field, value: string) => {
+  const options = (field.options || []).map(option => ({ value: option, label: option }))
+  return value && !options.some(option => option.value === value) ? [{ value, label: value }, ...options] : options
+}
 const emptySettings = (): Settings => ({
   mode: "local", appKey: "", appSecret: "", baseId: "",
   tables: { annual: "", tasks: "", weekly: "", monthly: "" }, autoSync: false, intervalMinutes: 30,
@@ -94,6 +99,8 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
   const dataset = meta[page]
   const fields = payload?.fields || []
   const source = payload?.source
+  const editable = useMemo(() => fields.filter(field => !field.computed), [fields])
+  const primary = page === "annual" ? "title" : dataset.columns[0]
 
   const load = useCallback(async () => {
     const seq = ++sequence.current
@@ -122,7 +129,7 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
   function openForm(row?: Row) {
     setFormError("")
     setEditing(row || null)
-    setForm(row ? Object.fromEntries(fields.map(field => [field.key, String(row[field.key] ?? "")])) : emptyForm(fields))
+    setForm(row ? Object.fromEntries(editable.map(field => [field.key, String(row[field.key] ?? "")])) : emptyForm(editable))
   }
 
   async function save(event: FormEvent) {
@@ -204,16 +211,18 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
   const columns: DataColumn<Row>[] = dataset.columns.map(key => ({
     id: key,
     title: labels[key] || key,
-    hideable: key !== dataset.columns[0],
+    hideable: key !== primary,
     value: row => String(row[key] ?? ""),
-    className: ["done", "summary", "note", "plan"].includes(key) ? "min-w-64 max-w-96 whitespace-normal" : undefined,
+    className: ["done", "summary", "note", "plan", "changes"].includes(key) ? "min-w-64 max-w-96 whitespace-normal" : undefined,
     cell: row => {
       const value = row[key]
-      if (key === dataset.columns[0]) {
+      if (key === primary) {
         return <button type="button" className="capability-record-name text-left" onClick={() => openForm(row)}>{String(value ?? "") || "未命名"}</button>
       }
       if (key === "status" || key === "priority") return value ? <Badge variant="outline">{String(value)}</Badge> : <span className="text-muted-foreground">/</span>
-      if (key === "progress") return value === "" || value === undefined ? <span className="text-muted-foreground">/</span> : <span>{String(value)}%</span>
+      if (key === "progress" || key === "ratio") return value === "" || value === undefined ? <span className="text-muted-foreground">/</span> : <span>{String(value)}%</span>
+      if (key === "previousAt") return value ? <span className="whitespace-nowrap">{filled(String(value))}</span> : <span className="text-muted-foreground">/</span>
+      if (key === "changes") return <span title={String(value ?? "")}>{brief(value, 160) || "/"}</span>
       if (key === "dirty") return null
       if (["done", "summary", "note", "plan"].includes(key)) return <span>{brief(value) || "/"}</span>
       return <span>{String(value ?? "") || "/"}</span>
@@ -269,9 +278,9 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
         </div>
       </PageToolbar>
       <DataTable variant="library" selectable={false} rows={filtered} columns={columns} rowId={row => String(row.id)}
-        rowLabel={row => String(row[dataset.columns[0]] ?? "")} loading={loading}
+        rowLabel={row => String(row[primary] ?? "")} loading={loading}
         filterKey={JSON.stringify([page, query, status])} label={`${dataset.title}列表`}
-        empty={loading ? "正在加载…" : "暂无记录，可新增、导入文档或从钉钉同步。"} minWidth={1080} />
+        empty={loading ? "正在加载…" : "暂无记录，可新增、导入文档或从钉钉同步。"} minWidth={page === "annual" ? 1320 : 1080} />
     </div>
 
     <Dialog open={!!form} onOpenChange={open => { if (!open && !busy) { setForm(null); setEditing(null) } }}>
@@ -286,19 +295,21 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
           <div className="planning-form-scroll">
             <fieldset disabled={busy} className="planning-form-fields">
               <div className="grid gap-4 sm:grid-cols-2">
-                {fields.filter(field => field.kind !== "textarea").map(field => <label className="planning-field" key={field.key}>
+                {editable.filter(field => field.kind !== "textarea").map(field => <label className="planning-field" key={field.key}>
                   {field.label}{field.required ? " *" : ""}
-                  {field.kind === "select"
+                  {field.kind === "select" || field.kind === "user"
                     ? <Select label={field.label} className="w-full max-w-full" value={String(form[field.key] ?? "")}
                       onValueChange={value => setForm({ ...form, [field.key]: value })}
-                      options={[{ value: "", label: "未选择" }, ...(field.options || []).map(value => ({ value, label: value }))]} />
+                      options={[{ value: "", label: "未选择" }, ...selectOptions(field, String(form[field.key] ?? ""))]} />
                     : <Input type={field.kind === "date" ? "date" : field.kind === "number" ? "number" : "text"}
-                      min={field.kind === "number" ? 0 : undefined} max={field.kind === "number" ? 100 : undefined}
+                      min={field.kind === "number" ? 0 : undefined} step={field.kind === "number" ? 1 : undefined}
+                      inputMode={field.kind === "number" ? "numeric" : undefined}
+                      placeholder={field.kind === "number" ? "请输入整数" : undefined}
                       value={String(form[field.key] ?? "")} required={field.required}
                       onChange={event => setForm({ ...form, [field.key]: event.target.value })} />}
                 </label>)}
               </div>
-              {fields.filter(field => field.kind === "textarea").map(field => <label className="planning-field" key={field.key}>
+              {editable.filter(field => field.kind === "textarea").map(field => <label className="planning-field" key={field.key}>
                 {field.label}{field.required ? " *" : ""}
                 <Textarea value={String(form[field.key] ?? "")} required={field.required} maxLength={field.max || 8000}
                   onChange={event => setForm({ ...form, [field.key]: event.target.value })} />
@@ -321,7 +332,7 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
         <DialogHeader>
           <DialogTitle>删除记录</DialogTitle>
           <DialogDescription>
-            {String(remove?.[dataset.columns[0]] ?? "")} 将从列表移除；若来自钉钉，下次同步会一并删除多维表中的对应记录。
+            {String(remove?.[primary] ?? "")} 将从列表移除；若来自钉钉，下次同步会一并删除多维表中的对应记录。
           </DialogDescription>
         </DialogHeader>
         {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}

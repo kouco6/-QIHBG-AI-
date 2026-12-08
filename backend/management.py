@@ -36,17 +36,17 @@ def fields(*items):
 DATASETS = {
     'annual': {
         'label': '年度任务',
-        'signature': ('title', 'owner', 'year'),
+        'signature': ('year', 'goal', 'title'),
         'fields': fields(
-            ('title', '任务名称', 'text', {'required': True, 'max': 300}),
-            ('owner', '负责人', 'text', {'max': 64}),
-            ('year', '年度', 'text', {'max': 16}),
-            ('start', '开始日期', 'date', {}),
-            ('end', '截止日期', 'date', {}),
-            ('progress', '进度', 'number', {}),
-            ('status', '状态', 'select', {'options': STATUS}),
-            ('priority', '优先级', 'select', {'options': PRIORITY}),
-            ('note', '备注', 'textarea', {'max': 4000}),
+            ('year', '年度', 'text', {'required': True, 'max': 16}),
+            ('goal', '年度目标名称', 'text', {'max': 300}),
+            ('title', '任务名称(拆解)', 'text', {'required': True, 'max': 300}),
+            ('owner', '负责人', 'user', {'max': 64}),
+            ('metric', '数据指标', 'number', {'integer': True, 'min': 0}),
+            ('completed', '已完成数量', 'number', {'integer': True, 'min': 0}),
+            ('ratio', '完成度', 'percent', {'computed': True}),
+            ('previousAt', '上次填写时间', 'text', {'computed': True}),
+            ('changes', '变化分析', 'text', {'computed': True}),
         ),
     },
     'tasks': {
@@ -108,6 +108,62 @@ def field_map(dataset):
     return {f['key']: f for f in DATASETS[dataset]['fields']}
 
 
+def editable_fields(dataset):
+    return [f for f in DATASETS[dataset]['fields'] if not f.get('computed')]
+
+
+def completion(metric, completed):
+    try:
+        metric, completed = int(metric), int(completed)
+    except (TypeError, ValueError):
+        return ''
+    if metric <= 0:
+        return ''
+    value = round(completed / metric * 100, 1)
+    return int(value) if float(value).is_integer() else value
+
+
+CHANGE_KEYS = ('year', 'goal', 'title', 'owner', 'metric', 'completed')
+
+
+def _short(value, limit=40):
+    text = '' if value is None else str(value).strip()
+    if not text:
+        return '—'
+    return text if len(text) <= limit else text[:limit] + '…'
+
+
+def change_analysis(previous, current):
+    if not previous:
+        return '首次填写'
+    try:
+        prior = json.loads(previous) if isinstance(previous, str) else previous
+    except ValueError:
+        return '首次填写'
+    labels = {f['key']: f['label'] for f in DATASETS['annual']['fields']}
+    parts = []
+    for key in CHANGE_KEYS:
+        old, new = prior.get(key, ''), current.get(key, '')
+        if str(old) == str(new):
+            continue
+        parts.append(f'{labels[key]} {_short(old)}→{_short(new)}')
+    old_ratio = completion(prior.get('metric'), prior.get('completed'))
+    new_ratio = completion(current.get('metric'), current.get('completed'))
+    if old_ratio != '' and new_ratio != '' and old_ratio != new_ratio:
+        parts.append(f'完成度 {old_ratio}%→{new_ratio}%')
+    return '；'.join(parts) if parts else '本次未修改'
+
+
+def with_computed(dataset, item, previous='', previous_at=''):
+    if dataset == 'annual':
+        item = item | {
+            'ratio': completion(item.get('metric'), item.get('completed')),
+            'previousAt': previous_at,
+            'changes': change_analysis(previous, item),
+        }
+    return item
+
+
 def header_map(dataset):
     lookup = {}
     for f in DATASETS[dataset]['fields']:
@@ -137,7 +193,7 @@ def validate(dataset, raw):
     if not isinstance(raw, dict):
         raise ManagementError('记录内容须为对象。')
     result = {}
-    for f in DATASETS[dataset]['fields']:
+    for f in editable_fields(dataset):
         key, kind = f['key'], f['kind']
         value = raw.get(key, '')
         if kind == 'number':
@@ -148,9 +204,10 @@ def validate(dataset, raw):
                 number = float(value)
             except (TypeError, ValueError):
                 raise ManagementError(f['label'] + '须为数字。')
-            if not 0 <= number <= 100:
-                raise ManagementError(f['label'] + '须在 0–100 之间。')
-            result[key] = int(number) if number.is_integer() else number
+            if not 0 <= number <= 10 ** 12:
+                raise ManagementError(f['label'] + '须为非负数字。')
+            # Quantities are whole numbers; round half up so 12.6 becomes 13.
+            result[key] = int(number + 0.5)
             continue
         value = clean(value, f.get('max', 2000))
         if kind == 'date' and value:
@@ -262,12 +319,19 @@ class Management:
                     deleted INTEGER NOT NULL DEFAULT 0,
                     updated_at TEXT NOT NULL,
                     updated_by TEXT NOT NULL DEFAULT '',
-                    remote_updated_at TEXT
+                    remote_updated_at TEXT,
+                    previous TEXT NOT NULL DEFAULT '',
+                    previous_at TEXT NOT NULL DEFAULT ''
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS management_remote
                     ON management_record(dataset, remote_id) WHERE remote_id IS NOT NULL;
                 CREATE INDEX IF NOT EXISTS management_dataset ON management_record(dataset);
             """)
+            columns = {r[1] for r in db.execute('PRAGMA table_info(management_record)')}
+            for column, definition in [('previous', "TEXT NOT NULL DEFAULT ''"),
+                                       ('previous_at', "TEXT NOT NULL DEFAULT ''")]:
+                if column not in columns:
+                    db.execute(f'ALTER TABLE management_record ADD COLUMN {column} {definition}')
 
     @contextmanager
     def db(self):
@@ -393,7 +457,8 @@ class Management:
         with self.db() as db:
             rows = db.execute('SELECT * FROM management_record WHERE dataset=? AND deleted=0 '
                               'ORDER BY updated_at DESC, rowid DESC', (dataset,)).fetchall()
-        return [{**blank, **self._record(row)} for row in rows]
+        return [with_computed(dataset, {**blank, **self._record(row)}, row['previous'], row['previous_at'])
+                for row in rows]
 
     def save(self, dataset, raw, account, record_id=None, revision=None):
         spec_for(dataset)
@@ -412,9 +477,10 @@ class Management:
                     raise ManagementError('记录不存在。', 404)
                 if type(revision) is not int or prior['revision'] != revision:
                     raise ManagementError('记录已被其他操作更新，请刷新后重试。', 409)
-                db.execute('UPDATE management_record SET data=?,signature=?,revision=revision+1,'
-                           'dirty=1,updated_at=?,updated_by=? WHERE id=?',
-                           (json.dumps(item, ensure_ascii=False), sig, stamp, account['name'], record_id))
+                db.execute('UPDATE management_record SET data=?,signature=?,previous=?,previous_at=?,'
+                           'revision=revision+1,dirty=1,updated_at=?,updated_by=? WHERE id=?',
+                           (json.dumps(item, ensure_ascii=False), sig, prior['data'], prior['updated_at'],
+                            stamp, account['name'], record_id))
                 return {'id': record_id, 'revision': prior['revision'] + 1}
             record_id = secrets.token_hex(16)
             db.execute('INSERT INTO management_record (id,dataset,remote_id,data,signature,revision,dirty,'
@@ -484,22 +550,22 @@ class Management:
             rows = db.execute('SELECT * FROM management_record WHERE dataset=? AND deleted=0 ORDER BY rowid',
                               (dataset,)).fetchall()
         for row in rows:
-            data = json.loads(row['data'])
+            data = with_computed(dataset, json.loads(row['data']), row['previous'], row['previous_at'])
             writer.writerow([data.get(f['key'], '') for f in spec['fields']])
         return buffer.getvalue()
 
     def template_csv(self, dataset):
-        spec = spec_for(dataset)
+        spec_for(dataset)
         buffer = io.StringIO()
         buffer.write('\ufeff')
-        csv.writer(buffer).writerow([f['label'] for f in spec['fields']])
+        csv.writer(buffer).writerow([f['label'] for f in editable_fields(dataset)])
         return buffer.getvalue()
 
     # ---- DingTalk sync --------------------------------------------------------
 
     def _remote_mapping(self, dataset, config):
         overrides = (config['dingtalk'].get('fieldMap') or {}).get(dataset) or {}
-        return {f['key']: (overrides.get(f['key']) or f['label']) for f in DATASETS[dataset]['fields']}
+        return {f['key']: (overrides.get(f['key']) or f['label']) for f in editable_fields(dataset)}
 
     @staticmethod
     def _pick(fields, name):
@@ -514,12 +580,12 @@ class Management:
     def _remote_record(self, dataset, remote, mapping):
         fields = remote.get('fields') if isinstance(remote.get('fields'), dict) else {}
         raw = {f['key']: remote_text(f['kind'], self._pick(fields, mapping[f['key']]))
-               for f in DATASETS[dataset]['fields']}
+               for f in editable_fields(dataset)}
         return validate(dataset, raw)
 
     def _payload(self, dataset, data, mapping):
         payload = {}
-        for f in DATASETS[dataset]['fields']:
+        for f in editable_fields(dataset):
             value = remote_value(f['kind'], data.get(f['key'], ''))
             if value not in ('', None):
                 payload[mapping[f['key']]] = value
@@ -551,9 +617,10 @@ class Management:
                         stats['kept'] += 1
                         continue
                     if json.loads(existing['data']) != item:
-                        db.execute('UPDATE management_record SET data=?,signature=?,revision=revision+1,'
-                                   'remote_updated_at=? WHERE id=?',
-                                   (json.dumps(item, ensure_ascii=False), sig, stamp, existing['id']))
+                        db.execute('UPDATE management_record SET data=?,signature=?,previous=?,previous_at=?,'
+                                   'revision=revision+1,remote_updated_at=? WHERE id=?',
+                                   (json.dumps(item, ensure_ascii=False), sig, existing['data'],
+                                    existing['updated_at'], stamp, existing['id']))
                         stats['pulled'] += 1
                     continue
                 local = db.execute('SELECT * FROM management_record WHERE dataset=? AND signature=? '
@@ -562,8 +629,10 @@ class Management:
                     if local['dirty']:
                         stats['kept'] += 1
                     else:
-                        db.execute('UPDATE management_record SET remote_id=?,data=?,remote_updated_at=? WHERE id=?',
-                                   (remote_id, json.dumps(item, ensure_ascii=False), stamp, local['id']))
+                        db.execute('UPDATE management_record SET remote_id=?,data=?,previous=?,previous_at=?,'
+                                   'remote_updated_at=? WHERE id=?',
+                                   (remote_id, json.dumps(item, ensure_ascii=False), local['data'],
+                                    local['updated_at'], stamp, local['id']))
                         stats['pulled'] += 1
                     continue
                 db.execute('INSERT INTO management_record (id,dataset,remote_id,data,signature,revision,'

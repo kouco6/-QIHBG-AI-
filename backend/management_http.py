@@ -13,6 +13,21 @@ def _dataset(query):
     return name if name in DATASETS else 'annual'
 
 
+def _fields(h, cookie, dataset):
+    fields = DATASETS[dataset]['fields']
+    if not any(f['kind'] == 'user' for f in fields):
+        return fields
+    try:
+        accounts = h.server.identity.list_accounts(cookie)
+    except Exception:
+        accounts = []
+    names = []
+    for account in accounts:
+        if account.get('active') and account['name'] not in names:
+            names.append(account['name'])
+    return [{**f, 'options': names} if f['kind'] == 'user' else f for f in fields]
+
+
 def handle(h, parsed, account, cookie):
     if not account:
         return h._error(401, '请登录平台。')
@@ -27,7 +42,7 @@ def handle(h, parsed, account, cookie):
         if suffix in ('', '/') and read:
             return h._json(200, {
                 'dataset': dataset, 'label': DATASETS[dataset]['label'],
-                'fields': DATASETS[dataset]['fields'], 'items': store.listing(dataset),
+                'fields': _fields(h, cookie, dataset), 'items': store.listing(dataset),
                 'source': store.public_source(),
             })
         if suffix == '/source':
