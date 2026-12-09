@@ -3,7 +3,7 @@ import json
 import sqlite3
 from urllib.parse import parse_qs, quote, unquote
 
-from management import DATASETS, PREFIX, ManagementError
+from management import DATASETS, PREFIX, REPORT_DATASETS, ManagementError
 
 MAX_JSON = 1024 * 1024
 
@@ -51,6 +51,18 @@ def handle(h, parsed, account, cookie):
             if h.command != 'POST':
                 return h._error(405, '数据源设置仅支持读取或保存。')
             return h._json(200, store.update_source(_json_body(h, 32 * 1024)))
+        if suffix == '/templates' and read:
+            return h._json(200, store.report_templates())
+        if suffix.startswith('/templates/'):
+            name = suffix[len('/templates/'):]
+            if name not in REPORT_DATASETS:
+                return h._error(404, '模板接口不存在。')
+            if h.command in ('PUT', 'PATCH', 'POST'):
+                body = _json_body(h, MAX_JSON)
+                return h._json(200, store.save_report_template(name, body, account))
+            if h.command == 'DELETE':
+                return h._json(200, store.reset_report_template(name))
+            return h._error(405, '模板仅支持保存或恢复默认。')
         if suffix == '/import-template' and read:
             return _csv(h, store.template_csv(dataset), DATASETS[dataset]['label'] + '导入模板.csv')
         if suffix == '/export' and read:
@@ -59,6 +71,10 @@ def handle(h, parsed, account, cookie):
             filename = unquote(query.get('filename', [''])[0])
             payload = h.rfile.read(h._length(10 * 1024 * 1024))
             return h._json(200, store.import_document(payload, filename, dataset, account))
+        if suffix == '/docx-preview' and h.command == 'POST':
+            filename = unquote(query.get('filename', [''])[0])
+            payload = h.rfile.read(h._length(10 * 1024 * 1024))
+            return h._json(200, store.preview_docx(payload, filename, dataset))
         if suffix == '/sync' and h.command == 'POST':
             body = _json_body(h, 4096)
             h.connection.settimeout(300)

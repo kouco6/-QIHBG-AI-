@@ -71,6 +71,7 @@ const managementItems = [
   { id: "mgmt-tasks", title: "管理任务", icon: ClipboardList },
   { id: "mgmt-weekly", title: "周报管理", icon: FileSpreadsheet },
   { id: "mgmt-monthly", title: "月报管理", icon: CalendarClock },
+  { id: "mgmt-others", title: "其他管理", icon: FolderKanban },
 ]
 
 export function AppSidebar({

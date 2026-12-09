@@ -1,4 +1,5 @@
 """Management center store, document import, permissions and DingTalk sync."""
+import csv
 import io
 import json
 import sqlite3
@@ -82,6 +83,24 @@ def workbook(rows, sheet_name='Sheet1'):
     return buffer.getvalue()
 
 
+def docx_document(body):
+    namespace = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    document = ('<?xml version="1.0"?><w:document xmlns:w="%s"><w:body>%s</w:body></w:document>'
+                % (namespace, body))
+    styles = ('<?xml version="1.0"?><w:styles xmlns:w="%s"><w:style w:styleId="Heading1">'
+              '<w:name w:val="heading 1"/></w:style></w:styles>' % namespace)
+    numbering = ('<?xml version="1.0"?><w:numbering xmlns:w="%s">'
+                 '<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0">'
+                 '<w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>'
+                 '<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num></w:numbering>' % namespace)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w') as archive:
+        archive.writestr('word/document.xml', document)
+        archive.writestr('word/styles.xml', styles)
+        archive.writestr('word/numbering.xml', numbering)
+    return buffer.getvalue()
+
+
 class ManagementTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -129,6 +148,126 @@ class ManagementTest(unittest.TestCase):
             validate('annual', {'year': '2026', 'title': 'x', 'metric': '-1'})
         with self.assertRaises(ManagementError):
             validate('annual', {'year': '2026', 'title': 'x', 'completed': 'abc'})
+
+    def test_multiple_owners_and_report_documents(self):
+        self.store.save('annual', {'year': '2026', 'title': '多负责人', 'owner': '张三、李四、张三'}, ADMIN)
+        self.assertEqual(self.store.listing('annual')[0]['owner'], '张三、李四')
+        self.store.save('weekly', {
+            'reporter': '王五', 'week': '第50周', 'title': '第50周工作汇报',
+            'content': '<h2 onclick="alert(1)">产品调研</h2><script>alert(1)</script>'
+                       '<img src="x" onerror="alert(1)"><p style="text-align:center;color:red">正文</p>'
+                       '<p>后续段落</p>',
+        }, ADMIN)
+        item = self.store.listing('weekly')[0]
+        self.assertIn('<h2>产品调研</h2>', item['content'])
+        self.assertIn('style="text-align:center"', item['content'])
+        self.assertIn('<p>后续段落</p>', item['content'])
+        self.assertNotIn('onclick', item['content'])
+        self.assertNotIn('<script', item['content'])
+        self.assertNotIn('<img', item['content'])
+        exported = self.store.export_csv('weekly')
+        self.assertIn('正文', exported)
+        self.assertNotIn('<h2', exported)
+        self.assertNotIn('<p', exported)
+        parsed = list(csv.reader(io.StringIO(exported.lstrip('\ufeff'))))
+        self.assertIn('周报正文', parsed[0])
+
+    def test_report_templates_are_editable_and_resettable(self):
+        templates = self.store.report_templates()
+        self.assertFalse(templates['weekly']['customized'])
+        self.assertFalse(templates['monthly']['customized'])
+        self.assertFalse(templates['others']['customized'])
+        self.assertEqual(templates['others']['content'], templates['weekly']['content'])
+        self.assertIn('<h2>产品调研企划</h2>', templates['weekly']['content'])
+        self.assertIn('<h2>调研企划</h2>', templates['monthly']['content'])
+        saved = self.store.save_report_template('weekly', {
+            'content': '<h2 onclick="alert(1)">自定义模板</h2><script>alert(1)</script>'
+                       '<p style="text-align:center;color:red">正文</p>',
+        }, ADMIN)
+        self.assertTrue(saved['weekly']['customized'])
+        self.assertEqual(saved['weekly']['updatedBy'], '管理员')
+        self.assertIn('<h2>自定义模板</h2>', saved['weekly']['content'])
+        self.assertIn('style="text-align:center"', saved['weekly']['content'])
+        self.assertNotIn('onclick', saved['weekly']['content'])
+        self.assertNotIn('<script', saved['weekly']['content'])
+        self.assertFalse(saved['monthly']['customized'])
+        with self.assertRaises(ManagementError):
+            self.store.save_report_template('weekly', {'content': '<p>  </p>'}, ADMIN)
+        with self.assertRaises(ManagementError):
+            self.store.save_report_template('annual', {'content': '<p>x</p>'}, ADMIN)
+        restored = self.store.reset_report_template('weekly')
+        self.assertFalse(restored['weekly']['customized'])
+        self.assertEqual(restored['weekly']['content'], templates['weekly']['content'])
+
+    def test_report_concurrent_submissions_merge_or_conflict(self):
+        base = ('<h2>本周完成</h2><p>原内容一</p>'
+                '<h2>下周计划</h2><p>原内容二</p>')
+        created = self.store.save('weekly', {
+            'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报', 'content': base,
+        }, ADMIN)
+        first = base.replace('原内容一', '完成 A 的内容')
+        self.store.save('weekly', {
+            'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报', 'content': first,
+        }, ADMIN, created['id'], created['revision'])
+        second = base.replace('原内容二', '计划 B 的内容')
+        merged = self.store.save('weekly', {
+            'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报', 'content': second,
+        }, ADMIN, created['id'], created['revision'])
+        self.assertTrue(merged['merged'])
+        content = self.store.listing('weekly')[0]['content']
+        self.assertIn('完成 A 的内容', content)
+        self.assertIn('计划 B 的内容', content)
+
+        conflicting = base.replace('原内容一', '另一个人的内容')
+        with self.assertRaises(ManagementError) as conflict:
+            self.store.save('weekly', {
+                'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报',
+                'content': conflicting,
+            }, ADMIN, created['id'], created['revision'])
+        self.assertEqual(conflict.exception.status, 409)
+        self.assertIn('自动合并时检测到同一位置被多人修改', str(conflict.exception))
+        self.assertIn('完成 A 的内容', self.store.listing('weekly')[0]['content'])
+
+    def test_docx_preview_imports_headings_lists_and_period(self):
+        body = ('<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
+                '<w:r><w:t>2026-50周工作汇报</w:t></w:r></w:p>'
+                '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
+                '<w:r><w:t>本周完成</w:t></w:r></w:p>'
+                '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>重点事项</w:t></w:r></w:p>'
+                '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>'
+                '<w:r><w:t>完成 A</w:t></w:r></w:p>')
+        preview = self.store.preview_docx(docx_document(body), '2026-50周工作汇报.docx', 'weekly')
+        self.assertEqual(preview['title'], '2026-50周工作汇报')
+        self.assertEqual(preview['week'], '2026-50周')
+        self.assertIn('<h2>本周完成</h2>', preview['content'])
+        self.assertIn('<strong>重点事项</strong>', preview['content'])
+        self.assertIn('<ul><li>完成 A</li></ul>', preview['content'])
+        with self.assertRaises(ManagementError):
+            self.store.preview_docx(docx_document(body), '周报.docx', 'annual')
+
+    def test_others_reuses_weekly_report_flow(self):
+        preview = self.store.preview_docx(
+            docx_document('<w:p><w:r><w:t>2026-51周其他工作汇报</w:t></w:r></w:p>'),
+            '2026-51周其他工作汇报.docx', 'others')
+        self.assertEqual(preview['week'], '2026-51周')
+        created = self.store.save('others', {
+            'reporter': '王五', 'week': '2026-51周', 'period': preview.get('period', ''),
+            'title': '2026-51周其他工作汇报', 'content': '<h2>其他事项</h2><p>原内容一</p><p>原内容二</p>',
+        }, ADMIN)
+        first = self.store.save('others', {
+            'reporter': '王五', 'week': '2026-51周', 'title': '2026-51周其他工作汇报',
+            'content': '<h2>其他事项</h2><p>补充内容</p><p>原内容二</p>',
+        }, ADMIN, created['id'], created['revision'])
+        self.assertFalse(first['merged'])
+        merged = self.store.save('others', {
+            'reporter': '王五', 'week': '2026-51周', 'title': '2026-51周其他工作汇报',
+            'content': '<h2>其他事项</h2><p>原内容一</p><p>协作补充</p>',
+        }, ADMIN, created['id'], created['revision'])
+        self.assertTrue(merged['merged'])
+        content = self.store.listing('others')[0]['content']
+        self.assertIn('补充内容', content)
+        self.assertIn('协作补充', content)
+        self.assertIn('其他工作正文', self.store.export_csv('others'))
 
     def test_legacy_database_gains_change_columns(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -92,6 +92,7 @@
     "mermaid": "11.16.1",
     "motion": "^12.43.0",
     "nanoid": "3.3.18",
+    "pdfjs-dist": "6.5.438",
     "postcss-preset-mantine": "1.18.0",
     "postcss-simple-vars": "7.0.1",
     "prosemirror-model": "1.25.11",

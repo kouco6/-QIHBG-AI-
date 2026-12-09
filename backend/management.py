@@ -6,6 +6,7 @@ DingTalk AI table credentials and sheet mapping are stored in
 browser. XLSX/CSV import uses only the Python standard library.
 """
 import csv
+import difflib
 import io
 import json
 import posixpath
@@ -16,6 +17,8 @@ import threading
 import zipfile
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
+from html import escape as escape_html
+from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -41,7 +44,7 @@ DATASETS = {
             ('year', '年度', 'text', {'required': True, 'max': 16}),
             ('goal', '年度目标名称', 'text', {'max': 300}),
             ('title', '任务名称(拆解)', 'text', {'required': True, 'max': 300}),
-            ('owner', '负责人', 'user', {'max': 64}),
+            ('owner', '负责人', 'user', {'max': 300, 'multiple': True}),
             ('metric', '数据指标', 'number', {'integer': True, 'min': 0}),
             ('completed', '已完成数量', 'number', {'integer': True, 'min': 0}),
             ('ratio', '完成度', 'percent', {'computed': True}),
@@ -66,12 +69,11 @@ DATASETS = {
         'label': '周报管理',
         'signature': ('reporter', 'week'),
         'fields': fields(
-            ('reporter', '汇报人', 'text', {'required': True, 'max': 64}),
-            ('week', '周次', 'text', {'max': 32}),
+            ('reporter', '汇报人', 'user', {'required': True, 'max': 64}),
+            ('week', '周次', 'text', {'required': True, 'max': 32}),
             ('period', '周期', 'text', {'max': 64}),
-            ('done', '本周完成', 'textarea', {'max': 8000}),
-            ('plan', '下周计划', 'textarea', {'max': 8000}),
-            ('risks', '风险与求助', 'textarea', {'max': 4000}),
+            ('title', '汇报标题', 'text', {'max': 200}),
+            ('content', '周报正文', 'richtext', {'max': 200000}),
             ('submitted', '提交日期', 'date', {}),
         ),
     },
@@ -79,17 +81,106 @@ DATASETS = {
         'label': '月报管理',
         'signature': ('reporter', 'month'),
         'fields': fields(
-            ('reporter', '汇报人', 'text', {'required': True, 'max': 64}),
-            ('month', '月份', 'text', {'max': 16}),
-            ('summary', '本月总结', 'textarea', {'max': 8000}),
-            ('plan', '下月计划', 'textarea', {'max': 8000}),
-            ('metrics', '关键指标', 'textarea', {'max': 4000}),
+            ('reporter', '汇报人', 'user', {'required': True, 'max': 64}),
+            ('month', '月份', 'text', {'required': True, 'max': 16}),
+            ('title', '简报标题', 'text', {'max': 200}),
+            ('content', '月报正文', 'richtext', {'max': 200000}),
+            ('submitted', '提交日期', 'date', {}),
+        ),
+    },
+    'others': {
+        'label': '其他管理',
+        'signature': ('reporter', 'week'),
+        'fields': fields(
+            ('reporter', '汇报人', 'user', {'required': True, 'max': 64}),
+            ('week', '周次', 'text', {'required': True, 'max': 32}),
+            ('period', '周期', 'text', {'max': 64}),
+            ('title', '汇报标题', 'text', {'max': 200}),
+            ('content', '其他工作正文', 'richtext', {'max': 200000}),
             ('submitted', '提交日期', 'date', {}),
         ),
     },
 }
 MAX_IMPORT = 5000
 DOCUMENT_SUFFIXES = ('.xlsx', '.csv')
+REPORT_DATASETS = ('weekly', 'monthly', 'others')
+DEFAULT_REPORT_TEMPLATES = {
+    'weekly': """
+<h2>产品调研企划</h2>
+<h3>产品调研</h3>
+<p><strong>已完成：</strong></p>
+<p><strong>重点调研总结分析：</strong></p>
+<p><strong>进行中：</strong></p>
+<p><strong>重点调研跟进分析：</strong></p>
+<h3>产品企划及其他</h3>
+<p><strong>已完成：</strong></p>
+<p><strong>重点企划总结分析：</strong></p>
+<p><strong>进行中：</strong></p>
+<p><strong>重点企划跟进分析：</strong></p>
+<p><strong>已立项企划：</strong></p>
+<h2>本周总结</h2>
+<h2>这周阮总评审纪要</h2>
+<h2>产品体验</h2>
+<h2>产品设计</h2>
+<ul>
+<li><p>产品设计：</p></li>
+<li><p>开发跟进：</p></li>
+<li><p>测试跟进：</p></li>
+<li><p>发布跟进：</p></li>
+</ul>
+<h3>重点项目设计总结分析</h3>
+<h3>产品特做跟进分析</h3>
+<h2>UI视觉设计</h2>
+<h3>设计总结</h3>
+<h3>项目UI设计创新点与优化</h3>
+<h2>行业资讯关注（AI科技）</h2>
+<h2>专家/客户/用户/集成商共创</h2>
+<p><strong>主题：</strong></p>
+<p><strong>总结分析：</strong></p>
+<h2>其他相关事务</h2>
+""".strip(),
+    'monthly': """
+<h2>调研企划</h2>
+<h3>产品调研</h3>
+<p><strong>已完成：</strong></p>
+<p><strong>核心总结：</strong></p>
+<h3>产品企划</h3>
+<p><strong>已完成：</strong></p>
+<p><strong>核心总结：</strong></p>
+<p><strong>已立项企划：</strong></p>
+<h2>产品设计</h2>
+<ul>
+<li><p>产品设计：</p></li>
+<li><p>开发跟进：</p></li>
+<li><p>测试跟进：</p></li>
+<li><p>发布跟进：</p></li>
+</ul>
+<p><strong>核心总结：</strong></p>
+<h3>产品特做跟进分析</h3>
+<h2>UI视觉设计</h2>
+<h3>设计总结</h3>
+<h3>项目UI设计创新点与优化</h3>
+<h2>产品体验</h2>
+<ul>
+<li><p>发布体验：</p></li>
+<li><p>原型体验：</p></li>
+<li><p>可用性测试：</p></li>
+<li><p>其他（自主）体验：</p></li>
+<li><p>优化建议数：</p></li>
+<li><p>采纳率：</p></li>
+</ul>
+<p><strong>核心总结：</strong></p>
+<h2>专家/客户/用户/集成商共创</h2>
+<p><strong>主题：</strong></p>
+<p><strong>总结分析：</strong></p>
+<h2>创新/智能体</h2>
+<h2>出差/管理/其他</h2>
+""".strip(),
+}
+DEFAULT_REPORT_TEMPLATES['others'] = DEFAULT_REPORT_TEMPLATES['weekly']
+REPORT_BLOCK = re.compile(r'<(h[1-3]|p|ul|ol|blockquote|pre)\b[^>]*>.*?</\1>|<hr\b[^>]*?/?>',
+                          re.S | re.I)
+W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 
 
 class ManagementError(ValueError):
@@ -189,6 +280,221 @@ def clean(value, limit=2000):
     return value
 
 
+REPORT_TAGS = {'h1', 'h2', 'h3', 'p', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'u', 's',
+               'strike', 'del', 'br', 'hr', 'blockquote', 'a', 'code', 'pre'}
+REPORT_DROP = {'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template',
+               'noscript', 'form', 'input', 'button', 'textarea', 'select', 'img', 'video',
+               'audio', 'source', 'link', 'meta'}
+REPORT_VOID = {'embed', 'input', 'img', 'source', 'link', 'meta'}
+REPORT_ALIGN = {'left', 'center', 'right', 'justify'}
+
+
+class _ReportHTML(HTMLParser):
+    """Whitelist sanitizer for report documents edited in the browser."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.stack = []
+        self.drop = 0
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        if self.drop:
+            if tag in REPORT_DROP and tag not in REPORT_VOID:
+                self.drop += 1
+            return
+        if tag in REPORT_DROP:
+            if tag not in REPORT_VOID:
+                self.drop = 1
+            return
+        if tag not in REPORT_TAGS:
+            return
+        self.parts.append('<' + tag + self._attributes(tag, attrs) + '>')
+        if tag not in ('br', 'hr'):
+            self.stack.append(tag)
+
+    def handle_startendtag(self, tag, attrs):
+        tag = tag.lower()
+        if tag in REPORT_DROP:
+            return
+        self.handle_starttag(tag, attrs)
+        if tag in REPORT_TAGS and tag not in ('br', 'hr'):
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if self.drop:
+            if tag in REPORT_DROP and tag not in REPORT_VOID:
+                self.drop -= 1
+            return
+        if tag not in REPORT_TAGS or tag in ('br', 'hr'):
+            return
+        while self.stack:
+            current = self.stack.pop()
+            self.parts.append('</' + current + '>')
+            if current == tag:
+                break
+
+    def handle_data(self, data):
+        if not self.drop:
+            self.parts.append(escape_html(data))
+
+    @staticmethod
+    def _attributes(tag, attrs):
+        href = ''
+        align = ''
+        for name, value in attrs:
+            name, value = (name or '').lower(), value or ''
+            if tag == 'a' and name == 'href':
+                href = value.strip()
+            elif tag in ('p', 'h1', 'h2', 'h3') and name == 'align':
+                align = value.strip().lower()
+            elif tag in ('p', 'h1', 'h2', 'h3') and name == 'style':
+                for part in value.split(';'):
+                    key, _, declared = part.partition(':')
+                    if key.strip().lower() == 'text-align':
+                        align = declared.strip().lower()
+        output = ''
+        if href and re.match(r'^(?:https?://|mailto:|#|/)', href, re.I):
+            output += ' href="' + escape_html(href, quote=True) + '"'
+        if align in REPORT_ALIGN:
+            output += ' style="text-align:' + align + '"'
+        return output
+
+
+class _ReportText(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        if tag in ('p', 'h1', 'h2', 'h3', 'blockquote', 'pre'):
+            self.parts.append('\n')
+        elif tag in ('br', 'hr'):
+            self.parts.append('\n')
+        elif tag == 'li':
+            self.parts.append('\n• ')
+
+    def handle_endtag(self, tag):
+        if tag in ('p', 'h1', 'h2', 'h3', 'blockquote', 'pre', 'li'):
+            self.parts.append('\n')
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+
+def report_html(value):
+    """Normalize plain text or editor HTML into a small, safe HTML subset."""
+    value = '' if value is None else str(value)
+    if not re.search(r'<\s*/?\s*[a-zA-Z][^>]*>', value):
+        lines = value.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+        return ''.join('<p>' + escape_html(line) + '</p>' for line in lines if line.strip())
+    parser = _ReportHTML()
+    parser.feed(value)
+    parser.close()
+    tail = ''.join('</' + tag + '>' for tag in reversed(parser.stack))
+    return (''.join(parser.parts) + tail).strip()
+
+
+def report_text(value):
+    value = '' if value is None else str(value)
+    if not re.search(r'<\s*/?\s*[a-zA-Z][^>]*>', value):
+        return value.strip()
+    parser = _ReportText()
+    parser.feed(report_html(value))
+    parser.close()
+    return re.sub(r'\n{3,}', '\n\n', ''.join(parser.parts)).strip()
+
+
+def report_blocks(value):
+    """Split sanitized report HTML into top-level editable blocks."""
+    return [match.group(0) for match in REPORT_BLOCK.finditer(value or '')]
+
+
+def _diff_hunks(base, side):
+    matcher = difflib.SequenceMatcher(None, base, side, autojunk=False)
+    return [(i1, i2, tuple(side[j1:j2]))
+            for tag, i1, i2, j1, j2 in matcher.get_opcodes() if tag != 'equal']
+
+
+def _hunks_conflict(first, second):
+    if first == second:
+        return False
+    a1, a2, _ = first
+    b1, b2, _ = second
+    if a1 == a2 and b1 == b2:
+        return a1 == b1
+    if a1 == a2:
+        return b1 < a1 < b2
+    if b1 == b2:
+        return a1 < b1 < a2
+    return max(a1, b1) < min(a2, b2)
+
+
+def merge_report_blocks(base, current, incoming):
+    """Three-way merge over top-level blocks; return (blocks, conflict indexes)."""
+    if current == incoming:
+        return current, []
+    if base == current:
+        return incoming, []
+    if base == incoming:
+        return current, []
+    changes = []
+    for change in _diff_hunks(base, current) + _diff_hunks(base, incoming):
+        if change not in changes:
+            changes.append(change)
+    conflicts = sorted({min(first[0], second[0])
+                        for index, first in enumerate(changes)
+                        for second in changes[index + 1:]
+                        if _hunks_conflict(first, second)})
+    if conflicts:
+        return [], conflicts
+    merged, cursor = [], 0
+    for start, end, replacement in sorted(changes, key=lambda item: (item[0], item[1])):
+        if start < cursor:
+            return [], [start]
+        merged.extend(base[cursor:start])
+        merged.extend(replacement)
+        cursor = end
+    merged.extend(base[cursor:])
+    return merged, []
+
+
+def merge_report(dataset, base, current, incoming):
+    """Merge one report field by field; return (merged, conflict labels)."""
+    merged, conflicts = {}, []
+    for field in editable_fields(dataset):
+        key, kind, label = field['key'], field['kind'], field['label']
+        base_value = str(base.get(key, '') or '')
+        current_value = str(current.get(key, '') or '')
+        incoming_value = str(incoming.get(key, '') or '')
+        if current_value == incoming_value:
+            merged[key] = current_value
+        elif base_value == current_value:
+            merged[key] = incoming_value
+        elif base_value == incoming_value:
+            merged[key] = current_value
+        elif kind == 'richtext':
+            blocks, positions = merge_report_blocks(report_blocks(base_value),
+                                                    report_blocks(current_value),
+                                                    report_blocks(incoming_value))
+            if positions:
+                conflicts.extend(label + '第 ' + str(position + 1) + ' 段' for position in positions)
+            else:
+                merged[key] = ''.join(blocks)
+        else:
+            conflicts.append(label)
+    return (None, conflicts) if conflicts else (merged, [])
+
+
+def merge_conflict_message(conflicts):
+    unique = list(dict.fromkeys(conflicts))
+    shown = '、'.join(unique[:6]) + ('等' if len(unique) > 6 else '')
+    return '自动合并时检测到同一位置被多人修改：' + shown + '。请刷新后重新编辑。'
+
+
 def validate(dataset, raw):
     if not isinstance(raw, dict):
         raise ManagementError('记录内容须为对象。')
@@ -209,7 +515,19 @@ def validate(dataset, raw):
             # Quantities are whole numbers; round half up so 12.6 becomes 13.
             result[key] = int(number + 0.5)
             continue
+        if kind == 'richtext':
+            limit = f.get('max', 200000)
+            value = report_html(clean(value, limit))
+            if len(value) > limit:
+                raise ManagementError(f['label'] + '内容超过 ' + str(limit) + ' 个字符。')
+            if f.get('required') and not report_text(value):
+                raise ManagementError('请填写' + f['label'] + '。')
+            result[key] = value
+            continue
         value = clean(value, f.get('max', 2000))
+        if f.get('multiple'):
+            parts = [part.strip() for part in re.split(r'[、,，;；\n]', value) if part.strip()]
+            value = '、'.join(dict.fromkeys(parts))
         if kind == 'date' and value:
             if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
                 raise ManagementError(f['label'] + '须为 YYYY-MM-DD 日期。')
@@ -295,6 +613,8 @@ def remote_value(kind, value):
                                         datetime.min.time(), tzinfo=timezone.utc).timestamp() * 1000)
         except ValueError:
             return None
+    if kind == 'richtext':
+        return report_text(value)
     return str(value)
 
 
@@ -326,7 +646,26 @@ class Management:
                 CREATE UNIQUE INDEX IF NOT EXISTS management_remote
                     ON management_record(dataset, remote_id) WHERE remote_id IS NOT NULL;
                 CREATE INDEX IF NOT EXISTS management_dataset ON management_record(dataset);
+                CREATE TABLE IF NOT EXISTS management_version (
+                    record_id TEXT NOT NULL,
+                    dataset TEXT NOT NULL,
+                    revision INTEGER NOT NULL,
+                    data TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    created_by TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (record_id, revision)
+                );
+                CREATE INDEX IF NOT EXISTS management_version_record ON management_version(record_id);
+                CREATE TABLE IF NOT EXISTS management_template (
+                    dataset TEXT PRIMARY KEY,
+                    content TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    updated_by TEXT NOT NULL DEFAULT ''
+                );
             """)
+            db.execute('INSERT OR IGNORE INTO management_version '
+                       '(record_id,dataset,revision,data,created_at,created_by) '
+                       'SELECT id,dataset,revision,data,updated_at,updated_by FROM management_record')
             columns = {r[1] for r in db.execute('PRAGMA table_info(management_record)')}
             for column, definition in [('previous', "TEXT NOT NULL DEFAULT ''"),
                                        ('previous_at', "TEXT NOT NULL DEFAULT ''")]:
@@ -441,6 +780,45 @@ class Management:
         self._write_config(config)
         return self.public_source()
 
+    # ---- report templates -----------------------------------------------------
+
+    def report_templates(self):
+        with self.db() as db:
+            rows = db.execute('SELECT dataset,content,updated_at,updated_by '
+                              'FROM management_template').fetchall()
+        stored = {row['dataset']: row for row in rows}
+        result = {}
+        for dataset in REPORT_DATASETS:
+            row = stored.get(dataset)
+            result[dataset] = {
+                'content': row['content'] if row else DEFAULT_REPORT_TEMPLATES[dataset],
+                'customized': row is not None,
+                'updatedAt': row['updated_at'] if row else '',
+                'updatedBy': row['updated_by'] if row else '',
+            }
+        return result
+
+    def save_report_template(self, dataset, raw, account):
+        if dataset not in REPORT_DATASETS:
+            raise ManagementError('仅汇报类数据支持模板设置。', 404)
+        content = report_html(clean(raw.get('content'), 200000))
+        if not report_text(content):
+            raise ManagementError('模板内容不能为空。')
+        with self.db() as db:
+            db.execute('INSERT INTO management_template (dataset,content,updated_at,updated_by) '
+                       'VALUES (?,?,?,?) ON CONFLICT(dataset) DO UPDATE SET '
+                       'content=excluded.content,updated_at=excluded.updated_at,'
+                       'updated_by=excluded.updated_by',
+                       (dataset, content, now(), account['name']))
+        return self.report_templates()
+
+    def reset_report_template(self, dataset):
+        if dataset not in REPORT_DATASETS:
+            raise ManagementError('仅汇报类数据支持模板设置。', 404)
+        with self.db() as db:
+            db.execute('DELETE FROM management_template WHERE dataset=?', (dataset,))
+        return self.report_templates()
+
     # ---- records --------------------------------------------------------------
 
     def _record(self, row):
@@ -460,33 +838,65 @@ class Management:
         return [with_computed(dataset, {**blank, **self._record(row)}, row['previous'], row['previous_at'])
                 for row in rows]
 
+    @staticmethod
+    def _snapshot(db, record_id, revision):
+        row = db.execute('SELECT data FROM management_version WHERE record_id=? AND revision=?',
+                         (record_id, revision)).fetchone()
+        return json.loads(row['data']) if row else None
+
+    @staticmethod
+    def _save_version(db, record_id, dataset, revision, data, account_name, stamp):
+        db.execute('INSERT OR REPLACE INTO management_version '
+                   '(record_id,dataset,revision,data,created_at,created_by) VALUES (?,?,?,?,?,?)',
+                   (record_id, dataset, revision, json.dumps(data, ensure_ascii=False),
+                    stamp, account_name))
+
     def save(self, dataset, raw, account, record_id=None, revision=None):
         spec_for(dataset)
         item = validate(dataset, raw)
-        sig = signature(dataset, item)
         stamp = now()
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
-            duplicate = db.execute('SELECT id FROM management_record WHERE dataset=? AND signature=? '
-                                   'AND deleted=0 AND id<>?', (dataset, sig, record_id or '')).fetchone()
-            if duplicate:
-                raise ManagementError('已存在相同的关键字段记录。', 409)
+            merged = False
             if record_id:
                 prior = db.execute('SELECT * FROM management_record WHERE id=?', (record_id,)).fetchone()
                 if not prior or prior['dataset'] != dataset or prior['deleted']:
                     raise ManagementError('记录不存在。', 404)
                 if type(revision) is not int or prior['revision'] != revision:
-                    raise ManagementError('记录已被其他操作更新，请刷新后重试。', 409)
+                    if type(revision) is not int or dataset not in REPORT_DATASETS:
+                        raise ManagementError('记录已被其他操作更新，请刷新后重试。', 409)
+                    base = self._snapshot(db, record_id, revision)
+                    if base is None:
+                        raise ManagementError('记录已被其他操作更新，请刷新后重试。', 409)
+                    merged_item, conflicts = merge_report(
+                        dataset, base, json.loads(prior['data']), item)
+                    if merged_item is None:
+                        raise ManagementError(merge_conflict_message(conflicts), 409)
+                    item = validate(dataset, merged_item)
+                    merged = True
+                sig = signature(dataset, item)
+                duplicate = db.execute('SELECT id FROM management_record WHERE dataset=? AND signature=? '
+                                       'AND deleted=0 AND id<>?', (dataset, sig, record_id)).fetchone()
+                if duplicate:
+                    raise ManagementError('已存在相同的关键字段记录。', 409)
+                new_revision = prior['revision'] + 1
                 db.execute('UPDATE management_record SET data=?,signature=?,previous=?,previous_at=?,'
-                           'revision=revision+1,dirty=1,updated_at=?,updated_by=? WHERE id=?',
+                           'revision=?,dirty=1,updated_at=?,updated_by=? WHERE id=?',
                            (json.dumps(item, ensure_ascii=False), sig, prior['data'], prior['updated_at'],
-                            stamp, account['name'], record_id))
-                return {'id': record_id, 'revision': prior['revision'] + 1}
+                            new_revision, stamp, account['name'], record_id))
+                self._save_version(db, record_id, dataset, new_revision, item, account['name'], stamp)
+                return {'id': record_id, 'revision': new_revision, 'merged': merged}
+            sig = signature(dataset, item)
+            duplicate = db.execute('SELECT id FROM management_record WHERE dataset=? AND signature=? '
+                                   'AND deleted=0', (dataset, sig)).fetchone()
+            if duplicate:
+                raise ManagementError('已存在相同的关键字段记录。', 409)
             record_id = secrets.token_hex(16)
             db.execute('INSERT INTO management_record (id,dataset,remote_id,data,signature,revision,dirty,'
                        'deleted,updated_at,updated_by) VALUES (?,?,NULL,?,?,1,1,0,?,?)',
                        (record_id, dataset, json.dumps(item, ensure_ascii=False), sig, stamp, account['name']))
-        return {'id': record_id, 'revision': 1}
+            self._save_version(db, record_id, dataset, 1, item, account['name'], stamp)
+        return {'id': record_id, 'revision': 1, 'merged': False}
 
     def delete(self, dataset, record_id, revision, account):
         spec_for(dataset)
@@ -505,6 +915,20 @@ class Management:
         return {'status': 'ok'}
 
     # ---- document import ------------------------------------------------------
+
+    def preview_docx(self, payload, filename, dataset):
+        spec_for(dataset)
+        if dataset not in REPORT_DATASETS:
+            raise ManagementError('仅汇报类数据支持 Word 文档导入。')
+        if not payload or len(payload) > 10 * 1024 * 1024:
+            raise ManagementError('请上传 10 MB 以内的 .docx 文件。', 413)
+        name = (filename or '').strip()
+        if not name.lower().endswith('.docx'):
+            raise ManagementError('请上传 .docx 文件。')
+        title, content = read_docx(payload, name)
+        preview = {'title': title, 'content': content}
+        preview.update(_docx_period(dataset, name + ' ' + title))
+        return preview
 
     def import_document(self, payload, filename, dataset, account):
         spec = spec_for(dataset)
@@ -529,10 +953,12 @@ class Management:
                                   (dataset, sig)).fetchone():
                         result['skipped'] += 1
                         continue
+                    record_id = secrets.token_hex(16)
                     db.execute('INSERT INTO management_record (id,dataset,remote_id,data,signature,revision,'
                                'dirty,deleted,updated_at,updated_by) VALUES (?,?,NULL,?,?,1,1,0,?,?)',
-                               (secrets.token_hex(16), dataset, json.dumps(item, ensure_ascii=False), sig,
+                               (record_id, dataset, json.dumps(item, ensure_ascii=False), sig,
                                 stamp, account['name']))
+                    self._save_version(db, record_id, dataset, 1, item, account['name'], stamp)
                     result['added'] += 1
                 except ManagementError as error:
                     result['failed'] += 1
@@ -551,7 +977,8 @@ class Management:
                               (dataset,)).fetchall()
         for row in rows:
             data = with_computed(dataset, json.loads(row['data']), row['previous'], row['previous_at'])
-            writer.writerow([data.get(f['key'], '') for f in spec['fields']])
+            writer.writerow([report_text(data.get(f['key'], '')) if f['kind'] == 'richtext'
+                             else data.get(f['key'], '') for f in spec['fields']])
         return buffer.getvalue()
 
     def template_csv(self, dataset):
@@ -617,10 +1044,13 @@ class Management:
                         stats['kept'] += 1
                         continue
                     if json.loads(existing['data']) != item:
+                        new_revision = existing['revision'] + 1
                         db.execute('UPDATE management_record SET data=?,signature=?,previous=?,previous_at=?,'
-                                   'revision=revision+1,remote_updated_at=? WHERE id=?',
+                                   'revision=?,remote_updated_at=? WHERE id=?',
                                    (json.dumps(item, ensure_ascii=False), sig, existing['data'],
-                                    existing['updated_at'], stamp, existing['id']))
+                                    existing['updated_at'], new_revision, stamp, existing['id']))
+                        self._save_version(db, existing['id'], dataset, new_revision, item,
+                                           '钉钉多维表', stamp)
                         stats['pulled'] += 1
                     continue
                 local = db.execute('SELECT * FROM management_record WHERE dataset=? AND signature=? '
@@ -633,13 +1063,17 @@ class Management:
                                    'remote_updated_at=? WHERE id=?',
                                    (remote_id, json.dumps(item, ensure_ascii=False), local['data'],
                                     local['updated_at'], stamp, local['id']))
+                        self._save_version(db, local['id'], dataset, local['revision'], item,
+                                           '钉钉多维表', stamp)
                         stats['pulled'] += 1
                     continue
+                record_id = secrets.token_hex(16)
                 db.execute('INSERT INTO management_record (id,dataset,remote_id,data,signature,revision,'
                            'dirty,deleted,updated_at,updated_by,remote_updated_at) '
                            'VALUES (?,?,?,?,?,1,0,0,?,?,?)',
-                           (secrets.token_hex(16), dataset, remote_id, json.dumps(item, ensure_ascii=False),
+                           (record_id, dataset, remote_id, json.dumps(item, ensure_ascii=False),
                             sig, stamp, '钉钉多维表', stamp))
+                self._save_version(db, record_id, dataset, 1, item, '钉钉多维表', stamp)
                 stats['pulled'] += 1
             stale = db.execute('SELECT id,remote_id FROM management_record WHERE dataset=? AND remote_id IS NOT NULL '
                                'AND deleted=0 AND dirty=0', (dataset,)).fetchall()
@@ -857,3 +1291,246 @@ def read_xlsx(payload, dataset):
         if any(str(value).strip() for value in raw.values()):
             rows.append((number, raw))
     return rows
+
+
+# ---- DOCX report import -------------------------------------------------------
+
+def _local(tag):
+    return tag.rsplit('}', 1)[-1] if isinstance(tag, str) else ''
+
+
+def _wattr(node, name):
+    if node is None:
+        return None
+    for key, value in node.attrib.items():
+        if _local(key) == name:
+            return value
+    return None
+
+
+def _docx_child(node, name):
+    if node is None:
+        return None
+    return next((child for child in node if _local(child.tag) == name), None)
+
+
+def _docx_styles(archive):
+    if 'word/styles.xml' not in archive.namelist():
+        return {}
+    root = _xml(archive, 'word/styles.xml')
+    styles = {}
+    for node in root.iter():
+        if _local(node.tag) != 'style':
+            continue
+        style_id = _wattr(node, 'styleId')
+        if not style_id:
+            continue
+        name = _docx_child(node, 'name')
+        styles[style_id] = _wattr(name, 'val') or style_id
+    return styles
+
+
+def _docx_numbering(archive):
+    if 'word/numbering.xml' not in archive.namelist():
+        return {}
+    root = _xml(archive, 'word/numbering.xml')
+    abstracts = {}
+    for node in root.iter():
+        if _local(node.tag) != 'abstractNum':
+            continue
+        abstract_id = _wattr(node, 'abstractNumId')
+        fmt = 'bullet'
+        for level in node:
+            if _local(level.tag) != 'lvl' or _wattr(level, 'ilvl') not in (None, '0'):
+                continue
+            number_format = _docx_child(level, 'numFmt')
+            fmt = _wattr(number_format, 'val') or fmt
+            break
+        if abstract_id is not None:
+            abstracts[abstract_id] = 'ul' if fmt == 'bullet' else 'ol'
+    numbers = {}
+    for node in root.iter():
+        if _local(node.tag) != 'num':
+            continue
+        number_id = _wattr(node, 'numId')
+        abstract = _docx_child(node, 'abstractNumId')
+        if number_id is not None:
+            numbers[number_id] = abstracts.get(_wattr(abstract, 'val'), 'ol')
+    return numbers
+
+
+def _docx_toggle(properties, name):
+    if properties is None:
+        return False
+    for child in properties:
+        if _local(child.tag) == name:
+            return _wattr(child, 'val') not in ('0', 'false', 'off', 'none')
+    return False
+
+
+def _docx_runs(paragraph):
+    parts = []
+    for run in paragraph.iter():
+        if _local(run.tag) != 'r':
+            continue
+        properties = _docx_child(run, 'rPr')
+        fragments = []
+        for child in run:
+            name = _local(child.tag)
+            if name == 't':
+                fragments.append(escape_html(child.text or ''))
+            elif name == 'tab':
+                fragments.append(' ')
+            elif name == 'br':
+                fragments.append('<hr>' if _wattr(child, 'type') == 'page' else '<br>')
+            elif name == 'cr':
+                fragments.append('<br>')
+        text = ''.join(fragments)
+        if not text:
+            continue
+        if _docx_toggle(properties, 'u'):
+            text = '<u>' + text + '</u>'
+        if _docx_toggle(properties, 'strike'):
+            text = '<s>' + text + '</s>'
+        if _docx_toggle(properties, 'i'):
+            text = '<em>' + text + '</em>'
+        if _docx_toggle(properties, 'b'):
+            text = '<strong>' + text + '</strong>'
+        parts.append(text)
+    return ''.join(parts)
+
+
+def _docx_heading(style_id, style_name, paragraph_properties):
+    normalized = re.sub(r'[\s\-_]+', '', style_name or style_id or '').casefold()
+    match = re.search(r'(?:heading|标题|標題)(\d+)', normalized)
+    if match:
+        return 2 if int(match.group(1)) <= 2 else 3
+    if normalized in ('title', '标题', '標題'):
+        return 2
+    outline = _docx_child(paragraph_properties, 'outlineLvl')
+    level = _wattr(outline, 'val')
+    if level and level.isdigit():
+        return 2 if int(level) <= 1 else 3
+    return 0
+
+
+def _docx_alignment(paragraph_properties):
+    align = _wattr(_docx_child(paragraph_properties, 'jc'), 'val')
+    align = {'both': 'justify', 'start': 'left', 'end': 'right'}.get(align, align)
+    return ' style="text-align:' + align + '"' if align in ('center', 'right', 'justify') else ''
+
+
+def _docx_paragraph(paragraph, styles, numbering):
+    properties = _docx_child(paragraph, 'pPr')
+    style_id = _wattr(_docx_child(properties, 'pStyle'), 'val')
+    heading = _docx_heading(style_id, styles.get(style_id, ''), properties)
+    body = _docx_runs(paragraph)
+    if not report_text(body):
+        return '', None
+    number_properties = _docx_child(properties, 'numPr')
+    num_id = _wattr(_docx_child(number_properties, 'numId'), 'val')
+    list_tag = numbering.get(num_id, 'ol') if num_id else None
+    if heading:
+        tag = 'h' + str(heading)
+        return '<' + tag + _docx_alignment(properties) + '>' + body + '</' + tag + '>', None
+    if list_tag:
+        return '<li>' + body + '</li>', list_tag
+    return '<p' + _docx_alignment(properties) + '>' + body + '</p>', None
+
+
+def _docx_table(table):
+    blocks = []
+    for row in table:
+        if _local(row.tag) != 'tr':
+            continue
+        cells = []
+        for cell in row:
+            if _local(cell.tag) != 'tc':
+                continue
+            text = ' '.join(report_text(_docx_runs(paragraph))
+                            for paragraph in cell if _local(paragraph.tag) == 'p')
+            if text.strip():
+                cells.append(text.strip())
+        if cells:
+            blocks.append('<p>' + escape_html(' | '.join(cells)) + '</p>')
+    return blocks
+
+
+def _docx_blocks(body, styles, numbering):
+    blocks, list_tag, items = [], None, []
+    def flush_list():
+        nonlocal list_tag, items
+        if list_tag and items:
+            blocks.append('<' + list_tag + '>' + ''.join(items) + '</' + list_tag + '>')
+        list_tag, items = None, []
+    for child in body:
+        name = _local(child.tag)
+        if name == 'p':
+            html, item_tag = _docx_paragraph(child, styles, numbering)
+            if item_tag:
+                if list_tag != item_tag:
+                    flush_list()
+                    list_tag = item_tag
+                items.append(html)
+            else:
+                flush_list()
+                if html:
+                    blocks.append(html)
+        elif name == 'tbl':
+            flush_list()
+            blocks.extend(_docx_table(child))
+    flush_list()
+    return blocks
+
+
+def _docx_title(blocks, filename):
+    for index, block in enumerate(blocks):
+        if re.match(r'<h[23]\b', block, re.I):
+            text = re.sub(r'\s+', ' ', report_text(block)).strip()
+            if any(word in text for word in ('周报', '月报', '汇报', '简报')):
+                return text[:200], blocks[:index] + blocks[index + 1:]
+            break
+    stem = re.sub(r'\s+', ' ', Path(filename or '').stem).strip()
+    return (stem or 'Word 导入')[:200], blocks
+
+
+def _docx_period(dataset, source):
+    if dataset in ('weekly', 'others'):
+        match = re.search(r'(20\d{2})\D{0,4}(\d{1,2})\s*周', source)
+        if match and 1 <= int(match.group(2)) <= 53:
+            return {'week': match.group(1) + '-' + str(int(match.group(2))) + '周'}
+    else:
+        match = re.search(r'(20\d{2})\D{0,4}(\d{1,2})\s*月', source)
+        if match and 1 <= int(match.group(2)) <= 12:
+            return {'month': match.group(1) + '-' + str(int(match.group(2))).zfill(2)}
+    return {}
+
+
+def read_docx(payload, filename):
+    try:
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            infos = archive.infolist()
+            if len(infos) > 3000 or sum(item.file_size for item in infos) > 64 * 1024 * 1024:
+                raise ManagementError('Word 文档解压内容过大。', 413)
+            if 'word/document.xml' not in archive.namelist():
+                raise ManagementError('请上传有效的 .docx 文件。')
+            root = _xml(archive, 'word/document.xml')
+            styles = _docx_styles(archive)
+            numbering = _docx_numbering(archive)
+    except ManagementError:
+        raise
+    except (zipfile.BadZipFile, ET.ParseError, KeyError, ValueError, RuntimeError):
+        raise ManagementError('无法读取 Word 文档，请确认文件未加密且格式有效。')
+    body = next((node for node in root.iter() if _local(node.tag) == 'body'), None)
+    if body is None:
+        raise ManagementError('Word 文档缺少正文。')
+    blocks = _docx_blocks(body, styles, numbering)
+    if not any(report_text(block).strip() for block in blocks):
+        raise ManagementError('Word 文档正文为空。')
+    title, blocks = _docx_title(blocks, filename)
+    content = report_html(''.join(blocks))
+    if not report_text(content):
+        raise ManagementError('Word 文档正文为空。')
+    if len(content) > 200000:
+        raise ManagementError('Word 正文超过 200000 个字符，请拆分后再导入。', 413)
+    return title, content
