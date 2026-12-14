@@ -16,6 +16,7 @@ import {
   Bold,
   ChevronDown,
   Minus,
+  Move,
   PaintBucket,
   Plus,
   RotateCcw,
@@ -86,10 +87,13 @@ export function PptFloatingToolbar({
   theme,
   canAddCard = false,
   canDeleteCard = false,
+  deleteLabel = '删此卡',
+  canDetachFree = false,
   hasReset = false,
   onPatchSkin,
   onAddCard,
   onDeleteCard,
+  onDetachFree,
   onResetSkin,
 }: {
   anchorRect: FloatingRect | null
@@ -99,10 +103,13 @@ export function PptFloatingToolbar({
   theme: SlideThemeTokens
   canAddCard?: boolean
   canDeleteCard?: boolean
+  deleteLabel?: string
+  canDetachFree?: boolean
   hasReset?: boolean
   onPatchSkin: (patch: Partial<SmartBlockSkin>) => void
   onAddCard?: () => void
   onDeleteCard?: () => void
+  onDetachFree?: () => void
   onResetSkin?: () => void
 }) {
   const [openPop, setOpenPop] = useState<SubPop>(null)
@@ -494,14 +501,17 @@ export function PptFloatingToolbar({
 
       <span className="h-4 w-px bg-border" />
 
-      {/* 4. 字号 - / pt / + */}
+      {/* 4. 字号 - / pt / + (9~96pt) */}
       <div className="flex items-center rounded-md border bg-muted/40 p-0.5">
         <button
           type="button"
           aria-label="减小字号"
           disabled={activePt <= 9}
           className="inline-flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-card hover:text-foreground disabled:opacity-30"
-          onClick={() => onPatchSkin({ bodyPt: Math.max(9, Number((activePt - 0.5).toFixed(1))) })}
+          onClick={() => {
+            const step = activePt > 40 ? 4 : activePt > 20 ? 2 : 0.5
+            onPatchSkin({ bodyPt: Math.max(9, Number((activePt - step).toFixed(1))) })
+          }}
         >
           <Minus className="size-3" />
         </button>
@@ -511,9 +521,12 @@ export function PptFloatingToolbar({
         <button
           type="button"
           aria-label="增大字号"
-          disabled={activePt >= 24}
+          disabled={activePt >= 96}
           className="inline-flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-card hover:text-foreground disabled:opacity-30"
-          onClick={() => onPatchSkin({ bodyPt: Math.min(24, Number((activePt + 0.5).toFixed(1))) })}
+          onClick={() => {
+            const step = activePt >= 40 ? 4 : activePt >= 20 ? 2 : 0.5
+            onPatchSkin({ bodyPt: Math.min(96, Number((activePt + step).toFixed(1))) })
+          }}
         >
           <Plus className="size-3" />
         </button>
@@ -572,8 +585,8 @@ export function PptFloatingToolbar({
         </button>
       </div>
 
-      {/* 8. 上下文快捷操作：仅父级容器显示“+ 加一卡”，仅单卡显示“删此卡”，修改过显示“重置” */}
-      {(canAddCard && onAddCard) || (canDeleteCard && onDeleteCard) || (hasReset && onResetSkin) ? (
+      {/* 8. 上下文快捷操作：加一卡 / 转为自由 / 删除 / 重置 */}
+      {(canAddCard && onAddCard) || (canDetachFree && onDetachFree) || (canDeleteCard && onDeleteCard) || (hasReset && onResetSkin) ? (
         <>
           <span className="h-4 w-px bg-border" />
           {canAddCard && onAddCard ? (
@@ -587,15 +600,26 @@ export function PptFloatingToolbar({
               加一卡
             </button>
           ) : null}
+          {canDetachFree && onDetachFree ? (
+            <button
+              type="button"
+              className="inline-flex h-7 items-center gap-1 rounded-md bg-primary/10 px-2 text-[11.5px] font-semibold text-primary whitespace-nowrap hover:bg-primary/18"
+              title="脱离弹性布局，转为可拖到画布任意位置的自由文本框"
+              onClick={onDetachFree}
+            >
+              <Move className="size-3" />
+              转为自由
+            </button>
+          ) : null}
           {canDeleteCard && onDeleteCard ? (
             <button
               type="button"
               className="inline-flex h-7 items-center gap-0.5 rounded-md bg-red-50 px-2 text-[11.5px] font-semibold text-red-600 whitespace-nowrap hover:bg-red-100"
-              title="删除此卡（其余卡片立即等宽拉伸）"
+              title={deleteLabel === '删除' ? '删除当前自由元素' : '删除此卡（其余卡片立即等宽拉伸）'}
               onClick={onDeleteCard}
             >
               <Trash2 className="size-3.5" />
-              删此卡
+              {deleteLabel}
             </button>
           ) : null}
           {hasReset && onResetSkin ? (
@@ -620,10 +644,17 @@ export function PptContextMenu({
   canSelectParent,
   canAddCard,
   canDeleteCard,
+  deleteLabel = '删除当前卡片',
+  canDetachFree = false,
+  isFreeItem = false,
   hasReset,
   onSelectParent,
   onAddCard,
   onDeleteCard,
+  onDetachFree,
+  onBringFront,
+  onSendBack,
+  onDuplicateFree,
   onResetSkin,
   onClose,
 }: {
@@ -631,10 +662,17 @@ export function PptContextMenu({
   canSelectParent: boolean
   canAddCard: boolean
   canDeleteCard: boolean
+  deleteLabel?: string
+  canDetachFree?: boolean
+  isFreeItem?: boolean
   hasReset: boolean
   onSelectParent: () => void
   onAddCard: () => void
   onDeleteCard: () => void
+  onDetachFree?: () => void
+  onBringFront?: () => void
+  onSendBack?: () => void
+  onDuplicateFree?: () => void
   onResetSkin: () => void
   onClose: () => void
 }) {
@@ -652,15 +690,15 @@ export function PptContextMenu({
 
   if (!menu) return null
 
-  const left = Math.max(8, Math.min(window.innerWidth - 196, menu.x))
-  const top = Math.max(8, Math.min(window.innerHeight - 200, menu.y))
+  const left = Math.max(8, Math.min(window.innerWidth - 208, menu.x))
+  const top = Math.max(8, Math.min(window.innerHeight - 250, menu.y))
 
   return (
     <div
       role="menu"
       aria-label="元素右键菜单"
       onMouseDown={e => e.stopPropagation()}
-      className="fixed z-50 w-48 rounded-xl border border-border bg-popover p-1.5 text-xs text-popover-foreground shadow-2xl"
+      className="fixed z-50 w-52 rounded-xl border border-border bg-popover p-1.5 text-xs text-popover-foreground shadow-2xl"
       style={{ left, top }}
     >
       {canSelectParent ? (
@@ -672,6 +710,46 @@ export function PptContextMenu({
         >
           <span>选中上一级容器</span>
           <span className="text-[10px] text-muted-foreground">Esc</span>
+        </button>
+      ) : null}
+      {canDetachFree && onDetachFree ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-medium text-primary hover:bg-primary/10"
+          onClick={() => { onDetachFree(); onClose() }}
+        >
+          <span>转为自由浮动（任意拖位）</span>
+        </button>
+      ) : null}
+      {isFreeItem && onBringFront ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left hover:bg-muted"
+          onClick={() => { onBringFront(); onClose() }}
+        >
+          <span>置于顶层</span>
+        </button>
+      ) : null}
+      {isFreeItem && onSendBack ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left hover:bg-muted"
+          onClick={() => { onSendBack(); onClose() }}
+        >
+          <span>置于底层</span>
+        </button>
+      ) : null}
+      {isFreeItem && onDuplicateFree ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left hover:bg-muted"
+          onClick={() => { onDuplicateFree(); onClose() }}
+        >
+          <span>复制一份</span>
         </button>
       ) : null}
       {canAddCard ? (
@@ -703,7 +781,7 @@ export function PptContextMenu({
             className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-destructive hover:bg-destructive/10"
             onClick={() => { onDeleteCard(); onClose() }}
           >
-            <span>删除当前卡片</span>
+            <span>{deleteLabel}</span>
           </button>
         </>
       ) : null}

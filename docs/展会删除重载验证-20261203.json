@@ -1,0 +1,17 @@
+{
+  "backup": "data/backups/exhibitions-delete-20261203-160831",
+  "integrity": {
+    "exhibitions.sqlite3": "ok",
+    "identity.sqlite3": "ok",
+    "planning-center.sqlite3": "ok",
+    "planning-projects.sqlite3": "ok",
+    "research-templates.sqlite3": "ok",
+    "research.sqlite3": "ok"
+  },
+  "oldPid": 25689,
+  "newPid": 25929,
+  "exhibitionCount": 384,
+  "exhibitionRowsUnchanged": true,
+  "accountsUnchanged": true,
+  "homepageMatchesBuild": true
+}

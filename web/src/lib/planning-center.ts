@@ -1,13 +1,17 @@
 import type { JSONContent } from '@tiptap/core'
 import type {
+  FreeSlideItem,
   SkeletonBlock,
   SlideThemeTokens,
   SmartBlockSkin,
   SmartBoxBlockOverride,
-  SmartCardTone,
   SmartLayoutSpec,
   SmartLayoutStyle,
 } from '@capability-ui/ppt-slide-skeleton'
+import type { SmartLayoutItem } from '@capability-ui/ppt-smart-layout'
+import type { SmartTextRun } from '@capability-ui/ppt-box-tree'
+import type { CanvasElementRemoval } from './planning-center-elements'
+import type { PcV4PageForm } from './planning-center-v4-content'
 import { platformApi } from '@/lib/platform-api'
 
 export const PLANNING_CENTER_API = '/platform/v2/planning-center'
@@ -52,19 +56,70 @@ export type PcLayoutImageMeta = {
   box: [number, number, number, number]
 }
 
+export type PcStashedItem = {
+  id: string
+  kind: 'summary' | 'card' | 'note' | 'table'
+  label: string
+  title?: string
+  text: string
+  table?: PcTableData
+}
+
+export type PcLayoutSnapshot = {
+  layoutName?: string
+  blocks?: Record<string, SmartBoxBlockOverride>
+  blockSkins?: Record<string, SmartBlockSkin>
+  headline?: string
+  heroVal?: string
+  heroSub?: string
+  items?: SmartLayoutItem[]
+  images?: Record<string, { mediaId: string; filename: string; url: string; tint?: boolean }>
+  freeItems?: FreeSlideItem[]
+  groups?: Record<string, string[]>
+  hiddenBlocks?: Record<string, boolean>
+  elementRemovals?: Record<string, CanvasElementRemoval>
+  backgroundSnapshots?: Record<string, SmartBlockSkin>
+  table?: PcTableData
+  savedAt: string
+}
+
 export type PcContentModel = {
   title?: string
   headline?: string
+  headlineRuns?: SmartTextRun[]
   heroVal?: string
   heroSub?: string
   coverTags?: string
   coverMeta?: string
-  items?: { title?: string; metric?: string; desc?: string; tone?: SmartCardTone; iconId?: string }[]
+  items?: SmartLayoutItem[]
   style?: SmartLayoutStyle
   blockSkins?: Record<string, SmartBlockSkin>
   blocks?: Record<string, SmartBoxBlockOverride>
   images?: Record<string, { mediaId: string; filename: string; url: string; tint?: boolean }>
+  defaultCoverObjects?: boolean
+  freeItems?: FreeSlideItem[]
+  groups?: Record<string, string[]>
+  hiddenBlocks?: Record<string, boolean>
+  elementRemovals?: Record<string, CanvasElementRemoval>
+  backgroundSnapshots?: Record<string, SmartBlockSkin>
   extra?: Record<string, string>
+  stashedNotes?: PcStashedItem[]
+  layoutSnapshots?: Record<string, PcLayoutSnapshot>
+  v4Form?: PcV4PageForm
+}
+
+/** Materialize the native cover objects for pages without a bound layout. */
+export function withEditableDefaultCover(cm: PcContentModel, title: string, guidance = ''): PcContentModel {
+  if (cm.defaultCoverObjects) return cm
+  const coverItems: FreeSlideItem[] = [
+    { id: 'cover-title', kind: 'text', label: '封面主标题', text: cm.title || title,
+      xPct: 5.5, yPct: 38.5, wPct: 62, hPct: 11, skin: { bodyPt: 40, bold: true, textColor: 'lt1' } },
+    { id: 'cover-subtitle', kind: 'text', label: '封面副标题', text: cm.headline || guidance,
+      xPct: 5.5, yPct: 49.5, wPct: 60, hPct: 11, skin: { bodyPt: 16, textColor: 'lt1' } },
+    { id: 'cover-meta', kind: 'text', label: '封面落款', text: cm.coverMeta || '产品企划中心 · 原生 WPS 可编辑演示稿',
+      xPct: 5.5, yPct: 64, wPct: 59, hPct: 6, skin: { bodyPt: 12, textColor: 'lt1' } },
+  ]
+  return { ...cm, defaultCoverObjects: true, freeItems: [...coverItems, ...(cm.freeItems || [])] }
 }
 
 export type PcLayoutTableMeta = {
@@ -122,6 +177,11 @@ export type PcSectionCatalogItem = {
   code: string
   title: string
   layoutType: string
+  required?: boolean
+  defaultEnabled?: boolean
+  pageEngine?: 'frame' | 'fixed' | 'fixed-form' | 'asset-matrix' | 'dynamic' | string
+  v4SlideRef?: string
+  guidance?: string
 }
 
 export type PcStagingSlide = {
@@ -182,6 +242,7 @@ export type PcStylePack = {
 export type PcTableData = {
   headers?: string[]
   rows?: string[][]
+  highlightCells?: Record<string, 'accent' | 'badge'>
   maxRowsPerSlide?: number
 }
 
@@ -253,13 +314,31 @@ export type PcExportRecord = {
   created: string
 }
 
+export type PcLinkedPublication = {
+  id: string
+  project: string
+  name: string
+  major: number
+  minor: number
+  created: string
+  outputRevision?: number
+  sourceDeleted?: boolean
+  sourceInvalidated?: boolean
+  sourceUnavailable?: boolean
+  newRevisionAvailable?: boolean
+}
+
 export type PcProjectSummary = {
   id: string
   owner: string
   name: string
   preset: string
+  template_id?: string
+  template_name?: string
+  template_version?: string
   research_project_id: string
   research_project_name: string
+  research_publication_id?: string
   theme_pack_id: string
   background_id?: string
   header_id?: string
@@ -270,6 +349,13 @@ export type PcProjectSummary = {
   enabledCount: number
   totalCount: number
   exportCount: number
+  workflow?: import('./reviews').Workflow | null
+  task?: { artifact: string | null; link: string | null; round: number; engine?: string } | null
+  productType?: string
+  review_id?: string | null
+  history_count?: number
+  library_archived?: number
+  linkedPublication?: PcLinkedPublication | null
 }
 
 export type PcProjectDetail = Omit<PcProjectSummary, 'enabledCount' | 'totalCount' | 'exportCount'> & {
@@ -278,8 +364,19 @@ export type PcProjectDetail = Omit<PcProjectSummary, 'enabledCount' | 'totalCoun
 }
 
 export type PcMeta = {
-  presets: { id: string; name: string; description: string }[]
+  presets: {
+    id: string
+    name: string
+    description: string
+    version?: string
+    isDefault?: boolean
+    sectionCount?: number
+    enabledCount?: number
+    chapterCount?: number
+  }[]
   sectionCatalog?: PcSectionCatalogItem[]
+  sectionDefaults?: Record<string, string>
+  sectionOrders?: Record<string, string[]>
   researchProjects: { id: string; name: string; updated: string }[]
   canManageSharedPacks: boolean
 }
@@ -300,11 +397,12 @@ export const LAYOUT_TYPE_LABELS: Record<string, string> = {
   'roadmap-gallery': '路线图/画廊',
 }
 
-export function pcPost<T>(subpath: string, body: unknown): Promise<T> {
+export function pcPost<T>(subpath: string, body: unknown, opts?: { retryOnNetworkError?: boolean }): Promise<T> {
   return platformApi<T>(`${PLANNING_CENTER_API}${subpath}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    retryOnNetworkError: opts?.retryOnNetworkError,
   })
 }
 

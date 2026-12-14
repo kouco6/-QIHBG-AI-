@@ -43,6 +43,7 @@ import { ResearchOutput } from './research-output'
 import { ResearchHistoryDetail } from './research-history-detail'
 import { REVIEW_API, type Review } from '@/lib/reviews'
 import { researchParams, returnResearch } from '@/lib/research-navigation'
+import { managementWorkbench } from '@/lib/data-control-workbench'
 import { ResearchProjectLibrary, type ResearchProjectSummary } from './research-project-library'
 import { MantineProvider } from '@mantine/core'
 import { ModalsProvider } from '@mantine/modals'
@@ -380,7 +381,7 @@ export function ResearchPage({
 
   const canEdit = Boolean(
     project &&
-      (!project.workflow ||
+      (managementWorkbench()?.taskId === project.id || !project.workflow ||
         (!project.workflow.archived &&
           (project.workflow.state === 'content' || (project.workflow.unified && ['internal', 'final'].includes(project.workflow.state))))),
   )
@@ -1032,7 +1033,7 @@ export function ResearchPage({
     else
       download(
         project.name + '.html',
-        '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>调研内容</title><style>body{font:16px/1.7 system-ui;max-width:1000px;margin:40px auto;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:8px}img{max-width:100%}section{margin:32px 0}</style><body>' +
+        '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>调研内容</title><style>body{font:16px/1.7 system-ui;max-width:1000px;margin:40px auto;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:8px}img{max-width:100%}section{margin:32px 0}</style><body>' + // audit-token-ignore: 独立导出的静态业务文档，保留原中性表格边框，不属于平台主题界面
           DOMPurify.sanitize(html) +
           '</body></html>',
         'text/html;charset=utf-8',
@@ -1277,7 +1278,7 @@ export function ResearchPage({
                   version={project.workflow?.version}
                   workflow={project.workflow}
                   type={taskDetail?.subject.project === project.id ? taskDetail.type : undefined}
-                  owner={account.name}
+                  owner={managementWorkbench()?.ownerName || account.name}
                   onBack={back}
                   statusSlot={
                     canEdit ? (

@@ -4,9 +4,14 @@ import DotGrid from "../../../底层能力/交互组件/src/bits/Backgrounds/Dot
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { DingTalkLogin } from "@/components/dingtalk-login"
 import { platformApi, type PlatformAccount } from "@/lib/platform-api"
 
-export function LoginPage({ onSuccess }: { onSuccess: (account: PlatformAccount) => void }) {
+interface LoginPageProps {
+  readonly onSuccess: (account: PlatformAccount) => void
+}
+
+export function LoginPage({ onSuccess }: Readonly<LoginPageProps>) {
   const [account, setAccount] = useState("")
   const [password, setPassword] = useState("")
   const [keep, setKeep] = useState(false)
@@ -40,8 +45,8 @@ export function LoginPage({ onSuccess }: { onSuccess: (account: PlatformAccount)
           className="pointer-events-none"
           dotSize={4}
           gap={22}
-          baseColor="#9ec4ef"
-          activeColor="#ffffff"
+          baseColor={"#9ec4ef" /* audit-token-ignore: 固定品牌动画颜色，保留已有品牌外观 */}
+          activeColor={"#ffffff" /* audit-token-ignore: 固定品牌动画高亮色，保留已有品牌外观 */}
           opacity={0.9}
           dpr={undefined}
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
@@ -116,6 +121,7 @@ export function LoginPage({ onSuccess }: { onSuccess: (account: PlatformAccount)
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? "正在验证…" : changePassword ? "修改密码并登录" : "登录"}
           </Button>
+          {!changePassword ? <DingTalkLogin remember={keep} disabled={busy} /> : null}
         </form>
       </section>
     </div>

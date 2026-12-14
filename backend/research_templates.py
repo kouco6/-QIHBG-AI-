@@ -117,17 +117,21 @@ class ResearchTemplates:
                     base_version_id TEXT, nodes_json TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, updated TEXT NOT NULL, actor TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS rt_events(id TEXT PRIMARY KEY, template_id TEXT NOT NULL, action TEXT NOT NULL,
                     previous_version TEXT, next_version TEXT, note TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL, created TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS rt_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
                 ''')
             finally:
                 setup.close()
             with self.db() as db:
-                if not db.execute('SELECT 1 FROM rt_templates').fetchone():
-                    from research_template import TEMPLATE_ID, TEMPLATE_VERSION, TEMPLATE_NAME, TEMPLATE_DESCRIPTION, builtin_nodes
-                    now, vid = stamp(), new_id()
-                    nodes = normalize_nodes(builtin_nodes())
-                    db.execute('INSERT INTO rt_templates VALUES(?,?,?,?,?,?,?,?,?,?,?)', (TEMPLATE_ID, TEMPLATE_NAME, TEMPLATE_DESCRIPTION, 1, 1, vid, 1, 1, now, now, '系统初始化'))
-                    db.execute('INSERT INTO rt_versions VALUES(?,?,?,?,?,?,?,?)', (vid, TEMPLATE_ID, TEMPLATE_VERSION, '内置行业调研模板', json.dumps(nodes, ensure_ascii=False), len(nodes), now, '系统初始化'))
-                    self._event(db, TEMPLATE_ID, 'init', None, TEMPLATE_VERSION, '内置模版初始化', '系统初始化')
+                seeded = db.execute("SELECT value FROM rt_meta WHERE key='builtin_seeded'").fetchone()
+                if not seeded:
+                    if not db.execute('SELECT 1 FROM rt_templates').fetchone():
+                        from research_template import TEMPLATE_ID, TEMPLATE_VERSION, TEMPLATE_NAME, TEMPLATE_DESCRIPTION, builtin_nodes
+                        now, vid = stamp(), new_id()
+                        nodes = normalize_nodes(builtin_nodes())
+                        db.execute('INSERT INTO rt_templates VALUES(?,?,?,?,?,?,?,?,?,?,?)', (TEMPLATE_ID, TEMPLATE_NAME, TEMPLATE_DESCRIPTION, 1, 1, vid, 1, 1, now, now, '系统初始化'))
+                        db.execute('INSERT INTO rt_versions VALUES(?,?,?,?,?,?,?,?)', (vid, TEMPLATE_ID, TEMPLATE_VERSION, '内置行业调研模板', json.dumps(nodes, ensure_ascii=False), len(nodes), now, '系统初始化'))
+                        self._event(db, TEMPLATE_ID, 'init', None, TEMPLATE_VERSION, '内置模版初始化', '系统初始化')
+                    db.execute("INSERT OR REPLACE INTO rt_meta(key, value) VALUES('builtin_seeded', '1')")
             self.path.chmod(0o600)
 
     @contextmanager
@@ -318,10 +322,20 @@ class ResearchTemplates:
             if db.execute('SELECT 1 FROM rt_versions WHERE template_id=? AND version=?', (tid, version)).fetchone():
                 raise ResearchTemplateError('该版本号已被使用，请更换版本号。', 409)
             nodes = normalize_nodes(json.loads(draft['nodes_json']))
-            db.execute('INSERT INTO rt_versions VALUES(?,?,?,?,?,?,?,?)', (new_id(), tid, version, note, json.dumps(nodes, ensure_ascii=False), len(nodes), stamp(), actor))
+            vid = new_id()
+            now = stamp()
+            db.execute('INSERT INTO rt_versions VALUES(?,?,?,?,?,?,?,?)', (vid, tid, version, note, json.dumps(nodes, ensure_ascii=False), len(nodes), now, actor))
             db.execute('DELETE FROM rt_drafts WHERE template_id=?', (tid,))
-            db.execute('UPDATE rt_templates SET revision=revision+1,updated=? WHERE id=?', (stamp(), tid))
-            self._event(db, tid, 'publish', None, version, note, actor)
+            apply_now = body.get('applyNow') is True
+            if apply_now:
+                previous = self._version_number(db, row['active_version_id'])
+                next_enabled = 1 if (body.get('enable') is True or not row['active_version_id']) else row['enabled']
+                db.execute('UPDATE rt_templates SET active_version_id=?,enabled=?,revision=revision+1,updated=?,actor=? WHERE id=?', (vid, next_enabled, now, actor, tid))
+                self._event(db, tid, 'publish', None, version, note, actor)
+                self._event(db, tid, 'apply', previous, version, '发布并立即设为当前生效版', actor)
+            else:
+                db.execute('UPDATE rt_templates SET revision=revision+1,updated=? WHERE id=?', (now, tid))
+                self._event(db, tid, 'publish', None, version, note, actor)
         return self.detail(tid, True)
 
     def apply_version(self, tid, body, actor):
@@ -366,8 +380,8 @@ class ResearchTemplates:
         with self.db() as db:
             row = self._template(db, tid)
             self._check(row, revision)
-            if db.execute('SELECT 1 FROM rt_versions WHERE template_id=?', (tid,)).fetchone():
-                raise ResearchTemplateError('已发布过正式版本的模版不可删除，请改为停用。', 409)
+            if row['is_default'] or row['enabled']:
+                raise ResearchTemplateError('已启用或默认模版不可直接删除，请先取消默认并停用后再删除。', 409)
             for table in ('rt_drafts', 'rt_events', 'rt_versions'):
                 db.execute('DELETE FROM %s WHERE %s=?' % (table, 'template_id'), (tid,))
             db.execute('DELETE FROM rt_templates WHERE id=?', (tid,))

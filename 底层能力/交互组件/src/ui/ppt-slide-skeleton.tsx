@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { PptFormatBar } from './ppt-format-bar'
 import { PptContextMenu, PptFloatingToolbar, type FloatingRect, type SelectionCrumb } from './ppt-floating-toolbar'
+import { PptFreeLayer, type FreeSlideItem, type FreeSlideItemKind } from './ppt-free-layer'
 import {
   SmartLayoutCanvas,
   type SmartLayoutContentModel,
@@ -16,7 +17,9 @@ export {
   SMART_BOX_TYPE_LABELS,
   SmartBoxCanvas,
   collectBoxNodes,
+  collectEffectiveBoxNodes,
   findBoxNode,
+  findEffectiveBoxNode,
   updateBoxNode,
 } from './ppt-box-tree'
 export type {
@@ -26,8 +29,25 @@ export type {
   SmartBoxBlockOverride,
   SmartBoxNode,
 } from './ppt-box-tree'
-export { PptFormatBar, PptFloatingToolbar, PptContextMenu }
-export type { SelectionCrumb, FloatingRect }
+export {
+  RATING_GRADE_OPTIONS,
+  applyTsvPaste,
+  computeRatingHighlightCells,
+  deleteTableCol,
+  deleteTableRow,
+  detectTablePolicy,
+  findRatingMatrixCols,
+  insertTableCol,
+  insertTableRow,
+  normalizeColWidths,
+  normalizeTableRows,
+  parseTsvMatrix,
+  serializeTsvRange,
+} from './ppt-table-model'
+export type { PptTableKind, PptTablePolicy, RatingColMap } from './ppt-table-model'
+export { PptFormatBar, PptFloatingToolbar, PptContextMenu, PptFreeLayer }
+export type { SelectionCrumb, FloatingRect, FreeSlideItem, FreeSlideItemKind }
+export type { CanvasTextSelectionState, TextRunFormatPatch } from './ppt-inline-rich-text'
 export type {
   SmartLayoutContentModel,
   SmartLayoutSpec,
@@ -866,7 +886,14 @@ export function PptSlideSkeleton({
   onSmartHeroChange,
   onSmartItemChange,
   onBoxOverrideChange,
+  onExpandTable,
+  onTableNotice,
+  onLegacyTableChange,
   onSplitContinuation,
+  onFreeItemChange,
+  onFreeImageReplace,
+  onTextSelectionChange,
+  useExternalFreeOverlay = false,
   previewUrl,
   colorMap,
   chrome,
@@ -910,11 +937,18 @@ export function PptSlideSkeleton({
   onItemClick?: (idx: number) => void
   onHeadlineClick?: () => void
   onGraphicClick?: () => void
-  onSmartHeadlineChange?: (nextHeadline: string) => void
+  onSmartHeadlineChange?: (nextHeadline: string, runs?: import('./ppt-box-tree').SmartTextRun[]) => void
   onSmartHeroChange?: (patch: { heroVal?: string; heroSub?: string }) => void
   onSmartItemChange?: (idx: number, patch: Partial<import('./ppt-smart-layout').SmartLayoutItem>) => void
   onBoxOverrideChange?: (nodeId: string, patch: Partial<import('./ppt-box-tree').SmartBoxBlockOverride>) => void
+  onExpandTable?: (nodeId: string) => void
+  onTableNotice?: (message: string) => void
+  onLegacyTableChange?: (patch: { headers: string[]; rows: string[][]; colWidths?: number[] }) => void
   onSplitContinuation?: () => void
+  onFreeItemChange?: (id: string, patch: Partial<FreeSlideItem>) => void
+  onFreeImageReplace?: (id: string) => void
+  onTextSelectionChange?: (state: import('./ppt-inline-rich-text').CanvasTextSelectionState | null) => void
+  useExternalFreeOverlay?: boolean
   previewUrl?: string
   colorMap?: SlideColorMap
   chrome?: SlideChromeSpec | null
@@ -988,20 +1022,47 @@ export function PptSlideSkeleton({
     width: '100%',
     aspectRatio: '16 / 9',
     backgroundColor: bg,
-    border: `1px solid ${border}`,
+    outline: `1px solid ${border}`,
+    outlineOffset: -1,
     borderRadius: compact ? 6 : 10,
     overflow: 'hidden',
     color: fg,
     userSelect: editingSlotId ? 'text' : 'none',
     containerType: 'inline-size',
+    fontFamily: '"Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif',
   }
+
+  const freeLayer = smartContent?.freeItems && smartContent.freeItems.length > 0 ? (
+          <PptFreeLayer
+            items={smartContent.freeItems}
+            theme={theme}
+            selectedIds={selectedBlockIds && selectedBlockIds.length > 0 ? selectedBlockIds : (selectedBlockId ? [selectedBlockId] : [])}
+            compact={compact}
+            readOnly={readOnly}
+            onSelect={onSelectBlock ? (k, opts) => onSelectBlock(k, opts) : undefined}
+            onChangeItem={onFreeItemChange}
+            onReplaceImage={onFreeImageReplace}
+            onEditingChange={onEditingChange}
+            onTextSelectionChange={onTextSelectionChange}
+            useExternalOverlay={useExternalFreeOverlay}
+          />
+        ) : null
 
   // Mode S (Smart Adaptive Layout): Elastic Flex/Grid auto-stretching canvas inside 3-Zone Chrome
   if (smartSpec && smartSpec.preset) {
-    const hasChromeHdr = Boolean(chrome?.apply && chrome.header)
+    const isFullBleedFrame =
+      sectionCode === 'cover' ||
+      sectionCode === 'toc' ||
+      sectionCode === 'ending' ||
+      Boolean(sectionCode && sectionCode.startsWith('divider-')) ||
+      Boolean(layoutType && layoutType.startsWith('cover')) ||
+      layoutType === 'toc' ||
+      layoutType === 'divider' ||
+      layoutType === 'ending'
+    const hasChromeHdr = Boolean(chrome?.apply && chrome.header) && !isFullBleedFrame
     return (
       <div className={className} style={wrapStyle} aria-label={title || '智能自适应版式实时预览'}>
-        {chrome?.apply && chrome.background ? (
+        {chrome?.apply && chrome.background && !isFullBleedFrame ? (
           <SlideChromeBackgroundLayer theme={theme} background={chrome.background} />
         ) : null}
         {hasChromeHdr ? (
@@ -1023,7 +1084,7 @@ export function PptSlideSkeleton({
             overflow: 'hidden',
           }}
         >
-          {!hasChromeHdr ? (
+          {!hasChromeHdr && !isFullBleedFrame ? (
             <>
               <div style={{ height: '0.55cqw', backgroundColor: primary, flexShrink: 0 }} />
               <div
@@ -1073,6 +1134,7 @@ export function PptSlideSkeleton({
             onSelectBlock={onSelectBlock}
             onIconClick={onIconClick}
             onEditingChange={onEditingChange}
+            onTextSelectionChange={onTextSelectionChange}
             onItemClick={onItemClick}
             onHeadlineClick={onHeadlineClick}
             onPhotoClick={onImageClick}
@@ -1081,11 +1143,15 @@ export function PptSlideSkeleton({
             onHeroChange={onSmartHeroChange}
             onItemChange={onSmartItemChange}
             onBoxOverrideChange={onBoxOverrideChange}
+            onExpandTable={onExpandTable}
+            onTableNotice={onTableNotice}
+            onLegacyTableChange={onLegacyTableChange}
             onSplitContinuation={onSplitContinuation}
             compact={compact}
             readOnly={readOnly}
+            fullBleed={isFullBleedFrame}
           />
-          {!compact ? (
+          {!compact && !isFullBleedFrame ? (
             <div
               style={{
                 padding: '0.32cqw 3.4cqw 0.78cqw',
@@ -1102,6 +1168,7 @@ export function PptSlideSkeleton({
             </div>
           ) : null}
         </div>
+        {freeLayer}
       </div>
     )
   }
@@ -1649,6 +1716,7 @@ export function PptSlideSkeleton({
 
   // Mode 2: Restrained 80/15/5 Built-in Slide Renderer (cqw responsive for stage & thumbnails)
   const isCover = sectionCode === 'cover' || layoutType === 'cover'
+  const isDivider = layoutType === 'divider' || Boolean(sectionCode && sectionCode.startsWith('divider-'))
   const showHeaders = (tableHeaders || []).slice(0, 6)
   const showRows = (tableRows || []).slice(0, compact ? 4 : 7)
   const showBullets = (bullets || []).slice(0, compact ? 4 : 6)
@@ -1706,6 +1774,7 @@ export function PptSlideSkeleton({
           />
           <div
             style={{
+              ...(smartContent?.defaultCoverObjects ? { position: 'absolute', left: '6%', top: '31%' } : {}),
               display: 'inline-flex',
               alignSelf: 'flex-start',
               padding: '0.45cqw 1.2cqw',
@@ -1719,6 +1788,7 @@ export function PptSlideSkeleton({
           >
             SYSTEM PLANNING DECK
           </div>
+          {!smartContent?.defaultCoverObjects ? <>
           <div style={{ maxWidth: '64%', fontSize: '4.2cqw', fontWeight: 900, lineHeight: 1.2, marginBottom: '1.2cqw', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: compact ? 'nowrap' : 'normal' }}>
             {deckTitle || title || '企划方案'}
           </div>
@@ -1730,6 +1800,86 @@ export function PptSlideSkeleton({
           <div style={{ maxWidth: '60%', borderTop: '1px solid rgba(255,255,255,0.22)', paddingTop: '1.1cqw', fontSize: '1.25cqw', opacity: 0.78, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {coverLines[1] || '产品企划中心 · 原生 WPS 可编辑演示稿'}
           </div>
+          </> : null}
+        </div>
+        {freeLayer}
+      </div>
+    )
+  }
+
+  if (isDivider) {
+    const chParts = (chapter || '').trim().split(/\s+/)
+    const chNum = /^\d{2}$/.test(chParts[0] || '') ? chParts[0] : (sectionCode?.replace('divider-', '') || '01')
+    const displayTitle = (title || chapter || '').replace(/^过渡页\s*[—-]\s*/, '')
+    const dividerSub = (smartContent?.headline || showBullets[0] || '').trim()
+    return (
+      <div className={className} style={wrapStyle} aria-label={title || '章节过渡页预览'}>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundColor: thBg,
+            color: thFg,
+            padding: '7cqw 8cqw',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '1.6cqw', backgroundColor: primary }} />
+          <div
+            style={{
+              position: 'absolute',
+              right: '6cqw',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              fontSize: '20cqw',
+              fontWeight: 900,
+              lineHeight: 1,
+              color: primary,
+              opacity: 0.14,
+              letterSpacing: '-0.04em',
+              userSelect: 'none',
+            }}
+          >
+            {chNum}
+          </div>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '1cqw',
+              fontSize: '1.6cqw',
+              fontWeight: 800,
+              color: secondary,
+              letterSpacing: '0.14em',
+              marginBottom: '1.4cqw',
+            }}
+          >
+            <span>PART {chNum}</span>
+          </div>
+          <div
+            style={{
+              maxWidth: '72%',
+              fontSize: '4.6cqw',
+              fontWeight: 900,
+              lineHeight: 1.18,
+              color: thFg,
+              marginBottom: dividerSub ? '1.6cqw' : '2cqw',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: compact ? 'nowrap' : 'normal',
+            }}
+          >
+            {displayTitle || '章节过渡页'}
+          </div>
+          <div style={{ width: '8cqw', height: '0.45cqw', borderRadius: 999, backgroundColor: primary, marginBottom: dividerSub ? '1.6cqw' : 0 }} />
+          {dividerSub ? (
+            <div style={{ maxWidth: '64%', fontSize: '1.55cqw', opacity: 0.78, lineHeight: 1.5 }}>
+              {dividerSub}
+            </div>
+          ) : null}
         </div>
       </div>
     )
@@ -1934,6 +2084,7 @@ export function PptSlideSkeleton({
         <span style={{ fontWeight: 700 }}>{pageIndicator || ''}</span>
       </div>
       </div>
+      {freeLayer}
     </div>
   )
 }

@@ -630,6 +630,413 @@ class TestElasticLayoutEngine(unittest.TestCase):
             self.assertIn('平安社区出入口', target_xml)
             self.assertIn('公司价值', target_xml)
 
+    def test_section_layout_management_ordering_defaults_and_layout_snapshots(self):
+        # Create two custom smart-box-v4 layouts with shape icons
+        def make_shape_layout(name, text_val):
+            spec = {
+                'engine': 'smart-box-v4',
+                'preset': 'custom',
+                'root': {
+                    'id': 'r_m',
+                    'type': 'frame',
+                    'direction': 'v',
+                    'children': [
+                        {'id': 'sh_ic', 'type': 'shape', 'shapeKind': 'circle', 'widthCqw': 4.0, 'heightCqw': 4.0, 'iconAsset': 'ic.png', 'iconId': 'rocket-launch'},
+                        {'id': 't_main', 'type': 'text', 'text': text_val, 'pt': 14.0},
+                    ],
+                },
+            }
+            z = build_elastic_zip(
+                {'schema': 'qihbg-pc-elastic/v1', 'name': name, 'recommendedSections': ['overview']},
+                spec,
+                assets={'ic.png': make_png_bytes(48, 48, (37, 99, 235, 255))},
+            )
+            imp = self.store.import_layout_zip(self.admin, f'{name}.pc-elastic.zip', z, scope='personal')
+            return self.store.manage_layout(self.admin, imp['id'], 'activate', imp['revision'])
+
+        lay_a = make_shape_layout('版式A', '示例A')
+        lay_b = make_shape_layout('版式B', '示例B')
+
+        # 1. Existing project stays on its chosen layout even when section defaults change later
+        p_old = self.store.create_project(self.admin, {'name': '已有项目', 'preset': 'system-v4'})
+        old_sec = next(s for s in p_old['sections'] if s['code'] == 'overview')
+        self.store.save_section(self.admin, p_old['id'], old_sec['id'], {
+            'layoutId': lay_a['id'],
+            'contentModel': {
+                'blocks': {'sh_ic': {'iconId': 'shield-sec'}, 't_main': {'text': '版式A真实正文'}},
+                'layoutSnapshots': {
+                    lay_b['id']: {
+                        'layoutName': '版式B',
+                        'blocks': {'t_main': {'text': '版式B历史存档'}},
+                        'savedAt': '2026-12-01T14:00:00Z',
+                    },
+                },
+            },
+        })
+
+        # 2. Page-centric manage: bind to another section, reorder, and set-default
+        res_bind = self.store.manage_section_layouts(self.admin, {
+            'action': 'bind',
+            'sectionCode': 'cost',
+            'layoutIds': [lay_a['id'], lay_b['id']],
+        })
+        self.assertTrue(res_bind['ok'])
+        res_ord = self.store.manage_section_layouts(self.admin, {
+            'action': 'reorder',
+            'sectionCode': 'cost',
+            'layoutIds': [lay_b['id'], lay_a['id']],
+        })
+        self.assertEqual(res_ord['sectionOrders']['cost'], [lay_b['id'], lay_a['id']])
+
+        # New project picks top ordered layout when no explicit default is pinned
+        p_ord = self.store.create_project(self.admin, {'name': '按排序新建', 'preset': 'system-v4'})
+        sec_ord = next(s for s in p_ord['sections'] if s['code'] == 'cost')
+        self.assertEqual(sec_ord['layout_id'], lay_b['id'])
+
+        # Pin lay_a as default -> new project gets lay_a; existing project p_old keeps lay_a untouched
+        res_def = self.store.manage_section_layouts(self.admin, {
+            'action': 'set-default',
+            'sectionCode': 'cost',
+            'layoutId': lay_a['id'],
+        })
+        self.assertEqual(res_def['sectionDefaults']['cost'], lay_a['id'])
+        p_def = self.store.create_project(self.admin, {'name': '按默认新建', 'preset': 'system-v4'})
+        sec_def = next(s for s in p_def['sections'] if s['code'] == 'cost')
+        self.assertEqual(sec_def['layout_id'], lay_a['id'])
+
+        # Clear default and unbind
+        res_clr = self.store.manage_section_layouts(self.admin, {'action': 'clear-default', 'sectionCode': 'cost'})
+        self.assertNotIn('cost', res_clr['sectionDefaults'])
+        self.store.manage_section_layouts(self.admin, {'action': 'unbind', 'sectionCode': 'cost', 'layoutId': lay_a['id']})
+        refreshed_a = self.store.get_layout(self.admin, lay_a['id'])
+        self.assertNotIn('cost', refreshed_a['recommendedSections'])
+
+        # 3. Verify existing project kept its layout & layoutSnapshots, and PPTX export only outputs active layout content (no old snapshot leak!)
+        reloaded_old = self.store.get_project(self.admin, p_old['id'])
+        reloaded_sec = next(s for s in reloaded_old['sections'] if s['code'] == 'overview')
+        self.assertEqual(reloaded_sec['layout_id'], lay_a['id'])
+        self.assertIn(lay_b['id'], reloaded_sec['contentModel']['layoutSnapshots'])
+
+        exp = self.store.export_pptx(self.admin, p_old['id'], {'themePackId': 'builtin-tech-blue'})
+        dl = self.store.get_export_file(self.admin, p_old['id'], exp['id'])
+        audit = validate_pptx_package(dl['payload'])
+        self.assertEqual(audit['brokenRels'], 0)
+        with zipfile.ZipFile(io.BytesIO(dl['payload']), 'r') as zf:
+            all_xml = ''.join(zf.read(n).decode('utf-8', errors='ignore') for n in zf.namelist() if n.startswith('ppt/slides/slide') and n.endswith('.xml'))
+            self.assertIn('版式A真实正文', all_xml)
+            self.assertNotIn('版式B历史存档', all_xml)
+
+    def test_free_floating_layer_and_hidden_blocks_native_ooxml_export(self):
+        spec = {
+            'engine': 'smart-box-v4',
+            'preset': 'custom',
+            'root': {
+                'id': 'r_free',
+                'type': 'frame',
+                'direction': 'v',
+                'children': [
+                    {'id': 't_keep', 'type': 'text', 'text': '保留的弹性正文', 'pt': 14.0},
+                    {'id': 't_detach', 'type': 'text', 'text': '将被隐藏的原弹性块', 'pt': 14.0},
+                ],
+            },
+        }
+        z = build_elastic_zip(
+            {'schema': 'qihbg-pc-elastic/v1', 'name': '自由浮层导出验证', 'recommendedSections': ['overview']},
+            spec,
+        )
+        imp = self.store.import_layout_zip(self.admin, 'free.pc-elastic.zip', z, scope='personal')
+        act = self.store.manage_layout(self.admin, imp['id'], 'activate', imp['revision'])
+        proj = self.store.create_project(self.admin, {'name': '自由浮层PPT导出', 'preset': 'system-v4'})
+        sec = next(s for s in proj['sections'] if s['code'] == 'overview')
+        media = self.store.upload_project_media(self.admin, proj['id'], 'float-shot.png', make_png_bytes(120, 80, (220, 38, 38, 255)))
+
+        self.store.save_section(self.admin, proj['id'], sec['id'], {
+            'enabled': True,
+            'layoutId': act['id'],
+            'contentModel': {
+                'hiddenBlocks': {'t_detach': True},
+                'freeItems': [
+                    {
+                        'id': 'fi_txt1',
+                        'kind': 'text',
+                        'xPct': 18.5,
+                        'yPct': 42.0,
+                        'wPct': 40.0,
+                        'zIndex': 11,
+                        'text': '自由定位36pt重点标注',
+                        'skin': {'bg': 'card', 'borderColor': 'accent1', 'borderWidthPx': 1, 'textColor': '#DC2626', 'bodyPt': 36.0, 'bold': True},
+                    },
+                    {
+                        'id': 'fi_pill1',
+                        'kind': 'pill',
+                        'xPct': 62.0,
+                        'yPct': 20.0,
+                        'wPct': 22.0,
+                        'zIndex': 12,
+                        'text': '核心里程碑胶囊',
+                        'skin': {'bg': 'accent1', 'textColor': 'lt1', 'bodyPt': 12.0, 'bold': True},
+                    },
+                    {
+                        'id': 'fi_img1',
+                        'kind': 'image',
+                        'xPct': 58.0,
+                        'yPct': 45.0,
+                        'wPct': 32.0,
+                        'hPct': 35.0,
+                        'zIndex': 13,
+                        'mediaId': media['mediaId'],
+                        'filename': media['filename'],
+                        'url': media['url'],
+                    },
+                ],
+            },
+        })
+
+        exp = self.store.export_pptx(self.admin, proj['id'], {'themePackId': 'builtin-tech-blue'})
+        dl = self.store.get_export_file(self.admin, proj['id'], exp['id'])
+        audit = validate_pptx_package(dl['payload'])
+        self.assertEqual(audit['brokenRels'], 0)
+        with zipfile.ZipFile(io.BytesIO(dl['payload']), 'r') as zf:
+            slide_xml = ''
+            for n in zf.namelist():
+                if n.startswith('ppt/slides/slide') and n.endswith('.xml'):
+                    txt = zf.read(n).decode('utf-8', errors='ignore')
+                    if '保留的弹性正文' in txt:
+                        slide_xml = txt
+                        break
+            self.assertTrue(slide_xml, 'Target slide with 保留的弹性正文 not found')
+            self.assertNotIn('将被隐藏的原弹性块', slide_xml)
+            self.assertIn('自由定位36pt重点标注', slide_xml)
+            self.assertIn('sz="3600"', slide_xml)
+            self.assertIn('核心里程碑胶囊', slide_xml)
+            self.assertIn('<p:pic>', slide_xml)
+
+    def test_elastic_element_direct_offset_native_ooxml_export(self):
+        import re
+        spec = {
+            'engine': 'smart-box-v4',
+            'preset': 'custom',
+            'root': {
+                'id': 'r_off',
+                'type': 'frame',
+                'direction': 'v',
+                'children': [
+                    {'id': 't_move', 'type': 'text', 'text': '可自由拖拽的原有元素', 'pt': 14.0},
+                ],
+            },
+        }
+        z = build_elastic_zip(
+            {'schema': 'qihbg-pc-elastic/v1', 'name': '原有元素拖拽偏移导出验证', 'recommendedSections': ['overview']},
+            spec,
+        )
+        imp = self.store.import_layout_zip(self.admin, 'off.pc-elastic.zip', z, scope='personal')
+        act = self.store.manage_layout(self.admin, imp['id'], 'activate', imp['revision'])
+        proj = self.store.create_project(self.admin, {'name': '元素偏移验证', 'preset': 'system-v4'})
+        sec = next(s for s in proj['sections'] if s['code'] == 'overview')
+
+        def export_box_xy(block_skins):
+            self.store.save_section(self.admin, proj['id'], sec['id'], {
+                'enabled': True,
+                'layoutId': act['id'],
+                'contentModel': {'blockSkins': block_skins},
+            })
+            exp = self.store.export_pptx(self.admin, proj['id'], {'themePackId': 'builtin-tech-blue'})
+            dl = self.store.get_export_file(self.admin, proj['id'], exp['id'])
+            audit = validate_pptx_package(dl['payload'])
+            self.assertEqual(audit['brokenRels'], 0)
+            with zipfile.ZipFile(io.BytesIO(dl['payload']), 'r') as zf:
+                for n in zf.namelist():
+                    if n.startswith('ppt/slides/slide') and n.endswith('.xml'):
+                        txt = zf.read(n).decode('utf-8', errors='ignore')
+                        if 'Text_t_move' in txt:
+                            m = re.search(r'name="Text_t_move".*?<a:off x="(-?\d+)" y="(-?\d+)"', txt, re.S)
+                            self.assertIsNotNone(m)
+                            return int(m.group(1)), int(m.group(2))
+            self.fail('Text_t_move shape not found in exported slides')
+
+        x0, y0 = export_box_xy({})
+        x1, y1 = export_box_xy({'t_move': {'offsetXPct': 10.0, 'offsetYPct': -5.0}})
+        self.assertAlmostEqual(x1 - x0, int(round(12192000 * 0.10)), delta=2)
+        self.assertAlmostEqual(y1 - y0, int(round(6858000 * -0.05)), delta=2)
+
+    def test_wps_width_height_underline_shape_and_rich_runs_export(self):
+        import re
+        spec = {
+            'engine': 'smart-box-v4',
+            'preset': 'custom',
+            'root': {
+                'id': 'r_wps',
+                'type': 'frame',
+                'direction': 'v',
+                'children': [
+                    {'id': 't_rich', 'type': 'text', 'text': '初始文字', 'pt': 14.0},
+                ],
+            },
+        }
+        z = build_elastic_zip(
+            {'schema': 'qihbg-pc-elastic/v1', 'name': 'WPS宽高与分段富文本导出验证', 'recommendedSections': ['overview']},
+            spec,
+        )
+        imp = self.store.import_layout_zip(self.admin, 'wps.pc-elastic.zip', z, scope='personal')
+        act = self.store.manage_layout(self.admin, imp['id'], 'activate', imp['revision'])
+        proj = self.store.create_project(self.admin, {'name': 'WPS导出验证', 'preset': 'system-v4'})
+        sec = next(s for s in proj['sections'] if s['code'] == 'overview')
+
+        self.store.save_section(self.admin, proj['id'], sec['id'], {
+            'enabled': True,
+            'layoutId': act['id'],
+            'contentModel': {
+                'blocks': {
+                    't_rich': {
+                        'runs': [
+                            {'text': '本项目旨在'},
+                            {'text': '研发LED分布式二合一', 'bold': True, 'underline': True, 'color': '#2563EB'},
+                            {'text': '方案。'},
+                        ],
+                    },
+                },
+                'blockSkins': {
+                    't_rich': {'widthPct': 55.0, 'heightPct': 20.0},
+                },
+                'freeItems': [
+                    {
+                        'id': 'fi_shape_1',
+                        'kind': 'shape',
+                        'xPct': 12.0,
+                        'yPct': 52.0,
+                        'wPct': 30.0,
+                        'hPct': 24.0,
+                        'runs': [
+                            {'text': '克隆卡片：'},
+                            {'text': '重点加粗红字', 'bold': True, 'color': '#DC2626'},
+                        ],
+                        'skin': {'bg': 'soft', 'borderColor': 'accent1', 'borderWidthPx': 1},
+                    },
+                ],
+            },
+        })
+        exp = self.store.export_pptx(self.admin, proj['id'], {'themePackId': 'builtin-tech-blue'})
+        dl = self.store.get_export_file(self.admin, proj['id'], exp['id'])
+        audit = validate_pptx_package(dl['payload'])
+        self.assertEqual(audit['brokenRels'], 0)
+        with zipfile.ZipFile(io.BytesIO(dl['payload']), 'r') as zf:
+            slide_xml = ''
+            for n in zf.namelist():
+                if n.startswith('ppt/slides/slide') and n.endswith('.xml'):
+                    txt = zf.read(n).decode('utf-8', errors='ignore')
+                    if 'Text_t_rich' in txt:
+                        slide_xml = txt
+                        break
+            self.assertTrue(slide_xml, 'Text_t_rich slide not found')
+            m_ext = re.search(r'name="Text_t_rich".*?<a:ext cx="(\d+)" cy="(\d+)"', slide_xml, re.S)
+            self.assertIsNotNone(m_ext)
+            self.assertAlmostEqual(int(m_ext.group(1)), int(round(12192000 * 0.55)), delta=2)
+            self.assertAlmostEqual(int(m_ext.group(2)), int(round(6858000 * 0.20)), delta=2)
+            self.assertIn('研发LED分布式二合一', slide_xml)
+            self.assertIn('u="sng"', slide_xml)
+            self.assertIn('2563EB', slide_xml)
+            self.assertIn('Free_fi_shape_1', slide_xml)
+            self.assertIn('重点加粗红字', slide_xml)
+            self.assertIn('DC2626', slide_xml)
+
+
+    def test_element_group_runtime_hidden_and_explicit_empty_export(self):
+        spec = {
+            'engine': 'smart-box-v4', 'preset': 'custom',
+            'root': {'id': 'root', 'type': 'frame', 'direction': 'v', 'children': [
+                {'id': 'deleted_card', 'type': 'frame', 'skin': {'bg': 'soft'}, 'children': [
+                    {'id': 'deleted_text', 'type': 'text', 'text': '整组已删文字'},
+                    {'id': 'deleted_icon', 'type': 'shape', 'shapeKind': 'circle', 'skin': {'bg': 'accent1'}},
+                ]},
+                {'id': 'dynamic', 'type': 'frame', 'children': [{'id': 'template_child', 'type': 'text', 'text': '旧子节点'}]},
+                {'id': 'blank_banner', 'type': 'banner', 'text': '不得回退的综述'},
+                {'id': 'blank_cards', 'type': 'tier-cards', 'items': [{'title': '不得回退的卡片'}]},
+                {'id': 'blank_tags', 'type': 'tag-bar', 'tags': ['不得回退的标签']},
+            ]},
+        }
+        cm = {
+            'hiddenBlocks': {'deleted_card': True, 'runtime_hidden': True},
+            'blocks': {
+                'dynamic': {'children': [
+                    {'id': 'runtime_hidden', 'type': 'text', 'text': '已删动态节点'},
+                    {'id': 'runtime_visible', 'type': 'text', 'text': '保留动态节点'},
+                ]},
+                'blank_banner': {'text': '', 'runs': []},
+                'blank_cards': {'items': []},
+                'blank_tags': {'tags': []},
+            },
+            'elementRemovals': {'group:deleted_card': {
+                'label': '已删整组', 'keys': ['deleted_card', 'deleted_text', 'deleted_icon'],
+                'freeItems': [{'index': 0, 'item': {'id': 'archived', 'kind': 'text', 'text': '移除的自由文本', 'xPct': 3, 'yPct': 3, 'wPct': 20}}],
+            }},
+        }
+        payload, audit = compose_presentation({'title': '全元素同步', 'slides': [{
+            'kind': 'smart', 'smartSpec': spec, 'contentModel': cm, 'title': '全元素',
+        }]}, theme_colors=DEFAULT_THEME_COLORS)
+        self.assertEqual(audit['brokenRels'], 0)
+        with zipfile.ZipFile(io.BytesIO(payload)) as zf:
+            xml = zf.read('ppt/slides/slide1.xml').decode()
+        self.assertIn('保留动态节点', xml)
+        for deleted in ['整组已删文字', 'deleted_icon', '旧子节点', '已删动态节点',
+                        '不得回退的综述', '不得回退的卡片', '不得回退的标签', '移除的自由文本']:
+            self.assertNotIn(deleted, xml)
+        project = self.store.create_project(self.admin, {'name': '元素恢复记录保存', 'preset': 'system-v4'})
+        sec = next(x for x in project['sections'] if x['code'] == 'overview')
+        self.store.save_section(self.admin, project['id'], sec['id'], {'contentModel': cm, 'enabled': True})
+        saved = next(x for x in self.store.get_project(self.admin, project['id'])['sections'] if x['id'] == sec['id'])
+        self.assertEqual(saved['contentModel']['elementRemovals'], cm['elementRemovals'])
+        self.assertEqual(saved['contentModel']['hiddenBlocks'], cm['hiddenBlocks'])
+
+    def test_box_table_dynamic_cols_custom_widths_and_over_30_rows_export(self):
+        import re as _re
+        spec = {
+            'engine': 'smart-box-v4',
+            'preset': 'custom',
+            'root': {
+                'id': 'root',
+                'type': 'vstack',
+                'children': [
+                    {
+                        'id': 'tbl_main',
+                        'type': 'table',
+                        'headers': ['维度', '现状', '规划'],
+                        'rows': [['示例', 'A', 'B']],
+                        'colWidths': [20, 40, 40],
+                    }
+                ],
+            },
+        }
+        rows_35 = [[f'行{i}', f'现状{i}', f'目标{i}', f'备注{i}'] for i in range(1, 36)]
+        cm = {
+            'blocks': {
+                'tbl_main': {
+                    'headers': ['维度', '现状', '目标', '备注'],
+                    'rows': rows_35,
+                    'colWidths': [10, 20, 30, 40],
+                }
+            }
+        }
+        payload, audit = compose_presentation(
+            {
+                'title': '大表与列宽同步验证',
+                'slides': [{'kind': 'smart', 'smartSpec': spec, 'contentModel': cm, 'title': '大表同步'}],
+            },
+            theme_colors=DEFAULT_THEME_COLORS,
+        )
+        self.assertEqual(audit['brokenRels'], 0)
+        with zipfile.ZipFile(io.BytesIO(payload)) as zf:
+            xml = zf.read('ppt/slides/slide1.xml').decode()
+        # All 35 data rows + 1 header row = 36 <a:tr> (zero [:30] silent truncation)
+        self.assertEqual(xml.count('<a:tr '), 36)
+        self.assertIn('行35', xml)
+        self.assertIn('备注35', xml)
+        # Dynamic 4 columns with custom widths [10, 20, 30, 40] -> monotonically increasing gridCol widths
+        grid_ws = [int(m) for m in _re.findall(r'<a:gridCol w="(\d+)"/>', xml)]
+        self.assertEqual(len(grid_ws), 4)
+        self.assertTrue(grid_ws[0] < grid_ws[1] < grid_ws[2] < grid_ws[3], f'Unexpected gridCol widths: {grid_ws}')
+        # Ratio col3 / col0 should be close to 40 / 10 = 4.0
+        self.assertAlmostEqual(grid_ws[3] / grid_ws[0], 4.0, delta=0.15)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,7 +1,7 @@
 node_modules/
 dist/
 .runtime/
-data/
+/data/
 release/
 __pycache__/
 *.py[cod]

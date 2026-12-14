@@ -167,6 +167,11 @@ class Research:
 
     @contextmanager
     def db(self):
+        from data_control_context import TRANSACTION
+        active = TRANSACTION.get()
+        if active is not None and active[0] == self.path.parent:
+            yield active[1]
+            return
         with LOCK:
             db = sqlite3.connect(self.path, timeout=15)
             db.row_factory = sqlite3.Row
@@ -182,6 +187,8 @@ class Research:
                 db.close()
 
     def owned(self, db, owner, pid, include_deleted=False):
+        from data_control_context import available
+        available(db, pid, ResearchError)
         row = db.execute('SELECT * FROM research_projects WHERE id=? AND owner=?', (pid, owner)).fetchone()
         if not row or (row['deleted'] and not include_deleted):
             raise ResearchError('调研项目不存在或不可访问。', 404)
@@ -191,6 +198,8 @@ class Research:
         row = db.execute('SELECT n.* FROM research_nodes n JOIN research_projects p ON p.id=n.project WHERE n.id=? AND p.owner=? AND p.deleted=0', (nid, owner)).fetchone()
         if not row or (row['deleted'] and not deleted):
             raise ResearchError('节点不存在或不可访问。', 404)
+        from data_control_context import available
+        available(db, row['project'], ResearchError)
         return dict(row)
 
     def check(self, row, revision):
@@ -207,7 +216,15 @@ class Research:
 
     def listing(self, owner, deleted=False):
         with self.db() as db:
-            return [self.workflow(db, dict(r)) for r in db.execute('SELECT p.*, (SELECT count(*) FROM research_nodes n WHERE n.project=p.id AND n.deleted=0) AS node_count FROM research_projects p WHERE p.owner=? AND p.deleted=? ORDER BY p.updated DESC', (owner, int(deleted)))]
+            from data_control_context import available
+            result=[]
+            for row in db.execute('SELECT p.*, (SELECT count(*) FROM research_nodes n WHERE n.project=p.id AND n.deleted=0) AS node_count FROM research_projects p WHERE p.owner=? AND p.deleted=? AND NOT EXISTS(SELECT 1 FROM dc_trash t WHERE t.project=p.id) ORDER BY p.updated DESC', (owner, int(deleted))):
+                try:available(db,row['id'],ResearchError)
+                except ResearchError as error:
+                    if error.status==404:continue
+                    raise
+                result.append(self.workflow(db,dict(row)))
+            return result
 
     def manage(self, owner, pid, body):
         action = body.get('action')
@@ -221,6 +238,11 @@ class Research:
             if bool(project['deleted']) == deleting:
                 raise ResearchError('项目状态已变化，请刷新列表。', 409)
             now = stamp()
+            if deleting:
+                from data_control_context import move_to_trash
+                move_to_trash(db,pid,owner,'用户删除独立调研','research')
+                db.execute('UPDATE research_projects SET revision=revision+1,updated=? WHERE id=?',(now,pid))
+                return {'id':pid,'deleted':True,'recycled':True,'revision':project['revision']+1}
             db.execute('UPDATE research_projects SET deleted=?,deleted_at=?,revision=revision+1,updated=? WHERE id=?', (int(deleting), now if deleting else None, now, pid))
         return {'id': pid, 'deleted': deleting, 'revision': project['revision']+1}
 
@@ -505,6 +527,9 @@ class Research:
             r = db.execute('SELECT f.* FROM research_files f JOIN research_nodes n ON n.id=f.node JOIN research_projects p ON p.id=n.project WHERE f.id=? AND p.owner=? AND p.deleted=0', (fid, owner)).fetchone()
             if not r:
                 raise ResearchError('附件不存在或不可访问。', 404)
+            node = db.execute('SELECT project FROM research_nodes WHERE id=?',(r['node'],)).fetchone()
+            from data_control_context import available
+            available(db,node[0],ResearchError)
             return dict(r)
 
     @staticmethod

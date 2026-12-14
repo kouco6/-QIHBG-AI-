@@ -5,7 +5,7 @@ import { SegmentedControl } from "@capability-ui/segmented-control"
 import { CalendarDays as PlanningHomeIcon } from "lucide-react"
 import {StatusBadge} from '@capability-ui/status-badge'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
-import { CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus, RefreshCw, Upload } from "lucide-react"
+import { CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus, RefreshCw, Trash2, Upload } from "lucide-react"
 import { Button } from "@capability-ui/button"
 import { Badge } from "@capability-ui/badge"
 import { Input } from "@capability-ui/input"
@@ -24,7 +24,7 @@ const fields = ["name", "industry", "venue", "city", "reason", "level", "content
 type Field = typeof fields[number]
 type Exhibition = Record<Field, string> & { id?: string; revision?: number; group: string; rating: number | null; schedule: string; startDate: string; endDate: string; topicIds: string[]; archived?: boolean; warnings?: string[]; updatedAt?: string; updatedBy?: string }
 type Topic = { id: string; name: string; revision: number }
-type Catalog = { items: Exhibition[]; topics: Topic[]; canManage: boolean; isAdmin: boolean }
+type Catalog = { items: Exhibition[]; topics: Topic[]; canManage: boolean }
 type ImportResult = { added: number; skipped: number; failed: number; months?: string[]; errors: { row: string; message: string }[]; warnings: { row: string; message: string }[] }
 const labels: Record<Field, string> = { name: "展会名称", industry: "展会分类", venue: "展会展馆", city: "城市", reason: "推荐理由", level: "级别", content: "主要内容", scaleRaw: "展会规模（原文）", area: "展览面积", visitors: "观众数量 / 预计观众", exhibitorCount: "参展商数量", exhibitors: "参展商（原文）", website: "官网", websiteRaw: "原表网站", sourceCategory: "原表分类", sourceNumber: "原表序号", source: "来源", sourceRow: "来源行" }
 const schedules = [{ value: "scheduled", label: "正常" }, { value: "postponed", label: "延期" }, { value: "cancelled", label: "取消" }, { value: "tbd", label: "日期待定" }]
@@ -38,8 +38,9 @@ const stars = (rating: number | null) => rating ? <span className="whitespace-no
 const defaultHiddenColumns = ["sourceNumber", "exhibitors"]
 
 export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: LeaveGuard | null) => void }) {
-  const [catalog, setCatalog] = useState<Catalog>({ items: [], topics: [], canManage: false, isAdmin: false })
+  const [catalog, setCatalog] = useState<Catalog>({ items: [], topics: [], canManage: false })
   const [controlsTarget, setControlsTarget] = useState<HTMLSpanElement | null>(null)
+  const [selectionTarget, setSelectionTarget] = useState<HTMLDivElement | null>(null)
   const [agendaDay, setAgendaDay] = useState<string | null>(null)
   const [loading, setLoading] = useState(true), [error, setError] = useState("")
   const [scope, setScope] = useState("month"), [month, setMonth] = useState(today().slice(0, 7)), [view, setView] = useState("list")
@@ -47,8 +48,9 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
   const [detail, setDetail] = useState<Exhibition | null>(null), [form, setForm] = useState<Exhibition | null>(null), [initial, setInitial] = useState("")
   const [busy, setBusy] = useState(false), [formError, setFormError] = useState(""), [notice, setNotice] = useState("")
   const [topicsOpen, setTopicsOpen] = useState(false), [newTopic, setNewTopic] = useState(""), [topicNames, setTopicNames] = useState<Record<string, string>>({})
-  const [people, setPeople] = useState<{ id: string; name: string; login: string }[] | null>(null), [selectedPeople, setSelectedPeople] = useState<string[]>([]), [peopleOpen, setPeopleOpen] = useState(false)
   const [importResult, setImportResult] = useState<ImportResult | null>(null), [archiveRecord, setArchiveRecord] = useState<Exhibition | null>(null)
+  const [deleteRequest, setDeleteRequest] = useState<{ records: Exhibition[]; clear?: () => void } | null>(null)
+  const [deleteError, setDeleteError] = useState("")
   const [discard, setDiscard] = useState(false)
   const resolver = useRef<((value: boolean) => void) | null>(null)
   const file = useRef<HTMLInputElement>(null), sequence = useRef(0)
@@ -74,7 +76,7 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
   const load = useCallback(async () => {
     const seq = ++sequence.current; setLoading(true); setError("")
     try { const next = await platformApi<Catalog>(API); if (seq === sequence.current) setCatalog(next) }
-    catch (e) { if (seq === sequence.current) { setError(message(e)); setCatalog({ items: [], topics: [], canManage: false, isAdmin: false }) } }
+    catch (e) { if (seq === sequence.current) { setError(message(e)); setCatalog({ items: [], topics: [], canManage: false }) } }
     finally { if (seq === sequence.current) setLoading(false) }
   }, [])
   useEffect(() => { let active = true; queueMicrotask(() => { if (active) void load() }); const invalidate = () => { sequence.current++ }; return () => { active = false; invalidate() } }, [load])
@@ -109,6 +111,20 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
     try { await post(`/records/${archiveRecord.id}/archive`, { revision: archiveRecord.revision, archived: !archiveRecord.archived }); setArchiveRecord(null); setDetail(null); setNotice("归档状态已更新。"); await load() }
     catch (e) { setFormError(message(e)) } finally { setBusy(false) }
   }
+  function requestDelete(records: Exhibition[], clear?: () => void) {
+    if (busy || !catalog.canManage) return
+    setDeleteError(""); setDeleteRequest({ records, clear })
+  }
+  async function deleteRecords() {
+    if (!deleteRequest || busy) return
+    setBusy(true); setDeleteError("")
+    try {
+      const result = await post<{ deleted: number }>("/records/delete", { records: deleteRequest.records.map(({ id, revision }) => ({ id, revision })) })
+      deleteRequest.clear?.()
+      if (detail && deleteRequest.records.some(e => e.id === detail.id)) setDetail(null)
+      setDeleteRequest(null); setNotice(`已删除 ${result.deleted} 场展会。`); await load()
+    } catch (e) { setDeleteError(message(e)) } finally { setBusy(false) }
+  }
   async function topicAction(action: string, item?: Topic) {
     if (busy) return
     setBusy(true); setFormError("")
@@ -118,16 +134,6 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
       if (action === "delete" && form) setForm({ ...form, topicIds: form.topicIds.filter(id => id !== item?.id) })
       await load()
     } catch (e) { setFormError(message(e)) } finally { setBusy(false) }
-  }
-  async function openPeople() {
-    setPeopleOpen(true); setPeople(null); setFormError("")
-    try { const data = await platformApi<{ items: NonNullable<typeof people>; selected: string[] }>(API + "/maintainers"); setPeople(data.items); setSelectedPeople(data.selected) }
-    catch (e) { setFormError(message(e)) }
-  }
-  async function savePeople() {
-    setBusy(true); setFormError("")
-    try { await post("/maintainers", { ids: selectedPeople }); setPeopleOpen(false); setNotice("维护权限已保存。"); await load() }
-    catch (e) { setFormError(message(e)) } finally { setBusy(false) }
   }
   async function importFile(f?: File) {
     if (!f || busy) return
@@ -157,13 +163,14 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
     { id: "scale", title: "展会规模", className: "min-w-52 max-w-72 whitespace-normal", cell: e => <div className="space-y-1 text-xs"><p>{e.scaleRaw || [e.area && `展览面积：${e.area}`, e.visitors && `观众：${e.visitors}`].filter(Boolean).join("；") || "/"}</p>{e.exhibitorCount && <p className="text-muted-foreground">参展商：{e.exhibitorCount}</p>}</div> },
     { id: "exhibitors", title: "参展商（原文）", className: "min-w-40 max-w-72 whitespace-normal", cell: e => e.exhibitors || "/" },
     { id: "website", title: "官网", cell: e => websiteLink(e.website, true) },
-    { id: "actions", title: "操作", hideable: false, cell: e => <Button variant="outline" size="sm" onClick={() => catalog.canManage ? void openForm(e) : setDetail(e)}>{catalog.canManage ? "编辑" : "查看"}</Button> },
+    { id: "actions", title: "操作", hideable: false, cell: e => <div className="flex items-center gap-1"><Button variant="outline" size="sm" disabled={busy} onClick={() => catalog.canManage ? void openForm(e) : setDetail(e)}>{catalog.canManage ? "编辑" : "查看"}</Button>{catalog.canManage && <Button variant="ghost" size="sm" className="text-destructive" disabled={busy} onClick={() => requestDelete([e])} aria-label={`删除展会 ${e.name}`}><Trash2 />删除</Button>}</div> },
   ]
+  const filterKey = JSON.stringify([scope,month,group,topic,city,industry,query,available])
   const agendaItems = agendaDay ? filtered.filter(e => e.startDate <= agendaDay && e.endDate >= agendaDay) : []
   const hasFilters = !!query || group !== "focus" || topic !== "all" || city !== "all" || industry !== "all" || available
   const choose = (label: string, value: string, change: (v: string) => void, values: string[]) => <Select label={label} value={value} onValueChange={change} options={[{ value: "all", label: `全部${label}` }, ...values.map(v => ({ value: v, label: v }))]} />
   return <section className="planning-page capability-page" aria-labelledby="exhibitions-title">
-    <PageHeader titleId="exhibitions-title" icon={<PlanningHomeIcon/>} title="展会情况" description="按月发现值得关注的展会，安排参观调研。" actions={<><Button variant="outline" asChild><a href={API + "/import-template"} download><Download />下载导入模板</a></Button>{catalog.canManage && <><Button variant="outline" onClick={() => { setFormError(""); setTopicsOpen(true) }}>专题管理</Button>{catalog.isAdmin && <Button variant="outline" onClick={() => void openPeople()}>维护人员</Button>}<Button variant="outline" disabled={busy} onClick={() => file.current?.click()}><Upload />导入 Excel</Button><Button disabled={busy} onClick={() => void openForm()}><Plus />新增展会</Button><input hidden ref={file} type="file" accept=".xlsx" aria-label="导入展会文件" onChange={e => void importFile(e.target.files?.[0])} /></>}</>}/>
+    <PageHeader titleId="exhibitions-title" icon={<PlanningHomeIcon/>} title="展会情况" description="按月发现值得关注的展会，安排参观调研。" actions={catalog.canManage ? <><Button variant="outline" asChild><a href={API + "/import-template"} download><Download />下载导入模板</a></Button><Button variant="outline" onClick={() => { setFormError(""); setTopicsOpen(true) }}>专题管理</Button><Button variant="outline" disabled={busy} onClick={() => file.current?.click()}><Upload />导入 Excel</Button><Button disabled={busy} onClick={() => void openForm()}><Plus />新增展会</Button><input hidden ref={file} type="file" accept=".xlsx" aria-label="导入展会文件" onChange={e => void importFile(e.target.files?.[0])} /></> : undefined}/>
     {error && <div role="alert" className="planning-error">{error}<Button variant="outline" onClick={() => void load()}>重试</Button></div>}
     {notice && <div role="status" className="planning-notice">{notice}<Button variant="ghost" size="sm" onClick={() => setNotice("")}>关闭</Button></div>}
     <div className="exhibition-panel" ref={panel}>
@@ -192,9 +199,9 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
           {choose("分类",industry,setIndustry,[...new Set(catalog.items.map(e => e.industry).filter(Boolean))].sort())}
           <label className="exhibition-available"><Checkbox checked={available} onCheckedChange={v => setAvailable(v === true)} />仅看尚可参加</label>
         </div>
-        <div className="exhibition-panel-summary"><p role="status"><span aria-hidden="true" />共 {filtered.length} 场展会{group === "focus" ? " · 强相关与推荐" : ""}{scope === "archived" ? " · 已归档" : ""}</p>{hasFilters && <Button variant="ghost" size="sm" onClick={reset}>重置筛选</Button>}</div>
+        <div className="exhibition-panel-summary"><p role="status"><span aria-hidden="true" />共 {filtered.length} 场展会{group === "focus" ? " · 强相关与推荐" : ""}{scope === "archived" ? " · 已归档" : ""}</p>{hasFilters && <Button variant="ghost" size="sm" onClick={reset}>重置筛选</Button>}<div className="exhibition-selection-target" ref={setSelectionTarget} /></div>
       </PageToolbar>
-      {scope !== "month" || view === "list" ? <DataTable variant="library" selectable={false} rows={filtered} columns={columns} rowId={e => e.id!} rowLabel={e => e.name} loading={loading} filterKey={JSON.stringify([scope,month,group,topic,city,industry,query,available])} label="展会列表" defaultHiddenColumns={defaultHiddenColumns} controlsTarget={controlsTarget} empty="暂无符合条件的展会，可以切换月份或调整筛选。" minWidth={1440} /> : <MonthAgendaCalendar showMonthNavigation={false} onMonthChange={setMonth} month={month} today={today()} events={filtered.map(e => ({id:e.id!,title:e.name,startDate:e.startDate,endDate:e.endDate}))} onEvent={id => setDetail(filtered.find(e => e.id === id) || null)} onDay={setAgendaDay} />}
+      {scope !== "month" || view === "list" ? <DataTable variant="library" selectable={catalog.canManage} selectionKey={filterKey} selectionTarget={selectionTarget} selectionActions={(selected, clear) => <Button variant="destructive" size="sm" disabled={busy || loading} onClick={() => requestDelete(selected, clear)}><Trash2 />批量删除（{selected.length}）</Button>} rows={filtered} columns={columns} rowId={e => e.id!} rowLabel={e => e.name} loading={loading || busy} filterKey={filterKey} label="展会列表" defaultHiddenColumns={defaultHiddenColumns} controlsTarget={controlsTarget} empty="暂无符合条件的展会，可以切换月份或调整筛选。" minWidth={1440} /> : <MonthAgendaCalendar showMonthNavigation={false} onMonthChange={setMonth} month={month} today={today()} events={filtered.map(e => ({id:e.id!,title:e.name,startDate:e.startDate,endDate:e.endDate}))} onEvent={id => setDetail(filtered.find(e => e.id === id) || null)} onDay={setAgendaDay} />}
     </div>
 
     <Sheet open={!!detail || !!agendaDay} onOpenChange={open => { if (!open && !busy) { setDetail(null); setAgendaDay(null) } }}>
@@ -210,14 +217,14 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
             <details key={`content-${detail.id}`} className="exhibition-detail-section"><summary>主要内容</summary><p>{detail.content || "/"}</p></details>
             {(detail.scaleRaw || detail.exhibitors) && <details className="exhibition-detail-section"><summary>规模与参展商原文</summary>{detail.scaleRaw && <p>{detail.scaleRaw}</p>}{detail.exhibitors && <p>{detail.exhibitors}</p>}</details>}
             {!!detail.topicIds.length && <div className="flex flex-wrap gap-2">{detail.topicIds.map(id => <Badge variant="secondary" key={id}>{catalog.topics.find(t => t.id === id)?.name || "已移除专题"}</Badge>)}</div>}
-            {catalog.canManage && <div className="exhibition-detail-actions"><Button onClick={() => void openForm(detail)}>编辑展会</Button><Button variant="outline" onClick={() => { setFormError(""); setArchiveRecord(detail) }}>{detail.archived ? "恢复" : "归档"}</Button></div>}
+            {catalog.canManage && <div className="exhibition-detail-actions"><Button onClick={() => void openForm(detail)}>编辑展会</Button><Button variant="outline" onClick={() => { setFormError(""); setArchiveRecord(detail) }}>{detail.archived ? "恢复" : "归档"}</Button><Button variant="ghost" className="text-destructive" disabled={busy} onClick={() => requestDelete([detail])}><Trash2 />删除展会</Button></div>}
           </> : <div className="exhibition-agenda-list">{agendaItems.length ? agendaItems.map(event => <button key={event.id} className="exhibition-agenda-card" onClick={() => setDetail(event)}><span className="exhibition-agenda-card-date">{dates(event)}</span><strong>{event.name}</strong><span>{event.venue || "/"}</span><span className="flex items-center justify-between gap-2"><span>{event.industry || "/"}</span>{stars(event.rating)}</span></button>) : <p className="text-muted-foreground">当天没有符合筛选条件的展会。</p>}</div>}
         </div>
       </SheetContent>
     </Sheet>
     <Dialog open={!!form} onOpenChange={o => { if (!o) void closeForm() }}><DialogContent className="planning-edit-dialog sm:max-w-3xl" showCloseButton={!busy} onInteractOutside={e => e.preventDefault()} onEscapeKeyDown={e => { e.preventDefault(); void closeForm() }}><DialogHeader><DialogTitle>{form?.id ? "编辑展会" : "新增展会"}</DialogTitle><DialogDescription>保存后更新共享展会库，* 为必填项。</DialogDescription></DialogHeader>{form && <form onSubmit={save} className="flex min-h-0 flex-1 flex-col"><div className="planning-form-scroll"><fieldset disabled={busy} className="planning-form-fields"><div className="grid gap-4 sm:grid-cols-2">{(["name","venue","industry","city","level"] as Field[]).map(k => <label className="planning-field" key={k}>{labels[k]}{["name","venue"].includes(k) ? " *" : ""}<Input value={form[k]} required={["name","venue"].includes(k)} maxLength={k === "name" ? 300 : 2000} onChange={e => setForm({ ...form, [k]: e.target.value })} /></label>)}<div className="planning-field"><span>推荐分组</span><Select label="推荐分组（编辑）" className="w-full max-w-full" value={form.group} onValueChange={v => setForm({ ...form, group: v })} options={["强相关","推荐","不相关"].map(v => ({ value: v, label: v }))} /></div><div className="planning-field"><span>推荐度</span><Select label="推荐度" className="w-full max-w-full" value={String(form.rating || 0)} onValueChange={v => setForm({ ...form, rating: Number(v) || null })} options={[{ value:"0",label:"未填写" }, ...[1,2,3,4,5].map(v => ({ value:String(v),label:"★".repeat(v) }))]} /></div><div className="planning-field"><span>展期标记</span><Select label="展期标记" className="w-full max-w-full" value={form.schedule} onValueChange={v => setForm({ ...form, schedule:v, ...(v === "tbd" ? { startDate:"",endDate:"" } : {}) })} options={schedules} /></div>{["startDate","endDate"].map((k,i) => <label className="planning-field" key={k}>{i ? "结束日期" : "开始日期"}<Input type="date" value={form[k as "startDate"]} required={form.schedule === "scheduled"} disabled={form.schedule === "tbd"} onChange={e => setForm({ ...form, [k]:e.target.value })} /></label>)}</div><p className="text-xs text-muted-foreground">延期但新日期未知时，清空起止日期；已知新展期时填写新日期。</p><div className="planning-field"><span>专题标签（可多选）</span><div className="flex flex-wrap gap-4">{catalog.topics.length ? catalog.topics.map(t => <label key={t.id} className="flex items-center gap-2"><Checkbox checked={form.topicIds.includes(t.id)} onCheckedChange={v => setForm({ ...form, topicIds:v ? [...form.topicIds,t.id] : form.topicIds.filter(id => id !== t.id) })} />{t.name}</label>) : <p className="text-muted-foreground">暂无专题，可在下方新增。</p>}</div><div className="flex gap-2"><Input aria-label="新专题名称" placeholder="输入新的专题名称" maxLength={40} value={newTopic} onChange={e => setNewTopic(e.target.value)} /><Button type="button" variant="outline" disabled={!newTopic.trim() || busy} onClick={() => void topicAction("create")}>添加专题</Button></div></div>{(["reason","content","scaleRaw","exhibitors"] as Field[]).map(k => <label className="planning-field" key={k}>{labels[k]}<Textarea value={form[k]} maxLength={k === "content" ? 16000 : 2000} onChange={e => setForm({ ...form, [k]:e.target.value })} /></label>)}<div className="grid gap-4 sm:grid-cols-2">{(["area","visitors","exhibitorCount","website"] as Field[]).map(k => <label className="planning-field" key={k}>{labels[k]}<Input value={form[k]} maxLength={2000} onChange={e => setForm({ ...form, [k]:e.target.value })} /></label>)}</div></fieldset></div><div className="planning-form-footer">{formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}<DialogFooter><Button type="button" variant="outline" disabled={busy} onClick={() => void closeForm()}>取消</Button><Button type="submit" disabled={busy}>{busy ? "保存中…" : "保存展会"}</Button></DialogFooter></div></form>}</DialogContent></Dialog>
     <Dialog open={topicsOpen} onOpenChange={o => { if (!busy) setTopicsOpen(o) }}><DialogContent className="max-h-[85svh] overflow-y-auto"><DialogHeader><DialogTitle>专题管理</DialogTitle><DialogDescription>改名会更新显示名称；删除专题会移除所有展会中的对应标签。</DialogDescription></DialogHeader><div className="flex gap-2"><Input aria-label="新增专题名称" placeholder="例如：AI机器人" maxLength={40} value={newTopic} onChange={e => setNewTopic(e.target.value)} /><Button disabled={busy || !newTopic.trim()} onClick={() => void topicAction("create")}>新增</Button></div>{catalog.topics.map(t => <div className="flex flex-wrap gap-2" key={t.id}><Input className="min-w-32 flex-1" aria-label={`专题名称 ${t.name}`} value={topicNames[t.id] ?? t.name} maxLength={40} onChange={e => setTopicNames({ ...topicNames,[t.id]:e.target.value })} /><Button variant="outline" disabled={busy} onClick={() => void topicAction("rename",t)}>改名</Button><Button variant="ghost" disabled={busy} onClick={() => void topicAction("delete",t)}>删除</Button></div>)}{formError && <p role="alert" className="text-destructive">{formError}</p>}<DialogFooter><span className="mr-auto text-sm text-muted-foreground">共 {catalog.topics.length} 个专题</span><Button disabled={busy} onClick={() => setTopicsOpen(false)}>完成</Button></DialogFooter></DialogContent></Dialog>
-    <Dialog open={peopleOpen} onOpenChange={o => { if (!busy) setPeopleOpen(o) }}><DialogContent><DialogHeader><DialogTitle>维护人员</DialogTitle><DialogDescription>管理员默认具备维护权限。其他用户仅可查看。</DialogDescription></DialogHeader><div className="max-h-72 space-y-3 overflow-auto">{people ? people.length ? people.map(p => <label key={p.id} className="flex items-center gap-3 text-sm"><Checkbox disabled={busy} checked={selectedPeople.includes(p.id)} onCheckedChange={v => setSelectedPeople(v ? [...selectedPeople,p.id] : selectedPeople.filter(id => id !== p.id))} />{p.name}<span className="text-muted-foreground">{p.login}</span></label>) : <p className="text-sm text-muted-foreground">暂无可指定的普通用户。</p> : <p>{formError ? "人员读取失败" : "正在读取人员…"}</p>}</div>{formError && <p role="alert" className="text-destructive">{formError}</p>}<DialogFooter><Button variant="outline" disabled={busy} onClick={() => setPeopleOpen(false)}>取消</Button><Button disabled={busy || !people} onClick={() => void savePeople()}>保存权限</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={!!deleteRequest} onOpenChange={o => { if (!o && !busy) setDeleteRequest(null) }}><DialogContent showCloseButton={!busy} onInteractOutside={e => { if (busy) e.preventDefault() }} onEscapeKeyDown={e => { if (busy) e.preventDefault() }}><DialogHeader><DialogTitle>{deleteRequest?.records.length === 1 ? "删除展会？" : `删除选中的 ${deleteRequest?.records.length} 场展会？`}</DialogTitle><DialogDescription>删除后无法恢复，展会将从共享库中移除，所有人员均不再可见。请核对以下清单。</DialogDescription></DialogHeader><ul className="max-h-64 space-y-2 overflow-y-auto text-sm">{deleteRequest?.records.map(e => <li key={e.id}><p className="font-medium">{e.name}</p><p className="text-muted-foreground">{dates(e)} · {e.venue || "/"}</p></li>)}</ul>{deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}<DialogFooter><Button variant="outline" disabled={busy} onClick={() => setDeleteRequest(null)}>取消</Button><Button variant="destructive" disabled={busy} onClick={() => void deleteRecords()}>{busy ? "删除中…" : "确认删除"}</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={!!archiveRecord} onOpenChange={o => { if (!o && !busy) setArchiveRecord(null) }}><DialogContent><DialogHeader><DialogTitle>{archiveRecord?.archived ? "恢复展会" : "归档展会"}</DialogTitle><DialogDescription>{archiveRecord?.name} · {archiveRecord?.archived ? "恢复后将回到月度或待定列表。" : "归档后仍可在已归档列表查阅和恢复。"}</DialogDescription></DialogHeader>{formError && <p role="alert" className="text-destructive">{formError}</p>}<DialogFooter><Button variant="outline" disabled={busy} onClick={() => setArchiveRecord(null)}>取消</Button><Button disabled={busy} onClick={() => void changeArchive()}>确认{archiveRecord?.archived ? "恢复" : "归档"}</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={!!importResult} onOpenChange={o => { if (!o) setImportResult(null) }}><DialogContent><DialogHeader><DialogTitle>{importResult?.failed ? importResult.added || importResult.skipped ? "导入部分完成" : "导入未完成" : "导入完成"}</DialogTitle><DialogDescription>新增 {importResult?.added} 条，跳过重复 {importResult?.skipped} 条，失败 {importResult?.failed} 条。</DialogDescription></DialogHeader><div className="max-h-72 overflow-y-auto text-sm">{importResult?.errors.map((e,i) => <p className="text-destructive" key={`e${i}`}>{e.row}：{e.message}</p>)}{importResult?.warnings.map((e,i) => <p className="text-muted-foreground" key={`w${i}`}>{e.row}：{e.message}</p>)}</div><p className="text-sm text-muted-foreground">{importResult?.months?.length ? `已切换至 ${importResult.months[0]}，显示全部分组。` : "日期待定的展会请在“日期待定”中查看。"} 重复记录会跳过，不覆盖已有修改。</p><DialogFooter><Button onClick={() => setImportResult(null)}>关闭</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={discard} onOpenChange={o => { if (!o) { resolver.current?.(false); resolver.current=null;setDiscard(false) } }}><DialogContent><DialogHeader><DialogTitle>放弃未保存修改？</DialogTitle><DialogDescription>当前展会修改尚未保存。</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => { resolver.current?.(false);resolver.current=null;setDiscard(false) }}>继续编辑</Button><Button variant="destructive" onClick={() => { resolver.current?.(true);resolver.current=null;setDiscard(false) }}>放弃修改</Button></DialogFooter></DialogContent></Dialog>

@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from datetime import date
 from research import Research, stamp, encode
 from planning_projects import Projects, DIMS
+from planning_center import PlanningCenter, LOCK as PC_LOCK, PlanningCenterError
 from review_schema import LOCK, schema, subject
 PREFIX = '/platform/v2/reviews'
 
@@ -35,23 +36,36 @@ class Reviews:
         self.path = data / 'research.sqlite3'
         Research(self.path)
         Projects(data / 'planning-projects.sqlite3')
+        self.pc = PlanningCenter(data)
 
     @contextmanager
     def db(self):
+        from data_control_context import TRANSACTION
+        active = TRANSACTION.get()
+        if active is not None and active[0] == self.path.parent:
+            yield active[1]
+            return
         with LOCK:
-            db = sqlite3.connect(self.path, timeout=15)
-            db.row_factory = sqlite3.Row
-            db.execute('ATTACH DATABASE ? AS planning', (str(self.path.parent/'planning-projects.sqlite3'),))
-            try:
-                db.execute('BEGIN IMMEDIATE')
-                yield db
-                db.commit()
-            except BaseException:
-                db.rollback()
-                raise
-            finally: db.close()
+            with PC_LOCK:
+                db = sqlite3.connect(self.path, timeout=15)
+                db.row_factory = sqlite3.Row
+                db.execute('ATTACH DATABASE ? AS planning', (str(self.path.parent/'planning-projects.sqlite3'),))
+                db.execute('ATTACH DATABASE ? AS pc', (str(self.path.parent/'planning-center.sqlite3'),))
+                try:
+                    db.execute('BEGIN IMMEDIATE')
+                    context_token = TRANSACTION.set((self.path.parent, db))
+                    yield db
+                    db.commit()
+                except BaseException:
+                    db.rollback()
+                    raise
+                finally:
+                    if 'context_token' in locals(): TRANSACTION.reset(context_token)
+                    db.close()
 
     def owned(self, db, owner, pid):
+        from data_control_context import available
+        available(db, pid, ReviewError)
         s = subject(db, pid)
         if not s or s['owner'] != owner: raise ReviewError('流程不存在或不可访问。', 404)
         return s
@@ -89,9 +103,14 @@ class Reviews:
                 params.extend(version)
             records=db.execute("""SELECT r.id,r.project,r.level,r.major,r.minor,r.status,r.created,r.submitted,r.minutes,s.kind,s.flow,s.archived,f.name
                 FROM wf_reviews r JOIN wf_subjects s ON s.project=r.project JOIN wf_flows f ON f.id=s.flow
-                WHERE r.owner=? AND r.status!='withdrawn'""" + scope + ' ORDER BY r.created DESC,r.rowid DESC',params)
+                WHERE r.owner=? AND r.status IN ('pending','submitted') AND NOT EXISTS(SELECT 1 FROM dc_trash t WHERE t.project=r.project)""" + scope + ' ORDER BY r.created DESC,r.rowid DESC',params)
             rows, seen = [], set()
             for record in records:
+                from data_control_context import available
+                try:available(db,record['project'],ReviewError)
+                except ReviewError as error:
+                    if error.status==404:continue
+                    raise
                 if record['project'] in seen: continue
                 seen.add(record['project'])
                 rows.append(dict(record))
@@ -115,14 +134,21 @@ class Reviews:
             from unified_tasks import live
             frozen=db.execute('SELECT content FROM wf_business_versions WHERE project=? AND major=? AND minor=?',(s['project'],r['major'],r['minor'])).fetchone()
             if not frozen and (r['major'],r['minor']) != (s['major'],s['minor']): raise ReviewError('该历史版本快照缺失，不能以当前内容替代。',404)
-            r['snapshot']=json.loads(frozen[0]) if frozen else live(db,s)
+            r['snapshot']=json.loads(frozen[0]) if frozen else live(self,db,s)
             r['liveMaterial']=not bool(frozen)
         else:
             r['snapshot'] = json.loads(db.execute('SELECT content FROM wf_materials WHERE id=?',(r['material'],)).fetchone()[0])
         if s.get('unified'):
             from unified_tasks import writable_minutes
             r['minutesEditable']=writable_minutes(db,s,r)
-            r['artifact']=db.execute('SELECT artifact FROM wf_tasks WHERE project=?',(s['project'],)).fetchone()[0]
+            task_row=db.execute('SELECT artifact,engine,link FROM wf_tasks WHERE project=?',(s['project'],)).fetchone()
+            r['artifact']=task_row['artifact'] if task_row else None
+            r['engine']=task_row['engine'] if task_row and 'engine' in task_row.keys() else ''
+            if r['engine']=='planning_center':
+                r['pcExports']=[dict(e) for e in db.execute("SELECT id,kind,filename,theme_name,slide_count,size_bytes,note,created FROM pc_exports WHERE project_id=? AND kind='wps_final' ORDER BY created DESC",(s['project'],))]
+            if s['kind']=='research' and s['state'] in ('transferred','ended'):
+                latest_pub=db.execute('SELECT id FROM wf_publications WHERE project=? ORDER BY created DESC LIMIT 1',(s['project'],)).fetchone()
+                r['latestPublicationId']=latest_pub['id'] if latest_pub else None
         r['corrections'] = [dict(c) for c in db.execute('SELECT * FROM wf_corrections WHERE review=? ORDER BY created',(rid,))]
         r['history'] = [dict(v) for v in db.execute('SELECT id,level,status,major,minor,created FROM wf_reviews WHERE project=? ORDER BY created DESC,rowid DESC',(s['project'],))]
         for item in r['history']:
@@ -137,8 +163,10 @@ class Reviews:
 
     def record_minutes(self, db, r, action, before, after, actor_name):
         if before == after and action != 'confirm': return
+        from data_control_context import ADMIN
+        actual = ADMIN.get()['actor']['id'] if ADMIN.get() else r['owner']
         db.execute('INSERT INTO wf_minutes_edits VALUES(?,?,?,?,?,?,?,?)',
-                   (secrets.token_hex(16),r['id'],r['owner'],actor_name or r['owner'],action,encode(before),encode(after),stamp()))
+                   (secrets.token_hex(16),r['id'],actual,actor_name or r['owner'],action,encode(before),encode(after),stamp()))
         self.event(db,r['project'],'minutes_'+action,{'review':r['id']})
 
     def draft_minutes(self, value):
@@ -161,6 +189,25 @@ class Reviews:
             files=db.execute('SELECT 1 FROM research_files f JOIN research_nodes n ON n.id=f.node WHERE n.project=? AND n.deleted=0',(pid,)).fetchone()
             if not any(has_content(json.loads(n['content'])) for n in nodes) and not (s.get('unified') and files): raise ReviewError('请先填写非空调研正文或上传成果文件。',422)
             return {'name':p['name'],'nodes':[material_node({**n,'content':json.loads(n['content'])}) for n in nodes]}
+        if s.get('engine')=='planning_center':
+            p = db.execute('SELECT * FROM pc_projects WHERE id=? AND deleted=0',(pid,)).fetchone()
+            if not p or p['archived']: raise ReviewError('企划项目不存在或不可访问。')
+            secs = [dict(sec) for sec in db.execute('SELECT id,revision,enabled FROM pc_sections WHERE project_id=? ORDER BY position ASC',(pid,))]
+            expected = body.get('sections')
+            if type(body.get('projectRevision')) is not int or body['projectRevision']!=p['revision'] or not isinstance(expected,dict) or any(type(v) is not int for v in expected.values()) or expected!={sec['id']:sec['revision'] for sec in secs}:
+                raise ReviewError('企划页面或配置已更新，请刷新并确认保存后提交。')
+            task_row = db.execute('SELECT artifact FROM wf_tasks WHERE project=?',(pid,)).fetchone()
+            artifact = (task_row['artifact'] if task_row else None) or 'document'
+            if artifact.startswith('export:'):
+                eid = artifact.split(':',1)[1]
+                erow = db.execute("SELECT * FROM pc_exports WHERE id=? AND project_id=? AND kind='wps_final'",(eid,pid)).fetchone()
+                if not erow or not (self.pc.assets_dir / erow['file_relpath']).is_file():
+                    raise ReviewError('指定的外部终版文件不存在或已失效，请重新上传或切换企划输出。',422)
+            else:
+                ok, msg = self.pc.has_substantive_content({'id':s['owner'],'role':'user'}, pid, db=db)
+                if not ok:
+                    raise ReviewError(msg, 422)
+            return {'kind':'planning_center','name':p['name']}
         p = db.execute('SELECT * FROM planning.projects WHERE id=?',(pid,)).fetchone()
         if not p or p['archived']: raise ReviewError('请先恢复企划项目。')
         dims = [dict(d) for d in db.execute('SELECT * FROM planning.dimensions WHERE project=?',(pid,))]
@@ -179,6 +226,71 @@ class Reviews:
         db.execute('UPDATE wf_subjects SET state=?,revision=revision+1,updated=? WHERE project=?',(level,now,s['project']))
         self.event(db,s['project'],'submit',{'review':rid,'level':level,'material':material,'version':summary(s)['version']})
         return rid
+
+    def freeze_pc_material(self, db, s, artifact):
+        from urllib.parse import quote
+        pid, owner = s['project'], s['owner']
+        task_row = db.execute('SELECT link FROM wf_tasks WHERE project=?',(pid,)).fetchone()
+        from unified_tasks import _linked_pub
+        linked_pub = _linked_pub(db, owner, task_row['link'] if task_row else None, pid)
+        mid = secrets.token_hex(16)
+        if artifact and artifact.startswith('export:'):
+            eid = artifact.split(':', 1)[1]
+            erow = db.execute("SELECT * FROM pc_exports WHERE id=? AND project_id=? AND kind='wps_final'",(eid,pid)).fetchone()
+            if not erow:
+                raise ReviewError('指定的外部终版文件不存在，请核对企划输出。',422)
+            fp = self.pc.assets_dir / erow['file_relpath']
+            if not fp.is_file():
+                raise ReviewError('指定的外部终版文件已丢失，请重新上传。',422)
+            payload = fp.read_bytes()
+            fname = erow['filename']
+            mime = 'application/pdf' if fname.lower().endswith('.pdf') else 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+            fid = secrets.token_hex(16)
+            db.execute('INSERT INTO wf_files VALUES(?,?,?,?,?)',(fid,mid,fname,mime,payload))
+            file_url = PREFIX+'/materials/'+mid+'/files/'+fid+'/'+quote(fname,safe='')
+            p_row = db.execute('SELECT name,preset,template_name,template_version FROM pc_projects WHERE id=?',(pid,)).fetchone()
+            frozen = {
+                'kind':'planning_center',
+                'outputMode':'external',
+                'name':p_row['name'] if p_row else '',
+                'projectId':pid,
+                'templateName':((p_row['template_name'] if 'template_name' in p_row.keys() else '') or p_row['preset']) if p_row else '',
+                'templateVersion':(p_row['template_version'] if 'template_version' in p_row.keys() else '') if p_row else '',
+                'linkedPublication':linked_pub,
+                'externalFile':{
+                    'id':fid,'exportId':eid,'filename':fname,'mime':mime,
+                    'slideCount':erow['slide_count'],'sizeBytes':len(payload),'note':erow['note'],'url':file_url,
+                },
+                'attachments':[{'id':fid,'name':fname,'mime':mime,'url':file_url}],
+            }
+            db.execute('INSERT INTO wf_materials VALUES(?,?,?,?)',(mid,pid,encode(frozen),stamp()))
+            return mid
+
+        try:
+            snapshot, freeze_files, url_rewrites = self.pc.build_deck_snapshot(
+                {'id':owner,'role':'user'}, pid, include_pptx=True, linked_publication=linked_pub, db=db
+            )
+        except PlanningCenterError as err:
+            raise ReviewError(str(err), err.status) from None
+        if not snapshot.get('sections'):
+            raise ReviewError('当前企划没有启用页面，无法固化发布。',422)
+        for finfo in freeze_files.values():
+            db.execute('INSERT INTO wf_files VALUES(?,?,?,?,?)',(finfo['id'],mid,finfo['filename'],finfo['mime'],finfo['payload']))
+        raw = encode(snapshot)
+        for old_url, fid in url_rewrites.items():
+            finfo = freeze_files[fid]
+            new_url = PREFIX+'/materials/'+mid+'/files/'+fid+'/'+quote(finfo['filename'],safe='')
+            raw = raw.replace(old_url, new_url)
+        frozen = json.loads(raw)
+        attachments = []
+        if frozen.get('pptxFile') and frozen['pptxFile'].get('id'):
+            pf = frozen['pptxFile']
+            pf_url = PREFIX+'/materials/'+mid+'/files/'+pf['id']+'/'+quote(pf['filename'],safe='')
+            pf['url'] = pf_url
+            attachments.append({'id':pf['id'],'name':pf['filename'],'mime':pf['mime'],'url':pf_url})
+        frozen['attachments'] = attachments
+        db.execute('INSERT INTO wf_materials VALUES(?,?,?,?)',(mid,pid,encode(frozen),stamp()))
+        return mid
 
     def freeze_material(self, db, s, value, all_files=False):
         mid=secrets.token_hex(16)
@@ -283,6 +395,8 @@ class Reviews:
                     self.record_minutes(db,r,action,r['draft'] or {},value,actor_name)
                 elif action=='confirm':
                     value=self.minutes(body.get('minutes'),s,r['level'])
+                    if r['level']=='final' and s['kind']=='research' and value['outcome']=='pass' and value['disposition']=='planning' and not s.get('unified'):
+                        raise ReviewError('旧十二维「企划项目」已下线，历史非统一调研终审请选择「通过，任务结束」，后续企划请在「任务进度」新建。', 410)
                     if s.get('unified'):
                         from unified_tasks import is_task
                         if value['outcome']=='pass' and not is_task(db,s['project'])['artifact']: raise ReviewError('请先指定唯一最终成果，再进入或确认最终评审。',422)
@@ -292,7 +406,8 @@ class Reviews:
                         if s.get('unified'):
                             from unified_tasks import freeze_version
                             freeze_version(self,db,s)
-                            db.execute('UPDATE wf_tasks SET artifact=? WHERE project=?',('document' if s['kind']=='research' else None,s['project']))
+                            default_art='document' if (s['kind']=='research' or s.get('engine')=='planning_center') else None
+                            db.execute('UPDATE wf_tasks SET artifact=? WHERE project=?',(default_art,s['project']))
                         major=s['major']+1;minor=0
                         db.execute("UPDATE wf_subjects SET state='content',major=?,minor=?,last_rejection=?,revision=revision+1,updated=? WHERE project=?",(major,minor,r['level'],stamp(),s['project']))
                     elif r['level']=='internal':
@@ -303,18 +418,24 @@ class Reviews:
                         if s.get('unified'):
                             from unified_tasks import live,is_task
                             artifact=is_task(db,s['project'])['artifact']
-                            value_now=live(db,s)
-                            if s['kind']=='planning' and db.execute('SELECT 1 FROM planning.dimensions WHERE project=? AND token IS NOT NULL',(s['project'],)).fetchone(): raise ReviewError('请先保存并结束维度编辑，再确认发布。')
-                            if artifact=='document':
-                                if s['kind']=='research':
-                                    if not any(has_content(n['content']) for n in value_now['nodes']): raise ReviewError('指定的平台文档为空，无法正式发布。',422)
-                                elif any(not d['applied'] and not d['na'] for d in value_now['dimensions'].values()): raise ReviewError('企划正式内容或不适用原因尚未齐备。',422)
-                            if artifact!='document':
-                                f=db.execute('SELECT f.* FROM research_files f JOIN research_nodes n ON n.id=f.node WHERE f.id=? AND n.project=? AND n.deleted=0',(artifact,s['project'])).fetchone()
-                                if not f: raise ReviewError('指定成果文件已不可访问，请核对成果。')
-                                from urllib.parse import quote
-                                value_now={'name':value_now['name'],'nodes':[], 'file':'/platform/v2/research/files/'+f['id']+'/'+quote(f['filename'],safe='')}
-                            mid=self.freeze_material(db,s,value_now)
+                            if s.get('engine')=='planning_center':
+                                if artifact=='document':
+                                    ok, msg = self.pc.has_substantive_content({'id':s['owner'],'role':'user'}, s['project'], db=db)
+                                    if not ok: raise ReviewError(msg, 422)
+                                mid=self.freeze_pc_material(db,s,artifact)
+                            else:
+                                value_now=live(self,db,s)
+                                if s['kind']=='planning' and db.execute('SELECT 1 FROM planning.dimensions WHERE project=? AND token IS NOT NULL',(s['project'],)).fetchone(): raise ReviewError('请先保存并结束维度编辑，再确认发布。')
+                                if artifact=='document':
+                                    if s['kind']=='research':
+                                        if not any(has_content(n['content']) for n in value_now['nodes']): raise ReviewError('指定的平台文档为空，无法正式发布。',422)
+                                    elif any(not d['applied'] and not d['na'] for d in value_now['dimensions'].values()): raise ReviewError('企划正式内容或不适用原因尚未齐备。',422)
+                                if artifact!='document':
+                                    f=db.execute('SELECT f.* FROM research_files f JOIN research_nodes n ON n.id=f.node WHERE f.id=? AND n.project=? AND n.deleted=0',(artifact,s['project'])).fetchone()
+                                    if not f: raise ReviewError('指定成果文件已不可访问，请核对成果。')
+                                    from urllib.parse import quote
+                                    value_now={'name':value_now['name'],'nodes':[], 'file':'/platform/v2/research/files/'+f['id']+'/'+quote(f['filename'],safe='')}
+                                mid=self.freeze_material(db,s,value_now)
                             db.execute('INSERT INTO wf_publications VALUES(?,?,?,?,?,?,?,?,?)',(secrets.token_hex(16),s['project'],s['major'],s['minor'],is_task(db,s['project'])['round'],rid,mid,artifact,stamp()))
                             db.execute('UPDATE wf_reviews SET material=? WHERE id=?',(mid,rid))
                         if disposition=='planning' and not s.get('unified'):
@@ -339,6 +460,9 @@ class Reviews:
         with self.db() as db:
             f=db.execute('SELECT f.* FROM wf_files f JOIN wf_materials m ON m.id=f.material JOIN wf_subjects s ON s.project=m.project WHERE f.material=? AND f.id=? AND s.owner=?',(mid,fid,owner)).fetchone()
             if not f: raise ReviewError('材料附件不存在或不可访问。',404)
+            from data_control_context import available
+            project=db.execute('SELECT project FROM wf_materials WHERE id=?',(mid,)).fetchone()[0]
+            available(db,project,ReviewError)
             return dict(f)
 
     def manage(self, owner, pid, body):

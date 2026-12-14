@@ -81,9 +81,8 @@ class OverviewTests(unittest.TestCase):
 
     def test_production_is_separate_and_checks_both_owners(self):
         with sqlite3.connect(self.data/'planning-center.sqlite3') as db:
-            db.executescript('CREATE TABLE pc_projects(id,name,owner); CREATE TABLE pc_exports(id,project_id,owner,kind,filename,slide_count,created);')
-            db.executemany('INSERT INTO pc_projects VALUES(?,?,?)',[('mine','本人成品','owner'),('other','他人成品','foreign')])
-            db.executemany('INSERT INTO pc_exports VALUES(?,?,?,?,?,?,?)',[
+            db.executemany("INSERT INTO pc_projects(id,name,owner,created,updated) VALUES(?,?,?,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",[('mine','本人成品','owner'),('other','他人成品','foreign')])
+            db.executemany("INSERT INTO pc_exports(id,project_id,owner,kind,filename,slide_count,created,file_relpath,size_bytes) VALUES(?,?,?,?,?,?,?,'synthetic/test.pptx',0)",[
                 ('e1','mine','owner','generated','test.pptx',12,'2026-10-01T16:00:00Z'),
                 ('e2','other','foreign','wps_final','secret.pptx',13,'2026-10-02T16:00:00Z'),
                 ('e3','other','owner','generated','mismatch.pptx',14,'2026-10-03T16:00:00Z')])

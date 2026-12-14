@@ -96,11 +96,15 @@ class UnifiedTaskTests(unittest.TestCase):
         for action in (lambda:self.write('暂停写入'),lambda:self.reviews.act('owner',r['id'],{'action':'draft','revision':0,'minutes':{}})):
             with self.assertRaises((ResearchError,ReviewError)):action()
         self.manage('resume');self.assertEqual(self.info()['version'],'V1.0');self.assertEqual(self.info()['state'],'internal');self.assertEqual(len(self.info()['reviews']),1)
-    def test_unpublished_delete_cleans_all_history_and_owner_checks(self):
-        self.submit();self.manage('pause');self.manage('delete',confirmation=self.pid)
+    def test_unpublished_delete_recycles_all_history_and_owner_checks(self):
+        self.submit();self.manage('pause')
+        tables=('wf_subjects','wf_reviews','wf_tasks','research_projects','research_nodes','wf_events','wf_materials')
+        with self.reviews.db() as db:before={table:db.execute('SELECT count(*) FROM '+table).fetchone()[0] for table in tables}
+        self.manage('delete',confirmation=self.pid)
         self.assertEqual(self.progress.listing('owner'),[])
         with self.reviews.db() as db:
-            for t in ('wf_subjects','wf_reviews','wf_tasks','research_projects','research_nodes','wf_events','wf_materials'):self.assertEqual(db.execute('SELECT count(*) FROM '+t).fetchone()[0],0)
+            for table in tables:self.assertEqual(db.execute('SELECT count(*) FROM '+table).fetchone()[0],before[table]+(1 if table=='wf_events' else 0))
+            self.assertEqual(db.execute('SELECT project FROM dc_trash').fetchone()[0],self.pid)
     def test_filtered_sort_hidden_slots_preserved_and_conflicts_rejected(self):
         ids=[self.create('research') for _ in range(3)]
         full=self.progress.listing('owner');before=[r['id'] for r in full];tokens=[r['id']+':'+r['placement'] for r in full]

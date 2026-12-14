@@ -53,7 +53,25 @@ export function PlanningCenterSectionTreePicker({
   }
 
   const selectAllBodyPages = () => {
-    onChange(sectionCatalog.filter(s => s.code !== 'cover').map(s => s.code))
+    onChange(
+      sectionCatalog
+        .filter(
+          s =>
+            s.pageEngine !== 'frame' &&
+            s.pageEngine !== 'fixed' &&
+            !s.code.startsWith('divider-') &&
+            !['cover', 'toc', 'ending', 'change-plan', 'standards-ref', 'page-stats'].includes(s.code),
+        )
+        .map(s => s.code),
+    )
+  }
+
+  const selectAllDividers = () => {
+    onChange(
+      sectionCatalog
+        .filter(s => s.layoutType === 'divider' || s.code.startsWith('divider-'))
+        .map(s => s.code),
+    )
   }
 
   return (
@@ -65,6 +83,9 @@ export function PlanningCenterSectionTreePicker({
         <div className="flex items-center gap-1">
           <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={selectAllBodyPages}>
             全选正文页
+          </Button>
+          <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={selectAllDividers}>
+            全选过渡页
           </Button>
           <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px] text-muted-foreground" onClick={() => onChange([])}>
             清空
@@ -119,9 +140,12 @@ export function PlanningCenterSectionTreePicker({
                           checked={checked}
                           onCheckedChange={() => toggleOne(sec.code)}
                         />
-                        <span className="min-w-0 flex-1 truncate" title={sec.title}>
+                        <span className="min-w-0 flex-1 truncate" title={sec.guidance || sec.title}>
                           {sec.title}
                         </span>
+                        {sec.required ? (
+                          <span className="shrink-0 text-[10px] font-medium text-primary/70">必填</span>
+                        ) : null}
                       </label>
                     )
                   })}

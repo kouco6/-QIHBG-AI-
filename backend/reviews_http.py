@@ -32,12 +32,16 @@ def handle(h, parsed, cookie):
         with h.server.template_lock:
             if not hasattr(h.server,'reviews'): h.server.reviews=Reviews(h.server.settings.data)
         store, owner = h.server.reviews,current['id']
+        management = getattr(h, '_data_control_scope', None)
+        if management: owner = management['owner']
         parts=parsed.path[len(PREFIX):].strip('/').split('/')
         read=h.command in ('GET','HEAD')
         if read and len(parts)>=5 and parts[0]=='materials' and parts[2]=='files':
             f=store.file(owner,parts[1],parts[3])
-            mime=f['mime'] if f['mime'] in {'image/png','image/jpeg','image/gif','image/webp','image/avif','image/svg+xml','application/pdf','video/mp4','video/webm','audio/mpeg','audio/ogg','audio/wav'} else 'application/octet-stream'
-            h._headers(200,mime,len(f['payload']),(('Content-Disposition',"inline; filename*=UTF-8''"+quote(f['filename'],safe='')),('Content-Security-Policy',"sandbox; default-src 'none'")))
+            allowed_mimes={'image/png','image/jpeg','image/gif','image/webp','image/avif','image/svg+xml','application/pdf','video/mp4','video/webm','audio/mpeg','audio/ogg','audio/wav','application/vnd.openxmlformats-officedocument.presentationml.presentation'}
+            mime=f['mime'] if f['mime'] in allowed_mimes else 'application/octet-stream'
+            disp='attachment' if mime=='application/vnd.openxmlformats-officedocument.presentationml.presentation' or parse_qs(parsed.query).get('download')==['1'] else 'inline'
+            h._headers(200,mime,len(f['payload']),(('Content-Disposition',f"{disp}; filename*=UTF-8''"+quote(f['filename'],safe='')),('Content-Security-Policy',"sandbox; default-src 'none'")))
             if h.command!='HEAD': h.wfile.write(f['payload'])
             return
         body={} if read else json.loads(h.rfile.read(h._length(512*1024)))
@@ -45,19 +49,28 @@ def handle(h, parsed, cookie):
         from unified_tasks import Tasks
         tasks=Tasks(store)
         if parts==['tasks'] and h.command=='POST':
-            factory=planning_factory(h) if body.get('kind')=='planning' else None
-            return h._json(201,tasks.create(owner,body,factory))
+            return h._json(201,tasks.create(owner,body,account=current))
         if parts[0]=='publications':
             if len(parts)==1 and read: return h._json(200,{'items':tasks.publications(owner)})
             if len(parts)==2 and read:
                 with store.db() as db:
                     row=db.execute('SELECT p.*,f.name,s.kind FROM wf_publications p JOIN wf_subjects s ON s.project=p.project JOIN wf_flows f ON f.id=s.flow WHERE p.id=? AND s.owner=?',(parts[1],owner)).fetchone()
                     if not row: raise ReviewError('正式成果不可访问。',404)
-                    result=dict(row);result['snapshot']=json.loads(db.execute('SELECT content FROM wf_materials WHERE id=?',(row['material'],)).fetchone()[0])
+                    store.owned(db,owner,row['project'])
+                    invalid=db.execute('SELECT invalid FROM dc_output_state WHERE publication=?',(row['id'],)).fetchone()
+                    if invalid and invalid[0]: raise ReviewError('正式成果已失效。',410)
+                    revision=db.execute('SELECT * FROM dc_output_revisions WHERE publication=? ORDER BY number DESC LIMIT 1',(row['id'],)).fetchone()
+                    mid=revision['material'] if revision else row['material']
+                    result=dict(row);result['material']=mid;result['outputRevision']=revision['number'] if revision else 1
+                    result['adminRevisedUnreviewed']=bool(revision and not revision['reviewed'])
+                    result['snapshot']=json.loads(db.execute('SELECT content FROM wf_materials WHERE id=?',(mid,)).fetchone()[0].replace('/platform/v2/data-control/materials/','/platform/v2/reviews/materials/'))
                     return h._json(200,result)
         if parts[0]=='requests':
             if current['role']!='admin': return h._error(403,'需要当前平台管理员权限。')
-            if len(parts)==1 and read: return h._json(200,{'items':tasks.requests()})
+            if len(parts)==1 and read:
+                items=tasks.requests()
+                labels=h.server.identity.owner_labels(cookie,[r['owner'] for r in items])
+                return h._json(200,{'items':[r|{'owner_label':labels.get(r['owner'])} for r in items]})
             if len(parts)==2 and h.command=='POST': return h._json(200,tasks.decide(owner,parts[1],body))
         if parts[0]=='progress':
             from task_progress import Progress

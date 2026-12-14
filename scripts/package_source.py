@@ -4,13 +4,14 @@ from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
 ROOT=Path(__file__).resolve().parents[1]
-IGNORE={'node_modules','dist','.runtime','data','release','__pycache__','.git','.cache','.vite','.pytest_cache','test-results','playwright-report','artifacts','smart-layouts-out','企划中心版式素材PPT'}
+IGNORE={'node_modules','dist','__pycache__','.git','.cache','.vite','.pytest_cache','test-results','playwright-report'}
+ROOT_IGNORE={'.runtime','data','release','artifacts','smart-layouts-out','企划中心版式素材PPT'}
 SUFFIX={'.zip','.sha256','.pyc','.pyo','.tsbuildinfo','.log','.db','.sqlite','.sqlite3','.pem','.key','.bak','.tmp','.pptx','.ppt','.pdf','.docx','.xlsx','.xls','.war','.tgz','.7z'}
 PRIVATE={'private-token','session-key','control.json','.DS_Store','.env','.env.development.local'}
 SOURCE_ASSETS={'backend/assets/exhibitions-import-template.xlsx'}
 PATTERN=re.compile(rb'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{25,}|AKIA[0-9A-Z]{16})\b')
 def allowed(path):
-    return not IGNORE.intersection(path.parts) and path.parts[:2]!=('docs','验收截图') and (path.suffix.lower() not in SUFFIX or path.as_posix() in SOURCE_ASSETS) and not re.search(r'\.(?:sqlite\d*|db)(?:-(?:wal|shm|journal))?$',path.name,re.I) and path.name not in PRIVATE and '.local' not in path.name and not path.name.startswith(('._','secrets','credentials')) and (not path.name.startswith('.env') or path.name=='.env.example')
+    return not IGNORE.intersection(path.parts) and (not path.parts or path.parts[0] not in ROOT_IGNORE) and path.parts[:2]!=('docs','验收截图') and (path.suffix.lower() not in SUFFIX or path.as_posix() in SOURCE_ASSETS) and not re.search(r'\.(?:sqlite\d*|db)(?:-(?:wal|shm|journal))?$',path.name,re.I) and path.name not in PRIVATE and '.local' not in path.name and not path.name.startswith(('._','secrets','credentials')) and (not path.name.startswith('.env') or path.name=='.env.example')
 def sha(data):return hashlib.sha256(data).hexdigest()
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -18,7 +19,7 @@ def main():
     args=parser.parse_args();snapshot={}
     build_date=datetime.now(ZoneInfo('Asia/Shanghai')).date()
     for folder,dirs,files in os.walk(ROOT,followlinks=False):
-        dirs[:]=[d for d in dirs if d not in IGNORE and (Path(folder)/d).relative_to(ROOT).parts!=('docs','验收截图') and not (Path(folder)/d).is_symlink()]
+        dirs[:]=[d for d in dirs if allowed((Path(folder)/d).relative_to(ROOT)) and not (Path(folder)/d).is_symlink()]
         for name in files:
             path=Path(folder)/name;rel=path.relative_to(ROOT)
             if not allowed(rel) or path.is_symlink() or name=='SOURCE-MANIFEST.json':continue

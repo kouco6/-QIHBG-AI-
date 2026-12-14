@@ -1,0 +1,5 @@
+@media (prefers-reduced-motion: reduce) {
+  .capability-loading-indicator .status-mark[data-indeterminate] .status-mark__ring {
+    animation: none;
+  }
+}

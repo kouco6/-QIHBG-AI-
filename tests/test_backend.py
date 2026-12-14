@@ -76,7 +76,7 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(self.req(api+'/apply','POST',{'id':old,'revision':cat['revision']})[0],200)
         status,body,_=self.req(api+'/import-builtin','POST');self.assertEqual(status,201)
         current=json.loads(self.req(api)[1]);self.assertEqual(current['active'],old)
-        self.assertEqual(self.req('/platform/v2/planning-projects','POST',{'name':'合成项目','type':'single'})[0],409)
+        self.assertEqual(self.req('/platform/v2/planning-projects','POST',{'name':'合成项目','type':'single'})[0],410)
         self.assertEqual(self.req(api+'/apply','POST',{'id':cat['active'],'revision':current['revision']})[0],200)
-        self.assertEqual(self.req('/platform/v2/planning-projects','POST',{'name':'合成项目','type':'single'})[0],409)  # standard flows now originate in research
+        self.assertEqual(self.req('/platform/v2/planning-projects','POST',{'name':'合成项目','type':'single'})[0],410)  # standard flows now originate in research
 if __name__=='__main__':unittest.main()

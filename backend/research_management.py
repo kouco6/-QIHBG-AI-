@@ -17,10 +17,15 @@ class ResearchManagement:
                     AND (v.major<>s.major OR v.minor<>s.minor)) AS history_count
                 FROM research_projects p JOIN wf_subjects s ON s.project=p.id
                 JOIN wf_tasks t ON t.project=p.id
-                WHERE p.owner=? AND p.deleted=0 AND s.archived=0
+                WHERE p.owner=? AND p.deleted=0 AND s.archived=0 AND NOT EXISTS(SELECT 1 FROM dc_trash d WHERE d.project=p.id)
                 ORDER BY management_updated DESC,p.id''', (owner,)).fetchall()
             result = []
             for record in rows:
+                from data_control_context import available
+                try:available(db,record['id'],ReviewError)
+                except ReviewError as error:
+                    if error.status==404:continue
+                    raise
                 row = dict(record)
                 row['updated'] = row.pop('management_updated')
                 row['workflow'] = summary(self.store.owned(db, owner, row['id']))
@@ -34,8 +39,8 @@ class ResearchManagement:
     def versions(self, owner, pid):
         with self.store.db() as db:
             s = self.store.owned(db, owner, pid)
-            if s['kind'] != 'research':
-                raise ReviewError('调研项目不存在。', 404)
+            if s['kind'] not in ('research', 'planning'):
+                raise ReviewError('项目不存在。', 404)
             result = []
             for v in db.execute('''SELECT major,minor,round,created FROM wf_business_versions
                 WHERE project=? AND (major<>? OR minor<>?) ORDER BY major DESC,minor DESC''',

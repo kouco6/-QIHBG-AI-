@@ -1,5 +1,9 @@
 # Codex 1:1 嵌套弹性版式数据包制作指令（V3.0 Figma Auto-Layout 原语 + 视觉硬门禁）
 
+> **2026-12-09 现行规则覆盖说明**：执行前必须阅读 [企划中心定位与重塑方案](企划中心定位与重塑方案-20261209.md)。版式由 Codex／Antigravity 等按 PPT 与指令制作数据包，管理员人工导入、审稿及发布；用户只在固定结构中修改文字、替换图标／图片，图表按固定图位图片替换，表格可增删行列并保留必要业务约束。后文“工作室增删卡片”“删卡拉伸必须通过”等属于旧方向，不再是普通制作能力或发布要求。字数、容量、视觉裁切、对比度分数及美观交由管理员判断，不作为效果硬拦截；字段规范完整、资源可用、数据对应正确和 PPTX 技术完整性仍需检查。
+>
+> **工具状态**：本文下方保留 V3.0 包结构、原语及命令参考；现有 `verify/pack` 仍会按旧规则将删卡、溢出等计入失败，尚未完成技术错误与效果评审分类。本批仅固化规范，不宣称脚本已符合新规则；不得通过跳过检查伪造通过结果，也不得为迎合旧门禁新增用户复杂操作。制包时如遇这类不一致，如实记录工具结果与待适配项。
+
 > **用途**：把设计师提供的 `.pptx`（单页或整套 50~80 页企划方案）交给 Codex / 编程 Agent，通过仓库内置工具链 [scripts/elastic_bundle_kit.py](../scripts/elastic_bundle_kit.py) 与 **Figma Auto-Layout 自由组合原语（`smart-box-v4`）**，稳定产出 **字号/排版/视觉样式 1:1 高还原、构图去重精炼、增删卡片自动等宽拉伸、一键全稿换肤、行内段级点击改字、原生可编辑 PPTX 导出** 的 `.pc-elastic.zip` 精品版式数据包。
 > 生成后直接拖入平台 **「企划中心 → 母版与版式库 → 内容版式 → 自建与导入 → 导入 .zip / .pptx」** 即可批量入库（默认草稿态，与 `系统内置 (9)` 完全隔离；支持工具栏「批量启用」与「批量删除草稿」）。
 
@@ -12,6 +16,14 @@
 ```text
 请读取我提供的 PPTX 文件：<替换为你的 .pptx 路径>
 严格按照《docs/Codex-1比1弹性版式数据包制作指令.md》（V3.0 Figma Auto-Layout 原语 + 视觉硬门禁）以及仓库内置工具 `scripts/elastic_bundle_kit.py` 执行制作任务。
+
+【现行定位优先 — 2026-12-09】
+先读取《docs/企划中心定位与重塑方案-20261209.md》。本段优先于下面保留的 V3.0 旧措辞：
+1. 输出管理员导入的固定结构版式包，附字段名称、用途、示例、参考字数、固定数量及可替换图标/图片说明；表格行列按普通表格或业务约束说明。
+2. 用户端只改文字、换图标和图片、编辑表格及增删行列；不要要求开放元素移动、插入、缩放、文字格式调整或增删卡片。repeat 等仍可作为版式构造原语。
+3. 图表使用保持原图位大小的可替换图片槽，优先完整呈现原图。切换版式不迁移业务内容，版式原稿不得混入当前企划的用户内容。
+4. 尽可能高保真并提供原稿/平台对比图。技术错误与主观效果分开报告，管理员决定效果取舍；字数、溢出、留白、对比度分数及删卡弹性不作为现行效果硬门槛。
+5. 现有工具仍可能按旧门槛失败，必须如实记录，不跳过后伪称通过，不擅自把工具整改当作已授权的制包步骤。
 
 【绝对红线 — 严禁违背】
 1. 严禁写“通用几何坐标自动切块脚本”把整套 PPT 批量拍成零散 `banner` 文本块！
@@ -34,7 +46,11 @@
    `python3.12 scripts/elastic_bundle_kit.py extract-assets "<PPTX路径>" --pages <页码列表> --graphic-pages <架构/全景页码> --out "<工作目录>"`
 2. 逐页阅读 `<工作目录>/previews/PXX.png`（原稿图）与 `<工作目录>/scenes/PXX.json`（真实坐标、原文、精确字号 `sizePt`、列宽），用 **Figma Auto-Layout 原语（`frame` / `text`+`runs` / `shape` / `repeat` / `photo`+浮标 / `table` / `graphic`）** 手工编写 `manifest.json` 与 `elastic.json`，并复制对应 `previews/PXX.png` 为该子目录的 `preview.png`：
    - **剥离母版装饰，100% 复刻内容区设计语言**：去掉顶部 0%~14.5% 页眉、底部 ≥94% 页脚及母版背景装饰色块；但内容区内所有结构视觉元素（悬浮渐变胶囊、满宽双栏色带头、图底半透明浮标、36~68pt 大序号/大数字、同段行内变色/变大 `runs`、圆点/圆圈序号、无框分割线、蓝底套多白卡、无缝深浅双栏等）**必须 1:1 复刻**；
-   - **真实字号 1:1 还原（`9~96pt`）**：对照 `scenes/PXX.json` 中的真实字号设置 `pt`（例如 64pt 总成本大数字、36pt 大序号、24pt KPI 数字、20pt 副标题、11~14pt 正文），**绝不人为统一缩成小字**；
+   - **真实字号 1:1 还原（`9~180pt`）**：对照 `scenes/PXX.json` 中的真实字号设置 `pt`（例如 152pt 过渡页大序号、72pt 目录标题、64pt 总成本大数字、36pt 大序号、24pt KPI 数字、20pt 副标题、11~16pt 正文），**绝不人为统一缩成小字**；
+   - **高饱和与严格几何对齐铁律（严禁出现“内容偏移 / 卡片下空大片”）**：
+     - 平台 `SmartBoxCanvas` 外壳已自带安全边距（`1.6cqw`），根节点 `pad` 严禁再叠加厚重留白（常规正文根节点 `pad` 控制在 `0.1~0.4cqw`），确保常规正文内容宽覆盖率 `fillW ≥ 94%`、高覆盖率 `fillH ≥ 88%`；
+     - **严禁擅自增删/替换原稿装饰元素**：原稿是纯渐变块绝不强塞图标，原稿是逐行带圆标列表（如 SWOT）绝不拍扁成纯文本段落；短卡片按原稿真实高宽比定高，绝不拉成空洞长条盒；
+     - **基准线强对齐**：多栏并排同级标题一律 `align: 'start'` + `justify: 'start'` 顶齐（严禁左右行数不同时各自 `justify: 'center'` 导致一高一低）；漏斗/金字塔/多行指标必须拆成「定宽中轴列 + 定宽数值列 + 定宽标签列」锁死竖线对齐；同页上中下区块统一左边界基准线；
    - **弹性与完整原稿兼顾**：凡重复卡片组/指标卡/多列列表，**优先使用 `repeat`（自定义任意子卡结构）或 `tier-cards`**，确保在工作室点 `+ 加一卡` / `删此卡` 后自动等宽拉伸；完整保留原稿真实中文内容与原稿示例图（大屏/架构截图设 `fit: "contain"`）；
    - **严格映射主题色槽与对比度**：主色 `accent1`、辅色 `accent2`、深底 `dark`、浅底 `soft`、白底 `card`、框线 `border`、正文 `dk1`、辅文 `muted`；渐变白字必须以 `from: "accent1"` 起笔（不可用浅蓝 `accent2` 垫白字）；矢量图标必须使用平台内置 42 套标准 `iconId`（见第四节）。
 3. 运行官方 5 大硬门禁校验与真实画布视觉对比：
@@ -142,13 +158,11 @@ output-elastic-bundle.zip
 
 | 章节 | 标准 `code` | 中文页面名称 |
 |---|---|---|
-| 01 项目基本情况 | `overview` / `positioning` / `concept` / `value` | 项目概述 / 项目定位 / 产品概念 / 项目价值 |
-| 02 市场与竞品分析 | `policy-pos` / `policy-neg` / `swot` / `industry-overview` / `market-size` / `demand` / `competitors` / `ecosystem` / `similar-products` / `scenarios` | 积极政策 / 消极政策 / SWOT / 行业概况 / 市场规模 / 需求分析 / 竞品分析 / 行业生态 / 同类对比 / 应用场景 |
-| 03 标准与规范 | `certs` / `design-standards` | 资质认证规划 / 设计规范与标准 |
-| 04 产品竞争力规划 | `tech-advanced` / `func-arch` / `performance` / `ai-plan` / `cost-advantage` / `bid-control` / `appearance-ui` / `ux-ops` / `localization` | 技术先进性 / 功能架构 / 性能稳 / AI智慧力强 / 成本优势 / 控标要点 / 外观交互 / 易用运维 / 信创国产化 |
-| 05 营销与商业化 | `marketing` | 营销推广策略 |
-| 06 投入与路线图 | `cost` / `manpower` / `resources` / `roadmap` | 研发成本与预算 / 人力投入 / 关键资源 / 产品迭代路线图 |
-| 通用前置页 | `cover` / `change-plan` / `standards` | 封面 / 变更说明 / 标准总览 |
+| 00 卷首 / 过渡 / 卷尾 | `cover` / `change-plan` / `standards-ref` / `standards` / `toc` / `divider` / `divider-01`~`divider-06` / `page-stats` / `ending` | 封面 / 项目变革规划 / 企划标准三阶段 / 12大维度评定 / 目录 / 章节过渡(01–06) / 页面统计 / 封底 |
+| 01 项目基本情况 | `overview` / `positioning` / `concept` / `value` | 项目概述 / 项目定位 / 项目理念 / 项目价值 |
+| 02 政策与市场调研 | `policy-pos` / `policy-neg` / `swot` / `industry-overview` / `market-size` / `market-bids` / `demand` / `competitors` | 政策分析 / 消极政策 / SWOT / 行业概况 / 大市场分析 / 标书与销售 / 需求分析 / 竞品分析 |
+| 03—04 产品竞争力与规范 | `ecosystem` / `similar-products` / `scenarios` / `certs` / `design-standards` / `func-arch` / `scorecard` / `tech-advanced` / `bid-control` / `bid-response` / `cost-advantage` / `performance` / `ai-plan` / `appearance-ui` / `ui-design` / `ux-ops` / `ux-engineering` / `ops-data` / `localization` | 生态全景 / 同类产品 / 应用场景 / 证书资质 / 设计标准 / 功能架构 / 跑分表 / 技术先进 / 控标 / 应标 / 成本对比 / 性能稳 / AI规划 / 外观设计 / UI设计 / 用户体验 / 工程体验 / 运维数据 / 国产化 |
+| 05—06 营销与开发计划 | `marketing` / `marketing-strategy` / `cost` / `roi` / `manpower` / `resources` / `hardware-resources` / `roadmap` | 营销目标 / 营销策略 / 研发总成本 / 投入产出 / 人力周期 / 技术与人才 / 硬件资源 / 迭代规划 |
 
 ---
 

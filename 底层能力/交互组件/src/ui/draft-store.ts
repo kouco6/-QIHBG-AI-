@@ -6,6 +6,11 @@ const DB_VERSION = 1
 const STORE_NAME = 'drafts'
 const DEFAULT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 
+function erasedBusinessKey(key: string): boolean {
+  try { return (JSON.parse(localStorage.getItem('qihbg:erased-business-identifiers') || '[]') as string[]).some(id => id.length >= 16 && key.includes(id)) }
+  catch { return false }
+}
+
 export type StoredDraft<T> = {
   payload: T
   updatedAt: number
@@ -60,6 +65,7 @@ function readLegacyLocalStorage<T>(key: string): StoredDraft<T> | null {
 }
 
 export async function saveDraft<T>(key: string, payload: T): Promise<boolean> {
+  if (erasedBusinessKey(key)) return false
   const updatedAt = Date.now()
   const db = await openDb()
   if (db) {
@@ -85,6 +91,7 @@ export async function saveDraft<T>(key: string, payload: T): Promise<boolean> {
 }
 
 export function saveDraftSyncFallback<T>(key: string, payload: T, updatedAt = Date.now()): boolean {
+  if (erasedBusinessKey(key)) return false
   try {
     localStorage.setItem(key, JSON.stringify({ payload, updatedAt, updated: new Date(updatedAt).toISOString() }))
     return true
@@ -94,6 +101,7 @@ export function saveDraftSyncFallback<T>(key: string, payload: T, updatedAt = Da
 }
 
 export async function loadDraft<T>(key: string): Promise<StoredDraft<T> | null> {
+  if (erasedBusinessKey(key)) return null
   const legacy = readLegacyLocalStorage<T>(key)
   let idbRow: StoredDraft<T> | null = null
   const db = await openDb()
@@ -162,4 +170,38 @@ export async function pruneExpiredDrafts(maxAgeMs = DEFAULT_MAX_AGE_MS): Promise
   } catch {
     /* Ignore pruning failure. */
   }
+}
+
+/** Resolves after both local stores commit. Failed cleanup is never acknowledged. */
+export async function eraseBusinessDrafts(identifiers: readonly string[]): Promise<void> {
+  const matches = (key: string) => identifiers.some(id => id.length >= 16 && key.includes(id))
+  const previous = JSON.parse(localStorage.getItem('qihbg:erased-business-identifiers') || '[]') as string[]
+  localStorage.setItem('qihbg:erased-business-identifiers', JSON.stringify([...new Set([...previous, ...identifiers])]))
+  for (const key of Object.keys(localStorage)) if (matches(key)) localStorage.removeItem(key)
+  const db = await openDb()
+  if (!db) {
+    if (typeof indexedDB !== 'undefined') throw new Error('本机草稿库不可用，不能确认清理完成')
+    return
+  }
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite')
+    const cursor = tx.objectStore(STORE_NAME).openCursor()
+    cursor.onsuccess = () => { const current = cursor.result; if (current) { if (matches(String(current.key))) current.delete(); current.continue() } }
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error || new Error('本机草稿清理失败'))
+    tx.onabort = () => reject(tx.error || new Error('本机草稿清理中断'))
+  })
+}
+
+export async function businessDraftIdentifiers(): Promise<string[]> {
+  const keys = Object.keys(localStorage)
+  const db = await openDb()
+  if (db) {
+    const saved = await new Promise<IDBValidKey[]>((resolve, reject) => {
+      const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAllKeys()
+      request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error)
+    })
+    keys.push(...saved.map(String))
+  }
+  return [...new Set([...keys, location.hash].flatMap(key => key.match(/[a-f0-9]{32}/g) || []))]
 }

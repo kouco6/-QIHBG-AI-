@@ -8,6 +8,8 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Plus,
+  Search,
+  Shapes,
   Trash2,
 } from 'lucide-react'
 import { Button } from '@capability-ui/button'
@@ -167,6 +169,8 @@ export function PlanningCenterSmartEditor({
   const [panelTab, setPanelTab] = useState<'structure' | 'pages'>('structure')
   const [panelHidden, setPanelHidden] = useState(false)
   const [iconPickerIdx, setIconPickerIdx] = useState<number | null>(null)
+  const [activeIconTarget, setActiveIconTarget] = useState<{ blockId: string; itemIdx: number } | null>(null)
+  const [editorIconQuery, setEditorIconQuery] = useState('')
   const [trialThemeId, setTrialThemeId] = useState<string>('blue')
   const [onionOpacity, setOnionOpacity] = useState<0 | 35 | 60>(0)
   const [saving, setSaving] = useState(false)
@@ -441,6 +445,67 @@ export function PlanningCenterSmartEditor({
   }
 
   const primaryHex = `#${(previewTheme.accentPrimary || '2B60FF').replace(/^#/, '')}`
+  const filteredEditorIcons = useMemo(() => {
+    const q = editorIconQuery.trim().toLowerCase()
+    if (!q) return BUSINESS_ICONS
+    return BUSINESS_ICONS.filter(ic => `${ic.label} ${ic.id} ${ic.category}`.toLowerCase().includes(q))
+  }, [editorIconQuery])
+
+  const activeEditorIconId = useMemo<string | undefined>(() => {
+    if (!activeIconTarget) return undefined
+    if (isBoxMode && boxRoot) {
+      const n = findBoxNode(boxRoot, activeIconTarget.blockId)
+      if (!n) return undefined
+      if (n.type === 'shape' || n.type === 'group' || n.type === 'split-bar') return n.iconId
+      return n.items?.[activeIconTarget.itemIdx]?.iconId
+    }
+    for (const r of rows) {
+      for (const c of r.cols) {
+        if (c.block.id === activeIconTarget.blockId) {
+          return c.block.items?.[activeIconTarget.itemIdx]?.iconId
+        }
+      }
+    }
+    return undefined
+  }, [activeIconTarget, isBoxMode, boxRoot, rows])
+
+  const handleApplyEditorIcon = (iconId: string) => {
+    if (!activeIconTarget) return
+    if (isBoxMode && boxRoot) {
+      const n = findBoxNode(boxRoot, activeIconTarget.blockId)
+      if (!n) return
+      if (n.type === 'shape' || n.type === 'group' || n.type === 'split-bar') {
+        patchBoxNode(n.id, { iconId: iconId || undefined })
+        return
+      }
+      const nextItems = (n.items || []).map((it, i) => (i === activeIconTarget.itemIdx ? { ...it, iconId: iconId || undefined } : { ...it }))
+      patchBoxNode(n.id, { items: nextItems })
+      return
+    }
+    for (const r of rows) {
+      for (const c of r.cols) {
+        if (c.block.id === activeIconTarget.blockId) {
+          const nextItems = (c.block.items || []).map((it, i) => (i === activeIconTarget.itemIdx ? { ...it, iconId: iconId || undefined } : { ...it }))
+          updateBlock(c.block.id, { items: nextItems })
+          return
+        }
+      }
+    }
+  }
+
+  const handleCanvasIconClick = (targetKey: string) => {
+    const parts = targetKey.split(':')
+    if (parts[0] === 'sub' && parts[1]) {
+      const blockId = parts[1]
+      const itemIdx = Math.max(0, Number(parts[2]) || 0)
+      setSelectedBlockId(blockId)
+      setActiveIconTarget({ blockId, itemIdx })
+      setEditorIconQuery('')
+      setPanelTab('structure')
+      setPanelHidden(false)
+    }
+  }
+
   const selectedLabel = isBoxMode
     ? (selectedBoxNode ? (selectedBoxNode.label || SMART_BOX_TYPE_LABELS[selectedBoxNode.type] || selectedBoxNode.type) : undefined)
     : selectedLoc
@@ -555,38 +620,59 @@ export function PlanningCenterSmartEditor({
             }}
             onClick={e => e.stopPropagation()}
           >
-            {/* 顶部 0~14% 全稿统一页眉占位区 */}
-            <div
-              className="flex shrink-0 items-center justify-between border-b px-[3.4cqw]"
-              style={{ height: '14%', borderColor: `#${(previewTheme.divider || 'E2E8F0').replace(/^#/, '')}` }}
-            >
-              <div className="flex items-center gap-[1cqw]">
-                <span
-                  className="rounded-[0.45cqw] px-[0.8cqw] py-[0.26cqw] text-[1.05cqw] font-extrabold text-white"
-                  style={{ backgroundColor: primaryHex }}
-                >
-                  01
-                </span>
-                <span
-                  className="text-[1.95cqw] font-extrabold"
-                  style={{ color: `#${(previewTheme.titleText || '0F172A').replace(/^#/, '')}` }}
-                >
-                  {name.replace(/^自适应\s*·\s*/, '') || '页面标题示例'}
-                </span>
+            {/* 顶部 0~14% 全稿统一页眉占位区（封面/目录/过渡页/封底按 16:9 全出血渲染，不显示正文页眉） */}
+            {!(
+              (layout?.layout_type || '').startsWith('cover') ||
+              layout?.layout_type === 'toc' ||
+              layout?.layout_type === 'divider' ||
+              layout?.layout_type === 'ending' ||
+              targetCodes.some(c => c === 'cover' || c === 'toc' || c === 'ending' || c === 'divider' || c.startsWith('divider-'))
+            ) ? (
+              <div
+                className="flex shrink-0 items-center justify-between border-b px-[3.4cqw]"
+                style={{ height: '14%', borderColor: `#${(previewTheme.divider || 'E2E8F0').replace(/^#/, '')}` }}
+              >
+                <div className="flex items-center gap-[1cqw]">
+                  <span
+                    className="rounded-[0.45cqw] px-[0.8cqw] py-[0.26cqw] text-[1.05cqw] font-extrabold text-white"
+                    style={{ backgroundColor: primaryHex }}
+                  >
+                    01
+                  </span>
+                  <span
+                    className="text-[1.95cqw] font-extrabold"
+                    style={{ color: `#${(previewTheme.titleText || '0F172A').replace(/^#/, '')}` }}
+                  >
+                    {name.replace(/^自适应\s*·\s*/, '') || '页面标题示例'}
+                  </span>
+                </div>
+                <span className="text-[0.92cqw] text-muted-foreground">顶部由全稿统一页眉接管</span>
               </div>
-              <span className="text-[0.92cqw] text-muted-foreground">顶部由全稿统一页眉接管</span>
-            </div>
+            ) : null}
 
-            <div className="flex min-h-0 flex-1 flex-col overflow-visible">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               <SmartLayoutCanvas
                 smartSpec={liveSpec}
                 theme={previewTheme}
                 layoutId={layout?.id}
+                fullBleed={
+                  (layout?.layout_type || '').startsWith('cover') ||
+                  layout?.layout_type === 'toc' ||
+                  layout?.layout_type === 'divider' ||
+                  layout?.layout_type === 'ending' ||
+                  targetCodes.some(c => c === 'cover' || c === 'toc' || c === 'ending' || c === 'divider' || c.startsWith('divider-'))
+                }
+                onIconClick={handleCanvasIconClick}
                 onEditorBoxPatch={isBoxMode ? patchBoxNode : undefined}
                 editorProps={{
                   selectedBlockId,
                   onSelectBlock: id => {
+                    if (id && id.startsWith('sub:') && id.endsWith(':icon')) {
+                      handleCanvasIconClick(id)
+                      return
+                    }
                     setSelectedBlockId(id)
+                    setActiveIconTarget(null)
                     setIconPickerIdx(null)
                     if (id) setPanelTab('structure')
                   },
@@ -636,7 +722,76 @@ export function PlanningCenterSmartEditor({
             </div>
 
             <div className="flex-1 overflow-y-auto p-3">
-              {panelTab === 'structure' ? (
+              {panelTab === 'structure' && activeIconTarget ? (
+                <div role="region" aria-label="42 套企划矢量图标库" className="flex flex-col gap-2.5 rounded-xl border border-primary/25 bg-card p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
+                      <Shapes className="size-3.5 text-primary" />
+                      企划矢量图标库（{BUSINESS_ICONS.length} 套）
+                    </span>
+                    <button
+                      type="button"
+                      className="rounded border px-1.5 py-0.5 text-[10.5px] text-muted-foreground hover:border-primary hover:text-primary"
+                      onClick={() => setActiveIconTarget(null)}
+                    >
+                      返回属性
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>点击图标即时替换版式默认图标</span>
+                    {activeEditorIconId ? (
+                      <button
+                        type="button"
+                        className="font-medium text-muted-foreground hover:text-destructive"
+                        onClick={() => handleApplyEditorIcon('')}
+                      >
+                        恢复原图标
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      aria-label="搜索矢量图标"
+                      className="h-8 pl-8 text-xs"
+                      placeholder="搜索图标（如：安全、火箭、图表）…"
+                      value={editorIconQuery}
+                      onChange={e => setEditorIconQuery(e.target.value)}
+                    />
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {filteredEditorIcons.map(ic => {
+                      const act = activeEditorIconId === ic.id
+                      return (
+                        <button
+                          key={ic.id}
+                          type="button"
+                          title={ic.label}
+                          aria-label={`选择图标：${ic.label}`}
+                          className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 transition hover:scale-[1.03] ${
+                            act
+                              ? 'border-primary bg-primary/12 ring-1 ring-primary/40'
+                              : 'border-border/60 bg-background hover:border-primary/50 hover:bg-muted/50'
+                          }`}
+                          onClick={() => handleApplyEditorIcon(ic.id)}
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke={primaryHex}
+                            strokeWidth={1.9}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="size-4"
+                            dangerouslySetInnerHTML={{ __html: ic.paths }}
+                          />
+                          <span className="max-w-full truncate text-[9.5px] text-muted-foreground">{ic.label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ) : panelTab === 'structure' ? (
                 isBoxMode && boxRoot ? (
                   <div className="flex flex-col gap-3 text-xs">
                     <div className="rounded-lg border bg-muted/25 p-2.5">
@@ -671,6 +826,25 @@ export function PlanningCenterSmartEditor({
                             {SMART_BOX_TYPE_LABELS[selectedBoxNode.type]}
                           </span>
                         </div>
+
+                        {(selectedBoxNode.type === 'group' || selectedBoxNode.type === 'split-bar' || selectedBoxNode.type === 'shape') ? (
+                          <div className="flex items-center justify-between rounded-md border bg-muted/25 px-2 py-1.5">
+                            <span className="text-[11px] text-muted-foreground">
+                              矢量图标：{selectedBoxNode.iconId ? (BUSINESS_ICONS.find(x => x.id === selectedBoxNode.iconId)?.label || selectedBoxNode.iconId) : (selectedBoxNode.iconAsset ? '原稿图标' : '无')}
+                            </span>
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1 rounded border border-primary/30 bg-primary/8 px-2 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/15"
+                              onClick={() => {
+                                setActiveIconTarget({ blockId: selectedBoxNode.id, itemIdx: 0 })
+                                setEditorIconQuery('')
+                              }}
+                            >
+                              <Shapes className="size-3" />
+                              换图标
+                            </button>
+                          </div>
+                        ) : null}
 
                         {(selectedBoxNode.type === 'group' || selectedBoxNode.type === 'split-bar' || selectedBoxNode.type === 'tag-bar') ? (
                           <label className="flex flex-col gap-1">

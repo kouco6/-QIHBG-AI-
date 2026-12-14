@@ -1,0 +1,966 @@
+{
+  "projectId": "17408671404498208033",
+  "projectName": "projects/17408671404498208033",
+  "title": "QIHBG-Platform-V2",
+  "designSystemAssetId": "13036036657926565597",
+  "designSystemName": "assets/13036036657926565597",
+  "designSystemVersion": "v2.1.0",
+  "designMdPath": ".stitch/DESIGN.md",
+  "designMdScreenId": null,
+  "designMdScreenInstanceId": null,
+  "updatedAt": "2026-12-12T10:14:44+08:00",
+  "screens": [
+    {
+      "route": "/login",
+      "title": "/login",
+      "label": "登录页",
+      "batch": "1A",
+      "category": "existing",
+      "component": "web/src/components/login-page.tsx",
+      "protectedCore": "DotGrid canvas animation & local light/dark brand logo assets",
+      "screenId": "63ca990f4d8b400ab35f4c5451a6cbb1",
+      "screenInstanceId": null,
+      "status": "validated-local",
+      "dingtalkLogin20261211": {
+        "selected": "A",
+        "userConfirmed": true,
+        "baselineScreenId": "036d780829af46c1a8664580dee37f3f",
+        "alternativeScreenId": "f2046e1fd4854485ae249331f4a652a4",
+        "artifacts": "artifacts/stitch-tmp/dingtalk-login-20261211/",
+        "scope": "Only login card DingTalk action; existing brand assets and DotGrid preserved",
+        "validation": {
+          "build": "passed",
+          "lint": "passed-with-existing-warnings",
+          "tokenAuditViolations": 0,
+          "browser": "passed-synthetic-provider-light-dark-1440-390",
+          "backendTests": 20,
+          "local8793": "enabled",
+          "realDingTalkOAuth": "corrected-app-authorization-page-verified-awaiting-user-scan"
+        }
+      }
+    },
+    {
+      "route": "/people",
+      "title": "/people",
+      "label": "人员管理",
+      "batch": "1A",
+      "category": "existing",
+      "component": "web/src/components/personnel-page.tsx",
+      "protectedCore": null,
+      "screenId": "efdf8750e7e94628b09efd451e8b052f",
+      "screenInstanceId": null,
+      "status": "verified",
+      "dingtalkOrganization20261211": {
+        "status": "verified",
+        "selected": "compact",
+        "baselineScreenId": "d1956e875df04a2e8fa304c5607d5a13",
+        "variantScreenIds": {
+          "A": "6929b14a95d64e4bbcc4a915f9faa142",
+          "B": "b8be50019a0d4d3287a9b7ec2db6a1cb"
+        },
+        "firstDraftScreenIds": [
+          "0ceadd2034df42709dfe71bfa9c7e714",
+          "230b9fd5c81e45e9ab31ad2f906d2659"
+        ],
+        "artifacts": "artifacts/stitch-tmp/personnel-org-20261211/",
+        "rulesConfirmed": {
+          "newDingTalkLoginInitials": true,
+          "migrateExistingRandomDingTalkLogins": true,
+          "deduplicateWithNumericSuffix": true,
+          "syncPersonnelAndUserMenu": true,
+          "preserveAccountIdsAndOwnership": true
+        },
+        "validation": {
+          "actualDirectoryReadOnly": "9 departments, 5 unique members in latest authorized scope",
+          "designs": "compact revision approved by user",
+          "reactImplementation": "verified",
+          "backendImplementation": "21 DingTalk tests + 5 independent backend + 1 startup + 2 package rules passed",
+          "localDataMigration": "2 random logins migrated; 6 coordinated DB backups; account IDs, permissions, sessions and business invariants preserved",
+          "browser": "temporary accounts; 1440/1024/390 light+dark; real account operations synthetic only",
+          "evidence": "docs/人员组织架构与钉钉同步验收-20261211.md"
+        },
+        "compactRevision": {
+          "screenId": "7efc875d65e448e5bc28c1a6a503ca99",
+          "supersedes": "A/B layouts rejected for space usage",
+          "artifacts": "artifacts/stitch-tmp/personnel-org-20261211/org-compact*",
+          "layout": "208px department rail + full member table; inline stats; on-demand profile",
+          "validation": {
+            "syntheticOnly": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "scrollWidth": 1440,
+            "tableWidth": 990,
+            "tableRight": 1423,
+            "nativeSelectPresentationCorrected": true,
+            "productionCodeChanged": false
+          }
+        }
+      },
+      "lifecycleUiReview20261211": {
+        "status": "verified",
+        "baselineScreenId": "7efc875d65e448e5bc28c1a6a503ca99",
+        "variants": {
+          "lifecycle-A": "efdf8750e7e94628b09efd451e8b052f",
+          "lifecycle-B": "a5548065bdaf4937b8d657cb6e9bc4b0"
+        },
+        "stateScreens": {
+          "state-profile": "a4f466d20c674a4eb0e5dc329e061c04",
+          "state-permissions": "d9a276929de14174859253dea964e09e",
+          "state-deleted": "374229f2004543da9107f340ff677aa9",
+          "state-departure": "f53f9af5f77a4a3491b3d32eac85312c",
+          "state-restore": "98e38dee18e04394bac50ba80172cf24",
+          "state-batch-result": "134759dc82f348d38e696454cf2bccba",
+          "state-audit": "13080f5a0e094beda4a747ce605a2be7"
+        },
+        "artifacts": "artifacts/stitch-tmp/personnel-lifecycle-ui-20261211",
+        "prototype": "http://127.0.0.1:8876/index.html",
+        "gallery": "http://127.0.0.1:8876/gallery.html",
+        "demoBaseline": "A; approved by user to implement current scheme",
+        "businessRules": "docs/人员管理生命周期与钉钉交互实施方案-20261211.md",
+        "review": "docs/人员管理UI与原型评审-20261211.md",
+        "validation": {
+          "syntheticOnly": true,
+          "productionAPIRequests": 0,
+          "externalRequests": 0,
+          "jsErrors": 0,
+          "responsiveWidths": [
+            1440,
+            1024,
+            390
+          ],
+          "lightDark": true,
+          "tokenAuditViolations": 0
+        },
+        "productionCodeChanged": true,
+        "productionDataChanged": true,
+        "copyLabels": {
+          "directoryMissing": "未查到钉钉身份",
+          "previous": "本次未同步到",
+          "behaviorChanged": false
+        },
+        "selected": "A",
+        "implementedAt": "2026-12-12T08:47:03+08:00",
+        "evidence": "docs/人员管理生命周期实施与验收-20261212.md",
+        "implementationValidation": {
+          "backendTests": 40,
+          "lifecycleTests": 14,
+          "tokenAuditFiles": 17,
+          "tokenViolations": 0,
+          "build": true,
+          "lint": true,
+          "astComponents": 7,
+          "lightDark": true,
+          "widths": [
+            1440,
+            1024,
+            390
+          ],
+          "jsErrors": 0,
+          "isolatedPersonnelBrowser": true,
+          "syntheticOAuthBrowser": true,
+          "migrationDatabaseCount": 6,
+          "dataPreserved": true,
+          "reloaded8793": true,
+          "existingLegacyPlanningTests": {
+            "total": 87,
+            "passed": 68,
+            "outdatedErrors": 18,
+            "outdatedFailures": 1
+          }
+        }
+      },
+      "previousScreenId": "7efc875d65e448e5bc28c1a6a503ca99",
+      "toolbarCorrection20261212": {
+        "status": "verified",
+        "sourceScreenId": "efdf8750e7e94628b09efd451e8b052f",
+        "reason": "User browser comments: emphasize status counts and remove misleading global missing-identity count",
+        "sameApprovedLayout": true,
+        "separateCountBadges": true,
+        "missingFilterHasCount": false,
+        "missingFilterScope": "current view, selected department, existing filters",
+        "backendOrRealDataChanged": false,
+        "serviceRestarted": false,
+        "artifacts": "artifacts/stitch-tmp/personnel-toolbar-20261212",
+        "validation": {
+          "build": true,
+          "lint": true,
+          "tokenViolations": 0,
+          "ast": true,
+          "syntheticMissingDeletedCase": true,
+          "lightDark": true,
+          "widths": [
+            1440,
+            1024,
+            390
+          ],
+          "jsErrors": 0
+        }
+      },
+      "preflightFeedback20261212": {
+        "status": "verified",
+        "sameApprovedLayout": true,
+        "sourceScreenId": "98e38dee18e04394bac50ba80172cf24",
+        "cause": "Modal was opened only after preflight including live DingTalk profile/department reads",
+        "immediateConfirmationShell": true,
+        "confirmBlockedUntilPreflightReady": true,
+        "cancelBrowserWaitAndIgnoreLateResponses": true,
+        "preflightFailureRetry": true,
+        "stateChangesRequireExplicitConfirmation": true,
+        "backendOrRealDataChanged": false,
+        "serviceRestarted": false,
+        "artifacts": "artifacts/stitch-tmp/personnel-preflight-20261212",
+        "tests": [
+          "tests/personnel-preflight.browser.cjs",
+          "tests/personnel-org.browser.cjs"
+        ],
+        "validation": {
+          "build": true,
+          "lint": true,
+          "tokenViolations": 0,
+          "ast": true,
+          "lightDark": true,
+          "syntheticResponseHeldUntilAfterModalOpened": true,
+          "jsErrors": 0
+        }
+      },
+      "sharedLoading20261212": {
+        "status": "verified",
+        "sameApprovedLayout": true,
+        "sourceComponent": "底层能力/交互组件/src/bits/Micro/StatusMark/StatusMark.jsx",
+        "sharedExport": "@capability-ui/loading-indicator",
+        "scope": [
+          "preflight",
+          "submit",
+          "result query",
+          "result list refresh"
+        ],
+        "indeterminate": true,
+        "numericProgress": false,
+        "reducedMotionReactive": true,
+        "backendOrRealDataChanged": false,
+        "serviceRestarted": false,
+        "artifacts": "artifacts/stitch-tmp/personnel-loading-20261212",
+        "validation": {
+          "tokenViolations": 0,
+          "build": true,
+          "lint": true,
+          "astComponents": 2,
+          "slowPreflightBrowser": true,
+          "lifecycleBrowser": true,
+          "jsErrors": 0,
+          "lightDark": true,
+          "widths": [
+            1440,
+            1024,
+            390
+          ]
+        }
+      },
+      "syncFeedback20261214": {
+        "status": "verified",
+        "sameApprovedLayout": true,
+        "sharedExport": "@capability-ui/loading-indicator",
+        "realStages": [
+          "sync request",
+          "list and current user refresh",
+          "complete"
+        ],
+        "clientElapsedClock": "monotonic; stopped at terminal state",
+        "refreshFailureRetriesReadOnly": true,
+        "lostResponse": "unknown; no automatic resubmit",
+        "backendOrRealDataChanged": false,
+        "serviceRestarted": false,
+        "artifacts": "artifacts/stitch-tmp/personnel-sync-20261214/",
+        "validation": {
+          "build": true,
+          "lint": true,
+          "tokenViolations": 0,
+          "astComponents": 3,
+          "syncBrowser": true,
+          "preflightBrowser": true,
+          "lifecycleBrowser": true,
+          "lightDark": true,
+          "widths": [
+            1440,
+            1024,
+            390
+          ],
+          "jsErrors": 0
+        }
+      }
+    },
+    {
+      "route": "/approval-center",
+      "title": "/approval-center",
+      "label": "审核中心",
+      "batch": "1A",
+      "category": "existing",
+      "component": "web/src/components/approval-center.tsx",
+      "protectedCore": null,
+      "screenId": "8a7fbf5ba23b4076a44f75de6aa961f3",
+      "screenInstanceId": null,
+      "status": "verified"
+    },
+    {
+      "route": "/planning/overview",
+      "title": "/planning/overview",
+      "label": "数据总览",
+      "batch": "1B",
+      "category": "existing",
+      "component": "web/src/components/overview.tsx",
+      "protectedCore": null,
+      "screenId": "0f4aec5e0c16495ebee7863ac072cb63",
+      "baselineScreenId": "51b39c8dd4a54fa4a5178a56a2970afc",
+      "variantScreenIds": [
+        "0f4aec5e0c16495ebee7863ac072cb63",
+        "9f67e7e9f0994632a5b0b91d4b6a4726",
+        "b7f037b5f458405fbca971005c8067f7"
+      ],
+      "screenInstanceId": null,
+      "status": "verified"
+    },
+    {
+      "route": "/planning/exhibitions",
+      "title": "/planning/exhibitions",
+      "label": "展会情况",
+      "batch": "1B",
+      "category": "existing",
+      "component": "web/src/components/exhibitions-page.tsx",
+      "protectedCore": null,
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending",
+      "tagPermissions20261214": {
+        "scope": "Removed 维护人员 button/dialog, gated 下载导入模板 to exhibition managers, shifted authority to 人员管理 展会 tag + admin",
+        "artifacts": "artifacts/stitch-tmp/exhibitions-tag-20261214/",
+        "tokenAuditViolations": 0,
+        "browserRegression": "passed-light-dark-1440-1024-390"
+      }
+    },
+    {
+      "route": "/planning/outputs",
+      "title": "/planning/outputs",
+      "label": "产出管理",
+      "batch": "1B",
+      "category": "existing",
+      "component": "web/src/components/task-artifacts.tsx",
+      "protectedCore": null,
+      "screenId": "60175667b608460aaa47dc367503ab71",
+      "screenInstanceId": null,
+      "status": "verified",
+      "workflowIntegrationReview20261211": {
+        "date": "2026-12-11",
+        "implementedAt": "2026-12-12",
+        "state": "implemented-verified",
+        "screenId": "60175667b608460aaa47dc367503ab71",
+        "screenshots": {
+          "design": "artifacts/stitch-tmp/planning-center-workflow-20261211/view4-outputs-slide-gallery.png",
+          "liveLight": "artifacts/stitch-tmp/planning-center-workflow-20261211/live-light-outputs-gallery.png",
+          "liveDark": "artifacts/stitch-tmp/planning-center-workflow-20261211/live-dark-outputs-gallery.png"
+        }
+      }
+    },
+    {
+      "route": "/planning/templates",
+      "title": "/planning/templates",
+      "label": "模版管理",
+      "batch": "1B",
+      "category": "existing",
+      "component": "web/src/components/templates-page.tsx",
+      "protectedCore": null,
+      "screenId": "d9d097bbe6034f128623eb8c7348ef7f",
+      "previousProductionScreenId": "13c56708aa79455c9cf56c331ee8eeae",
+      "screenInstanceId": null,
+      "baselineScreenId": "74b6d214ddb144048d38d6e047bf3d29",
+      "macosMinimal20261211": {
+        "date": "2026-12-11",
+        "state": "verified",
+        "selected": "B-macos-inspector-single-window",
+        "baselineScreenId": "13c56708aa79455c9cf56c331ee8eeae",
+        "selectedScreenId": "d9d097bbe6034f128623eb8c7348ef7f",
+        "variantScreenIds": {
+          "A": "dbdbe81ecaec4c14aed4717a435a70ab",
+          "B": "d9d097bbe6034f128623eb8c7348ef7f"
+        },
+        "artifacts": "artifacts/stitch-tmp/templates-macos-20261211/",
+        "regressionTests": [
+          "tests/templates-macos-20261211.browser.mjs",
+          "tests/planning-directory-templates-20261211.browser.mjs"
+        ],
+        "validation": {
+          "tokenAuditViolations": 0,
+          "build": "passed",
+          "lint": "passed-0-errors",
+          "browser": "passed-isolated-light-dark-1440-430"
+        }
+      },
+      "designReview": {
+        "date": "2026-12-07",
+        "state": "approved",
+        "selectedVariant": "A",
+        "report": "artifacts/stitch-tmp/templates-review/评审说明.md",
+        "variantScreenIds": {
+          "A": "13c56708aa79455c9cf56c331ee8eeae"
+        },
+        "flowScreenIds": {
+          "researchPreview": "17deed45a0aa41488d85fabbb633bc11",
+          "researchDraft": "e90d50affea0456eb50aa7deaed358db",
+          "planningPreview": "4f5a4c70b38848ac8e656c692bafe69b"
+        },
+        "stateScreenIds": {
+          "importError": "02997e8e807343008fd6b48935a07b9d",
+          "publishedUnapplied": "33457990cadb486083f5ce9bbec39ba0",
+          "applyConfirmation": "db7a4e1853184b4f8cc079bea1ee060d",
+          "memberTrial": "3703a1b56ede4e5f92d7c1dc066a2af3",
+          "planningHistory": "e7b016eaa580407391abe1735a1de008",
+          "narrowSingle": "c0bffa14e5134904b738f8fcb546411a"
+        }
+      },
+      "planningDirectoryTemplatesReview20261211": {
+        "date": "2026-12-11",
+        "implementedAt": "2026-12-11",
+        "state": "implemented-verified",
+        "selectedVariant": "A",
+        "userConfirmed": true,
+        "specDoc": "docs/移除企划项目与企划目录模版方案-20261211.md",
+        "listBaselineScreenId": "13c56708aa79455c9cf56c331ee8eeae",
+        "listScreenId": "135807e3e0a8484181d3819c1dbbabcf",
+        "draftBaselineScreenId": "e90d50affea0456eb50aa7deaed358db",
+        "draftVariantScreenIds": {
+          "A": "442c452cc5bb495ca96c329e3e9f65ef",
+          "B": "26b39a5c234347b09319a0ca08dbb752"
+        },
+        "recommendedVariant": "A",
+        "artifactsDir": "artifacts/stitch-tmp/planning-directory-templates-20261211",
+        "screenshots": {
+          "list": "artifacts/stitch-tmp/planning-directory-templates-20261211/list-planning-templates.png",
+          "draftVariantA": "artifacts/stitch-tmp/planning-directory-templates-20261211/draft-variant-A-vertical.png",
+          "draftVariantB": "artifacts/stitch-tmp/planning-directory-templates-20261211/draft-variant-B-3column.png",
+          "liveLightList": "artifacts/stitch-tmp/planning-directory-templates-20261211/live-light-list.png",
+          "liveDarkList": "artifacts/stitch-tmp/planning-directory-templates-20261211/live-dark-list.png",
+          "liveLightDraftA": "artifacts/stitch-tmp/planning-directory-templates-20261211/live-light-draft-variantA.png",
+          "liveDarkDraftA": "artifacts/stitch-tmp/planning-directory-templates-20261211/live-dark-draft-variantA.png",
+          "liveLightPcCreateModal": "artifacts/stitch-tmp/planning-directory-templates-20261211/live-light-pc-create-modal.png"
+        },
+        "regressionTest": "tests/planning-directory-templates-20261211.browser.mjs",
+        "validation": {
+          "tokenAuditViolations": 0,
+          "build": "passed",
+          "lint": "passed-with-existing-warnings",
+          "backendTests": 48,
+          "browser": "passed-light-dark-1440-isolated"
+        },
+        "reviewNotes": "用户已确认列表页 + 方案 A（两栏主从上下分区），已完成前后端实现与隔离亮暗双主题回归，并修复了首轮实测发现的目录树容器高度挤压问题。"
+      },
+      "status": "verified"
+    },
+    {
+      "route": "/capabilities/table",
+      "title": "/capabilities/table",
+      "label": "底层能力 · 表格组件",
+      "batch": "1C",
+      "category": "existing",
+      "component": "web/src/components/capability-pages.tsx",
+      "protectedCore": null,
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/capabilities/interaction",
+      "title": "/capabilities/interaction",
+      "label": "底层能力 · 交互组件",
+      "batch": "1C",
+      "category": "existing",
+      "component": "web/src/components/capability-pages.tsx",
+      "protectedCore": null,
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/capabilities/type",
+      "title": "/capabilities/type",
+      "label": "底层能力 · 文字",
+      "batch": "1C",
+      "category": "existing",
+      "component": "web/src/components/capability-pages.tsx",
+      "protectedCore": null,
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/capabilities/status",
+      "title": "/capabilities/status",
+      "label": "底层能力 · 状态栏",
+      "batch": "1C",
+      "category": "existing",
+      "component": "web/src/components/status-page.tsx",
+      "protectedCore": null,
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/planning/reviews",
+      "title": "/planning/reviews",
+      "label": "评审项目",
+      "batch": "2A",
+      "category": "existing",
+      "component": "web/src/components/reviews-page.tsx",
+      "protectedCore": null,
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/planning/tasks",
+      "title": "/planning/tasks",
+      "label": "任务进度",
+      "batch": "2B",
+      "category": "existing",
+      "component": "web/src/components/task-progress-page.tsx",
+      "protectedCore": null,
+      "screenId": "eecc770972f5482888260df4f8f5d1d9",
+      "screenInstanceId": null,
+      "status": "verified",
+      "workflowIntegrationReview20261211": {
+        "date": "2026-12-11",
+        "implementedAt": "2026-12-12",
+        "state": "implemented-verified",
+        "screenId": "eecc770972f5482888260df4f8f5d1d9",
+        "screenshots": {
+          "design": "artifacts/stitch-tmp/planning-center-workflow-20261211/view3-tasks-planning-drawer.png",
+          "liveLight": "artifacts/stitch-tmp/planning-center-workflow-20261211/live-light-tasks-drawer.png",
+          "liveDark": "artifacts/stitch-tmp/planning-center-workflow-20261211/live-dark-tasks-drawer.png"
+        }
+      }
+    },
+    {
+      "route": "/planning/projects",
+      "title": "/planning/projects",
+      "label": "企划项目（已移除，重定向至企划中心）",
+      "batch": "2B",
+      "category": "deprecated",
+      "component": null,
+      "protectedCore": null,
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "removed"
+    },
+    {
+      "route": "/planning/research",
+      "title": "/planning/research",
+      "label": "调研中心",
+      "batch": "3A",
+      "category": "existing",
+      "component": "web/src/components/research-page.tsx",
+      "protectedCore": "Docmost / Tiptap rich-text editor & Draw.io engine",
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/planning/center",
+      "title": "/planning/center",
+      "label": "企划中心",
+      "batch": "3B",
+      "category": "existing",
+      "component": "web/src/components/planning-center-page.tsx",
+      "protectedCore": "SmartBoxCanvas 16:9 PPT renderer & OOXML 1:1 export pipeline",
+      "screenId": "3db5c436d6674d91be6e0696e8858dd9",
+      "baselineScreenId": "b6d8a0ce0c2e4ad1ae569ae578145767",
+      "previousProductionScreenId": "b319de0a6f52494c9a722c3b6a157310",
+      "stateScreenIds": {
+        "layout": "b319de0a6f52494c9a722c3b6a157310",
+        "contentEditor": "9625fd6aa31d4c36b059626f85e73bd2",
+        "wpsStudio": "aa6f7886a4494488aa079a611b51c2bf",
+        "schemeA_mainWorkbench": "3db5c436d6674d91be6e0696e8858dd9",
+        "schemeA_globalStyle": "91efe49e613b44a78adefb23b81b96f5",
+        "schemeA_layoutReplace": "29b80ca1b8f740bab6c3ca215c176a08",
+        "schemeA_pageHistory": "582ed3a51faf40fcb8330551d36bed6f",
+        "schemeA_externalModelContent": "42834f30962b42efa40f70a25ea78bd8",
+        "schemeA_externalModelContent_previous": "266972d515b749f4adba4aacc0363e27"
+      },
+      "contentEditorBaselineId": "b1d48a6647984d1fb0f4558a325c14c5",
+      "contentEditorVariantIds": [
+        "9625fd6aa31d4c36b059626f85e73bd2",
+        "b1854a5c5a3d411baf6607ccf11e049d",
+        "3a545f4a112744b2b30cee2d19cd99a6"
+      ],
+      "screenInstanceId": null,
+      "status": "verified",
+      "elementLinkedContentReview": {
+        "date": "2026-12-09",
+        "state": "awaiting-user-review",
+        "baselineScreenId": "9625fd6aa31d4c36b059626f85e73bd2",
+        "variantScreenIds": {
+          "A": "db9202f993f546acb0fdcbb008d19d5e",
+          "B": "d9b5554cc53641e3b4a00458b04f0b44"
+        },
+        "report": "docs/企划内容与画布元素关联-20261209.md",
+        "screenshots": {
+          "A": "artifacts/stitch-tmp/element-linked-content-20261209/option-A.png",
+          "B": "artifacts/stitch-tmp/element-linked-content-20261209/option-B.png"
+        },
+        "scope": "内容填写按实际画布元素及语义分组关联；整组删除/恢复覆盖文字、矢量图及容器；尚未实施 React 修复。",
+        "refinedScreenIds": {
+          "A": "2b3b75f7aaf547b093737d31e2f36749",
+          "B": "16742d65728d4b948959a44e5c7298ac"
+        },
+        "recommendedVariant": "A",
+        "reviewNotes": "分组卡片更贴近原填写流程；Stitch 原始缩略预览仍有裁切，B 的紧凑多栏仍存在文字挤压，不作为可直接交付的 React 版。",
+        "refinedScreenshots": {
+          "A": "artifacts/stitch-tmp/element-linked-content-20261209/option-A-final.png",
+          "B": "artifacts/stitch-tmp/element-linked-content-20261209/option-B-final.png"
+        },
+        "recommendedReviewScreenshot": "artifacts/stitch-tmp/element-linked-content-20261209/option-A-review.png",
+        "recommendedReviewHtml": "artifacts/stitch-tmp/element-linked-content-20261209/option-A-review.html"
+      },
+      "repositioningUiReview20261209": {
+        "date": "2026-12-09",
+        "implementedAt": "2026-12-11",
+        "state": "implemented-ui-verified",
+        "selectedVariant": "A",
+        "baselineScreenId": "b319de0a6f52494c9a722c3b6a157310",
+        "recommendedVariant": "A",
+        "variantScreenIds": {
+          "A": "3db5c436d6674d91be6e0696e8858dd9",
+          "B": "97186667f23946dea377aecf8566d5c4",
+          "C": "f8017971ebd247b78ed023a6f3357c65"
+        },
+        "stateScreenIds": {
+          "A_mainWorkbench": "3db5c436d6674d91be6e0696e8858dd9",
+          "B_globalStyle": "91efe49e613b44a78adefb23b81b96f5",
+          "C_layoutAndReplace": "29b80ca1b8f740bab6c3ca215c176a08",
+          "D_pageHistory": "582ed3a51faf40fcb8330551d36bed6f",
+          "E_externalModelContent": "266972d515b749f4adba4aacc0363e27"
+        },
+        "screenshotsDir": "artifacts/stitch-tmp/planning-center-ui-20261209",
+        "screenshots": {
+          "variantA": "artifacts/stitch-tmp/planning-center-ui-20261209/variant-A-floating-3pane.png",
+          "variantB": "artifacts/stitch-tmp/planning-center-ui-20261209/variant-B-ultrawide-docked.png",
+          "variantC": "artifacts/stitch-tmp/planning-center-ui-20261209/variant-C-segmented-frame.png",
+          "stateB": "artifacts/stitch-tmp/planning-center-ui-20261209/state-B-global-style.png",
+          "stateC": "artifacts/stitch-tmp/planning-center-ui-20261209/state-C-layout-replace.png",
+          "stateD": "artifacts/stitch-tmp/planning-center-ui-20261209/state-D-page-history.png",
+          "stateE": "artifacts/stitch-tmp/planning-center-ui-20261209/state-E-external-model-content.png",
+          "liveLightA": "artifacts/stitch-tmp/planning-center-ui-20261209/live-light-state-A.png",
+          "liveLightB": "artifacts/stitch-tmp/planning-center-ui-20261209/live-light-state-B.png",
+          "liveLightC": "artifacts/stitch-tmp/planning-center-ui-20261209/live-light-state-C.png",
+          "liveLightD": "artifacts/stitch-tmp/planning-center-ui-20261209/live-light-state-D.png",
+          "liveLightE": "artifacts/stitch-tmp/planning-center-ui-20261209/live-light-state-E.png",
+          "liveDarkA": "artifacts/stitch-tmp/planning-center-ui-20261209/live-dark-state-A.png"
+        },
+        "regressionTest": "tests/planning-center-ui-repositioning-20261209.browser.mjs",
+        "scope": "已按用户选定的方案 A 落地 React 前端 UI 与回调收口，通过令牌审计（0 违规）、构建、Lint 与隔离亮暗双主题回归；后端独立多快照、列增删同步、整批事务及权限收口留待后续批次。"
+      },
+      "externalModelModalMacos20261211": {
+        "date": "2026-12-11",
+        "state": "verified",
+        "selected": "A-macos-split-expanded",
+        "baselineScreenId": "266972d515b749f4adba4aacc0363e27",
+        "selectedScreenId": "42834f30962b42efa40f70a25ea78bd8",
+        "variantScreenIds": {
+          "A": "944ef07346684638b1d274ef42e573c2",
+          "A_expanded": "42834f30962b42efa40f70a25ea78bd8",
+          "B": "b201fb577d134f0392a02f7a8e831b7f"
+        },
+        "artifacts": "artifacts/stitch-tmp/external-model-modal-20261211/",
+        "regressionTests": [
+          "tests/planning-center-ui-repositioning-20261209.browser.mjs",
+          "tests/planning-center-gpt-modal-macos-20261211.browser.mjs"
+        ],
+        "validation": {
+          "tokenAuditViolations": 0,
+          "build": "passed",
+          "lint": "passed-0-errors",
+          "browser": "passed-isolated-light-dark-1440-1280"
+        }
+      },
+      "layoutPickerMacos20261211": {
+        "date": "2026-12-11",
+        "state": "verified",
+        "selected": "A-single-column-applicable-and-starred",
+        "baselineScreenId": "3db5c436d6674d91be6e0696e8858dd9",
+        "selectedScreenId": "4d3e5af9c5fa44ca97b4585ffce4eddd",
+        "variantScreenIds": {
+          "A_singleColumnRefined": "4d3e5af9c5fa44ca97b4585ffce4eddd",
+          "B_keynoteGrid": "a82da5ce488244f7948221098fc4c624"
+        },
+        "artifacts": "artifacts/stitch-tmp/layout-picker-macos-20261211/",
+        "regressionTests": [
+          "tests/planning-center-layout-picker-macos-20261211.browser.mjs",
+          "tests/planning-center-ui-repositioning-20261209.browser.mjs"
+        ],
+        "validation": {
+          "tokenAuditViolations": 0,
+          "build": "passed",
+          "lint": "passed-0-errors-0-new-warnings",
+          "browser": "passed-isolated-light-dark-1440-1280"
+        }
+      },
+      "workflowIntegrationReview20261211": {
+        "date": "2026-12-11",
+        "implementedAt": "2026-12-12",
+        "state": "implemented-verified",
+        "userConfirmed": true,
+        "selectedLibraryVariant": "A_unifiedNestedTable",
+        "specDoc": "docs/企划中心与任务进度评审打通实施方案-20261211.md",
+        "libraryBaselineScreenId": "135807e3e0a8484181d3819c1dbbabcf",
+        "libraryVariantScreenIds": {
+          "A_unifiedNestedTable": "36a348d31e1a453faa1d5cc1986da747",
+          "B_timelineNested": "fc37353a1de84ceab1a1d6a38c5c1846"
+        },
+        "workbenchTopbarVariantScreenId": "25bb7840a12d492bb0f0d1528b8ad6f9",
+        "artifactsDir": "artifacts/stitch-tmp/planning-center-workflow-20261211",
+        "screenshots": {
+          "libraryVariantA": "artifacts/stitch-tmp/planning-center-workflow-20261211/view1-library-variant-A.png",
+          "libraryVariantB": "artifacts/stitch-tmp/planning-center-workflow-20261211/view1-library-variant-B.png",
+          "liveLightLibraryNested": "artifacts/stitch-tmp/planning-center-workflow-20261211/live-light-library-nested.png",
+          "liveDarkLibraryNested": "artifacts/stitch-tmp/planning-center-workflow-20261211/live-dark-library-nested.png",
+          "liveLightWorkbenchOutput": "artifacts/stitch-tmp/planning-center-workflow-20261211/live-light-workbench-output.png"
+        },
+        "regressionTests": [
+          "tests/test_planning_center_workflow.py",
+          "tests/planning-center-workflow-20261211.browser.mjs",
+          "tests/planning-center-ui-repositioning-20261209.browser.mjs"
+        ],
+        "validation": {
+          "tokenAuditViolations": 0,
+          "build": "passed",
+          "lint": "passed-0-errors",
+          "backendTests": 51,
+          "browser": "passed-light-dark-1440-isolated"
+        }
+      }
+    },
+    {
+      "route": "/ai/worksite",
+      "title": "/ai/worksite",
+      "label": "AI 调度 · 任务执行",
+      "batch": "3C",
+      "category": "existing",
+      "component": "web/src/components/ai-page.tsx",
+      "protectedCore": "Retained AI scheduler controller DOM hooks & task protocol",
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/ai/collab",
+      "title": "/ai/collab",
+      "label": "AI 调度 · 协作",
+      "batch": "3C",
+      "category": "existing",
+      "component": "web/src/components/ai-page.tsx",
+      "protectedCore": "Retained AI scheduler controller DOM hooks & task protocol",
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/ai/artifacts",
+      "title": "/ai/artifacts",
+      "label": "AI 调度 · 产出库",
+      "batch": "3C",
+      "category": "existing",
+      "component": "web/src/components/ai-page.tsx",
+      "protectedCore": "Retained AI scheduler controller DOM hooks & task protocol",
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/ai/templates",
+      "title": "/ai/templates",
+      "label": "AI 调度 · 工作方法",
+      "batch": "3C",
+      "category": "existing",
+      "component": "web/src/components/ai-page.tsx",
+      "protectedCore": "Retained AI scheduler controller DOM hooks & task protocol",
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/ai/runner",
+      "title": "/ai/runner",
+      "label": "AI 调度 · 执行器",
+      "batch": "3C",
+      "category": "existing",
+      "component": "web/src/components/ai-page.tsx",
+      "protectedCore": "Retained AI scheduler controller DOM hooks & task protocol",
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/ai/stats",
+      "title": "/ai/stats",
+      "label": "AI 调度 · 统计",
+      "batch": "3C",
+      "category": "existing",
+      "component": "web/src/components/ai-page.tsx",
+      "protectedCore": "Retained AI scheduler controller DOM hooks & task protocol",
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/ai/settings",
+      "title": "/ai/settings",
+      "label": "AI 调度 · 设置",
+      "batch": "3C",
+      "category": "existing",
+      "component": "web/src/components/ai-page.tsx",
+      "protectedCore": "Retained AI scheduler controller DOM hooks & task protocol",
+      "screenId": null,
+      "screenInstanceId": null,
+      "status": "pending"
+    },
+    {
+      "route": "/management/data-control",
+      "title": "/management/data-control/tasks",
+      "label": "数据管控",
+      "batch": "4A",
+      "category": "new-module",
+      "component": "web/src/components/data-control/data-control-page.tsx",
+      "protectedCore": "Locked platform shell (App.tsx + app-sidebar.tsx); reuse 16:9 PlanningSlideViewer & Docmost/Tiptap viewers without altering owner-scoped APIs",
+      "screenId": "a1cde40ee9a74aba935eb3dc3607f8a0",
+      "screenInstanceId": null,
+      "status": "frontend-demo-verified",
+      "designReview20261212": {
+        "date": "2026-12-12",
+        "state": "awaiting-user-review",
+        "specDoc": "docs/数据管控模块-Antigravity前端开发指令-20261212.md",
+        "baselineScreenId": "2a184f5d9abb49eda5eb33f67125f41a",
+        "variantScreenIds": {
+          "A_singleColumnCompact": "39be6f3a352a416e943d4168a2f57f65",
+          "B_databaseSplitRail": "aab0611825f14efda8a4091912350b65"
+        },
+        "recommendedVariant": "A_singleColumnCompact",
+        "stateScreenIds": {
+          "drawerAndBatch": "39c68451eef74e3b96441c96ffd0f354",
+          "reviewsAndCorrectionModal": "60eaa118f2834f69ab7a49f7885760fd",
+          "outputsAndRevisionDrawer": "1fb088aa88734ae181b2215b44fbb62d",
+          "trashAndExecutionDetailDrawer": "b9a4f1f098ac49d9b0e267ee97015afa"
+        },
+        "artifactsDir": "artifacts/stitch-tmp/data-control-20261212",
+        "screenshots": {
+          "baseline": "artifacts/stitch-tmp/data-control-20261212/00-baseline-tasks.png",
+          "variantA": "artifacts/stitch-tmp/data-control-20261212/01-variant-A-single-column.png",
+          "variantB": "artifacts/stitch-tmp/data-control-20261212/02-variant-B-split-rail.png",
+          "stateDrawerBatch": "artifacts/stitch-tmp/data-control-20261212/03-state-drawer-and-batch.png",
+          "stateReviewsCorrection": "artifacts/stitch-tmp/data-control-20261212/04-state-reviews-correction.png",
+          "stateOutputsRevision": "artifacts/stitch-tmp/data-control-20261212/05-state-outputs-revision.png",
+          "stateTrashExecutions": "artifacts/stitch-tmp/data-control-20261212/06-state-trash-executions.png"
+        },
+        "productionCodeChanged": false,
+        "backendImplemented": false
+      },
+      "designReviewV2_20261214": {
+        "date": "2026-12-14",
+        "state": "awaiting-user-review",
+        "reason": "Revised via /grill-me Q1-Q7: 3-mode top switcher (全局任务管理 / 人员任务管理 / 全局成果管理), external 回收站 & 操作管理 (dropdown without count), split 全部任务/调研任务/企划任务/评审任务 tabs with consistent core columns, and 3 visual layout candidates (P1/P2/P3) for 人员任务管理 with 5 minimalist metrics.",
+        "globalTasksScreenId": "a1cde40ee9a74aba935eb3dc3607f8a0",
+        "globalOutputsScreenId": "0a22f26a8d1a48798ed844566a27fd6a",
+        "peopleVariantScreenIds": {
+          "P1_splitRailAndTasks": "3f9acf68dff541b3a1410a107bd24286",
+          "P2_fullWidthWorkloadTable": "5c470e2e462a4bd7b3163cb7072fc75a",
+          "P3_expandableInlineRows": "eea29c2491b947d79592b390342a516f"
+        },
+        "reusedDetailStateScreenIds": {
+          "drawerAndBatch": "39c68451eef74e3b96441c96ffd0f354",
+          "reviewsAndCorrectionModal": "60eaa118f2834f69ab7a49f7885760fd",
+          "outputsAndRevisionDrawer": "1fb088aa88734ae181b2215b44fbb62d",
+          "trashAndExecutionDetailDrawer": "b9a4f1f098ac49d9b0e267ee97015afa"
+        },
+        "artifactsDir": "artifacts/stitch-tmp/data-control-20261212",
+        "screenshots": {
+          "globalTasks": "artifacts/stitch-tmp/data-control-20261212/v2-01-global-tasks.png",
+          "peopleP1Split": "artifacts/stitch-tmp/data-control-20261212/v2-02-people-P1-split.png",
+          "peopleP2Table": "artifacts/stitch-tmp/data-control-20261212/v2-03-people-P2-table.png",
+          "peopleP3Expand": "artifacts/stitch-tmp/data-control-20261212/v2-04-people-P3-expand.png",
+          "globalOutputs": "artifacts/stitch-tmp/data-control-20261212/v2-05-global-outputs.png"
+        },
+        "productionCodeChanged": false,
+        "backendImplemented": false
+      },
+      "designReviewV3_20261214": {
+        "date": "2026-12-14",
+        "state": "frontend-implemented-demo-verified",
+        "selectedPeopleLayout": "P3_expandableInlineRows",
+        "selectedPeopleScreenId": "eea29c2491b947d79592b390342a516f",
+        "confirmedDefaultColumns": {
+          "tasks": [
+            "任务名称",
+            "负责人",
+            "当前阶段",
+            "业务版本",
+            "完成预期",
+            "更新时间",
+            "操作"
+          ],
+          "reviews": [
+            "任务名称",
+            "负责人",
+            "当前阶段",
+            "业务版本",
+            "评审状态",
+            "评审日期",
+            "操作"
+          ],
+          "outputs": [
+            "成果名称",
+            "负责人",
+            "文件格式",
+            "业务版本",
+            "更新时间",
+            "操作"
+          ]
+        },
+        "simplifiedDetailScreenIds": {
+          "taskDrawer": "7d2453666c534dd0b1b9381f371be518",
+          "reviewConclusionModal": "67d0236744b64b9b9f776bdb07c647d4",
+          "outputDrawer": "4919a0ea6abd4e3398d5f797578d3431",
+          "purgeProgressDrawer": "195a40270bc8421aa24f421c098124af"
+        },
+        "screenshots": {
+          "taskDrawer": "artifacts/stitch-tmp/data-control-20261212/v3-01-task-drawer.png",
+          "reviewModal": "artifacts/stitch-tmp/data-control-20261212/v3-02-review-modal.png",
+          "outputDrawer": "artifacts/stitch-tmp/data-control-20261212/v3-03-output-drawer.png",
+          "purgeProgress": "artifacts/stitch-tmp/data-control-20261212/v3-04-purge-progress.png"
+        },
+        "productionCodeChanged": true,
+        "backendImplemented": false,
+        "userConfirmed": true,
+        "columnRule": "Pure single-purpose cells: businessVersion shows V1.0/V2.0 only without round text",
+        "validation": {
+          "tokenAuditFiles": 20,
+          "tokenAuditViolations": 0,
+          "build": "passed",
+          "lint": "passed-0-errors",
+          "browserTest": "tests/data-control-20261214.browser.mjs",
+          "isolatedLightDark": true,
+          "responsiveWidths": [
+            1440,
+            1024,
+            390
+          ],
+          "jsErrors": 0,
+          "realBackendConnected": [
+            "session",
+            "accounts",
+            "directory"
+          ],
+          "realBackendPending": "docs/数据管控后端接口契约与缺口清单-20261214.md"
+        }
+      }
+    }
+  ],
+  "lastSyncTime": "2026-12-14T10:05:00+08:00"
+}

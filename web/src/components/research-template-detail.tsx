@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
-import { Check, ChevronDown, Download, FileInput, History, MoreHorizontal, Pencil, Plus, Save, Undo2 } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Download, FileInput, History, LockKeyhole, MoreHorizontal, Pencil, Plus, Save, Undo2 } from 'lucide-react'
 import { MantineProvider } from '@mantine/core'
 import { ModalsProvider } from '@mantine/modals'
 import { Notifications } from '@mantine/notifications'
@@ -8,7 +8,7 @@ import type { JSONContent } from '@tiptap/core'
 import { Button } from '@capability-ui/button'
 import { Input } from '@capability-ui/input'
 import { Textarea } from '@capability-ui/textarea'
-import { StatusBadge } from '@capability-ui/status-badge'
+import { StatusDot } from '@capability-ui/status-badge'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@capability-ui/dialog'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@capability-ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@capability-ui/tabs'
@@ -71,22 +71,22 @@ const NodeCard = forwardRef<CardHandle, { node: TemplateNode; editable: boolean;
   </DocumentSection>
 })
 
-export function ResearchTemplateDetail(props: { id: string; mode: Mode; canManage: boolean; registerGuard: (guard: LeaveGuard | null) => void; onBack: () => void; onMode: (mode: Mode) => void }) {
+export function ResearchTemplateDetail(props: { id: string; mode: Mode; initialVersionId?: string; canManage: boolean; registerGuard: (guard: LeaveGuard | null) => void; onBack: () => void; onMode: (mode: Mode) => void }) {
   const [dark, setDark] = useState(document.documentElement.classList.contains('dark'))
   useEffect(() => { const observer = new MutationObserver(() => setDark(document.documentElement.classList.contains('dark'))); observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); return () => observer.disconnect() }, [])
   return <I18nextProvider i18n={i18n}><MantineProvider forceColorScheme={dark ? 'dark' : 'light'} cssVariablesSelector=":root" theme={{ fontFamily: 'var(--font-sans)', fontSizes: { sm: '13px', md: '14px' }, defaultRadius: 'md' }}><ModalsProvider><Notifications position="bottom-right" /><Body {...props} /></ModalsProvider></MantineProvider></I18nextProvider>
 }
 
-function Body({ id, mode, canManage, registerGuard, onBack, onMode }: { id: string; mode: Mode; canManage: boolean; registerGuard: (guard: LeaveGuard | null) => void; onBack: () => void; onMode: (mode: Mode) => void }) {
+function Body({ id, mode, initialVersionId = '', canManage, registerGuard, onBack, onMode }: { id: string; mode: Mode; initialVersionId?: string; canManage: boolean; registerGuard: (guard: LeaveGuard | null) => void; onBack: () => void; onMode: (mode: Mode) => void }) {
   const editing = mode === 'draft' && canManage
   const [detail, setDetail] = useState<TemplateDetail | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState('')
   const [nodes, setNodes] = useState<TemplateNode[]>([]), [epoch, setEpoch] = useState(0), [selected, setSelected] = useState('')
   const [open, setOpen] = useState<ReadonlySet<string> | null>(null), [newChapter, setNewChapter] = useState<{ parent: string | null } | null>(null), [chapterName, setChapterName] = useState('')
-  const [previewId, setPreviewId] = useState(''), [fetchedVersion, setFetchedVersion] = useState<{ id: string; nodes: TemplateNode[] } | null>(null)
+  const [previewId, setPreviewId] = useState(initialVersionId), [fetchedVersion, setFetchedVersion] = useState<{ id: string; nodes: TemplateNode[] } | null>(null)
   const [trial, setTrial] = useState(false), [trialNodes, setTrialNodes] = useState<TemplateNode[] | null>(null), [trialDirty, setTrialDirty] = useState(false)
   const [saveState, setSaveState] = useState<SaveState>('saved'), [saveError, setSaveError] = useState(''), [busy, setBusy] = useState(false)
   const [drawer, setDrawer] = useState(false), [applyDialog, setApplyDialog] = useState<string | null>(null), [publishDialog, setPublishDialog] = useState(false)
-  const [version, setVersion] = useState(''), [note, setNote] = useState(''), [removeId, setRemoveId] = useState<string | null>(null)
+  const [version, setVersion] = useState(''), [note, setNote] = useState(''), [publishApplyNow, setPublishApplyNow] = useState(false), [removeId, setRemoveId] = useState<string | null>(null)
   const [importing, setImporting] = useState<{ nodes: TemplateNode[]; fileName: string } | null>(null), [leaveDialog, setLeaveDialog] = useState(false), [discardDialog, setDiscardDialog] = useState(false)
   const nodesRef = useRef<TemplateNode[]>([]), seq = useRef(0), savedSeq = useRef(0), revision = useRef(0), running = useRef<Promise<void> | null>(null), paused = useRef(false)
   const handles = useRef(new Map<string, CardHandle>()), file = useRef<HTMLInputElement>(null), copied = useRef<string | null>(null)
@@ -235,9 +235,27 @@ function Body({ id, mode, canManage, registerGuard, onBack, onMode }: { id: stri
   const enterDraft = () => void run(async () => { if (!await guard()) return; onMode('draft') })
   const finishDraft = () => void run(async () => { await save(); await load(); setNewChapter(null); onMode('view'); setPreviewId(''); setOpen(null) })
   const publish = () => void run(async () => {
-    await save(); const d = await researchTemplateApi.publish(id, { version, note, draftRevision: revision.current })
-    setDetail(d); setPublishDialog(false); setNote(''); nodesRef.current = []; revision.current = 0; setPreviewId(d.versions[0]?.id || ''); setOpen(null); onMode('view')
-    setNotice('已发布为不可变版本，尚未应用。请预览后点击「应用此版本」使其生效。')
+    await save()
+    const d = await researchTemplateApi.publish(id, {
+      version,
+      note,
+      draftRevision: revision.current,
+      applyNow: publishApplyNow,
+    })
+    setDetail(d)
+    setPublishDialog(false)
+    setNote('')
+    setPublishApplyNow(false)
+    nodesRef.current = []
+    revision.current = 0
+    setPreviewId(publishApplyNow ? (d.activeVersionId || d.versions[0]?.id || '') : (d.versions[0]?.id || ''))
+    setOpen(null)
+    onMode('view')
+    setNotice(
+      publishApplyNow
+        ? `已发布 V${version} 并立即设为当前生效版。`
+        : `已发布为不可变版本 V${version}（尚未生效），可在预览后点击「设为当前生效」。`,
+    )
   })
   const discard = () => void run(async () => { await researchTemplateApi.draft(id, { action: 'discard', draftRevision: revision.current }); setDiscardDialog(false); await load(); nodesRef.current = []; revision.current = 0; seq.current = savedSeq.current = 0; setPreviewId(''); setOpen(null); onMode('view') }, '草稿已放弃，当前启用版本不受影响。')
   const apply = (enable: boolean) => void run(async () => {
@@ -278,30 +296,63 @@ function Body({ id, mode, canManage, registerGuard, onBack, onMode }: { id: stri
   const previewVersion = detail.versions.find(v => v.id === effectivePreviewId)
   const isActivePreview = !!effectivePreviewId && effectivePreviewId === detail.activeVersionId
   const stateLabel = { saved: '已保存', dirty: '有未保存修改', saving: '正在保存…', conflict: '保存冲突', error: '保存已暂停' }[saveState]
+  const statusVal = detail.enabled ? 'enabled' : detail.activeVersionId ? 'disabled' : 'draft'
+  const statusText = detail.enabled ? '已启用' : detail.activeVersionId ? '已停用' : '未发布'
   return <section className="research-workbench research-template-detail" aria-label="调研模版详情" data-mode={editing ? 'work' : 'preview'}>
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
-      <div className="min-w-0"><div className="mb-1 text-xs text-muted-foreground"><button type="button" className="hover:underline" onClick={() => void run(async () => { if (await guard()) onBack() })}>调研模版</button> / {detail.name}</div>
-        <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-bold">{detail.name}</h1>{editing ? <StatusBadge domain="template" value="draft">草稿编辑中</StatusBadge> : <StatusBadge domain="template" value={isActivePreview ? 'applied' : 'preview'}>{isActivePreview ? '当前生效版本' : '预览版本'}</StatusBadge>}{previewVersion && !editing && <span className="research-detail-version">V{previewVersion.version}</span>}{detail.isDefault && <StatusBadge compact domain="template" value="default" />}{canManage && <StatusBadge compact domain="template" value={detail.enabled ? 'enabled' : detail.activeVersionId ? 'disabled' : 'draft'}>{detail.enabled ? '已启用' : detail.activeVersionId ? '已停用' : '仅草稿'}</StatusBadge>}</div>
-        {detail.description && <p className="mt-1 text-sm text-muted-foreground">{detail.description}</p>}</div>
-      <div className="flex flex-wrap items-center gap-2">
-        {editing ? <><span role="status" aria-label="草稿保存状态"><StatusBadge domain="research-save" value={saveState === 'saved' ? '已保存' : saveState === 'saving' ? '正在保存…' : saveState === 'dirty' ? '有修改' : '保存已暂停'}>{stateLabel}</StatusBadge></span>
-          <Button variant="outline" size="sm" disabled={busy || saveState === 'saved'} onClick={() => void run(save)}><Save />立即保存</Button>
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => file.current?.click()}><FileInput />导入到草稿</Button>
-          <Button size="sm" disabled={busy || saveState === 'conflict' || saveState === 'error'} onClick={() => { setVersion(nextVersion(detail.versions)); setNote(''); setPublishDialog(true) }}>发布版本</Button>
-          {detail.versions.length > 0 && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDiscardDialog(true)}><Undo2 />放弃草稿</Button>}
+    {/* 单行极简 macOS 详情工具栏（彻底移除多色 StatusBadge 堆叠） */}
+    <header className="templates-detail-bar">
+      <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+        <Button variant="outline" size="sm" className="h-7 gap-1 px-2.5 text-xs" onClick={() => void run(async () => { if (await guard()) onBack() })}>
+          <ArrowLeft className="size-3.5" />
+          返回
+        </Button>
+        <span className="h-4 w-px bg-border" aria-hidden="true" />
+        <h2 className="truncate text-sm font-semibold text-foreground">{detail.name}</h2>
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+          <span className="font-mono font-medium text-foreground">
+            {editing ? (detail.activeVersion ? `V${detail.activeVersion}` : '未发布') : previewVersion ? `V${previewVersion.version}` : '未发布'}
+          </span>
+          {detail.isDefault ? <><span>·</span><span>默认</span></> : null}
+          {shown.length > 0 ? <><span>·</span><span>{shown.length} 章</span></> : null}
+          {editing ? <><span>·</span><span role="status" aria-label="草稿保存状态">{stateLabel}</span></> : null}
+        </span>
+        <span className="text-border" aria-hidden="true">·</span>
+        <StatusDot domain="template" value={statusVal} className="text-xs font-normal text-foreground">{statusText}</StatusDot>
+      </div>
+      <div className="template-workspace-actions">
+        {editing ? <>
+          {detail.versions.length > 0 && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDiscardDialog(true)}><Undo2 />放弃修改</Button>}
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => file.current?.click()}><FileInput />导入覆盖</Button>
+          <Button variant="outline" size="sm" disabled={busy || saveState === 'saved'} onClick={() => void run(save)}><Save />保存</Button>
+          <Button size="sm" disabled={busy || saveState === 'conflict' || saveState === 'error'} onClick={() => { setVersion(nextVersion(detail.versions)); setNote(''); setPublishApplyNow(false); setPublishDialog(true) }}>发布新版本</Button>
           <Button variant="outline" size="sm" disabled={busy} onClick={finishDraft}><Check />完成编辑</Button></>
-          : <>{canManage && <Button size="sm" disabled={busy} onClick={enterDraft}><Pencil />编辑草稿</Button>}{canManage && !isActivePreview && effectivePreviewId && <Button size="sm" variant="outline" disabled={busy} onClick={() => setApplyDialog(effectivePreviewId)}>应用此版本</Button>}</>}
-        <Button variant="outline" size="sm" onClick={() => setDrawer(true)}><History />版本记录</Button>
+          : <>
+            {canManage && !isActivePreview && effectivePreviewId ? <Button size="sm" disabled={busy} onClick={() => setApplyDialog(effectivePreviewId)}>设为当前生效</Button> : null}
+            {canManage ? <Button size="sm" variant={isActivePreview || !effectivePreviewId ? 'default' : 'outline'} disabled={busy} onClick={enterDraft}><Pencil />{!isActivePreview && effectivePreviewId ? '基于此版编辑' : '编辑'}</Button> : null}
+          </>}
+        <Button variant="outline" size="sm" onClick={() => setDrawer(true)}><History />版本记录 ({detail.versions.length})</Button>
         <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={!shown.length}><Download />导出<ChevronDown /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => exportNodes('json')}>导出 JSON 模版包</DropdownMenuItem><DropdownMenuItem onSelect={() => exportNodes('md')}>导出 Markdown</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
         <input ref={file} hidden type="file" accept=".json,.md,.markdown" onChange={e => { const upload = e.target.files?.[0]; e.target.value = ''; if (upload) choose(upload) }} />
       </div>
     </header>
+    {!editing && previewVersion && !isActivePreview && detail.activeVersionId ? (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/35 px-4 py-2 text-xs text-muted-foreground">
+        <span>当前正在只读预览历史版本 <strong className="font-mono text-foreground">V{previewVersion.version}</strong>{previewVersion.note ? `（${previewVersion.note}）` : ''}，不影响在线生效版 V{detail.activeVersion}。</span>
+        <Button size="sm" variant="link" className="h-auto p-0 text-xs" onClick={() => void changePreview(detail.activeVersionId!)}>切回当前生效版 V{detail.activeVersion}</Button>
+      </div>
+    ) : null}
     {error && <div role="alert" className="flex items-center justify-between gap-2 border-b bg-destructive/10 px-4 py-2 text-sm text-destructive"><span>{error}</span><Button size="sm" variant="ghost" onClick={() => setError('')}>关闭</Button></div>}
-    {notice && <div role="status" className="flex items-center justify-between gap-2 border-b bg-muted px-4 py-2 text-sm"><span>{notice}</span><Button size="sm" variant="ghost" onClick={() => setNotice('')}>关闭提示</Button></div>}
+    {notice && <div role="status" className="template-notice"><span>{notice}</span><Button size="sm" variant="ghost" onClick={() => setNotice('')}>关闭提示</Button></div>}
     {editing && (saveState === 'conflict' || saveState === 'error') && <div role="alert" className="grid gap-2 border-b bg-destructive/10 px-4 py-3 text-sm text-destructive"><strong>{saveState === 'conflict' ? '草稿已被其他窗口或管理员更新' : '草稿保存已暂停'}</strong><p>{saveError}</p><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={downloadBackup}>下载本机副本</Button>{saveState === 'error' && <Button size="sm" onClick={() => { paused.current = false; void save().catch(() => {}) }}>重试保存</Button>}<Button size="sm" variant="outline" onClick={reloadServer}>载入服务器草稿</Button></div></div>}
-    {!editing && <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm"><span className="text-muted-foreground">{trial ? '临时试填中：修改仅保存在本页内存，不会写入模版或项目。' : '只读预览。打开「临时试填」可体验填写，修改不会保存。'}</span><div className="flex items-center gap-2">{trial && <Button size="sm" variant="ghost" onClick={resetTrial}>重置试填</Button>}<SquishSwitch checked={trial} onChange={toggleTrial} label="临时试填" ariaLabel="临时试填" id="research-template-trial" disabled={busy || !previewNodes} width={48} height={26} trackColor="var(--muted)" trackOnColor="var(--primary)" thumbColor="var(--muted-foreground)" thumbOnColor="var(--primary-foreground)" /></div></div>}
+    {!editing && <div className="research-template-preview-bar">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs font-medium"><LockKeyhole aria-hidden="true" className="size-3.5" />{trial ? '临时试填中' : '只读预览'}</span>
+        <span className="text-sm text-muted-foreground">{trial ? '修改仅本页有效。' : '可打开临时试填体验填写。'}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">{trial && <Button size="sm" variant="ghost" onClick={resetTrial}>重置试填</Button>}<SquishSwitch checked={trial} onChange={toggleTrial} label="临时试填" ariaLabel="临时试填" id="research-template-trial" disabled={busy || !previewNodes} width={48} height={26} trackColor="var(--muted)" trackOnColor="var(--primary)" thumbColor="var(--muted-foreground)" thumbOnColor="var(--primary-foreground)" /></div>
+    </div>}
     {!shown.length ? <p className="p-6 text-sm text-muted-foreground" role="status">{editing ? '正在打开草稿…' : effectivePreviewId ? '正在读取版本内容…' : '该模版尚未发布版本，管理员可进入「编辑草稿」。'}</p> :
-      <DocumentWorkspace selectionKey={id + ':' + activeSelected + ':' + epoch} label="模版目录" directoryActions={editing && <Button variant="ghost" size="icon-sm" disabled={busy} aria-label="新增章节" onClick={() => beginChapter(null)}><Plus /></Button>}
+      <DocumentWorkspace selectionKey={id + ':' + activeSelected + ':' + epoch} label="模版目录" directoryHeaderMeta={<span className="rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums">{shown.length} 章</span>} directoryActions={editing && <Button variant="ghost" size="icon-sm" disabled={busy} aria-label="新增章节" onClick={() => beginChapter(null)}><Plus /></Button>}
         directory={<div className="research-tree-container" onKeyDown={onTreeKey}><DocTree<TemplateNode> data={directoryTree} openIds={activeOpen} selectedId={newChapter && editing ? '__draft__' : activeSelected} rowHeight={42} readOnly={!editing || busy || !!newChapter} onMove={move} getDragLabel={n => n.title} aria-label="调研模版目录树" onToggle={(nodeId, isOpen) => setOpen(old => { const next = new Set(old ?? shown.map(n => n.id)); if (isOpen) next.add(nodeId); else next.delete(nodeId); return next })} onSelect={nodeId => void select(nodeId)} emptyState={<p className="text-sm text-muted-foreground">暂无章节。</p>}
           renderRow={({ node, rowRef, tabIndex, treeItemProps, isOpen, hasChildren, toggleOpen }) => node.id === '__draft__'
             ? <div ref={rowRef as React.Ref<HTMLDivElement>} tabIndex={tabIndex} {...treeItemProps} className="research-inline-chapter"><InlineNameForm label="新章节名称" value={chapterName} onChange={setChapterName} onConfirm={createChapter} onCancel={() => setNewChapter(null)} /></div>
@@ -317,15 +368,22 @@ function Body({ id, mode, canManage, registerGuard, onBack, onMode }: { id: stri
     <Sheet open={drawer} onOpenChange={setDrawer}><SheetContent className="gap-0"><SheetHeader><SheetTitle>版本记录</SheetTitle><SheetDescription>查看不可变版本与变更记录。发布与应用分开，应用后新建调研才会使用。</SheetDescription></SheetHeader>
       <Tabs defaultValue="versions" className="min-h-0 flex-1"><TabsList aria-label="版本记录" className="px-4"><TabsTrigger value="versions">版本列表</TabsTrigger><TabsTrigger value="events">变更记录</TabsTrigger></TabsList>
         <TabsContent value="versions"><ScrollArea className="h-[70dvh]"><div className="grid gap-3 p-4">{detail.versions.length === 0 && <p className="text-sm text-muted-foreground">尚未发布任何版本。</p>}{detail.versions.map(v => <div key={v.id} className={`grid gap-2 rounded-xl border bg-card p-4 text-sm ${v.id === effectivePreviewId ? 'border-primary ring-1 ring-primary' : ''}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2"><strong>V{v.version}</strong><StatusBadge compact domain="template" value={v.id === detail.activeVersionId ? 'applied' : v.id === effectivePreviewId ? 'preview' : 'imported'}>{v.id === detail.activeVersionId ? '当前启用' : v.id === effectivePreviewId ? '正在预览' : '历史版本'}</StatusBadge></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono tabular-nums">V{v.version}</strong><span className="templates-micro-tag">{v.id === detail.activeVersionId ? '当前生效' : v.id === effectivePreviewId ? '正在预览' : '历史版本'}</span></div>
           <p className="whitespace-pre-wrap text-muted-foreground">{v.note || '无版本说明'}</p><p className="text-xs text-muted-foreground">{v.nodeCount} 个章节 · {time(v.created)} · {v.actor}</p>
-          <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={busy || editing} onClick={() => void changePreview(v.id)}>预览</Button>{canManage && v.id !== detail.activeVersionId && <Button size="sm" disabled={busy || editing} onClick={() => { setDrawer(false); setApplyDialog(v.id) }}>应用此版本</Button>}</div></div>)}</div></ScrollArea></TabsContent>
+          <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={busy || editing} onClick={() => void changePreview(v.id)}>预览</Button>{canManage && v.id !== detail.activeVersionId && <Button size="sm" disabled={busy || editing} onClick={() => { setDrawer(false); setApplyDialog(v.id) }}>设为当前生效</Button>}</div></div>)}</div></ScrollArea></TabsContent>
         <TabsContent value="events"><ScrollArea className="h-[70dvh]"><ol className="grid gap-2 p-4 text-sm">{detail.events.length === 0 && <li className="text-muted-foreground">暂无记录。</li>}{detail.events.map((e, i) => <li key={i} className="rounded-lg border bg-card p-3"><strong>{actionNames[e.action] || e.action}</strong>{e.nextVersion && <span className="ml-2 text-primary">{e.previousVersion ? `V${e.previousVersion} → ` : ''}V{e.nextVersion}</span>}{e.note && <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{e.note}</p>}<p className="mt-1 text-xs text-muted-foreground">{time(e.created)} · {e.actor}</p></li>)}</ol></ScrollArea></TabsContent></Tabs></SheetContent></Sheet>
-    <Dialog open={!!applyDialog} onOpenChange={value => { if (!value && !busy) setApplyDialog(null) }}><DialogContent><DialogHeader><DialogTitle>应用版本 V{detail.versions.find(v => v.id === applyDialog)?.version}</DialogTitle><DialogDescription>应用后，新建调研将使用此版本；已创建的调研项目保留各自内容，不会被改写。{!detail.enabled && '此模版当前未启用，可选择同时启用。'}</DialogDescription></DialogHeader>
-      <DialogFooter><Button variant="outline" disabled={busy} onClick={() => setApplyDialog(null)}>取消</Button>{!detail.enabled && <Button variant="outline" disabled={busy} onClick={() => apply(false)}>仅应用版本</Button>}<Button disabled={busy} onClick={() => apply(!detail.enabled)}>{detail.enabled ? '确认应用' : '应用并启用此模版'}</Button></DialogFooter></DialogContent></Dialog>
-    <Dialog open={publishDialog} onOpenChange={value => { if (!busy) setPublishDialog(value) }}><DialogContent><DialogHeader><DialogTitle>发布版本</DialogTitle><DialogDescription>发布后版本不可修改，且不会自动生效；请预览后再「应用此版本」。</DialogDescription></DialogHeader>
-      <div className="grid gap-3"><label className="grid gap-1 text-sm">版本号<Input aria-label="版本号" maxLength={60} value={version} onChange={e => setVersion(e.target.value)} /></label><label className="grid gap-1 text-sm">版本说明<Textarea aria-label="版本说明" maxLength={2000} value={note} onChange={e => setNote(e.target.value)} /></label></div>
-      <DialogFooter><Button variant="outline" disabled={busy} onClick={() => setPublishDialog(false)}>取消</Button><Button disabled={busy || !version.trim()} onClick={publish}>{busy ? '发布中…' : '确认发布'}</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={!!applyDialog} onOpenChange={value => { if (!value && !busy) setApplyDialog(null) }}><DialogContent><DialogHeader><DialogTitle>将 V{detail.versions.find(v => v.id === applyDialog)?.version} 设为当前生效版？</DialogTitle><DialogDescription>切换后，新建调研将使用此版本；已创建的调研项目保留各自内容，不会被改写。{!detail.enabled && '此模版当前未启用，可选择同时启用。'}</DialogDescription></DialogHeader>
+      <DialogFooter><Button variant="outline" disabled={busy} onClick={() => setApplyDialog(null)}>取消</Button>{!detail.enabled && <Button variant="outline" disabled={busy} onClick={() => apply(false)}>仅切换版本</Button>}<Button disabled={busy} onClick={() => apply(!detail.enabled)}>{detail.enabled ? '确认设为生效' : '设为生效并启用'}</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={publishDialog} onOpenChange={value => { if (!busy) setPublishDialog(value) }}><DialogContent><DialogHeader><DialogTitle>发布新版本</DialogTitle><DialogDescription>发布后版本不可修改；默认仅存档为未生效版本，不会自动影响线上新建调研。</DialogDescription></DialogHeader>
+      <div className="grid gap-3">
+        <label className="grid gap-1 text-sm">版本号<Input aria-label="版本号" maxLength={60} value={version} onChange={e => setVersion(e.target.value)} /></label>
+        <label className="grid gap-1 text-sm">版本说明<Textarea aria-label="版本说明" maxLength={2000} value={note} onChange={e => setNote(e.target.value)} /></label>
+        <label className="flex items-start gap-2 pt-1 text-xs cursor-pointer select-none">
+          <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={publishApplyNow} onChange={e => setPublishApplyNow(e.target.checked)} />
+          <span><strong className="font-medium text-foreground">发布后立即设为当前生效版</strong><span className="mt-0.5 block text-muted-foreground">默认不勾选；勾选后将同步切换在线生效版本（首次发布时同时启用）。</span></span>
+        </label>
+      </div>
+      <DialogFooter><Button variant="outline" disabled={busy} onClick={() => setPublishDialog(false)}>取消</Button><Button disabled={busy || !version.trim()} onClick={publish}>{busy ? '发布中…' : publishApplyNow ? '发布并设为生效' : '仅发布版本'}</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={!!removeId} onOpenChange={value => { if (!value) setRemoveId(null) }}><DialogContent><DialogHeader><DialogTitle>删除章节及全部下级？</DialogTitle><DialogDescription>仅从草稿移除，已发布版本不受影响。</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => setRemoveId(null)}>取消</Button><Button variant="destructive" onClick={() => { if (removeId) remove(removeId); setRemoveId(null) }}>确认删除</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={!!importing} onOpenChange={value => { if (!value && !busy) setImporting(null) }}><DialogContent><DialogHeader><DialogTitle>导入到草稿？</DialogTitle><DialogDescription>来自 {importing?.fileName}，共 {importing?.nodes.length} 个章节。将覆盖当前草稿内容，已发布版本与当前启用版本不变。</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" disabled={busy} onClick={() => setImporting(null)}>取消</Button><Button disabled={busy} onClick={confirmImport}>确认覆盖草稿</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={discardDialog} onOpenChange={value => { if (!busy) setDiscardDialog(value) }}><DialogContent><DialogHeader><DialogTitle>放弃草稿？</DialogTitle><DialogDescription>草稿中的修改将被丢弃，无法恢复；当前启用版本不受影响。</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" disabled={busy} onClick={() => setDiscardDialog(false)}>取消</Button><Button variant="destructive" disabled={busy} onClick={discard}>确认放弃</Button></DialogFooter></DialogContent></Dialog>

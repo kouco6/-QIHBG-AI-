@@ -26,7 +26,7 @@ def verify(path):
         return {table: db.execute(f'SELECT count(*) FROM {table}').fetchone()[0] for table in sorted(required)}
 
 
-def copy_database(source, destination):
+def copy_database(source, destination, deletion_ledger=None):
     source, destination = source.resolve(), destination.resolve()
     if not source.is_file() or destination.exists():
         raise ValueError('源数据库必须存在，目标必须是尚不存在的新文件。')
@@ -36,6 +36,20 @@ def copy_database(source, destination):
         stage = Path(temporary) / 'research.sqlite3'
         with sqlite3.connect(source.as_uri() + '?mode=ro', uri=True) as src, sqlite3.connect(stage) as dst:
             src.backup(dst)
+        # Business snapshots never replace the installation's independent deletion ledger.
+        ledger=Path(deletion_ledger) if deletion_ledger else destination.parent/'data-control'/'deletion-ledger.sqlite3'
+        if ledger.is_file():
+            import sys
+            backend=str(Path(__file__).resolve().parents[1]/'backend')
+            if backend not in sys.path:sys.path.insert(0,backend)
+            from data_control_maintenance import scrub
+            with sqlite3.connect(ledger.resolve().as_uri()+'?mode=ro',uri=True) as control:
+                erased=[row[0] for row in control.execute('SELECT project FROM receipts')]
+            with sqlite3.connect(stage) as dst:
+                dst.row_factory=sqlite3.Row
+                dst.execute('PRAGMA secure_delete=ON')
+                for project in erased:scrub(dst,project)
+                dst.commit();dst.execute('VACUUM')
         counts = verify(stage)
         stage.chmod(0o600)
         # Hard-link fails rather than overwrite if another operation created the destination.
@@ -51,10 +65,11 @@ if __name__ == '__main__':
     parser.add_argument('operation', choices=['backup','restore','verify'])
     parser.add_argument('source', type=Path)
     parser.add_argument('destination', type=Path, nargs='?')
+    parser.add_argument('--deletion-ledger',type=Path,help='恢复目标安装的独立删除凭证；默认读取目标目录下 data-control/deletion-ledger.sqlite3')
     args = parser.parse_args()
     if args.operation == 'verify':
         print(json.dumps(verify(args.source.resolve())))
     elif args.destination:
-        print(json.dumps(copy_database(args.source, args.destination), ensure_ascii=False))
+        print(json.dumps(copy_database(args.source, args.destination,args.deletion_ledger), ensure_ascii=False))
     else:
         parser.error('需要指定一个不存在的目标数据库路径。')

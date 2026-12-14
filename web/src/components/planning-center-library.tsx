@@ -1,15 +1,30 @@
-import { useState } from 'react'
-import { Archive, ArchiveRestore, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { ChevronDown, ChevronRight, MoreHorizontal } from 'lucide-react'
 import { PageSearch } from '@capability-ui/page-search'
 import { ProjectLibraryPanel } from '@capability-ui/project-library'
 import { NestedTable, type NestedTableProps } from '@capability-table/data-table'
 import { Button } from '@capability-ui/button'
 import { Select } from '@capability-ui/select'
-import { Input } from '@capability-ui/input'
 import { Badge } from '@capability-ui/badge'
+import { StatusBadge, StatusDot } from '@capability-ui/status-badge'
+import { ReviewStage } from '@capability-ui/review-stage'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@capability-ui/dropdown-menu'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@capability-ui/dialog'
-import { pcPost, type PcMeta, type PcProjectDetail, type PcProjectSummary, type PcStylePack } from '@/lib/planning-center'
+import { platformApi } from '@/lib/platform-api'
+import { REVIEW_API, reviewPost, type Minutes, type PlanningCenterSnapshot, type Review, type Workflow, type WorkflowInfo } from '@/lib/reviews'
+import { type PcProjectSummary } from '@/lib/planning-center'
+import { WorkflowActions } from './workflow-actions'
+
+const PlanningSlideViewer = lazy(() =>
+  import('./planning-slide-viewer').then(m => ({ default: m.PlanningSlideViewer })),
+)
+
+type HistoryVersion = {
+  major: number
+  minor: number
+  created: string
+  review: { id: string; level: string; status: string; minutes: Minutes | null } | null
+}
 
 const formatTime = (value: string) =>
   new Date(value).toLocaleString('zh-CN', {
@@ -28,184 +43,358 @@ const presetLabel: Record<string, string> = {
   blank: '空白企划',
 }
 
+const stageOf = (w?: Workflow | null): 'content' | 'internal' | 'final' | 'done' =>
+  w?.state === 'internal'
+    ? 'internal'
+    : w?.state === 'final'
+      ? 'final'
+      : w && ['ended', 'established', 'transferred'].includes(w.state)
+        ? 'done'
+        : 'content'
+
 export function PlanningCenterLibrary({
+  owner,
   items,
-  archived,
-  onArchivedChange,
   busy,
-  meta,
-  activePacks,
   onOpen,
   onChanged,
-  createOpen,
-  onCreateOpenChange,
 }: {
+  owner: string
   items: PcProjectSummary[]
-  archived: string
-  onArchivedChange: (v: string) => void
   busy: boolean
-  meta: PcMeta | null
-  activePacks: PcStylePack[]
   onOpen: (id: string) => void
   onChanged: () => Promise<void>
-  createOpen: boolean
-  onCreateOpenChange: (open: boolean) => void
 }) {
   const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(10)
-  const [name, setName] = useState('')
-  const [preset, setPreset] = useState('system-v4')
-  const [themePackId, setThemePackId] = useState('builtin-tech-blue')
-  const [researchId, setResearchId] = useState('__none__')
-  const [saving, setSaving] = useState(false)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [histories, setHistories] = useState<Record<string, HistoryVersion[]>>({})
+  const [historyError, setHistoryError] = useState<Record<string, string>>({})
+  const [submitting, setSubmitting] = useState<PcProjectSummary | null>(null)
+  const [filing, setFiling] = useState<PcProjectSummary | null>(null)
+  const [filingRevision, setFilingRevision] = useState<number | null>(null)
+  const [filingBusy, setFilingBusy] = useState(false)
+  const [filingError, setFilingError] = useState('')
+  const [historicView, setHistoricView] = useState<{
+    title: string
+    version: string
+    snapshot: Review['snapshot']
+  } | null>(null)
+  const [historicBusy, setHistoricBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const rows = items.filter(p => p.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
-  const packMap = new Map(activePacks.map(p => [p.id, p]))
-
-  const handleCreate = async () => {
-    if (!name.trim()) {
-      setError('请输入企划项目名称。')
-      return
+  useEffect(() => {
+    if (!filing) return
+    let active = true
+    void platformApi<WorkflowInfo>(`${REVIEW_API}/subjects/${filing.id}`)
+      .then(info => {
+        if (active) setFilingRevision(info.revision)
+      })
+      .catch(e => {
+        if (active) setFilingError((e as Error).message)
+      })
+    return () => {
+      active = false
     }
-    setSaving(true)
+  }, [filing])
+
+  const loadHistory = (pid: string) => {
+    setHistoryError(old => ({ ...old, [pid]: '' }))
+    void platformApi<{ items: HistoryVersion[] }>(`${REVIEW_API}/progress/${pid}/versions`)
+      .then(r => setHistories(old => ({ ...old, [pid]: r.items })))
+      .catch(e => setHistoryError(old => ({ ...old, [pid]: (e as Error).message })))
+  }
+
+  useEffect(() => {
+    if (!expandedId) return
+    const frame = requestAnimationFrame(() => loadHistory(expandedId))
+    return () => cancelAnimationFrame(frame)
+  }, [expandedId, items])
+
+  const openHistoryVersion = async (p: PcProjectSummary, major: number, minor: number) => {
+    if (historicBusy) return
+    setHistoricBusy(true)
     setError('')
     try {
-      const created = await pcPost<PcProjectDetail>('/projects', {
-        name: name.trim(),
-        preset,
-        themePackId,
-        researchProjectId: researchId === '__none__' ? '' : researchId,
+      const r = await platformApi<{ content: Review['snapshot'] }>(`${REVIEW_API}/progress/${p.id}/versions/${major}.${minor}`)
+      setHistoricView({
+        title: p.name,
+        version: `V${major}.${minor}`,
+        snapshot: r.content,
       })
-      setName('')
-      setResearchId('__none__')
-      onCreateOpenChange(false)
-      await onChanged()
-      onOpen(created.id)
     } catch (e) {
       setError((e as Error).message)
     } finally {
-      setSaving(false)
+      setHistoricBusy(false)
     }
   }
 
-  const handleManage = async (project: PcProjectSummary, action: 'archive' | 'unarchive' | 'delete') => {
-    setSaving(true)
-    setError('')
-    try {
-      await pcPost(`/projects/${project.id}/manage`, { action, revision: project.revision })
-      await onChanged()
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setSaving(false)
+  const rows = items.filter(p => {
+    if (p.workflow?.archived) return false
+    const inArchive = Boolean(p.library_archived)
+    const stageMatch =
+      statusFilter === 'archived'
+        ? inArchive
+        : !inArchive && (statusFilter === 'all' || stageOf(p.workflow) === statusFilter)
+    if (!stageMatch) return false
+    const q = search.trim().toLocaleLowerCase()
+    return !q || p.name.toLocaleLowerCase().includes(q)
+  })
+
+  const expanded = rows.some(p => p.id === expandedId && !!p.history_count) ? expandedId : null
+
+  const historyTable = (p: PcProjectSummary) => {
+    if (historyError[p.id]) {
+      return (
+        <div role="alert" className="flex items-center gap-2 py-2 text-xs text-destructive">
+          <span>{historyError[p.id]}</span>
+          <Button size="sm" variant="link" onClick={() => loadHistory(p.id)}>
+            重试
+          </Button>
+        </div>
+      )
     }
+    return (
+      <div className="border-l-2 border-primary/40 pl-3">
+        <NestedTable<HistoryVersion>
+          label={`${p.name}历史业务版本`}
+          rowKey={v => `${v.major}.${v.minor}`}
+          dataSource={histories[p.id] || []}
+          loading={!histories[p.id]}
+          pagination={false}
+          scroll={{ x: 680 }}
+          columns={[
+            {
+              title: '历史业务版本',
+              dataIndex: 'major',
+              width: 120,
+              render: (_, v) => <span className="font-mono text-xs font-semibold tabular-nums">V{v.major}.{v.minor}</span>,
+            },
+            {
+              title: '评审阶段',
+              width: 125,
+              render: (_, v) => (v.review ? <ReviewStage level={v.review.level} /> : <span className="text-xs text-muted-foreground">暂无评审</span>),
+            },
+            {
+              title: '评审结论',
+              width: 125,
+              render: (_, v) =>
+                v.review?.minutes ? (
+                  <StatusBadge domain="outcome" value={v.review.minutes.outcome} />
+                ) : v.review ? (
+                  <span className="text-xs text-muted-foreground">待评审</span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">暂无结果</span>
+                ),
+            },
+            {
+              title: '归档时间',
+              dataIndex: 'created',
+              width: 165,
+              render: val => <span className="font-mono text-xs tabular-nums text-muted-foreground">{formatTime(val)}</span>,
+            },
+            {
+              title: '操作',
+              width: 175,
+              render: (_, v) => (
+                <div className="flex flex-wrap items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="link"
+                    disabled={historicBusy}
+                    onClick={() => void openHistoryVersion(p, v.major, v.minor)}
+                  >
+                    查看历史稿
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="link"
+                    disabled={!v.review}
+                    onClick={() => {
+                      if (v.review) location.hash = `planning/reviews/${v.review.id}`
+                    }}
+                  >
+                    评审详情
+                  </Button>
+                </div>
+              ),
+            },
+          ]}
+        />
+      </div>
+    )
   }
 
   const columns: NestedTableProps<PcProjectSummary>['columns'] = [
     {
-      title: '企划名称',
+      title: '企划项目',
       dataIndex: 'name',
       key: 'name',
-      width: 260,
+      width: 280,
       sorter: (a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true }),
       render: (_, p) => (
         <div className="flex flex-col gap-0.5">
-          <Button variant="link" className="h-auto! justify-start px-0 text-left whitespace-normal!" onClick={() => onOpen(p.id)}>
+          <Button
+            variant="link"
+            className="capability-library-name h-auto! justify-start px-0 text-left whitespace-normal!"
+            onClick={() => onOpen(p.id)}
+          >
             {p.name}
           </Button>
-          {p.research_project_name ? (
+          {p.linkedPublication ? (
+            <span className="text-xs text-muted-foreground">
+              关联调研：{p.linkedPublication.name} V{p.linkedPublication.major}.{p.linkedPublication.minor}
+            </span>
+          ) : p.research_project_name ? (
             <span className="text-xs text-muted-foreground">关联调研：{p.research_project_name}</span>
           ) : null}
         </div>
       ),
     },
     {
-      title: '模板预设',
-      width: 135,
-      render: (_, p) => <Badge variant="secondary">{presetLabel[p.preset] || p.preset}</Badge>,
+      title: '版本号',
+      width: 88,
+      className: 'capability-library-version',
+      render: (_, p) => <span className="font-mono text-xs font-semibold tabular-nums">{p.workflow?.version || '—'}</span>,
     },
     {
-      title: '全局配色包',
-      width: 170,
+      title: '任务进度',
+      width: 120,
       render: (_, p) => {
-        const pk = packMap.get(p.theme_pack_id)
+        const st = stageOf(p.workflow)
         return (
-          <span className="inline-flex items-center gap-1.5 text-xs">
-            <span className="inline-block size-3 rounded-sm border" style={{ backgroundColor: `#${pk?.theme.accentPrimary || '2B60FF'}` }} />
-            <span className="truncate">{pk?.name || '默认配色'}</span>
-          </span>
+          <StatusDot domain="research-stage" value={st}>
+            {st === 'content' ? '企划中' : undefined}
+          </StatusDot>
         )
       },
     },
     {
-      title: '纳入 PPT 页数',
-      width: 120,
-      render: (_, p) => (
-        <span className="tabular-nums text-sm">
-          {p.enabledCount} <span className="text-muted-foreground">/ {p.totalCount} 板块</span>
-        </span>
-      ),
+      title: '目录模版',
+      width: 155,
+      render: (_, p) => {
+        const label = p.template_name || presetLabel[p.preset] || p.preset
+        return (
+          <Badge variant="secondary" className="max-w-full truncate font-normal">
+            {label}
+            {p.template_version ? ` V${p.template_version}` : ''}
+          </Badge>
+        )
+      },
     },
     {
-      title: 'PPT 导出',
-      width: 95,
-      render: (_, p) => <span className="tabular-nums text-xs text-muted-foreground">{p.exportCount} 次</span>,
+      title: '纳入页数',
+      width: 100,
+      render: (_, p) => (
+        <span className="font-mono text-xs tabular-nums text-foreground">
+          {p.enabledCount}
+          <span className="text-muted-foreground">/{p.totalCount}页</span>
+        </span>
+      ),
     },
     {
       title: '更新时间',
       dataIndex: 'updated',
       key: 'updated',
-      width: 165,
+      width: 160,
       defaultSortOrder: 'descend',
       sorter: (a, b) => a.updated.localeCompare(b.updated),
-      render: val => formatTime(val),
+      render: val => <span className="font-mono text-xs tabular-nums text-muted-foreground">{formatTime(val)}</span>,
     },
     {
       title: '操作',
-      width: 160,
-      render: (_, p) => (
-        <div className="flex items-center gap-1">
-          <Button size="sm" variant="link" onClick={() => onOpen(p.id)}>进入工作台</Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label={`更多操作：${p.name}`}><MoreHorizontal /></Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => void handleManage(p, p.archived ? 'unarchive' : 'archive')}>
-                {p.archived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
-                {p.archived ? '恢复项目' : '归档项目'}
-              </DropdownMenuItem>
-              <DropdownMenuItem className="text-destructive" onSelect={() => void handleManage(p, 'delete')}>
-                <Trash2 className="size-4" />
-                移出列表
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      ),
+      width: 150,
+      render: (_, p) => {
+        const st = stageOf(p.workflow)
+        const primaryDisabled =
+          !p.workflow ||
+          (st !== 'content' && st !== 'done' && !p.review_id)
+        return (
+          <div className="flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="link"
+              disabled={primaryDisabled}
+              onClick={() => {
+                if (st === 'done') {
+                  setFilingRevision(null)
+                  setFilingError('')
+                  setFiling(p)
+                } else if (st === 'content') {
+                  setSubmitting(p)
+                } else if (p.review_id) {
+                  location.hash = `planning/reviews/${p.review_id}`
+                }
+              }}
+            >
+              {st === 'done' ? (p.library_archived ? '取消归档' : '归档项目') : st === 'content' ? '发起评审' : '查看评审'}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label={`更多操作：${p.name}`}>
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => onOpen(p.id)}>
+                  {st === 'done' ? '企划成果（只读）' : '进入工作台'}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => { location.hash = `planning/tasks/${p.id}` }}>
+                  查看任务进度
+                </DropdownMenuItem>
+                {st === 'done' && p.review_id ? (
+                  <DropdownMenuItem onSelect={() => { location.hash = `planning/reviews/${p.review_id}` }}>
+                    评审成果
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )
+      },
     },
   ]
 
   return (
     <>
-      {error ? <p role="alert" className="rounded-lg border border-destructive p-3 text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+
       <ProjectLibraryPanel
         aria-label="企划中心项目列表"
         toolbar={
           <>
-            <PageSearch aria-label="搜索企划名称" placeholder="搜索企划项目…" value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} />
+            <PageSearch
+              aria-label="搜索企划名称"
+              placeholder="搜索企划项目…"
+              value={search}
+              onChange={e => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+            />
             <Select
-              label="项目状态"
-              value={archived}
-              onValueChange={v => { onArchivedChange(v); setPage(1) }}
+              label="任务状态"
+              value={statusFilter}
+              onValueChange={v => {
+                setStatusFilter(v)
+                setPage(1)
+              }}
               options={[
-                { value: '0', label: '进行中企划' },
-                { value: '1', label: '已归档企划' },
+                { value: 'all', label: '全部状态' },
+                { value: 'content', label: '企划中' },
+                { value: 'internal', label: '内部评审' },
+                { value: 'final', label: '最终评审' },
+                { value: 'done', label: '已完成' },
+                { value: 'archived', label: '已归档' },
               ]}
             />
-            <span className="capability-library-count">{rows.length} 个企划</span>
+            <span className="capability-library-count">{rows.length} 个项目</span>
           </>
         }
       >
@@ -214,74 +403,137 @@ export function PlanningCenterLibrary({
           rowKey="id"
           columns={columns}
           dataSource={rows}
-          loading={busy || saving}
+          loading={busy}
           scroll={{ x: 1080 }}
-          locale={{ emptyText: search.trim() ? '没有符合条件的企划项目' : '还没有企划，点击右上角「新建企划」开始编排 PPT 板块。' }}
+          locale={{
+            emptyText:
+              search.trim() || statusFilter !== 'all'
+                ? '没有符合条件的企划项目'
+                : '暂无进行中企划，请前往「任务进度」新建企划任务。',
+          }}
           pagination={{
             current: Math.min(page, Math.max(1, Math.ceil(rows.length / size))),
             pageSize: size,
             total: rows.length,
             showSizeChanger: true,
             pageSizeOptions: [10, 20, 50],
-            showTotal: total => `共 ${total} 个企划`,
+            showTotal: total => `共 ${total} 个项目`,
           }}
-          onChange={p => { setPage(p.current || 1); setSize(p.pageSize || 10) }}
+          onChange={p => {
+            setPage(p.current || 1)
+            setSize(p.pageSize || 10)
+          }}
+          expandable={{
+            expandedRowRender: historyTable,
+            expandedRowKeys: expanded ? [expanded] : [],
+            rowExpandable: p => !!p.history_count,
+            expandRowByClick: false,
+            columnWidth: 36,
+            onExpand: (isOpen, p) => setExpandedId(isOpen ? p.id : null),
+            expandIcon: ({ expanded: show, onExpand, record }) =>
+              record.history_count ? (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`${show ? '收起' : '展开'}历史版本：${record.name}`}
+                  onClick={event => {
+                    event.stopPropagation()
+                    onExpand(record, event)
+                  }}
+                >
+                  {show ? <ChevronDown /> : <ChevronRight />}
+                </Button>
+              ) : (
+                <span className="inline-block w-7" />
+              ),
+          }}
         />
       </ProjectLibraryPanel>
 
-      <Dialog open={createOpen} onOpenChange={open => { if (!saving) onCreateOpenChange(open) }}>
+      {submitting ? (
+        <WorkflowActions
+          workflow={submitting.workflow}
+          pid={submitting.id}
+          owner={owner}
+          onChanged={onChanged}
+          entryOnly
+          autoSubmit
+          onClose={() => setSubmitting(null)}
+          onSubmitted={r => {
+            setSubmitting(null)
+            location.hash = `planning/reviews/${r.id}`
+          }}
+        />
+      ) : null}
+
+      <Dialog
+        open={!!filing}
+        onOpenChange={open => {
+          if (!open && !filingBusy) setFiling(null)
+        }}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><Plus className="size-4 text-primary" />新建企划项目</DialogTitle>
-            <DialogDescription>按模板预设初始化 PPT 板块目录，后续可随时增删勾选板块、切换全局配色与单页真版式。</DialogDescription>
+            <DialogTitle>{filing?.library_archived ? '取消归档' : '归档项目'}</DialogTitle>
+            <DialogDescription>
+              {filing?.library_archived
+                ? '取消归档后，项目回到企划中心的常规列表。'
+                : '归档后，项目收至「已归档」列表，可随时取消归档。正式成果和评审记录继续保留。'}
+            </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-xs font-medium">
-              企划名称 *
-              <Input placeholder="例如：新一代智慧无纸化会议系统企划" value={name} onChange={e => setName(e.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium">
-              模板预设
-              <Select
-                label="选择模板预设"
-                value={preset}
-                onValueChange={setPreset}
-                options={(meta?.presets || [
-                  { id: 'system-v4', name: '系统企划 V4.0（完整 6 大章）' },
-                  { id: 'compact-single', name: '精简单品快报（12 页核心干货）' },
-                  { id: 'blank', name: '空白企划（自定义板块）' },
-                ]).map(p => ({ value: p.id, label: p.name }))}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium">
-              初始整体配色主题
-              <Select
-                label="选择全局配色主题"
-                value={themePackId}
-                onValueChange={setThemePackId}
-                options={activePacks.map(p => ({ value: p.id, label: p.name }))}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium">
-              关联本人调研项目（可选，用于 02/03 章只读引用摘要）
-              <Select
-                label="关联调研项目"
-                value={researchId}
-                onValueChange={setResearchId}
-                options={[
-                  { value: '__none__', label: '暂不关联调研项目' },
-                  ...(meta?.researchProjects || []).map(r => ({ value: r.id, label: r.name })),
-                ]}
-              />
-            </label>
-            {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
-          </div>
+          <p className="break-all font-medium">{filing?.name}</p>
+          {filingError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {filingError}
+            </p>
+          ) : null}
           <DialogFooter>
-            <Button variant="outline" disabled={saving} onClick={() => onCreateOpenChange(false)}>取消</Button>
-            <Button disabled={saving || !name.trim()} onClick={() => void handleCreate()}>
-              {saving ? '创建中…' : '创建并进入工作台'}
+            <Button variant="outline" disabled={filingBusy} onClick={() => setFiling(null)}>
+              取消
+            </Button>
+            <Button
+              disabled={filingBusy || filingRevision === null}
+              onClick={() => {
+                if (!filing || filingRevision === null) return
+                setFilingBusy(true)
+                setFilingError('')
+                void reviewPost(`/subjects/${filing.id}/manage`, {
+                  action: filing.library_archived ? 'unarchive' : 'archive',
+                  revision: filingRevision,
+                })
+                  .then(async () => {
+                    await onChanged()
+                    setFiling(null)
+                  })
+                  .catch(e => {
+                    setFilingRevision(null)
+                    setFilingError(`${(e as Error).message} 请关闭后重新打开。`)
+                  })
+                  .finally(() => setFilingBusy(false))
+              }}
+            >
+              {filingBusy ? '正在保存…' : filing?.library_archived ? '确认取消归档' : '确认归档'}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!historicView} onOpenChange={open => { if (!open) setHistoricView(null) }}>
+        <DialogContent className="max-h-[92dvh] w-[min(94vw,980px)] max-w-none! overflow-y-auto">
+          <DialogHeader>
+            <div className="flex flex-wrap items-center gap-2">
+              <DialogTitle>{historicView?.title}</DialogTitle>
+              {historicView ? <Badge variant="secondary" className="font-mono tabular-nums">{historicView.version}</Badge> : null}
+            </div>
+            <DialogDescription>历史业务版本 · 固化内容只读</DialogDescription>
+          </DialogHeader>
+          {historicView?.snapshot?.kind === 'planning_center' ? (
+            <Suspense fallback={<p className="py-6 text-center text-sm text-muted-foreground">正在加载历史版本…</p>}>
+              <PlanningSlideViewer snapshot={historicView.snapshot as PlanningCenterSnapshot} />
+            </Suspense>
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">该历史版本无可读快照。</p>
+          )}
         </DialogContent>
       </Dialog>
     </>

@@ -10,8 +10,13 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { BUSINESS_ICONS } from './ppt-business-icons'
+import { BoxInlineRichText, type CanvasTextSelectionState } from './ppt-inline-rich-text'
+import { PptCanvasTable } from './ppt-canvas-table'
+import type { PptTableKind } from './ppt-table-model'
 import type { SlideThemeTokens } from './ppt-slide-skeleton'
 import type { SmartBlockSkin, SmartCardTone, SmartLayoutContentModel } from './ppt-smart-layout'
+
+export type { CanvasTextSelectionState }
 
 export type SmartBoxNodeType =
   | 'vstack'
@@ -45,6 +50,9 @@ export type SmartBoxItem = {
   title?: string
   metric?: string
   desc?: string
+  titleRuns?: SmartTextRun[]
+  metricRuns?: SmartTextRun[]
+  descRuns?: SmartTextRun[]
   tone?: SmartCardTone
   iconId?: string
   iconAsset?: string
@@ -64,6 +72,10 @@ export type SmartBoxBlockOverride = {
   items?: SmartBoxItem[]
   children?: SmartBoxNode[]
   tags?: string[]
+  headers?: string[]
+  rows?: string[][]
+  colWidths?: number[]
+  highlightCells?: Record<string, 'accent' | 'badge'>
 }
 
 export type SmartBoxNode = {
@@ -122,6 +134,8 @@ export type SmartBoxNode = {
   headers?: string[]
   rows?: string[][]
   colWidths?: number[]
+  tableKind?: PptTableKind
+  lockedCols?: number[]
 }
 
 export const SMART_BOX_TYPE_LABELS: Record<SmartBoxNodeType, string> = {
@@ -160,6 +174,37 @@ export function findBoxNode(root: SmartBoxNode | null | undefined, id: string | 
   if (root.id === id) return root
   for (const ch of root.children || []) {
     const hit = findBoxNode(ch, id)
+    if (hit) return hit
+  }
+  return null
+}
+
+/** Traverse effective tree including runtime repeat/frame children overrides in contentModel.blocks. */
+export function collectEffectiveBoxNodes(
+  root: SmartBoxNode | null | undefined,
+  blocks?: Record<string, SmartBoxBlockOverride> | null,
+): SmartBoxNode[] {
+  if (!root) return []
+  const out: SmartBoxNode[] = []
+  const walk = (n: SmartBoxNode) => {
+    out.push(n)
+    const ch = (n.type === 'repeat' || n.type === 'frame') && blocks?.[n.id]?.children ? blocks[n.id].children : n.children
+    if (ch) ch.forEach(walk)
+  }
+  walk(root)
+  return out
+}
+
+export function findEffectiveBoxNode(
+  root: SmartBoxNode | null | undefined,
+  id: string | null | undefined,
+  blocks?: Record<string, SmartBoxBlockOverride> | null,
+): SmartBoxNode | null {
+  if (!root || !id) return null
+  if (root.id === id) return root
+  const ch = (root.type === 'repeat' || root.type === 'frame') && blocks?.[root.id]?.children ? blocks[root.id].children : root.children
+  for (const c of ch || []) {
+    const hit = findEffectiveBoxNode(c, id, blocks)
     if (hit) return hit
   }
   return null
@@ -343,14 +388,18 @@ export function SmartBoxCanvas({
   onSelectBlock,
   onIconClick,
   onEditingChange,
+  onTextSelectionChange,
   onBlockOverrideChange,
   onPhotoClick,
   onGraphicClick,
+  onExpandTable,
+  onTableNotice,
   onSplitContinuation,
   isEditor = false,
   onEditorNodePatch,
   compact = false,
   readOnly = false,
+  fullBleed = false,
 }: {
   root: SmartBoxNode
   theme: SlideThemeTokens
@@ -365,14 +414,18 @@ export function SmartBoxCanvas({
   onSelectBlock?: (nodeId: string | null, opts?: { shift?: boolean }) => void
   onIconClick?: (targetKey: string) => void
   onEditingChange?: (editing: boolean) => void
+  onTextSelectionChange?: (state: CanvasTextSelectionState | null) => void
   onBlockOverrideChange?: (nodeId: string, patch: Partial<SmartBoxBlockOverride>) => void
   onPhotoClick?: (imageKey: string) => void
   onGraphicClick?: () => void
+  onExpandTable?: (nodeId: string) => void
+  onTableNotice?: (message: string) => void
   onSplitContinuation?: () => void
   isEditor?: boolean
   onEditorNodePatch?: (nodeId: string, patch: Partial<SmartBoxNode>) => void
   compact?: boolean
   readOnly?: boolean
+  fullBleed?: boolean
 }) {
   const [autoFitStep, setAutoFitStep] = useState(0)
   const [overloaded, setOverloaded] = useState(false)
@@ -469,13 +522,14 @@ export function SmartBoxCanvas({
     const el = rootRef.current
     if (!el) return
     const overflowPx = el.scrollHeight - el.clientHeight
-    if (overflowPx > 4) {
+    const threshold = fullBleed ? 16 : 12
+    if (overflowPx > threshold) {
       if (autoFitStep < 4) setAutoFitStep(s => s + 1)
       else setOverloaded(true)
     } else {
       setOverloaded(false)
     }
-  }, [contentSig, autoFitStep, compact, isEditor])
+  }, [contentSig, autoFitStep, compact, isEditor, fullBleed])
 
   const effectiveSkin = (node: SmartBoxNode): SmartBlockSkin => {
     const ov = !isEditor ? contentModel?.blockSkins?.[node.id] : undefined
@@ -493,6 +547,33 @@ export function SmartBoxCanvas({
   const isKeySelected = (key: string) => !compact && activeIds.includes(key)
   const isKeySingleSelected = (key: string) => !compact && activeIds.length === 1 && activeIds[0] === key
   const isKeyMultiSelected = (key: string) => !compact && activeIds.length > 1 && activeIds.includes(key)
+
+  const offsetCss = (sk?: SmartBlockSkin | null): CSSProperties => {
+    const out: CSSProperties = {}
+    const dx = sk?.offsetXPct || 0
+    const dy = sk?.offsetYPct || 0
+    if (dx || dy || sk?.rotation) {
+      out.transform = `translate(${dx}cqw, ${(dy * 0.5625).toFixed(3)}cqw) rotate(${sk?.rotation || 0}deg)`
+      out.position = 'relative'
+      out.zIndex = sk?.zIndex ?? 12
+    } else if (sk?.zIndex !== undefined) {
+      out.position = 'relative'
+      out.zIndex = sk.zIndex
+    }
+    if (sk?.widthPct && sk.widthPct > 0) {
+      out.width = `${sk.widthPct}cqw`
+      out.minWidth = `${sk.widthPct}cqw`
+      out.maxWidth = `${sk.widthPct}cqw`
+      out.flex = '0 0 auto'
+    }
+    if (sk?.heightPct && sk.heightPct > 0) {
+      const hCqw = `${(sk.heightPct * 0.5625).toFixed(3)}cqw`
+      out.height = hCqw
+      out.minHeight = hCqw
+      out.flexShrink = 0
+    }
+    return out
+  }
 
   const selAttrs = (key: string, label: string) =>
     !compact && (isEditor || interactive)
@@ -597,9 +678,26 @@ export function SmartBoxCanvas({
     children: React.ReactNode,
     outerStyle: CSSProperties,
     selectable = true,
+    constrainToParent = false,
   ) => {
     const nodeLbl = node.label || node.title || SMART_BOX_TYPE_LABELS[node.type] || node.type
     const isSel = selectable && isKeySelected(node.id)
+    const skin = effectiveSkin(node)
+    const nodeOff = !isEditor ? offsetCss(skin) : {}
+    const boundedWidth = skin.widthPct ? `min(100%, ${skin.widthPct}cqw)` : '100%'
+    const boundedHeight = skin.heightPct ? `min(100%, ${skin.heightPct * 0.5625}cqw)` : '100%'
+    const bounds: CSSProperties = constrainToParent ? {
+      width: boundedWidth,
+      minWidth: 0,
+      maxWidth: '100%',
+      height: boundedHeight,
+      minHeight: 0,
+      maxHeight: '100%',
+      alignSelf: 'flex-start',
+      transform: skin.rotation ? `rotate(${skin.rotation}deg)` : undefined,
+      left: `clamp(0px, ${skin.offsetXPct || 0}cqw, calc(100% - ${boundedWidth}))`,
+      top: `clamp(0px, ${(skin.offsetYPct || 0) * 0.5625}cqw, calc(100% - ${boundedHeight}))`,
+    } : {}
     return (
       <div
         key={node.id}
@@ -610,13 +708,15 @@ export function SmartBoxCanvas({
           selectable && (isEditor || (interactive && onSelectBlock))
             ? e => {
                 e.stopPropagation()
-                selectTarget(node.id, e.shiftKey)
+                selectTarget(node.id, e.shiftKey || e.metaKey || e.ctrlKey)
               }
             : undefined
         }
         style={{
           ...outerStyle,
           position: 'relative',
+          ...nodeOff,
+          ...bounds,
           outline: isEditor && isSel ? `2px solid ${primary}` : undefined,
           outlineOffset: isEditor && isSel ? 1 : undefined,
         }}
@@ -651,6 +751,7 @@ export function SmartBoxCanvas({
   }
 
   const renderNode = (node: SmartBoxNode, parentDir: 'v' | 'h', isRoot = false): React.ReactNode => {
+    if (!isRoot && !isEditor && contentModel?.hiddenBlocks?.[node.id]) return null
     const sk = effectiveSkin(node)
     const ov = effectiveBlock(node)
     const isFill = isRoot || node.heightMode === 'fill'
@@ -680,6 +781,10 @@ export function SmartBoxCanvas({
       const dir: 'v' | 'h' = node.direction === 'h' ? 'h' : 'v'
       const gap = node.gapCqw ?? 0
       const hasVisual = Boolean(sk.bg || sk.gradient || (sk.borderColor && sk.borderColor !== 'none') || (sk.shadow && sk.shadow !== 'none') || node.label)
+      const rootSurf = surfaceCss(sk, { bg: 'transparent', borderColor: 'none', borderWidthPx: 0, shadow: 'none', radiusCqw: 0 })
+      if (isRoot && fullBleed) {
+        rootSurf.borderRadius = 0
+      }
       return wrapSelectable(
         node,
         <div
@@ -693,96 +798,73 @@ export function SmartBoxCanvas({
             alignItems: mapAlign(node.align) || (dir === 'h' ? 'stretch' : undefined),
             gap: gap ? `${gap}cqw` : undefined,
             padding: padCss(node, sk, 0),
-            overflow: node.overflow === 'hidden' ? 'hidden' : undefined,
-            ...surfaceCss(sk, { bg: 'transparent', borderColor: 'none', borderWidthPx: 0, shadow: 'none', radiusCqw: 0 }),
+            overflow: node.overflow === 'hidden' || (isRoot && fullBleed) ? 'hidden' : undefined,
+            ...rootSurf,
           }}
         >
-          {(node.children || []).map(ch => renderNode(ch, dir))}
+          {(ov.children ?? node.children ?? []).map(ch => renderNode(ch, dir))}
         </div>,
         baseFlex,
         hasVisual,
       )
     }
 
-    // 0B. TEXT (9~96pt rich text block with segment-editable inline runs!)
+    // 0B. TEXT (9~180pt unified single-box rich text block — WPS-style inline range formatting, ZERO fragmented boxes!)
     if (node.type === 'text') {
-      const effRuns = ov.runs ?? node.runs
+      const effRuns = ov.runs !== undefined ? ov.runs : (ov.text !== undefined ? undefined : node.runs)
       const effText = ov.text ?? node.text ?? ''
-      const basePt = sk.bodyPt ?? node.pt ?? 12
-      const baseBold = sk.bold ?? node.bold ?? false
-      const baseColor = resolveColor(sk.textColor || node.color, body)
+      const primaryRun = node.runs?.find(r => !r.bold && (r.pt || r.color)) ?? node.runs?.[0]
+      const runsAllBold = Boolean(node.runs?.length && node.runs.every(r => !String(r.text || '').trim() || r.bold))
+      const basePt = sk.bodyPt ?? node.pt ?? primaryRun?.pt ?? node.runs?.[0]?.pt ?? 12
+      const baseBold = sk.bold ?? node.bold ?? runsAllBold
+      const baseUnderline = Boolean(sk.underline)
+      const baseColor = resolveColor(sk.textColor || node.color || primaryRun?.color || node.runs?.[0]?.color, body)
       const baseLh = sk.lineHeight ?? node.lineHeight ?? 1.42
       const baseAlign = sk.align || 'left'
-      const commitRunText = (runIdx: number, nextVal: string) => {
-        if (!effRuns) return
-        const nextRuns = effRuns.map((r, i) => (i === runIdx ? { ...r, text: nextVal } : { ...r }))
-        commitNode(node, { runs: nextRuns })
-      }
       return wrapSelectable(
         node,
-        <div
+        <BoxInlineRichText
+          targetKey={node.id}
+          runs={effRuns}
+          plainText={effText}
+          placeholder={!isEditor && interactive ? '双击输入文字…' : ''}
+          editable={!isEditor && interactive}
+          isSelected={isKeySingleSelected(node.id)}
+          basePt={basePt}
+          baseBold={baseBold}
+          baseUnderline={baseUnderline}
+          baseColor={baseColor}
+          resolveColor={resolveColor}
+          szPt={szPt}
+          ariaLabel={`编辑 ${node.label || '文本'}`}
+          onSelect={sh => selectTarget(node.id, sh)}
+          onEditingChange={onEditingChange}
+          onTextSelectionChange={onTextSelectionChange}
+          onCommit={({ runs: nextRuns, text: nextText }) => {
+            const hasInlineStyle = nextRuns.some(
+              r => r.bold !== undefined || r.italic !== undefined || r.underline !== undefined || Boolean(r.color) || r.pt !== undefined,
+            )
+            if (hasInlineStyle || (effRuns && effRuns.length > 0)) {
+              commitNode(node, { runs: nextRuns, text: nextText })
+            } else {
+              commitNode(node, { text: nextText, runs: undefined })
+            }
+          }}
           style={{
             padding: padCss(node, sk, 0),
             textAlign: baseAlign,
             fontSize: szPt(basePt, 12),
             fontWeight: baseBold ? 700 : 400,
+            textDecoration: baseUnderline ? 'underline' : undefined,
             color: baseColor,
             lineHeight: baseLh,
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
+            width: '100%',
+            height: sk.heightPct ? '100%' : undefined,
             ...surfaceCss(sk, { bg: 'transparent', borderColor: 'none', borderWidthPx: 0, shadow: 'none', radiusCqw: 0 }),
           }}
-        >
-          {effRuns && effRuns.length > 0 ? (
-            effRuns.map((run, ri) => {
-              const runKey = `sub:${node.id}:run:${ri}`
-              const rSk = skinForKey(runKey)
-              const rPt = rSk.bodyPt ?? run.pt ?? basePt
-              const rBold = rSk.bold ?? run.bold ?? baseBold
-              const rClr = resolveColor(rSk.textColor || run.color, baseColor)
-              return (
-                <span
-                  key={ri}
-                  {...selAttrs(runKey, `${node.label || '文本'} · 片段 ${ri + 1}`)}
-                  onClick={!isEditor && interactive ? e => { e.stopPropagation(); selectTarget(runKey, e.shiftKey) } : undefined}
-                  style={{
-                    fontSize: szPt(rPt, basePt),
-                    fontWeight: rBold ? 700 : 400,
-                    fontStyle: run.italic ? 'italic' : undefined,
-                    textDecoration: run.underline ? 'underline' : undefined,
-                    color: rClr,
-                    ...selOutline(runKey),
-                  }}
-                >
-                  <BoxInlineText
-                    value={run.text}
-                    editable={!isEditor && interactive}
-                    isSelected={isKeySingleSelected(runKey)}
-                    multiline
-                    accentColor={primary}
-                    ariaLabel={`编辑文本片段 ${ri + 1}`}
-                    onSelect={sh => selectTarget(runKey, sh)}
-                    onEditingChange={onEditingChange}
-                    onCommit={v => commitRunText(ri, v)}
-                  />
-                </span>
-              )
-            })
-          ) : (
-            <BoxInlineText
-              value={effText}
-              placeholder={!isEditor && interactive ? '点击输入文字…' : ''}
-              editable={!isEditor && interactive}
-              isSelected={isKeySingleSelected(node.id)}
-              multiline
-              accentColor={primary}
-              ariaLabel={`编辑 ${node.label || '文本'}`}
-              onSelect={sh => selectTarget(node.id, sh)}
-              onEditingChange={onEditingChange}
-              onCommit={v => commitNode(node, { text: v })}
-            />
-          )}
-        </div>,
+        />,
         baseFlex,
         true,
       )
@@ -829,16 +911,36 @@ export function SmartBoxCanvas({
         )
       }
       const effText = ov.text ?? node.text ?? ''
-      const effIconId = ov.iconId !== undefined ? ov.iconId : node.iconId
-      const icUrl = !ov.iconId && node.iconAsset ? assetUrl(node.iconAsset, node.iconTint || 'accent1') : ''
+      const ovIcon = typeof ov.iconId === 'string' && ov.iconId.trim() ? ov.iconId.trim() : ''
+      const effIconId = ovIcon || node.iconId
+      const icUrl = !ovIcon && node.iconAsset ? assetUrl(node.iconAsset, node.iconTint || 'accent1') : ''
+      const hasIcon = Boolean(icUrl || effIconId)
+      const isIconOnly = hasIcon && !effText
+      const iconKey = `sub:${node.id}:0:icon`
       const isDarkShape = sk.bg === 'accent1' || sk.bg === 'accent2' || sk.bg === 'dark' || sk.bg === 'dk2' || Boolean(sk.gradient)
       const txtClr = resolveColor(sk.textColor || node.color, isDarkShape ? '#FFFFFF' : fg)
       const defRadius = kind === 'circle' ? 99 : (kind === 'pill' ? 3.2 : 0.65)
+      const iconVisual = icUrl ? (
+        <img src={icUrl} alt="" style={{ width: '1.8cqw', height: '1.8cqw', objectFit: 'contain', flexShrink: 0 }} />
+      ) : effIconId ? (
+        <BoxThemeIcon iconId={effIconId} color={txtClr} sizeCqw={Math.min(2.6, (node.widthCqw || 3.2) * 0.56)} />
+      ) : null
+      const clickIcon = (e: React.MouseEvent) => {
+        e.stopPropagation()
+        selectTarget(iconKey, e.shiftKey)
+        if (!e.shiftKey) onIconClick?.(iconKey)
+      }
+      const canClickShapeIcon = !compact && (isEditor || interactive)
       return wrapSelectable(
         node,
         <div
+          role={canClickShapeIcon && isIconOnly ? 'button' : undefined}
+          title={canClickShapeIcon && isIconOnly ? '单击从 42 套矢量图标库更换图标' : undefined}
+          {...(isIconOnly ? selAttrs(iconKey, `${node.label || '矢量图标'} · 点击更换`) : {})}
+          onClick={canClickShapeIcon && isIconOnly ? clickIcon : undefined}
           style={{
             flex: 1,
+            width: '100%',
             minHeight: 0,
             display: 'flex',
             alignItems: 'center',
@@ -851,14 +953,26 @@ export function SmartBoxCanvas({
             lineHeight: sk.lineHeight ?? 1.2,
             textAlign: sk.align || 'center',
             whiteSpace: 'pre-wrap',
+            cursor: canClickShapeIcon && isIconOnly ? 'pointer' : undefined,
             ...surfaceCss(sk, { bg: 'accent1', borderColor: 'none', borderWidthPx: 0, radiusCqw: defRadius, shadow: 'none' }),
             ...(kind === 'circle' ? { borderRadius: '9999px' } : {}),
+            ...(isIconOnly ? selOutline(iconKey) : {}),
           }}
         >
-          {icUrl ? (
-            <img src={icUrl} alt="" style={{ width: '1.8cqw', height: '1.8cqw', objectFit: 'contain', flexShrink: 0 }} />
-          ) : effIconId ? (
-            <BoxThemeIcon iconId={effIconId} color={txtClr} sizeCqw={Math.min(2.4, (node.widthCqw || 3.2) * 0.56)} />
+          {hasIcon ? (
+            isIconOnly ? (
+              iconVisual
+            ) : (
+              <div
+                role={canClickShapeIcon ? 'button' : undefined}
+                title={canClickShapeIcon ? '单击从 42 套矢量图标库更换图标' : undefined}
+                {...selAttrs(iconKey, `${node.label || effText || '图形'} · 图标`)}
+                onClick={canClickShapeIcon ? clickIcon : undefined}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: canClickShapeIcon ? 'pointer' : undefined, ...selOutline(iconKey) }}
+              >
+                {iconVisual}
+              </div>
+            )
           ) : null}
           {effText ? (
             <BoxInlineText
@@ -904,6 +1018,7 @@ export function SmartBoxCanvas({
         >
           {shownChildren.map((child, idx) => {
             const itemKey = `item:${node.id}:${idx}`
+            const repOff = !isEditor ? offsetCss(skinForKey(itemKey)) : {}
             return (
               <div
                 key={child.id || `rep-${idx}`}
@@ -916,6 +1031,7 @@ export function SmartBoxCanvas({
                   display: 'flex',
                   flexDirection: 'column',
                   flex: dir === 'col' && child.heightMode === 'fill' ? '1 1 0%' : undefined,
+                  ...repOff,
                   ...selOutline(itemKey),
                 }}
               >
@@ -983,8 +1099,9 @@ export function SmartBoxCanvas({
       const pad = node.paddingCqw ?? sk.paddingCqw ?? 1.0
       const gap = node.gapCqw ?? 0.72
       const gTitle = ov.title ?? node.title ?? ''
-      const effIconId = ov.iconId !== undefined ? ov.iconId : node.iconId
-      const icUrl = !ov.iconId ? assetUrl(node.iconAsset, node.iconTint || 'accent1') : ''
+      const ovIcon = typeof ov.iconId === 'string' && ov.iconId.trim() ? ov.iconId.trim() : ''
+      const effIconId = ovIcon || node.iconId
+      const icUrl = !ovIcon ? assetUrl(node.iconAsset, node.iconTint || 'accent1') : ''
       const iconKey = `sub:${node.id}:0:icon`
       return wrapSelectable(
         node,
@@ -1003,11 +1120,11 @@ export function SmartBoxCanvas({
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.55cqw', flexShrink: 0 }}>
               {(icUrl || effIconId) ? (
                 <div
-                  role={!isEditor && interactive ? 'button' : undefined}
-                  title={!isEditor && interactive ? '单击更换矢量图标' : undefined}
+                  role={!compact && (isEditor || interactive) ? 'button' : undefined}
+                  title={!compact && (isEditor || interactive) ? '单击更换矢量图标' : undefined}
                   {...selAttrs(iconKey, `${gTitle || '分组'} · 图标`)}
                   onClick={
-                    !isEditor && interactive
+                    !compact && (isEditor || interactive)
                       ? e => {
                           e.stopPropagation()
                           selectTarget(iconKey, e.shiftKey)
@@ -1015,7 +1132,7 @@ export function SmartBoxCanvas({
                         }
                       : undefined
                   }
-                  style={{ display: 'inline-flex', cursor: !isEditor && interactive ? 'pointer' : undefined, ...selOutline(iconKey) }}
+                  style={{ display: 'inline-flex', cursor: !compact && (isEditor || interactive) ? 'pointer' : undefined, ...selOutline(iconKey) }}
                 >
                   {icUrl ? (
                     <img src={icUrl} alt="" style={{ width: '1.75cqw', height: '1.75cqw', objectFit: 'contain', flexShrink: 0 }} />
@@ -1049,8 +1166,9 @@ export function SmartBoxCanvas({
     if (node.type === 'split-bar') {
       const lbl = ov.title ?? node.title ?? ''
       const txt = ov.text ?? (node.semanticRole === 'summary' && contentModel?.headline ? contentModel.headline : node.text) ?? ''
-      const effIconId = ov.iconId !== undefined ? ov.iconId : node.iconId
-      const icUrl = !ov.iconId ? assetUrl(node.iconAsset, node.iconTint || 'accent1') : ''
+      const ovIcon = typeof ov.iconId === 'string' && ov.iconId.trim() ? ov.iconId.trim() : ''
+      const effIconId = ovIcon || node.iconId
+      const icUrl = !ovIcon ? assetUrl(node.iconAsset, node.iconTint || 'accent1') : ''
       const pad = node.paddingCqw ?? sk.paddingCqw ?? 0.85
       const textClr = sk.textColor && sk.textColor !== 'auto' ? resolveColor(sk.textColor, fg) : fg
       const iconKey = `sub:${node.id}:0:icon`
@@ -1078,11 +1196,11 @@ export function SmartBoxCanvas({
           >
             {(icUrl || effIconId) ? (
               <div
-                role={!isEditor && interactive ? 'button' : undefined}
-                title={!isEditor && interactive ? '单击更换矢量图标' : undefined}
+                role={!compact && (isEditor || interactive) ? 'button' : undefined}
+                title={!compact && (isEditor || interactive) ? '单击更换矢量图标' : undefined}
                 {...selAttrs(iconKey, `${lbl || '标题栏'} · 图标`)}
                 onClick={
-                  !isEditor && interactive
+                  !compact && (isEditor || interactive)
                     ? e => {
                         e.stopPropagation()
                         selectTarget(iconKey, e.shiftKey)
@@ -1090,7 +1208,7 @@ export function SmartBoxCanvas({
                       }
                     : undefined
                 }
-                style={{ display: 'inline-flex', cursor: !isEditor && interactive ? 'pointer' : undefined, ...selOutline(iconKey) }}
+                style={{ display: 'inline-flex', cursor: !compact && (isEditor || interactive) ? 'pointer' : undefined, ...selOutline(iconKey) }}
               >
                 {icUrl ? (
                   <img src={icUrl} alt="" style={{ width: '2.0cqw', height: '2.0cqw', objectFit: 'contain', flexShrink: 0 }} />
@@ -1108,6 +1226,7 @@ export function SmartBoxCanvas({
                 color: titleSk.textColor && titleSk.textColor !== 'auto' ? resolveColor(titleSk.textColor, primary) : primary,
                 whiteSpace: 'nowrap',
                 lineHeight: 1.25,
+                ...(!isEditor ? offsetCss(titleSk) : {}),
                 ...selOutline(titleKey),
               }}
             >
@@ -1261,6 +1380,7 @@ export function SmartBoxCanvas({
             const hasCardIcon = Boolean(cardIconUrl || it.iconId)
             const hasDescText = Boolean(it.desc && it.desc.trim().length > 0)
             const showDescBlock = it.desc !== undefined && (hasDescText || (!isEditor && interactive))
+            const hasSubOffset = Boolean(bSk.offsetXPct || bSk.offsetYPct || tSk.offsetXPct || tSk.offsetYPct || dSk.offsetXPct || dSk.offsetYPct)
             const cardEl = (
               <div
                 key={`tc-${idx}`}
@@ -1274,9 +1394,10 @@ export function SmartBoxCanvas({
                   flexDirection: 'column',
                   gap: '0.55cqw',
                   padding: `${pad}cqw`,
-                  overflow: 'hidden',
+                  overflow: hasSubOffset ? 'visible' : 'hidden',
                   cursor: !isEditor && interactive ? 'pointer' : undefined,
                   ...surfaceCss(cSkin, { bg: 'card', borderColor: 'border', borderWidthPx: 1, radiusCqw: 0.65, shadow: 'sm' }),
+                  ...(!isEditor ? offsetCss(cSkin) : {}),
                   ...selOutline(itemKey),
                 }}
               >
@@ -1296,6 +1417,7 @@ export function SmartBoxCanvas({
                           fontSize: szPt(bSk.bodyPt ?? cSkin.metricPt, 10.5),
                           fontWeight: bSk.bold === false ? 500 : 800,
                           lineHeight: 1.2,
+                          ...(!isEditor ? offsetCss(bSk) : {}),
                           ...selOutline(badgeKey),
                         }}
                       >
@@ -1313,15 +1435,22 @@ export function SmartBoxCanvas({
                     ) : <span />}
                     {it.metric ? (
                       <span style={{ fontSize: szPt(cSkin.metricPt, 9.5), fontWeight: 700, color: acc }}>
-                        <BoxInlineText
-                          value={it.metric}
+                        <BoxInlineRichText
+                          targetKey={itemKey}
+                          runs={it.metricRuns}
+                          basePt={cSkin.metricPt ?? 9.5}
+                          baseBold={true}
+                          baseColor={acc}
+                          resolveColor={resolveColor}
+                          szPt={szPt}
+                          plainText={it.metric || ''}
                           editable={!isEditor && interactive}
                           isSelected={isKeySingleSelected(itemKey)}
-                          accentColor={acc}
                           ariaLabel={`编辑卡片 ${idx + 1} 指标`}
                           onSelect={sh => selectTarget(itemKey, sh)}
                           onEditingChange={onEditingChange}
-                          onCommit={v => commitCardItem(idx, { metric: v })}
+                          onTextSelectionChange={onTextSelectionChange}
+                          onCommit={({ text, runs }) => commitCardItem(idx, { metric: text, metricRuns: runs })}
                         />
                       </span>
                     ) : null}
@@ -1340,11 +1469,11 @@ export function SmartBoxCanvas({
                   >
                     {hasCardIcon ? (
                       <div
-                        role={!isEditor && interactive ? 'button' : undefined}
-                        title={!isEditor && interactive ? '单击更换矢量图标' : undefined}
+                        role={!compact && (isEditor || interactive) ? 'button' : undefined}
+                        title={!compact && (isEditor || interactive) ? '单击更换矢量图标' : undefined}
                         {...selAttrs(iconKey, `卡片 ${idx + 1} · 图标`)}
                         onClick={
-                          !isEditor && interactive
+                          !compact && (isEditor || interactive)
                             ? e => {
                                 e.stopPropagation()
                                 selectTarget(iconKey, e.shiftKey)
@@ -1352,7 +1481,7 @@ export function SmartBoxCanvas({
                               }
                             : undefined
                         }
-                        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: !isEditor && interactive ? 'pointer' : undefined, ...selOutline(iconKey) }}
+                        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: !compact && (isEditor || interactive) ? 'pointer' : undefined, ...selOutline(iconKey) }}
                       >
                         {cardIconUrl ? (
                           <img src={cardIconUrl} alt="" style={{ width: '1.8cqw', height: '1.8cqw', objectFit: 'contain' }} />
@@ -1376,19 +1505,27 @@ export function SmartBoxCanvas({
                           textAlign: tSk.align || cSkin.align || 'center',
                           lineHeight: tSk.lineHeight ?? 1.3,
                           wordBreak: 'break-word',
+                          ...(!isEditor ? offsetCss(tSk) : {}),
                           ...selOutline(titleKey),
                         }}
                       >
-                        <BoxInlineText
-                          value={it.title || ''}
+                        <BoxInlineRichText
+                          targetKey={titleKey}
+                          runs={it.titleRuns}
+                          basePt={tSk.bodyPt ?? tSk.titlePt ?? cSkin.titlePt ?? 11.2}
+                          baseBold={tSk.bold !== false}
+                          baseColor={resolveColor(tSk.textColor || cSkin.textColor, it.tone === 'accent2' ? secondary : fg)}
+                          resolveColor={resolveColor}
+                          szPt={szPt}
+                          plainText={it.title || ''}
                           placeholder={!isEditor && interactive ? '输入卡片副标题…' : ''}
                           editable={!isEditor && interactive}
                           isSelected={isKeySingleSelected(titleKey)}
-                          accentColor={acc}
                           ariaLabel={`编辑卡片 ${idx + 1} 标题`}
                           onSelect={sh => selectTarget(titleKey, sh)}
                           onEditingChange={onEditingChange}
-                          onCommit={v => commitCardItem(idx, { title: v })}
+                          onTextSelectionChange={onTextSelectionChange}
+                          onCommit={({ text, runs }) => commitCardItem(idx, { title: text, titleRuns: runs })}
                         />
                       </div>
                     ) : null}
@@ -1454,20 +1591,27 @@ export function SmartBoxCanvas({
                           textAlign: dSk.align || (isLeftThumb ? 'left' : (cSkin.align || 'left')),
                           whiteSpace: 'pre-wrap',
                           wordBreak: 'break-word',
+                          ...(!isEditor ? offsetCss(dSk) : {}),
                           ...selOutline(descKey),
                         }}
                       >
-                        <BoxInlineText
-                          value={it.desc || ''}
+                        <BoxInlineRichText
+                          targetKey={descKey}
+                          runs={it.descRuns}
+                          basePt={dSk.bodyPt ?? cSkin.bodyPt ?? 10.5}
+                          baseBold={Boolean(dSk.bold ?? cSkin.bold)}
+                          baseColor={resolveColor(dSk.textColor || cSkin.textColor, body)}
+                          resolveColor={resolveColor}
+                          szPt={szPt}
+                          plainText={it.desc || ''}
                           placeholder={!isEditor && interactive ? '输入核心规格/要点…' : ''}
                           editable={!isEditor && interactive}
                           isSelected={isKeySingleSelected(descKey)}
-                          multiline
-                          accentColor={acc}
                           ariaLabel={`编辑卡片 ${idx + 1} 要点`}
                           onSelect={sh => selectTarget(descKey, sh)}
                           onEditingChange={onEditingChange}
-                          onCommit={v => commitCardItem(idx, { desc: v })}
+                          onTextSelectionChange={onTextSelectionChange}
+                          onCommit={({ text, runs }) => commitCardItem(idx, { desc: text, descRuns: runs })}
                         />
                       </div>
                     ) : null}
@@ -1534,6 +1678,7 @@ export function SmartBoxCanvas({
                     boxSizing: 'border-box',
                     cursor: !isEditor && interactive ? 'pointer' : undefined,
                     ...pillCss,
+                    ...(!isEditor ? offsetCss(stSk) : {}),
                     ...selOutline(itemKey),
                   }}
                 >
@@ -1582,6 +1727,7 @@ export function SmartBoxCanvas({
                     padding: '0 0.2cqw',
                     borderRadius: '0.35cqw',
                     cursor: !isEditor && interactive ? 'pointer' : undefined,
+                    ...(!isEditor ? offsetCss(dSk) : {}),
                     ...selOutline(descKey),
                   }}
                 >
@@ -1641,16 +1787,17 @@ export function SmartBoxCanvas({
                   overflow: 'hidden',
                   cursor: !isEditor && interactive ? 'pointer' : undefined,
                   ...surfaceCss(rowSk, { bg: 'card', borderColor: 'border', borderWidthPx: 1, radiusCqw: 0.48, shadow: 'none' }),
+                  ...(!isEditor ? offsetCss(rowSk) : {}),
                   ...selOutline(itemKey),
                 }}
               >
                 {/* Soft left icon square badge — single click opens 42 vector icon library! */}
                 <div
-                  role={!isEditor && interactive ? 'button' : undefined}
-                  title={!isEditor && interactive ? '单击从 42 套矢量图标库替换图标' : undefined}
+                  role={!compact && (isEditor || interactive) ? 'button' : undefined}
+                  title={!compact && (isEditor || interactive) ? '单击从 42 套矢量图标库替换图标' : undefined}
                   {...selAttrs(iconKey, `亮点 ${idx + 1} · 图标`)}
                   onClick={
-                    !isEditor && interactive
+                    !compact && (isEditor || interactive)
                       ? e => {
                           e.stopPropagation()
                           selectTarget(iconKey, e.shiftKey)
@@ -1668,14 +1815,14 @@ export function SmartBoxCanvas({
                     justifyContent: 'center',
                     flexShrink: 0,
                     padding: '0.35cqw',
-                    cursor: !isEditor && interactive ? 'pointer' : undefined,
+                    cursor: !compact && (isEditor || interactive) ? 'pointer' : undefined,
                     ...selOutline(iconKey),
                   }}
                 >
                   {icUrl ? (
                     <img src={icUrl} alt="" style={{ width: '1.55cqw', height: '1.55cqw', objectFit: 'contain' }} />
                   ) : (
-                    <BoxThemeIcon iconId={it.iconId || 'sparkles'} color={acc} sizeCqw={1.35} />
+                    <BoxThemeIcon iconId={it.iconId || 'ai-sparkles'} color={acc} sizeCqw={1.35} />
                   )}
                 </div>
                 <div
@@ -1782,6 +1929,7 @@ export function SmartBoxCanvas({
                       : (tgSk.bg === 'accent1' || tgSk.bg === 'accent2' || tgSk.bg === 'dark' || tgSk.bg === 'dk2' ? '#FFFFFF' : fg),
                     lineHeight: tgSk.lineHeight ?? 1.25,
                     cursor: !isEditor && interactive ? 'pointer' : undefined,
+                    ...(!isEditor ? offsetCss(tgSk) : {}),
                     ...selOutline(itemKey),
                   }}
                 >
@@ -1808,8 +1956,13 @@ export function SmartBoxCanvas({
     // 10. PHOTO (supports widthPct, heightCqw, fit: cover|contain, defaultPhotoAsset & overlayTitle bar!)
     if (node.type === 'photo') {
       const photoKey = node.id === 'b_photo' ? 'photo' : `photo:${node.id}`
+      const isTinyLogoNode = Boolean(node.heightCqw && node.heightCqw < 5 && !(node.label || '').includes('替换'))
       const photoRef = !isEditor
-        ? (imageOverrides?.[photoKey] || imageOverrides?.photo || contentModel?.images?.[photoKey] || contentModel?.images?.photo)
+        ? (
+            imageOverrides?.[photoKey] ||
+            contentModel?.images?.[photoKey] ||
+            (!isTinyLogoNode ? (imageOverrides?.photo || contentModel?.images?.photo) : undefined)
+          )
         : undefined
       const defaultPhotoUrl = node.defaultPhotoAsset ? assetUrl(node.defaultPhotoAsset, 'none') : ''
       const resolvedUrl = photoRef?.url || defaultPhotoUrl
@@ -1881,7 +2034,7 @@ export function SmartBoxCanvas({
                   />
                 </div>
               ) : null}
-              {!isEditor && interactive && onPhotoClick ? (
+              {!isEditor && interactive && onPhotoClick && isKeySelected(node.id) && (!node.heightCqw || node.heightCqw >= 6) ? (
                 <span style={{ position: 'absolute', right: '0.7cqw', top: ovTitle && ovPos === 'bottom' ? '0.7cqw' : undefined, bottom: ovTitle && ovPos === 'bottom' ? undefined : '0.7cqw', padding: '0.24cqw 0.65cqw', borderRadius: 999, backgroundColor: 'rgba(15,23,42,0.68)', color: '#FFFFFF', fontSize: '0.84cqw', fontWeight: 600 }}>
                   点击替换图片
                 </span>
@@ -1945,64 +2098,192 @@ export function SmartBoxCanvas({
     }
 
     // 12. TABLE
-    const hasProjectTableRows = !isEditor && Boolean(tableHeaders && tableHeaders.length > 0 && tableRows && tableRows.some(r => r.some(c => String(c || '').trim().length > 0)))
-    const headers = hasProjectTableRows ? tableHeaders! : (node.headers || tableHeaders || ['维度', '方案', '亮点'])
-    const rows = hasProjectTableRows ? tableRows! : (node.rows || [['示例', '说明', '优势']])
-    const rawColWidths = Array.isArray(node.colWidths) && node.colWidths.length === headers.length
-      ? node.colWidths.map(v => (Number.isFinite(v) && v > 0 ? v : 1))
+    const nodeHeaders = node.headers || []
+    const nodeRows = node.rows || []
+    const v4FormObj = (contentModel as { v4Form?: { sectionCode?: string; ratings?: Record<string, string> } } | undefined)?.v4Form
+    const stdRatings = !isEditor && v4FormObj?.sectionCode === 'standards' && v4FormObj.ratings && typeof v4FormObj.ratings === 'object'
+      ? v4FormObj.ratings
       : null
-    const colWidthTotal = rawColWidths ? rawColWidths.reduce((a, b) => a + b, 0) : 0
+    const findRatingCols = (hdrs: string[]) => {
+      const hList = hdrs.map(h => String(h || '').trim())
+      const d = hList.findIndex(h => /(^|[:：\s])D($|\s|级)/i.test(h))
+      const c = hList.findIndex(h => /(^|[:：\s])C($|\s|级)/i.test(h))
+      const b = hList.findIndex(h => /(^|[:：\s])B($|\s|级)/i.test(h))
+      const a = hList.findIndex(h => /(^|[:：\s])A($|\s|级)/i.test(h))
+      if (d > 0 && c > 0 && b > 0 && a > 0) {
+        const evalCol = hList.findIndex((_, idx) => idx > 0 && idx !== d && idx !== c && idx !== b && idx !== a)
+        return { d, c, b, a, evalCol }
+      }
+      return null
+    }
+    const nodeRatingCols = findRatingCols(nodeHeaders)
+    const isRatingMatrix = !isEditor && Boolean(nodeRatingCols && nodeRows.length >= 6)
+    const hasNodeTableOv = !isEditor && Boolean((ov.headers && ov.headers.length > 0) || (ov.rows && ov.rows.length > 0))
+    const hasProjectTableRows = !isEditor && !hasNodeTableOv && Boolean(tableHeaders && tableHeaders.length > 0 && tableRows && tableRows.some(r => r.some(c => String(c || '').trim().length > 0)))
+    // Self-heal legacy 3-col / 4-col standards tables (e.g. seeded ['竞争力维度','目标等级','当前基线','核心达标措施']) into the layout's full 6-col rating matrix
+    const legacyStdRatings: Record<string, string> | null = (() => {
+      if (stdRatings || !nodeRatingCols || !hasProjectTableRows || !tableHeaders || !tableRows) return null
+      if (findRatingCols(tableHeaders)) return null
+      const h0 = String(tableHeaders[0] || '')
+      const h1 = String(tableHeaders[1] || '')
+      if (!h0.includes('维度') || !(h1.includes('等级') || h1.includes('评估'))) return null
+      const map: Record<string, string> = {}
+      for (const r of tableRows) {
+        const dim = String(r[0] || '').trim()
+        const grade = String(r[1] || '').trim()
+        if (dim && grade) map[dim] = grade
+      }
+      return Object.keys(map).length >= 6 ? map : null
+    })()
+    const effectiveStdRatings = stdRatings || legacyStdRatings
+    // Self-heal & normalize standards 6-col matrix so「等级评估」always sits right beside「维度」: [维度, 等级评估, D, C, B, A]
+    const hasFullProjectMatrix = hasProjectTableRows && Boolean(tableHeaders && findRatingCols(tableHeaders))
+    const useStandardsMatrixAuto = isRatingMatrix && !hasNodeTableOv && !hasFullProjectMatrix &&
+      Boolean(effectiveStdRatings || (nodeRatingCols && nodeRatingCols.evalCol < 0))
+    let headers: string[]
+    let rows: string[][]
+    let highlightCells: Record<string, 'accent' | 'badge'> = {}
+    let effectiveColWidths: number[] | null = Array.isArray(node.colWidths) ? [...node.colWidths] : null
+
+    if (useStandardsMatrixAuto && nodeRatingCols) {
+      const evalHdr = nodeRatingCols.evalCol >= 0 ? nodeHeaders[nodeRatingCols.evalCol] : '等级评估'
+      headers = [
+        nodeHeaders[0] || '维度',
+        evalHdr,
+        nodeHeaders[nodeRatingCols.d],
+        nodeHeaders[nodeRatingCols.c],
+        nodeHeaders[nodeRatingCols.b],
+        nodeHeaders[nodeRatingCols.a],
+      ]
+      rows = nodeRows.map((nr, ri) => {
+        const dim = String(nr[0] || '').trim()
+        const grade = String(effectiveStdRatings?.[dim] || (nodeRatingCols.evalCol >= 0 ? nr[nodeRatingCols.evalCol] : '') || 'B').trim()
+        const outRow = [
+          nr[0] || '',
+          grade,
+          nr[nodeRatingCols.d] || '',
+          nr[nodeRatingCols.c] || '',
+          nr[nodeRatingCols.b] || '',
+          nr[nodeRatingCols.a] || '',
+        ]
+        const targetCol = grade === 'D' ? 2 : grade === 'C' ? 3 : grade === 'B' ? 4 : grade === 'A' ? 5 : -1
+        if (targetCol >= 0) highlightCells[`${ri}:${targetCol}`] = 'accent'
+        highlightCells[`${ri}:1`] = 'badge'
+        return outRow
+      })
+    } else {
+      headers = hasNodeTableOv
+        ? (ov.headers && ov.headers.length > 0 ? ov.headers : (nodeHeaders.length ? nodeHeaders : ['维度', '方案', '亮点']))
+        : (hasProjectTableRows ? tableHeaders! : (nodeHeaders.length ? nodeHeaders : (tableHeaders || ['维度', '方案', '亮点'])))
+      rows = hasNodeTableOv
+        ? (ov.rows || (nodeRows.length ? nodeRows : [['示例', '说明', '优势']]))
+        : (hasProjectTableRows ? tableRows! : (nodeRows.length ? nodeRows : [['示例', '说明', '优势']]))
+      highlightCells = (ov.highlightCells && typeof ov.highlightCells === 'object') ? { ...ov.highlightCells } : {}
+      const rCols = findRatingCols(headers)
+      if (rCols && rCols.evalCol >= 0) {
+        // Ensure「等级评估」is right beside「维度」even when coming from saved/default node table
+        if (!isEditor && rCols.evalCol !== 1) {
+          headers = [headers[0], headers[rCols.evalCol], headers[rCols.d], headers[rCols.c], headers[rCols.b], headers[rCols.a]]
+          rows = rows.map(r => [r[0] || '', r[rCols.evalCol] || '', r[rCols.d] || '', r[rCols.c] || '', r[rCols.b] || '', r[rCols.a] || ''])
+          if (!isRatingMatrix && effectiveColWidths && effectiveColWidths.length >= 6) {
+            effectiveColWidths = [effectiveColWidths[0], effectiveColWidths[rCols.evalCol], effectiveColWidths[rCols.d], effectiveColWidths[rCols.c], effectiveColWidths[rCols.b], effectiveColWidths[rCols.a]]
+          } else {
+            effectiveColWidths = [11, 8, 16, 19, 21, 25]
+          }
+          highlightCells = {}
+        }
+        const evalIdxNow = isEditor ? rCols.evalCol : 1
+        const dNow = isEditor ? rCols.d : 2
+        const cNow = isEditor ? rCols.c : 3
+        const bNow = isEditor ? rCols.b : 4
+        const aNow = isEditor ? rCols.a : 5
+        if (Object.keys(highlightCells).length === 0) {
+          rows.forEach((r, ri) => {
+            const dim = String(r[0] || '').trim()
+            const grade = String((stdRatings && stdRatings[dim]) || r[evalIdxNow] || '').trim()
+            const targetCol =
+              grade === 'D' ? dNow : grade === 'C' ? cNow : grade === 'B' ? bNow : grade === 'A' ? aNow : -1
+            if (targetCol >= 0) highlightCells[`${ri}:${targetCol}`] = 'accent'
+            if (grade) highlightCells[`${ri}:${evalIdxNow}`] = 'badge'
+          })
+        }
+      }
+    }
+    if (isRatingMatrix && nodeRatingCols && headers.length === 6) {
+      effectiveColWidths = effectiveColWidths && effectiveColWidths.length === nodeHeaders.length && nodeRatingCols.evalCol >= 0
+        ? [effectiveColWidths[0], effectiveColWidths[nodeRatingCols.evalCol], effectiveColWidths[nodeRatingCols.d], effectiveColWidths[nodeRatingCols.c], effectiveColWidths[nodeRatingCols.b], effectiveColWidths[nodeRatingCols.a]]
+        : [11, 8, 16, 19, 21, 25]
+    }
+    const hasCustomColWidths = !isEditor && Array.isArray(ov.colWidths) && ov.colWidths.length === headers.length
+    if (hasCustomColWidths && ov.colWidths) {
+      effectiveColWidths = [...ov.colWidths]
+    }
     const denseTbl = rows.length > 8
     return wrapSelectable(
       node,
-      <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', borderRadius: '0.6cqw', border: `1px solid ${border}` }}>
-        <table style={{ width: '100%', height: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: szPt(sk.bodyPt, denseTbl ? 9.2 : 10), lineHeight: sk.lineHeight ?? (denseTbl ? 1.25 : 1.38) }}>
-          {rawColWidths && colWidthTotal > 0 ? (
-            <colgroup>
-              {rawColWidths.map((w, i) => (
-                <col key={i} style={{ width: `${((w / colWidthTotal) * 100).toFixed(2)}%` }} />
-              ))}
-            </colgroup>
-          ) : null}
-          <thead>
-            <tr>
-              {headers.map((h, i) => (
-                <th key={i} style={{ backgroundColor: darkBg, color: darkFg, padding: denseTbl ? '0.35cqw 0.55cqw' : '0.55cqw 0.75cqw', textAlign: 'left', fontWeight: 700, wordBreak: 'break-word' }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, ri) => (
-              <tr key={ri} style={{ backgroundColor: ri % 2 === 1 ? soft : card }}>
-                {headers.map((_, ci) => (
-                  <td key={ci} style={{ padding: denseTbl ? '0.32cqw 0.55cqw' : '0.5cqw 0.75cqw', borderTop: `1px solid ${border}`, color: ci === 0 ? fg : body, fontWeight: ci === 0 ? 700 : 400, wordBreak: 'break-word', whiteSpace: 'pre-wrap', verticalAlign: 'middle' }}>
-                    {r[ci] || '—'}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>,
+      <PptCanvasTable
+        nodeId={node.id}
+        headers={headers}
+        rows={rows}
+        colWidths={effectiveColWidths}
+        hasCustomColWidths={hasCustomColWidths}
+        highlightCells={highlightCells}
+        stdRatings={effectiveStdRatings}
+        tableKind={node.tableKind || (isRatingMatrix ? 'rating-matrix' : undefined)}
+        lockedCols={node.lockedCols}
+        fontSizeCss={szPt(sk.bodyPt, denseTbl ? 9.2 : 10)}
+        lineHeight={isRatingMatrix ? 1.15 : (sk.lineHeight ?? (denseTbl ? 1.25 : 1.38))}
+        isRatingMatrix={isRatingMatrix}
+        dense={denseTbl}
+        interactive={interactive}
+        isEditor={isEditor}
+        isSelected={isKeySelected(node.id)}
+        colors={{ primary, card, soft, border, fg, body, muted, darkBg, darkFg }}
+        onSelectTable={shift => selectTarget(node.id, Boolean(shift))}
+        onEditingChange={onEditingChange}
+        onCommit={
+          !isEditor && interactive && onBlockOverrideChange
+            ? patch => commitNode(node, patch)
+            : undefined
+        }
+        onResetColWidths={
+          !isEditor && interactive && onBlockOverrideChange
+            ? () => commitNode(node, { colWidths: undefined })
+            : undefined
+        }
+        onExpandTable={
+          !isEditor && interactive && onExpandTable
+            ? () => onExpandTable(node.id)
+            : undefined
+        }
+        onNotice={onTableNotice}
+      />,
       baseFlex,
       true,
+      isRatingMatrix,
     )
   }
+
+  const slideFontFamily =
+    '"Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif'
 
   return (
     <div
       ref={rootRef}
       data-smart-engine="smart-box-v4"
+      data-full-bleed={fullBleed ? 'true' : undefined}
       onClick={interactive && onSelectBlock ? () => onSelectBlock(null) : undefined}
       style={{
         flex: 1,
         minHeight: 0,
+        height: fullBleed ? '100%' : undefined,
         display: 'flex',
         flexDirection: 'column',
-        padding: compact ? '0.85cqw 2.4cqw 0.85cqw' : '1.15cqw 3.4cqw 1.0cqw',
-        overflow: compact ? 'hidden' : 'auto',
+        padding: fullBleed ? 0 : (compact ? '0.45cqw 1.4cqw 0.45cqw' : '0.55cqw 1.6cqw 0.5cqw'),
+        overflow: compact || fullBleed ? 'hidden' : 'auto',
         boxSizing: 'border-box',
         position: 'relative',
+        fontFamily: slideFontFamily,
       }}
     >
       {!compact && !isEditor && overloaded ? (

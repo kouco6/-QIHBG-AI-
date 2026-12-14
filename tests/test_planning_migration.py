@@ -106,11 +106,17 @@ class PlanningHTTPTests(unittest.TestCase):
         self.identity.change_password(token,self.initial,self.password);member,_=self.identity.login('planner',self.password,False)
         admin=self.token;self.token=member
         self.assertEqual(self.req(prefix+'/records','POST',record())[0],403)
+        self.assertEqual(self.req(prefix+'/import-template')[0],403)
         self.assertFalse(json.loads(self.req(prefix)[1])['canManage'])
-        self.token=admin;self.assertEqual(self.req(prefix+'/maintainers','POST',{'ids':[person['id']]})[0],200)
-        self.token=member;self.assertTrue(json.loads(self.req(prefix)[1])['canManage'])
-        self.token=admin;self.req(prefix+'/maintainers','POST',{'ids':[]})
-        self.token=member;self.assertEqual(self.req(prefix+'/records','POST',record())[0],403)
+        self.token=admin;self.assertEqual(self.req(prefix+'/maintainers','POST',{'ids':[person['id']]})[0],404)
+        self.identity.update_account(admin,person['id'],{'tags':['企划','展会']},lambda *_:None)
+        self.token=member;self.assertEqual(self.req(prefix)[0],401)
+        member,_=self.identity.login('planner',self.password,False);self.token=member
+        self.assertTrue(json.loads(self.req(prefix)[1])['canManage'])
+        self.assertEqual(self.req(prefix+'/import-template')[0],200)
+        self.identity.update_account(admin,person['id'],{'tags':['企划']},lambda *_:None)
+        member,_=self.identity.login('planner',self.password,False);self.token=member
+        self.assertEqual(self.req(prefix+'/records','POST',record())[0],403)
         self.assertEqual(self.req('/platform/v2/planning-dashboard?period=all')[0],503)
         data=self.server.settings.data
         source=data/'fixture.sqlite3';history(source)

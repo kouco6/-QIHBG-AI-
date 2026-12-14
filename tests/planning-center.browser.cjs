@@ -74,6 +74,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
     await editorDlg.waitFor({ state: 'hidden', timeout: 10000 })
     if (shots) await page.screenshot({ path: path.join(shots, '03b-layouts-gallery-1440.png'), fullPage: false })
 
+    // 3c. Verify '按企划页管理' dual-pane view in Layout Library
+    await page.getByRole('tab', { name: /按企划页管理/ }).click()
+    await page.getByLabel('按企划页管理版式').waitFor({ timeout: 5000 })
+    await page.getByRole('button', { name: '导入到本页' }).waitFor({ timeout: 5000 })
+    await page.getByRole('button', { name: '新建到本页' }).waitFor({ timeout: 5000 })
+    await page.getByRole('button', { name: '为本页添加版式' }).waitFor({ timeout: 5000 })
+    await page.getByRole('tab', { name: '按版式浏览' }).click()
+
     // 4. Create a new System V4 project
     await page.getByRole('button', { name: '新建企划' }).click()
     await page.getByPlaceholder('例如：新一代智慧无纸化会议系统企划').fill('E2E智慧会议企划')
@@ -131,12 +139,35 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
     await page.getByRole('button', { name: '退出全屏' }).first().click()
     await page.waitForTimeout(200)
 
-    // 6b. Switch right panel to '版面' tab -> pick '左要点 + 右矢量图位' -> upload personalized SVG graphic!
+    // 6b. Switch right panel to '版面' tab -> verify per-layout independent draft archival + undo + studio default pin + personalized SVG!
     await page.getByRole('tab', { name: '版面' }).click()
+    await page.getByText('已填内容').first().waitFor({ timeout: 5000 })
     await page.getByText('左要点 + 右矢量图位').first().click()
-    await page.waitForTimeout(350)
+    await page.waitForTimeout(400)
+    await page.getByRole('button', { name: '撤回切换' }).waitFor({ timeout: 5000 })
     if (shots) await page.screenshot({ path: path.join(shots, '04a-studio-layout-tab-1440.png'), fullPage: false })
+
+    // Verify studio '设为本页默认' button on right '版面' tab
+    await page.getByRole('button', { name: '设为本页默认' }).first().click()
+    await page.getByText('默认首推').first().waitFor({ timeout: 5000 })
+
+    // Switch to '内容' tab -> verify '其他版式存档 (1)' preserves previous layout's text & personalized SVG upload works
     await page.getByRole('tab', { name: '内容' }).click()
+    const archiveRegion = page.getByRole('region', { name: '其他版式存档' })
+    await archiveRegion.waitFor({ timeout: 5000 })
+    await archiveRegion.getByRole('button', { name: /其他版式存档/ }).click()
+    await archiveRegion.getByText('E2E 验证 1:1 弹性综述文案').waitFor({ timeout: 5000 })
+
+    // Click icon on canvas -> verify right-side 42-icon library opens cleanly
+    const anyIcon = page.locator('.pc-stage-slide-wrap [data-sel-key$=":icon"]').first()
+    if (await anyIcon.count() > 0) {
+      await anyIcon.click()
+      const iconLib = page.getByRole('region', { name: '42 套企划矢量图标库' })
+      await iconLib.waitFor({ timeout: 5000 })
+      await iconLib.getByRole('button', { name: /选择图标：/ }).first().click()
+      await page.getByRole('button', { name: '查看整页' }).click()
+    }
+
     await page.getByText('本页专属矢量图（个性化）').waitFor({ timeout: 5000 })
     const svgPath = path.join(path.dirname(samplePptx), 'custom-arch.svg')
     fs.writeFileSync(svgPath, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220"><rect x="20" y="20" width="280" height="180" rx="18" fill="{{accent1}}" opacity="0.16"/><circle cx="160" cy="110" r="54" fill="{{accent1}}"/><circle cx="240" cy="60" r="18" fill="{{accent2}}"/><text x="160" y="116" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="700">专属拓扑</text></svg>')
@@ -144,6 +175,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
     await page.getByText(/已上传：custom-arch\.svg/).waitFor({ timeout: 8000 })
     await page.waitForTimeout(400)
     if (shots) await page.screenshot({ path: path.join(shots, '04c-studio-custom-svg-1440.png'), fullPage: false })
+
+    // Switch back to original layout via '切回此版式' -> verify 100% lossless restoration of original layout text & SVG archived!
+    await archiveRegion.getByRole('button', { name: '切回此版式' }).first().click()
+    await page.waitForTimeout(400)
+    assert.equal(await page.locator('aside[aria-label="页面内容与版面面板"] textarea').first().inputValue(), 'E2E 验证 1:1 弹性综述文案')
+    await archiveRegion.getByRole('button', { name: /其他版式存档/ }).click()
+    await archiveRegion.getByText('custom-arch.svg').waitFor({ timeout: 5000 })
 
     // 7. Test floating dock Prev/Next & Filmstrip toggle
     await page.getByRole('button', { name: '下一页' }).click()

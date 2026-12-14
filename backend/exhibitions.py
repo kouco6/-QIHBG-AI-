@@ -168,12 +168,9 @@ class Exhibitions:
         finally:
             db.close()
 
-    def can_manage(self, account):
-        if account['role'] == 'admin':
-            return True
-        with self.db() as db:
-            return bool(db.execute('SELECT 1 FROM exhibition_maintainer WHERE account=?',
-                                   (account['id'],)).fetchone())
+    @staticmethod
+    def can_manage(account):
+        return account.get('role') == 'admin' or '展会' in (account.get('tags') or ())
 
     def listing(self, account):
         with self.db() as db:
@@ -235,6 +232,26 @@ class Exhibitions:
             db.execute('UPDATE exhibition SET revision=revision+1,data=? WHERE id=?',
                        (json.dumps(item, ensure_ascii=False), record_id))
         return {'id': record_id}
+
+    def delete(self, records):
+        if not isinstance(records, list) or not records or len(records) > 1000:
+            raise ExhibitionError('请选择 1–1000 条展会。')
+        ids = set()
+        for record in records:
+            if (not isinstance(record, dict) or not isinstance(record.get('id'), str)
+                    or not re.fullmatch(r'[a-f0-9]{32}', record['id'])
+                    or type(record.get('revision')) is not int or record['revision'] < 1
+                    or record['id'] in ids):
+                raise ExhibitionError('删除记录无效或重复，请刷新后重新选择。')
+            ids.add(record['id'])
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            for record in records:
+                prior = db.execute('SELECT revision FROM exhibition WHERE id=?', (record['id'],)).fetchone()
+                if not prior or prior['revision'] != record['revision']:
+                    raise ExhibitionError('部分展会已被更新或删除，本次未删除任何记录。请刷新后重新选择。', 409)
+            db.executemany('DELETE FROM exhibition WHERE id=?', [(r['id'],) for r in records])
+        return {'deleted': len(records)}
 
     def topic(self, raw, account):
         action, topic_id = raw.get('action'), raw.get('id')

@@ -24,3 +24,11 @@ class SourcePublicationTests(unittest.TestCase):
                      'services/ai-gateway/src/artifacts.mjs'):
             with self.subTest(name=name):
                 self.assertTrue(package_source.allowed(Path(name)))
+
+    def test_source_data_directories_are_not_runtime_data(self):
+        for name in ('web/src/data', 'web/src/data/personnel.ts',
+                     'web/src/data/dingtalk-login.ts', 'web/src/data/data-control.ts'):
+            with self.subTest(name=name):
+                self.assertTrue(package_source.allowed(Path(name)))
+        self.assertFalse(package_source.allowed(Path('data')))
+        self.assertFalse(package_source.allowed(Path('data/dingtalk.local.json')))

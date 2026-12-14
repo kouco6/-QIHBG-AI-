@@ -1,17 +1,47 @@
 {
   "format": "qihbg-v2-independent-source-v1",
-  "date": "2026-12-01",
+  "date": "2026-12-14",
   "scope": "Independent V2 frontend, capabilities, necessary backend, task service and V2 baseline; no original platform shell or unrelated modules",
   "files": [
     {
+      "path": ".agents/skills/v2-stitch-ui/SKILL.md",
+      "size": 11167,
+      "sha256": "046a2ff4649b28119c7d153b4dd82fc1a6e5ae6afe7a10fc9abe90b540660f3f"
+    },
+    {
+      "path": ".env.example",
+      "size": 395,
+      "sha256": "9bdf8b694dcf47903a60051169f9b69f661669957def810a6761932c479069dc"
+    },
+    {
       "path": ".gitignore",
-      "size": 519,
-      "sha256": "11c345d8f4c34c7ef46f4adb97da6ff12ab704d276ebb17574e10eab89814977"
+      "size": 520,
+      "sha256": "ff6a03ae6dfa6215f3ee67a8a14303e98ab0db2827d9a357bc3cc29d2b414c5e"
+    },
+    {
+      "path": ".stitch/DESIGN.md",
+      "size": 19073,
+      "sha256": "5b78e5c0615836068b731d3b8d8181d35e3933fecc6b0f359bfb2043bb0a10fe"
+    },
+    {
+      "path": ".stitch/SITE.md",
+      "size": 11279,
+      "sha256": "011b885a2c450e80edb4d930ac5882476c4f2947b8cf4b199903a5437b4adb57"
+    },
+    {
+      "path": ".stitch/UPGRADE-PATTERNS.md",
+      "size": 12057,
+      "sha256": "6f343a17102c070fa5d5f95647e17424464d08d45e609e55ef9b0d0478acb929"
+    },
+    {
+      "path": ".stitch/metadata.json",
+      "size": 40420,
+      "sha256": "76ac9bef8b76bcffab815099daa0b7419a6aeba075a4f53eb31246a2dae77976"
     },
     {
       "path": "AGENTS.md",
-      "size": 1173,
-      "sha256": "f4f2f0a72fa27a11d19d4922e7bb4df01804b2aad4b55c55c93f94aa3ab2f357"
+      "size": 3123,
+      "sha256": "6da07399b1fdeae6fdc822ec94a90e867377c817127821f9efbec185afa7ed08"
     },
     {
       "path": "GPT单页版式数据包制作指令.md",
@@ -20,8 +50,13 @@
     },
     {
       "path": "README.md",
-      "size": 19457,
-      "sha256": "0159d3bcb851fe6fe7248b521d02b51936ee25d526f2b0004768042c34b28e53"
+      "size": 21453,
+      "sha256": "6985476bc04b580cd2100a5f331d4911b493f5c2ffbc8040fb099c6f3a04d9b1"
+    },
+    {
+      "path": "backend/account_initials.py",
+      "size": 1802,
+      "sha256": "bad47b966bf2cdad79e5feaa730501c89f49d9cfa946831ce44737eab8257ab9"
     },
     {
       "path": "backend/ai_adapter.py",
@@ -34,6 +69,21 @@
       "sha256": "67a0a592b766c6a97adf6214e39ef6a82fee19662c879f3de7ed5baf2b107f66"
     },
     {
+      "path": "backend/assets/pinyin/LICENSE.txt",
+      "size": 1105,
+      "sha256": "1e6c90014b4912815c296ee64bb6f6280af47e6d4c5d80e86232dfc5defe764c"
+    },
+    {
+      "path": "backend/assets/pinyin/SOURCE.md",
+      "size": 484,
+      "sha256": "53249edac331ec8bc417d7bd418da55d7a6c72e23afa43356086d6506c03f9ae"
+    },
+    {
+      "path": "backend/assets/pinyin/initials.json",
+      "size": 518225,
+      "sha256": "9fcb0793a09ca1bdf777fe728fd8215b0af36b24a897934826a6483264f92b8a"
+    },
+    {
       "path": "backend/dashboard.py",
       "size": 12568,
       "sha256": "91516bff511e7f116fc8eed275bf135d7c5edaeff650b7df8c9ac7ea687f0d95"
@@ -44,39 +94,99 @@
       "sha256": "e113fedd42664ba8ac9cdba4949a480140e60878d6d2b9c1343debb73f350e2f"
     },
     {
+      "path": "backend/data_control.py",
+      "size": 65337,
+      "sha256": "2c49dcc73ffde7f8619ed6ab9c1bc4a56fb407d0234c4401ffe7c92bbd5be2cd"
+    },
+    {
+      "path": "backend/data_control_context.py",
+      "size": 6161,
+      "sha256": "cfd1a22f53731c33d05b9a59a98a64695fb7313402b6d2bfa1e1f08166749007"
+    },
+    {
+      "path": "backend/data_control_http.py",
+      "size": 40204,
+      "sha256": "888210bb52f6755ec899cc8d1681e5cf71e2df84ac4426cc79378b8bfbd87350"
+    },
+    {
+      "path": "backend/data_control_maintenance.py",
+      "size": 34510,
+      "sha256": "de051df733632ddb9a840988aa18e865745917545e91b3ca13e7a15a6876cb04"
+    },
+    {
+      "path": "backend/dingtalk.py",
+      "size": 6835,
+      "sha256": "320099353a36173faacc0e6954f0a44a9ee4834d87df7dacdf9318f36b8925fc"
+    },
+    {
+      "path": "backend/dingtalk_directory.py",
+      "size": 18794,
+      "sha256": "c99495454adf2375ec1adfda5d7d40e0fd0226e4021ea03c2386a65b932aad8b"
+    },
+    {
+      "path": "backend/dingtalk_http.py",
+      "size": 3932,
+      "sha256": "f8c90b5bd222e18ee672a32fea9e72d1cc2781a672ac917725dd5e9ff4c75203"
+    },
+    {
       "path": "backend/drawio_assets.py",
       "size": 6840,
       "sha256": "cdffaf242512fcb1308b8181435e01ae3e9dcd59ee01e8ea2942c65d7744d9c2"
     },
     {
       "path": "backend/exhibitions.py",
-      "size": 25579,
-      "sha256": "b33d98a7770f9c6daff64b64b0559416a08c8230d12d0d1902025278bdd6dfac"
+      "size": 26657,
+      "sha256": "6c505a44c30f405627397a9f8b2004324d836015e1308dbade48a7e15288984a"
     },
     {
       "path": "backend/http_server.py",
-      "size": 38088,
-      "sha256": "f5389c5a2dfa5305788a0e3df0fc466c8bb5e0728c2224ed01b834e1b1c1236b"
+      "size": 40594,
+      "sha256": "309a1fecd8eba914115fbf5799942e13cfb152deee754324fe46d3a9349c77f0"
+    },
+    {
+      "path": "backend/hub_http.py",
+      "size": 21630,
+      "sha256": "da7383336e21b2565105b5f08820f5b0c544d90dee01eb9788b60c6003685be2"
+    },
+    {
+      "path": "backend/hub_store.py",
+      "size": 78975,
+      "sha256": "544d522196ac1f1791f73b2cae21c943591c1411cd9ab7e1709df9047904eed3"
     },
     {
       "path": "backend/identity.py",
-      "size": 16618,
-      "sha256": "277e5aeccff457e667a8a7063389a6104762928a1c7ea20734aa20ab36c4bfb8"
+      "size": 24763,
+      "sha256": "3f907cf86eba72ba4998537e5208ce2f86617accf06b8efc146bf189a3d22fbf"
+    },
+    {
+      "path": "backend/personnel.py",
+      "size": 24127,
+      "sha256": "b922a989b13e22a8d345363fd2d0cb27af766d02210105c7f981ab1497e0c155"
     },
     {
       "path": "backend/planning_center.py",
-      "size": 230083,
-      "sha256": "c135b9e2d3225a13b94a010b2dfce8f728716f81612c2c262276ab5f799a6127"
+      "size": 316497,
+      "sha256": "c4bad628562d34308bc9de6f27c4358ead37990610132cb2d46e0e27ae7a759d"
     },
     {
       "path": "backend/planning_center_http.py",
-      "size": 16254,
-      "sha256": "fa955100d1191c7ccf05e5e29b0c88f8bead24effbd92370c0480a8f810bc606"
+      "size": 18461,
+      "sha256": "c076813d215ecede1df4f516820271f69ce7f34d823bd1b564baa48d47582bcc"
     },
     {
       "path": "backend/planning_center_template.py",
-      "size": 16774,
-      "sha256": "d509192f93e527af553a3cba5f062dae95b95a28524f0b61e7c07d824e3a87be"
+      "size": 37032,
+      "sha256": "27c047559bbd0272afcceef9f0f2bd97a2d919f855fcdff76c9c0c3e5bb62cae"
+    },
+    {
+      "path": "backend/planning_directory_templates.py",
+      "size": 37415,
+      "sha256": "bcd372f5dfb2e0bc860283a149b45abc600969ef318ddaf07ed97ac9d1a22dd6"
+    },
+    {
+      "path": "backend/planning_directory_templates_http.py",
+      "size": 3532,
+      "sha256": "e179e954242a2ff85dc9f8f647f79293cc8b96463ad6fd29007e1c2a2a03871c"
     },
     {
       "path": "backend/planning_projects.py",
@@ -95,8 +205,8 @@
     },
     {
       "path": "backend/ppt_ooxml.py",
-      "size": 330921,
-      "sha256": "cf16e38ba9f2417d7b790c7502ef5a100d8d1b2db4e4cff6f2ab82bfd5190f93"
+      "size": 403281,
+      "sha256": "27426d0a51d7824a46c67527433c831494910ac5585ced0f40b8e60b4f001a4b"
     },
     {
       "path": "backend/project_content.py",
@@ -105,8 +215,8 @@
     },
     {
       "path": "backend/research.py",
-      "size": 57407,
-      "sha256": "1c212786bac0724bd8ff50902e185859da5ed4f6b404e884693024bd7a0a66e4"
+      "size": 58760,
+      "sha256": "760e7864e38ed46a8912c14d24f80f10df683b714a265d3a89286d27808da51d"
     },
     {
       "path": "backend/research_content.py",
@@ -115,13 +225,13 @@
     },
     {
       "path": "backend/research_http.py",
-      "size": 8900,
-      "sha256": "5a98d4770e1599a94f6c09f5e58f535cc5a54bdddeb5b84a69c8d427da84a995"
+      "size": 9004,
+      "sha256": "7f431f23f1bc2369907068de2068f2a83b77f710d244723944a0157fb8f0b825"
     },
     {
       "path": "backend/research_management.py",
-      "size": 3326,
-      "sha256": "9d998d50124996f2d7f35b7f3ef4f8122b202a641af5ce74e11501fbe72a02ce"
+      "size": 3639,
+      "sha256": "0b7a0ad942013560eb26153223a10134250b6e3c2810cdb1d85ea6a9c9fc76de"
     },
     {
       "path": "backend/research_template.py",
@@ -130,8 +240,8 @@
     },
     {
       "path": "backend/research_templates.py",
-      "size": 23655,
-      "sha256": "441eba28f10116f0df44c16b7f142f5e851e44c2a288fe1076e359350ae60dd2"
+      "size": 24696,
+      "sha256": "46afd491b2030ba583dc5c134f5e6e8bdfce68f84406772a3276e6bab1a9d404"
     },
     {
       "path": "backend/research_templates_http.py",
@@ -145,28 +255,28 @@
     },
     {
       "path": "backend/review_schema.py",
-      "size": 5698,
-      "sha256": "35fcf6da26b1b4e39f58765dab83f868909e8ba72cc9b3d11e4cfe07e58914d1"
+      "size": 6469,
+      "sha256": "58a40fec43ce49e6eedba75c38c51ad6a44ec683e72144e17f8e77efc55e5845"
     },
     {
       "path": "backend/reviews.py",
-      "size": 26594,
-      "sha256": "6662106eabe0e901d22132a6b0430d50357776e8d244f90b0ee054b2920d061a"
+      "size": 35336,
+      "sha256": "0eb111ea11fc383e065abebaa3aad8d4f6e46bffd37d02af30eb93fe5102089f"
     },
     {
       "path": "backend/reviews_http.py",
-      "size": 7126,
-      "sha256": "251ef7be592f7bbebdb1f4732658fef78a068485d9f93ab6734b4b0b2f9c64d9"
+      "size": 8422,
+      "sha256": "080757f4c584c66ce97dfe54991d3772bca14e7dc773d4f6d99eaa4f599d93ec"
     },
     {
       "path": "backend/runtime.py",
-      "size": 5465,
-      "sha256": "096ed83a9338cf28e3c12458a676a50725bdfffc4ac30a83cc2cb7ff3b38a858"
+      "size": 5480,
+      "sha256": "01b39fabcd1237a0e11c9160beb7d8862a8e8fdcb28648aeee9b736e7bf1a04e"
     },
     {
       "path": "backend/task_progress.py",
-      "size": 9973,
-      "sha256": "78341b0459d5516a505e0fea43618f581b55c80410c65613f7ee8dcb6292ad4e"
+      "size": 12261,
+      "sha256": "a991b37343152517ef2a239eaef2ee822596b47e1ae4a816e26c56d2f8318f81"
     },
     {
       "path": "backend/template-contract/seeds/dim03-seed.json",
@@ -240,13 +350,13 @@
     },
     {
       "path": "backend/unified_tasks.py",
-      "size": 12657,
-      "sha256": "942d2bc8ce2c6e2bfed1201e3a3357ebcf0e7248ab86ace38a1362edb760427e"
+      "size": 24131,
+      "sha256": "22f1133ec624e936bc73a98da345a7be0f31bade529a7ef5aad5335efcd6d1d4"
     },
     {
       "path": "backend/work_overview.py",
-      "size": 7056,
-      "sha256": "99919e7a483a75d588b3929dcf0d170151ceb818c243414e4d54d1102ed4b376"
+      "size": 7839,
+      "sha256": "55f95a803be63a6f04c8dddf27737e054b94d98d8dcbff548e09b2625ab0da9d"
     },
     {
       "path": "baseline/assets/dim-bid-core.html",
@@ -489,19 +599,29 @@
       "sha256": "717c3e0a475e36a9223ba6a572a09255d733ce1b4d70b4039e658fbded25927c"
     },
     {
+      "path": "docs/Antigravity-企划中心UI调整指令-20261209.md",
+      "size": 10041,
+      "sha256": "e7e8cf8cc84f74b41b4a659ba041f290504f17924521fae6f0af558c26aa239b"
+    },
+    {
       "path": "docs/Codex-1比1弹性版式数据包制作指令.md",
-      "size": 16832,
-      "sha256": "4fa939dffb66c179b2b7955339273e44741523c55045a1d9984d0234d35117d5"
+      "size": 20540,
+      "sha256": "e965c4862da7b49bc48d1ab4dbb8b465def28a5357a9519a68f7201425750324"
     },
     {
       "path": "docs/GPT单页版式数据包制作指令.md",
-      "size": 12476,
-      "sha256": "1c3c3c544a6aa3ae93096e6e90a5c3e9f58fda811b47d4f3b37f028e481506b5"
+      "size": 14114,
+      "sha256": "22f5a3884d48fd5e1ce28258f8761f1bd3db5c2d034fa4531ed59a5db08e5ef3"
     },
     {
       "path": "docs/GitHub同步验收-20261123.json",
       "size": 2105,
       "sha256": "865f713a0de6796220ebc5de1152f180ff1fe989e2de2063cd2b16edc3b511c5"
+    },
+    {
+      "path": "docs/GitHub源码交付验收-20261214.json",
+      "size": 3954,
+      "sha256": "e408836d3533981051d9dbe15fa11bd90adf7982f621a0f1833eedda69c54d5d"
     },
     {
       "path": "docs/docmost/drawio-adapter-lock.json",
@@ -5214,6 +5334,31 @@
       "sha256": "bef9424f1c5bdaee70906807cd043af3faf4377aa6735e3da35b2ebab8373e80"
     },
     {
+      "path": "docs/人员管理UI与原型评审-20261211.md",
+      "size": 8828,
+      "sha256": "13172048408a69ac2866b7126cbfe17115c5bfca0bbae4d7ce31398c15a9f46a"
+    },
+    {
+      "path": "docs/人员管理生命周期与钉钉交互实施方案-20261211.md",
+      "size": 34270,
+      "sha256": "b728587aaa8617872f1513c6c1c9251135823a597c569c673c47c2298974f280"
+    },
+    {
+      "path": "docs/人员管理生命周期实施与验收-20261212.md",
+      "size": 8141,
+      "sha256": "f29a77f384d3078e452f13ab98985f2f8db0df607df3a04ff618dc5ab64a9c11"
+    },
+    {
+      "path": "docs/人员组织架构与钉钉同步验收-20261211.md",
+      "size": 6191,
+      "sha256": "7a15ac27915fe4e07576252efbe130c2063836f382664f99c4675d9fdbecebe1"
+    },
+    {
+      "path": "docs/人员组织架构与钉钉资料同步方案-20261211.md",
+      "size": 8382,
+      "sha256": "63f11318b76c88ecd0585074c733b59b906afa66e562495e4cde16f23be1645c"
+    },
+    {
       "path": "docs/任务执行样式合规检查-20261119.md",
       "size": 10935,
       "sha256": "3b03619219c3378d2c50885753a7d2e64a98d5613db42033dcf7777cb532920d"
@@ -5252,6 +5397,26 @@
       "path": "docs/任务进度验收-20261123.json",
       "size": 928,
       "sha256": "606a00831245d9f7bdc7e530ae0ab2e87ef85f06c56cbaf382df1d63e80ffab7"
+    },
+    {
+      "path": "docs/企划中心-WPS-PPT内容区差异-20261207.md",
+      "size": 24388,
+      "sha256": "68df0f2b4295a018a221371d08db9fe531a0fefa662bf9dfc1b4dd3378c50e17"
+    },
+    {
+      "path": "docs/企划中心与任务进度评审打通实施方案-20261211.md",
+      "size": 22752,
+      "sha256": "ed65b756d42aeaad8b3e63d65f4b40e380b0251a499db02103913be3d2e89300"
+    },
+    {
+      "path": "docs/企划中心定位与重塑方案-20261209.md",
+      "size": 15711,
+      "sha256": "1b414d7eb1d5546d5393202c7ee494ba2dcac41838b427edf2404458cdf0993f"
+    },
+    {
+      "path": "docs/企划内容与画布元素关联-20261209.md",
+      "size": 5277,
+      "sha256": "fb7a3f1d01884cf28c28701095a215b12ec30fc8cde8135f0f6f35f23d2e4dcf"
     },
     {
       "path": "docs/企划窗口与卡片交互整改-20261121.md",
@@ -5319,6 +5484,16 @@
       "sha256": "402d36d4a10751f1660ea67c12753d0ac84e9ff672a4852090adbde106eaef74"
     },
     {
+      "path": "docs/展会删除重载验证-20261203.json",
+      "size": 456,
+      "sha256": "2edd96267b71dfc50e36cab05596aa7f81e5111315af40b3018ede5c96fbea5e"
+    },
+    {
+      "path": "docs/展会删除验收-20261203.md",
+      "size": 3844,
+      "sha256": "e7434e0ebdef8ec3785fffd71d0a65771bf834ad89b2410dcf7fc62f7d6ef397"
+    },
+    {
       "path": "docs/展会导入修复验收-20261126.json",
       "size": 1788,
       "sha256": "53489d719352d2c32422146916458a03df9b4307d323da8dd1316234a3d27d0d"
@@ -5335,8 +5510,8 @@
     },
     {
       "path": "docs/工程边界.md",
-      "size": 10532,
-      "sha256": "b24efedc03d99339a65b4ef6f18b2f13a4157d8ad6da639096206ebf859580cc"
+      "size": 12904,
+      "sha256": "4dc02ad4cf3c4c9d76405f04f45913548d424f21d91c2d3fff1431fb3204103b"
     },
     {
       "path": "docs/平台状态目录-20261124.json",
@@ -5352,6 +5527,21 @@
       "path": "docs/数据总览验收-20261127.md",
       "size": 6443,
       "sha256": "3866522f305f611fe8a532d19d19c44b2a074b666c4c1008f0c6b8971a0ce092"
+    },
+    {
+      "path": "docs/数据管控后端接口契约与缺口清单-20261214.md",
+      "size": 7116,
+      "sha256": "c6be6f6bfe81cf9573d87d97a921cf166b024372a62a3c17b3d21f572ab3a3ed"
+    },
+    {
+      "path": "docs/数据管控模块-Antigravity前端开发指令-20261212.md",
+      "size": 26984,
+      "sha256": "0f42d2824e0b78f7caa9af312c3515cb7c3762c4e16167a1da4da2ad89eb78bc"
+    },
+    {
+      "path": "docs/数据管控模块后端全面实施方案-20261214.md",
+      "size": 16166,
+      "sha256": "9a99d8133acacecbda12c5f4e9a234eea234a9c2b3d56bdc2616f25437ca5af7"
     },
     {
       "path": "docs/暂停任务日期验收-20261124.json",
@@ -5372,6 +5562,11 @@
       "path": "docs/状态栏验收-20261124.json",
       "size": 2945,
       "sha256": "34c467ab06ebde2a93a0e751d968990a90de6e87f9e33be3821ce131cbef039d"
+    },
+    {
+      "path": "docs/移除企划项目与企划目录模版方案-20261211.md",
+      "size": 14942,
+      "sha256": "a47885b00356dec4e1556283d8776cd15f3bc4963d7231d7b9176f670cce27f5"
     },
     {
       "path": "docs/章节原位新增与评审历史验收-20261124.json",
@@ -5599,9 +5794,19 @@
       "sha256": "ddffa78200574c25a594f470eb10bd62f42a071208092f45e0564229d120e190"
     },
     {
+      "path": "docs/钉钉登录接入-20261211.md",
+      "size": 7106,
+      "sha256": "586c1139c9a6bb2695c5ca26b2d13ca6c8c86076c60d97362c1ba3ebb6687af9"
+    },
+    {
       "path": "docs/验收记录.md",
       "size": 7089,
       "sha256": "015906fd885a42e9c848879941e5174df688cbb3c75b9e5199992138732b740b"
+    },
+    {
+      "path": "scripts/audit_ui_tokens.mjs",
+      "size": 10504,
+      "sha256": "51fd80b0009d58435506c2943a374d63f3c49e838a26add11ea77f112e893a43"
     },
     {
       "path": "scripts/build.py",
@@ -5620,13 +5825,13 @@
     },
     {
       "path": "scripts/elastic_bundle_kit.py",
-      "size": 57330,
-      "sha256": "4962d59d17a4925d5eda012d89077aa861f2ef12cc199dbf3f89b9b3dea373d5"
+      "size": 57627,
+      "sha256": "dd27f516146ca5efb2d75c34f36763ad6e26af9037deca3dbea06e8707766b65"
     },
     {
       "path": "scripts/elastic_bundle_render.mjs",
-      "size": 19003,
-      "sha256": "762f1344f7dcf6036e7644c599d2fbcd9defb6f69d9a6b6b23ddc96ef366bd88"
+      "size": 20970,
+      "sha256": "187ccc84e9e9e995552e0514df86993b81cd67061e964d7fb1c21e641918c604"
     },
     {
       "path": "scripts/launch.py",
@@ -5640,13 +5845,13 @@
     },
     {
       "path": "scripts/package_source.py",
-      "size": 4924,
-      "sha256": "de9e854fade57a4aaf8bad477b1ce08dc6fa54b6f00f0364c2739bb2995e5802"
+      "size": 4953,
+      "sha256": "6140f261cb1d8fe47521601c2cc79e0a767b78d5fc1865969ddf4851785a9302"
     },
     {
       "path": "scripts/research_backup.py",
-      "size": 2923,
-      "sha256": "734d492c6ad12ee9a862489e3ae2d665794e5dec70f49b8ee227b3efe9530ec6"
+      "size": 4029,
+      "sha256": "7d39b50a5b3dc83dc19996d75164a2064f284c847bf7fadba1b6d676d8816bfe"
     },
     {
       "path": "scripts/research_compliance.py",
@@ -6184,14 +6389,124 @@
       "sha256": "23e25340cfe61007ad9da51c3e79b841d5eff0482b84eb78ff5950e548962389"
     },
     {
+      "path": "tests/data-control-20261214.browser.mjs",
+      "size": 19980,
+      "sha256": "b52a5226fd0f86d4942798e2f9652ac663cff6f20150ecce584d74862912b079"
+    },
+    {
+      "path": "tests/dingtalk-login.browser.cjs",
+      "size": 6836,
+      "sha256": "05dd6a6a8bc7cc68dad1066b733cfd8284b7c73cc767e8104f93d47b52782724"
+    },
+    {
+      "path": "tests/dingtalk_fixture.py",
+      "size": 4049,
+      "sha256": "6928a9178c2990a7835a4e79a916b66c7b56cfbbd8aaa4c11e2309af9ed2efd0"
+    },
+    {
+      "path": "tests/exhibitions-delete.browser.cjs",
+      "size": 6624,
+      "sha256": "cd28fb9777f15292807a87cc60f25caaa7f5c4ac4b99efe4c947e470eff7f3cf"
+    },
+    {
+      "path": "tests/exhibitions-tag-permissions.browser.mjs",
+      "size": 20576,
+      "sha256": "12c08acbd32173a4566d2499cfe4d379287b36579472e60c17331ee75f995e19"
+    },
+    {
+      "path": "tests/exhibitions_fixture.py",
+      "size": 2466,
+      "sha256": "5dfd2d366e37ad095c17f40b966602c9eaa81156c7ed82ff5914354c0166fe75"
+    },
+    {
       "path": "tests/library-ui.browser.cjs",
       "size": 13902,
       "sha256": "e29a33ebfb3bc00ccf6d1a2dac934c223be977a8a9cb9150b6c666b11c6bc7c1"
     },
     {
+      "path": "tests/personnel-org.browser.cjs",
+      "size": 10224,
+      "sha256": "4c1666a78105f916abf9bd05c4a4ce64e2ad4cccb0952a07ab034f2380c6991b"
+    },
+    {
+      "path": "tests/personnel-preflight.browser.cjs",
+      "size": 7900,
+      "sha256": "d368b4e57e0179248e6a28134cb177b32504db9112c7a795746e59baf2f6ba35"
+    },
+    {
+      "path": "tests/personnel-sync.browser.cjs",
+      "size": 7511,
+      "sha256": "15a467fde2f6d1e3f276517a6931bb2e2ed059ca39b359e22c811025cfa096f9"
+    },
+    {
+      "path": "tests/personnel_fixture.py",
+      "size": 3117,
+      "sha256": "267e37a37157c58d1f1e919f8d6db9ed70c7a158443a91807a9222242ccfcaab"
+    },
+    {
+      "path": "tests/planning-center-browser-comments.browser.cjs",
+      "size": 10946,
+      "sha256": "a2191f1245ee646139485bc529b18596d728b0c142cbd68787563f2f481fdabc"
+    },
+    {
+      "path": "tests/planning-center-content-repair.browser.cjs",
+      "size": 16923,
+      "sha256": "3cafc4bfc89cd38eff38bbd9aa3edff0a9694c6886fc5d82cf1dd0ccd82d6be7"
+    },
+    {
+      "path": "tests/planning-center-elements.browser.cjs",
+      "size": 8917,
+      "sha256": "eda61123edde2b5827cd9c4379dc236edbb2c0acda1155e8705f9cce325ce798"
+    },
+    {
+      "path": "tests/planning-center-elements.test.mjs",
+      "size": 6641,
+      "sha256": "aca40fedd9a6f64fcfa831b66020653cf4add85a647686f1a3e9e5447af639e5"
+    },
+    {
+      "path": "tests/planning-center-gpt-modal-macos-20261211.browser.mjs",
+      "size": 12447,
+      "sha256": "c13efbc5c16f99a58869c0743da9968bde779bacd7589ffcf1bfe6beda723bf4"
+    },
+    {
+      "path": "tests/planning-center-layout-picker-macos-20261211.browser.mjs",
+      "size": 12700,
+      "sha256": "acf695216497085c4366f9921a16a1dd3c5c32a8d3e5c3acee3abed0f467c94d"
+    },
+    {
+      "path": "tests/planning-center-selection.browser.cjs",
+      "size": 7730,
+      "sha256": "38e27ac847711c824420b23bc96445bf0b23a3d9e1858871628fcdafc46d13ec"
+    },
+    {
+      "path": "tests/planning-center-table-native-20261211.browser.mjs",
+      "size": 18651,
+      "sha256": "0104be7394fd7636e46a01237aa866ab00abe8fec031f6219830601b9045b706"
+    },
+    {
+      "path": "tests/planning-center-ui-repositioning-20261209.browser.mjs",
+      "size": 21762,
+      "sha256": "208cd70840dc0695971123b5b1d27c0c28c4e59349ca171a1131322ad3f546cd"
+    },
+    {
+      "path": "tests/planning-center-v4-dual-mode.browser.cjs",
+      "size": 16578,
+      "sha256": "48b79d192cd25be667bfe0ce601465e9e309c4e49b3daa306edfc57d88b69e9a"
+    },
+    {
+      "path": "tests/planning-center-workflow-20261211.browser.mjs",
+      "size": 16488,
+      "sha256": "9a4bd46d5fbdb39cdedb98f279e24d7d1c365881a182370ae3520ed4f8cf9f29"
+    },
+    {
       "path": "tests/planning-center.browser.cjs",
-      "size": 12802,
-      "sha256": "559bbe8fa974b900342db02d14680385eeb20d38d50f9f066dde0ffa531571d6"
+      "size": 15352,
+      "sha256": "07d8b03ec927f62060d07da7f61c1b936ab72bb8c6bc38207de7039d1e09586e"
+    },
+    {
+      "path": "tests/planning-directory-templates-20261211.browser.mjs",
+      "size": 11644,
+      "sha256": "fb82850360da22612376d8c3284f17bef3144513ddd189b6c6f6632f80871cf2"
     },
     {
       "path": "tests/planning-visual.browser.cjs",
@@ -6329,6 +6644,11 @@
       "sha256": "7e88aa48d05f9d7d441b1e16cd700da47ddbcfee0f29cb5f83350717d7d0891b"
     },
     {
+      "path": "tests/seed_canvas_elements.py",
+      "size": 3121,
+      "sha256": "36240fc7e75d919c5d461c7f5ff10c93c1e569ea9304f26acafa541449e9fa46"
+    },
+    {
       "path": "tests/seed_planning.py",
       "size": 1847,
       "sha256": "76ec351458d7b32bdff866a62a4b9ceaf45b67184e90dc3304c15efb58b86283"
@@ -6404,6 +6724,11 @@
       "sha256": "d15df745d5e92ddd0ddbfd6114ca06c751db279b1e8e95cd0e6dedbd1a75939d"
     },
     {
+      "path": "tests/templates-macos-20261211.browser.mjs",
+      "size": 14195,
+      "sha256": "7f9581c9367448f9f8befb650d345bf7c24d4520b1219ebd640b64b602caa278"
+    },
+    {
       "path": "tests/templates-management.browser.cjs",
       "size": 15099,
       "sha256": "60a380b5396e1fb0ac540373c2563fec3ef69d5ca7cfd0972ccf70034d7da359"
@@ -6416,7 +6741,22 @@
     {
       "path": "tests/test_backend.py",
       "size": 6209,
-      "sha256": "e8191ba4492ebec3931cf1ba72e623083f7bee209e0b59180177fcef42eb31ff"
+      "sha256": "06364925db4f466fccd50a45673a63fb74a5d1b21952d5d54b5f1a3466d76d77"
+    },
+    {
+      "path": "tests/test_data_control.py",
+      "size": 35063,
+      "sha256": "f1c8601133c2e5d4cc1cd7d44b568dff7aec1ab19776f63b35af7ee28ac4f824"
+    },
+    {
+      "path": "tests/test_dingtalk.py",
+      "size": 14075,
+      "sha256": "794e923b5af2e925da6ee807cd41447169fb7dd3d4f07349044e280659222b5c"
+    },
+    {
+      "path": "tests/test_dingtalk_directory.py",
+      "size": 9067,
+      "sha256": "33584dc3d1af419958dcf92f36c89e82e9b2e6cec8d0936db08380a838e4e8cc"
     },
     {
       "path": "tests/test_drawio_assets.py",
@@ -6425,8 +6765,23 @@
     },
     {
       "path": "tests/test_exhibitions.py",
-      "size": 16480,
-      "sha256": "af6b8d3f594adf3d34498d543e2e1d04d094f1e3aa5fcd27ebc51294955bf470"
+      "size": 23877,
+      "sha256": "1336624d9e8117d9a853fde63d43d8c3d1471af48d9514e7660c37d139c96816"
+    },
+    {
+      "path": "tests/test_hub.py",
+      "size": 27432,
+      "sha256": "1a6a49103f64fa78fc45b773a5ff9b0a54390a6950919f7133c8de117ef3fb0b"
+    },
+    {
+      "path": "tests/test_hub_details.py",
+      "size": 14315,
+      "sha256": "7f2b7f92ad4138ded767059321a7cc89f236e23f16697e262304a2c0907ed12b"
+    },
+    {
+      "path": "tests/test_hub_social.py",
+      "size": 20489,
+      "sha256": "62987a2a53564e9d8af0cccb9f8227da3077c955ebc41801df4a0d36d093c5fa"
     },
     {
       "path": "tests/test_launcher.py",
@@ -6435,23 +6790,38 @@
     },
     {
       "path": "tests/test_package_source.py",
-      "size": 1505,
-      "sha256": "4eb002f10d24ccb51e95b43922e4fe96ce8c0994774117f0f593ce7c228010ad"
+      "size": 1981,
+      "sha256": "820c533755da8db2b8581acec1137c88b3a9b247d99e9b93b9dfc04f72a1c3f7"
+    },
+    {
+      "path": "tests/test_personnel_lifecycle.py",
+      "size": 18173,
+      "sha256": "385edbd5ecdeba972c647c5fbae05bde4bb423f333265a316f88e85b37c4dac3"
     },
     {
       "path": "tests/test_planning_center.py",
-      "size": 68866,
-      "sha256": "daa84c97b0ad6b4d4e7449b916da80532a2434d9d9927658a841ce180e2cb1eb"
+      "size": 79354,
+      "sha256": "fc09234923eb010bf2822e58fdb900f3e34ba0b038bc1f338c62bf20253de126"
     },
     {
       "path": "tests/test_planning_center_elastic.py",
-      "size": 32193,
-      "sha256": "c8a40eded2818d4ee62f2625e0e2bc7853a50a5147366f0e15f21411f1f061dc"
+      "size": 53096,
+      "sha256": "c40e2eeb92066b6783b3a4e33f5178f57b6f9744c275fb168ea0d7b1ba9e0663"
+    },
+    {
+      "path": "tests/test_planning_center_workflow.py",
+      "size": 23278,
+      "sha256": "1c2800b3d65e2a9db6e6bcfff3e0fe307a4a628401ae724b1ca3944213bf97a6"
+    },
+    {
+      "path": "tests/test_planning_directory_templates.py",
+      "size": 14976,
+      "sha256": "6f4d92b918081209652ab18982d50a36a8b810643c8754ea5089356f4c4099bb"
     },
     {
       "path": "tests/test_planning_migration.py",
-      "size": 9902,
-      "sha256": "78b431db86e4ddf3288161c6aa3e50c1a891259412e8313302e33f596f4d36e5"
+      "size": 10362,
+      "sha256": "f71421aec95f6ba6e19150967d0b34e5b2ba0c57c4d263b98b2ba6e5d8151268"
     },
     {
       "path": "tests/test_projects.py",
@@ -6460,8 +6830,8 @@
     },
     {
       "path": "tests/test_research.py",
-      "size": 29289,
-      "sha256": "3df1157dfdaadf805e40dd32d9e28c7a7f29d89fde1b9471bed996c0f40e877b"
+      "size": 29510,
+      "sha256": "c679b4df29b189c6e24b31670165a37d6a7b61b84287e9dd5e36f7a7704177b4"
     },
     {
       "path": "tests/test_research_management.py",
@@ -6480,8 +6850,8 @@
     },
     {
       "path": "tests/test_research_templates_mgmt.py",
-      "size": 14298,
-      "sha256": "b59989bcfb967a3c5a49d77ddb35b032d9420707d7d6aafea3829b06887f52dc"
+      "size": 15681,
+      "sha256": "320b7ec5aa345e333caf7ab1d25d4ed5260d5ceedb912a68d550ff55cb13eb7a"
     },
     {
       "path": "tests/test_reviews.py",
@@ -6500,13 +6870,13 @@
     },
     {
       "path": "tests/test_unified_tasks.py",
-      "size": 13298,
-      "sha256": "e67b72c348c1ddb7b953dccd1f0bc43f71cfa74261012ceacd91a8db5d956080"
+      "size": 13607,
+      "sha256": "f6756eca81eedee29df30e360d58ae4d5d40685813776a307fc22830f262c71e"
     },
     {
       "path": "tests/test_work_overview.py",
-      "size": 6999,
-      "sha256": "abd2192c610b311b2d6241be6e41342c0c53bec77c50cf339750f39f76e055d1"
+      "size": 7026,
+      "sha256": "180481ac162ae955d8cb67c5e4abb4feac463656e31c10b27632cdfe50657873"
     },
     {
       "path": "tests/work-overview.browser.cjs",
@@ -6620,8 +6990,8 @@
     },
     {
       "path": "web/src/App.tsx",
-      "size": 12337,
-      "sha256": "abfa9f22a18afffe4eb9cb37e13ecb2429b3cb83d9e1efb8f518dc9047b1e0df"
+      "size": 15724,
+      "sha256": "6203025b29e6f2680d0b74f95cd9103386c4aaf5dd736b47b5b0ea1fc4fcf09f"
     },
     {
       "path": "web/src/assets/hero.png",
@@ -6650,18 +7020,18 @@
     },
     {
       "path": "web/src/components/app-sidebar.tsx",
-      "size": 5203,
-      "sha256": "be9ed379dfcf77a33eb2e8a771c8d67d2ba63acf90d23d92aa16d886436f43c6"
+      "size": 5437,
+      "sha256": "475955ae8ae10ed8a0e722854545772b9e486958ceffd18fa6f7940431efcf50"
     },
     {
       "path": "web/src/components/approval-center.css",
-      "size": 21575,
-      "sha256": "f2ce7842545b69c057a2a3c9f495e2cb7661189f7b945b3078dd8685cc3d698a"
+      "size": 22321,
+      "sha256": "9be2d22ff077188481f7cdf2cb6ec06b325eb91a2516105350defa9536c74fe9"
     },
     {
       "path": "web/src/components/approval-center.tsx",
-      "size": 25612,
-      "sha256": "92cfab8a4d11724e630416707ed6a645ac1effdb759fa927ab5e986519103f87"
+      "size": 25333,
+      "sha256": "db48012d143d9117221404a0a6200d74bc698aee55c94e3256553fa512c24c4f"
     },
     {
       "path": "web/src/components/capability-pages.tsx",
@@ -6674,29 +7044,159 @@
       "sha256": "e79404110e976b0312344e84dca095207e589ede061c9938b44fd3cc69a38ecd"
     },
     {
+      "path": "web/src/components/data-control/admin-operation-dialogs.tsx",
+      "size": 19408,
+      "sha256": "5b2b57be3792a4d0ea865162579dc2d23f9fcb22c1f033651d95d15b6a497fc9"
+    },
+    {
+      "path": "web/src/components/data-control/data-control-page.tsx",
+      "size": 19557,
+      "sha256": "2d908eb7b716950a10b937d878d81824e3bd7a504ee6cc6eb9b6222bae6276bd"
+    },
+    {
+      "path": "web/src/components/data-control/data-control-status.tsx",
+      "size": 6156,
+      "sha256": "15313345667a92f18f598a6e2602f2bdf13628a69f9c4e792940981c263b28f9"
+    },
+    {
+      "path": "web/src/components/data-control/data-control.css",
+      "size": 12637,
+      "sha256": "5f7ad2f2008eee3a6717eb174729e933dbb622e01517d4ba9c098156a0958103"
+    },
+    {
+      "path": "web/src/components/data-control/events-and-executions.tsx",
+      "size": 8933,
+      "sha256": "ab68d6c0ca3f3c67dc1f7c02c21fbd406ab8060e2dcf94b8f59118b33b89e729"
+    },
+    {
+      "path": "web/src/components/data-control/execution-detail-drawer.tsx",
+      "size": 7524,
+      "sha256": "919d67b2a16ca4f13b812948683932be7a9259d4e290d60f7f80f74fdf6284ba"
+    },
+    {
+      "path": "web/src/components/data-control/output-detail-drawer.tsx",
+      "size": 13641,
+      "sha256": "07b026cc62ac121d1284a57c0791619c497497ac98576da057f4ee09ee74781c"
+    },
+    {
+      "path": "web/src/components/data-control/output-list.tsx",
+      "size": 11128,
+      "sha256": "5a9fba6c5c9785aa1d74eccec206bc63c61d0515659928dd669cd32bfc3982d0"
+    },
+    {
+      "path": "web/src/components/data-control/people-workload-list.tsx",
+      "size": 15030,
+      "sha256": "0ad49550aafe82bf17249a62be35a4dbfc7d0648e8b298bdc8b6a4411ff0d14e"
+    },
+    {
+      "path": "web/src/components/data-control/review-correction-modal.tsx",
+      "size": 12391,
+      "sha256": "fb024ea63b836cafe2c9793a6ab48575768c2766888b057a4345331b631113f3"
+    },
+    {
+      "path": "web/src/components/data-control/review-list.tsx",
+      "size": 10258,
+      "sha256": "abe3d6e4a7b976db436093824453aef8e2c4984e925ddcb8e4e93574566b7268"
+    },
+    {
+      "path": "web/src/components/data-control/task-detail-drawer.tsx",
+      "size": 21069,
+      "sha256": "8f2ee0ca95a5999ac81f75ef88b78e5fd7f7a67b37f25c19a6dec7117c95f970"
+    },
+    {
+      "path": "web/src/components/data-control/task-list.tsx",
+      "size": 20211,
+      "sha256": "ac4277ddac64b838d06e23ff966ed6b18ce6064f3398ba10fd6b887f54d84e21"
+    },
+    {
+      "path": "web/src/components/data-control/trash-list.tsx",
+      "size": 8531,
+      "sha256": "2b4d251b32c63e4b69a5127b936004eed604f5ad9f9010aaec45ef21e87f5243"
+    },
+    {
+      "path": "web/src/components/dingtalk-login.tsx",
+      "size": 1268,
+      "sha256": "a393a1f5e5d3cffe87e355f1bf3dbe693a9b633488b06cec63c1eb5d471a86fe"
+    },
+    {
       "path": "web/src/components/exhibitions-page.tsx",
-      "size": 32482,
-      "sha256": "9a805f714698f48695a281808dc34e0b057f2dcf0a994e3183ac4f8ca9bde82d"
+      "size": 33356,
+      "sha256": "8cf3a86c00e1be05b1ede50e5634b88a07a6e7b998dbdc5836c7b0c03f4286e6"
+    },
+    {
+      "path": "web/src/components/hub-page.tsx",
+      "size": 51317,
+      "sha256": "c1ffebf2404a758f626d7ea3e907275335b0d912da91e23cbad13a0c8a5b40d6"
     },
     {
       "path": "web/src/components/login-page.tsx",
-      "size": 5924,
-      "sha256": "b506e7332a3b401fed2c3118b5283d2ee81db137c5a4248a1cb9113b1c97a032"
+      "size": 6296,
+      "sha256": "605600c16f40b073b8060b35a5c15e7b7cdd48fe41b6837776f69b1d8f6d1eea"
     },
     {
       "path": "web/src/components/overview.tsx",
-      "size": 25578,
-      "sha256": "f13dd40f0aad0d0794a7243fee8ba33535b3141690dee5e72b154b47fbbb0519"
+      "size": 47440,
+      "sha256": "653c7462af949c3949faafba20addf46bd98f41a13312536bbdc3da25fe6f2c2"
+    },
+    {
+      "path": "web/src/components/personnel-actions.tsx",
+      "size": 2058,
+      "sha256": "d59a0d5d2f979b5d8637b2314ebe67c0b0fdda9c417b505a35d6ff770c333a78"
+    },
+    {
+      "path": "web/src/components/personnel-avatar.tsx",
+      "size": 630,
+      "sha256": "642077b337a02e9431da18090881409f6215bad671d4ca16a1f73ae85fbe1460"
+    },
+    {
+      "path": "web/src/components/personnel-department-tree.tsx",
+      "size": 4713,
+      "sha256": "57d5f3e974b9f44003593cb9c63a26d10f3a8af10e2a0918eb6d489fda0f1492"
+    },
+    {
+      "path": "web/src/components/personnel-events.tsx",
+      "size": 4525,
+      "sha256": "9b36c69d783b2fbf13f89c4a782b7f5c65b26e1e0b5825c4f006e2efde11e584"
+    },
+    {
+      "path": "web/src/components/personnel-forms.tsx",
+      "size": 4245,
+      "sha256": "c177d58f72632f72302c509b0f3a2cfbe6a25658ed29c203e4c2ae4a3aeba889"
+    },
+    {
+      "path": "web/src/components/personnel-operation.tsx",
+      "size": 7774,
+      "sha256": "140cb751f541c09e0484a50730190f806cad1ebc17b7a86855b0ff4b4116afbe"
     },
     {
       "path": "web/src/components/personnel-page.css",
-      "size": 662,
-      "sha256": "460019179592bc357bbad3acbbd214f5bbd7816d7395a0da490601479e5823c5"
+      "size": 9312,
+      "sha256": "190b0684c637a189ae97848bf32c39d8d3dbf3daca361cb91ae0dab932dc1cc8"
     },
     {
       "path": "web/src/components/personnel-page.tsx",
-      "size": 22095,
-      "sha256": "40aee3b526ec9b179086f290180af20725bfea2dba1a38e0b02b82413dee04f3"
+      "size": 10287,
+      "sha256": "ba9c8cab8408e179372022c8a1ab348eed37d3202839afd3e8de8cc568f15683"
+    },
+    {
+      "path": "web/src/components/personnel-profile.tsx",
+      "size": 7736,
+      "sha256": "9e614c701d966d39614600ecba64f0490124f225595e7fbe541a7a01e72959fe"
+    },
+    {
+      "path": "web/src/components/personnel-status.tsx",
+      "size": 1062,
+      "sha256": "520af76be807c8ce4fd9f77bb2e769ed3596da7eaf927e5eb42c071e08f511f3"
+    },
+    {
+      "path": "web/src/components/personnel-sync-feedback.tsx",
+      "size": 4856,
+      "sha256": "03a3e751a6727842474084d85fadf83cc308a867855344430c6d92c755d052f9"
+    },
+    {
+      "path": "web/src/components/planning-center-add-page-modal.tsx",
+      "size": 24941,
+      "sha256": "c82ac5aef16322faf2673219816c5fc5f65de69b154e5a55c2c15eb6d4c59905"
     },
     {
       "path": "web/src/components/planning-center-chrome.tsx",
@@ -6704,14 +7204,49 @@
       "sha256": "9b8bb1062d59540941ad726c03b416286cac2dc7e5f9f9485b7fa3e6c758f3ed"
     },
     {
+      "path": "web/src/components/planning-center-content-preview.tsx",
+      "size": 2113,
+      "sha256": "53058107df7edd62e0a32ac0b61b17e67b2fafb1c172382be418f609b76e2b2b"
+    },
+    {
+      "path": "web/src/components/planning-center-element-controls.tsx",
+      "size": 2900,
+      "sha256": "e218fdafe22b7a603bf230e2aeb1681127790c67916cb3b2e2759839eda16287"
+    },
+    {
+      "path": "web/src/components/planning-center-global-style-popover.tsx",
+      "size": 13494,
+      "sha256": "fc0de521639d166d3d141e8defbd0df4cee7f659a53e89ed620b20dc72cac5d0"
+    },
+    {
+      "path": "web/src/components/planning-center-gpt-modal.tsx",
+      "size": 40129,
+      "sha256": "88b3af5f52471c2eabec6707d8d29167c449360b811b2c993acf79fc3bdb0651"
+    },
+    {
+      "path": "web/src/components/planning-center-history-drawer.tsx",
+      "size": 12130,
+      "sha256": "a560afbf20d7bbc08703a093a61b5d446ea7c9fa7098913a1a8cee66053e4462"
+    },
+    {
+      "path": "web/src/components/planning-center-layout-compare-modal.tsx",
+      "size": 17260,
+      "sha256": "2e24634874747619301393e737c79df142626e7baed7ae91c2f39e96df0523cf"
+    },
+    {
+      "path": "web/src/components/planning-center-layout-picker.tsx",
+      "size": 21300,
+      "sha256": "4b06af8bd6eb79a09d3b87864eb4bc9dac5478f23167a059a11499cefbe9b072"
+    },
+    {
       "path": "web/src/components/planning-center-layouts.tsx",
-      "size": 34820,
-      "sha256": "895b24defc156ea520ff0ac29f2dc86548e444a44687256c1b9d685a15464bd2"
+      "size": 67858,
+      "sha256": "b74f941965022af023f54efb5ab68441ced8e32dc0157e92072f9dbbd939d657"
     },
     {
       "path": "web/src/components/planning-center-library.tsx",
-      "size": 11028,
-      "sha256": "14e2225718d65d022a606cc67394bf46cba3a1c635fad376482ff42971d24cfe"
+      "size": 19634,
+      "sha256": "c0ca276b11c4aa9e47139cd98bdaa131451d3b349c86240998909b7f0de96f9e"
     },
     {
       "path": "web/src/components/planning-center-packs.tsx",
@@ -6720,38 +7255,98 @@
     },
     {
       "path": "web/src/components/planning-center-page.tsx",
-      "size": 12156,
-      "sha256": "29dc82dbbfc879e2229470432062bec5c529e247aaa9077892e6e6d6d12b13ed"
+      "size": 13087,
+      "sha256": "34ab19409955e3b660be47defc3a1faeda12f0f8404a3d605879c160c731d983"
+    },
+    {
+      "path": "web/src/components/planning-center-runs-editor.tsx",
+      "size": 11398,
+      "sha256": "0f038781c134948f9bf78c126118aa26f50ff712fc31888b6391ae86eb75f83a"
     },
     {
       "path": "web/src/components/planning-center-section-tree-picker.tsx",
-      "size": 5541,
-      "sha256": "0e4bf23e150a9e4430966f4b9bf29af42eb7076c3374460813bd3e793c4af43a"
+      "size": 6347,
+      "sha256": "7b832f8d3da60cb09940c63fefc5b050f60a839a0ab85c0c6e5cc3413a6b7f9b"
+    },
+    {
+      "path": "web/src/components/planning-center-side-panel.tsx",
+      "size": 3810,
+      "sha256": "a351b36dca6d7ae883ad0e9aa3ff684dab867a43f904cac10581f8fcf198b65e"
+    },
+    {
+      "path": "web/src/components/planning-center-slide-dock.tsx",
+      "size": 4201,
+      "sha256": "bde948647f93079d3b703915f8dc1702e70b6884ec590040d920056e93e6728c"
     },
     {
       "path": "web/src/components/planning-center-smart-editor.tsx",
-      "size": 59754,
-      "sha256": "fdc0e7de4d8493a7b8bd7ebf6ea8fcf4e59313d8376bf077ab7389ce11d2dd74"
+      "size": 68541,
+      "sha256": "4d72239e11e80d6774a724b1be1cda3fc9e595cf317ebe4572ae0bfdfbf0a829"
+    },
+    {
+      "path": "web/src/components/planning-center-table-modal.tsx",
+      "size": 8733,
+      "sha256": "025fbc6c7b1622e50d6a09dc1700cb0adb27ca11ea4e786b30b8e4bb9360d110"
+    },
+    {
+      "path": "web/src/components/planning-center-v4-content-editor.tsx",
+      "size": 74819,
+      "sha256": "4d65e80b2feac4eeb18307f930d02c766a4302abcfaae0f56d77ea349418e7a9"
     },
     {
       "path": "web/src/components/planning-center-workspace.tsx",
-      "size": 149777,
-      "sha256": "c2c680e1ffd40ca77275f5a2ffe248e3d3feb8350686d5b399adbb15a98ca1c8"
+      "size": 198990,
+      "sha256": "2694dd9eb9b45016dde2e76c6d2bd966e5ac84840af4994844d55d981eea0eed"
+    },
+    {
+      "path": "web/src/components/planning-center-wps-overlay.tsx",
+      "size": 29723,
+      "sha256": "d2121aca08c034ae519a6bfb53e1096df9ceff21327035e946591c4173b330f4"
+    },
+    {
+      "path": "web/src/components/planning-center-wps-pane.tsx",
+      "size": 52861,
+      "sha256": "9c347f0ef6a63a444d32f8c49560d1dffcae9a53251df853f851223f3d7fa020"
+    },
+    {
+      "path": "web/src/components/planning-center-wps-table.tsx",
+      "size": 22757,
+      "sha256": "818550059c3616dd6c17ba1904d13be6dbe96f04a2a496305b177e65f1d645aa"
+    },
+    {
+      "path": "web/src/components/planning-center-wps-toolbar.tsx",
+      "size": 23950,
+      "sha256": "cae145a287a6391052e295981d44f70d0da64bf2fe34e00cfe9be26365d88b17"
     },
     {
       "path": "web/src/components/planning-center.css",
-      "size": 27545,
-      "sha256": "3dfcc53c7ce27818bcfa0e051b4ebf9dc52f13591729c4728c0b5787c327d8d6"
+      "size": 29921,
+      "sha256": "b4bc1185c3effe3bf1a2b534c3cef0e2e1868db9a8a82be3be86d319717d276d"
+    },
+    {
+      "path": "web/src/components/planning-directory-template-detail.tsx",
+      "size": 70135,
+      "sha256": "dbd5b10d53f60d4943dee3769f91e143474bca0476a41cf57acfbb6ae986452a"
+    },
+    {
+      "path": "web/src/components/planning-directory-templates-list.tsx",
+      "size": 29334,
+      "sha256": "7b8ece6392113384a630b05707d5f041a56ff25e29eec90c615f142763829a82"
+    },
+    {
+      "path": "web/src/components/planning-output.tsx",
+      "size": 15545,
+      "sha256": "b8a03431b32098f99e87359d19b1430adfce99c9ebe13fdf062448a9a3304fa7"
     },
     {
       "path": "web/src/components/planning-pages.css",
-      "size": 7157,
-      "sha256": "342d8ef092200b45ee0ef60ec604b50f0966fdd88264fcb55f94192a06d3d4bb"
+      "size": 7350,
+      "sha256": "924ad7a5f80c61be661d0af0959660e5af4e139af9a96b43811200b57658d04f"
     },
     {
-      "path": "web/src/components/planning-project-library.tsx",
-      "size": 5193,
-      "sha256": "20b30a91e4f6d10c54d889862ea4ab621131dcaaa5e1c42397dd520acb8d15df"
+      "path": "web/src/components/planning-slide-viewer.tsx",
+      "size": 17768,
+      "sha256": "ec51e7a3bd2e3a237f941cabb1a1013726a51fd0d3dc7d4b0992fbb180e867cc"
     },
     {
       "path": "web/src/components/platform-open-source.tsx",
@@ -6759,24 +7354,9 @@
       "sha256": "3a7abf9970bfa83d24b82f0997496217dc6a5d678e6a80ed5063ba866e3d082f"
     },
     {
-      "path": "web/src/components/project-records.tsx",
-      "size": 10242,
-      "sha256": "74790536aa9f76120b76b9df6b8d7f3937a449bc3cbd0c8763f6d4d87503f833"
-    },
-    {
       "path": "web/src/components/project-report.tsx",
       "size": 5293,
       "sha256": "0fd7c53de7699e4cefc943d2cdd0c0e8880760b7f11b08f0cc2bfb07489662b2"
-    },
-    {
-      "path": "web/src/components/projects-page.css",
-      "size": 6587,
-      "sha256": "17cfdfc01133a8ccf3b21f8c0851723ec33394c85d49f054126ffcb4acc4b6a6"
-    },
-    {
-      "path": "web/src/components/projects-page.tsx",
-      "size": 31487,
-      "sha256": "bb8c019cf44dd8618d8f35d4816a6b075d2e546847c8e2e427f605595236ed0d"
     },
     {
       "path": "web/src/components/research-detail-header.tsx",
@@ -6825,8 +7405,8 @@
     },
     {
       "path": "web/src/components/research-page.tsx",
-      "size": 96516,
-      "sha256": "381c44eff0b5523360f3cf634230740f3e1bedbbfb41d2f3016c7806dde2d8d1"
+      "size": 96784,
+      "sha256": "4d0ec68eef26331a317df8bf444e0412db26f061a4d7e7aa6ab0ed608f4d0627"
     },
     {
       "path": "web/src/components/research-project-library.tsx",
@@ -6840,13 +7420,18 @@
     },
     {
       "path": "web/src/components/research-template-detail.tsx",
-      "size": 40189,
-      "sha256": "4d252ddeb4bc9c66a18c5358e2c6424c50ee399ae52caae1ea1822b5eb62254c"
+      "size": 42562,
+      "sha256": "d41a23000a36c2749cbcd78a0911a838bb046390b5aa0000c17b63b53548ae32"
+    },
+    {
+      "path": "web/src/components/research-template-featured.tsx",
+      "size": 1907,
+      "sha256": "fb44468d92d583154112b6437f012a606657d5b6b1ca085e40264b9ebd844d69"
     },
     {
       "path": "web/src/components/research-templates-list.tsx",
-      "size": 12695,
-      "sha256": "50151aaa3daa003302dc25a76a5750b54dcd1fe90ef562ab3c8fd46df39c224b"
+      "size": 27852,
+      "sha256": "c4c003d79690bdd817987e0bfcc99dab51cc52d0d7232cb3d56b37d7e5504219"
     },
     {
       "path": "web/src/components/reviews-page.css",
@@ -6855,13 +7440,13 @@
     },
     {
       "path": "web/src/components/reviews-page.tsx",
-      "size": 26278,
-      "sha256": "1e896c73027f0dd6c10bb822ea315c9a54d8ae57ef8fffaf1895649b5cbaa386"
+      "size": 27964,
+      "sha256": "be0cd6c3a9186524da4c23ded1369398f4854e287dfe07182126c41a32cd8766"
     },
     {
       "path": "web/src/components/search-command.tsx",
       "size": 2028,
-      "sha256": "b499052e36ee9373ffeab6b484454c203223a60fd233858ac1bc346951afe1a8"
+      "sha256": "8f6e1a4a050af866c1c2db067149c2b6e8f4012847fdf197befe6df6d103c869"
     },
     {
       "path": "web/src/components/stage-plan.tsx",
@@ -6875,8 +7460,8 @@
     },
     {
       "path": "web/src/components/task-artifacts.tsx",
-      "size": 4363,
-      "sha256": "2a961dee48fefb991501349cdfb4cde44fa69fe76baa0202e18f94777c9b8f0a"
+      "size": 5212,
+      "sha256": "02a73fd16c2cad908630871ab49cc8f086b18f66a1acd797503aa15e909e0389"
     },
     {
       "path": "web/src/components/task-history.tsx",
@@ -6885,28 +7470,28 @@
     },
     {
       "path": "web/src/components/task-progress-page.tsx",
-      "size": 33359,
-      "sha256": "6120fe95434018e2b7eb3129d6ee5846276b8b739277c98ee5af5ec44df24320"
+      "size": 39568,
+      "sha256": "f5df70a455e07557b5bab7cef0d8c8a41759ddd4a57b6f7fa27321d2763f0ccd"
     },
     {
       "path": "web/src/components/task-requests.tsx",
-      "size": 3874,
-      "sha256": "99f3a2c1c97b5c02da49b3777d8c72da92c8219f77ca5cbea77ec0c1234f6af8"
+      "size": 9106,
+      "sha256": "37e0a7f4d697359667b5830b6f7d3578de019fddc37fdb117dd6ed8ad0734ba6"
     },
     {
       "path": "web/src/components/task-review-artifact.tsx",
-      "size": 2206,
-      "sha256": "dacc8b9aa87014b2432cee69027fe1bc968baa19a65e3dde380c79b04958c9a7"
+      "size": 2489,
+      "sha256": "cc801e393d523f1226ae077f4ccaa67de7d66bac9d8393214b060ebad707a305"
     },
     {
       "path": "web/src/components/templates-page.css",
-      "size": 2121,
-      "sha256": "a39be224f5e74a03a6745037a236d91745334a8ec02cab0bbbee2adccfbc9176"
+      "size": 13863,
+      "sha256": "5e1950bd540092c42070534326928c59a2d966f6a706082e86358c2782dc38fd"
     },
     {
       "path": "web/src/components/templates-page.tsx",
-      "size": 36238,
-      "sha256": "1be8270f818ad6ee22737426fe683f9b826e9361d3ab667924dd8db0c11fef2f"
+      "size": 8184,
+      "sha256": "ea98be245fcf99bf2bb2100e9c901ce00e4b7fb4f8e90bd3da3e51303b058aaa"
     },
     {
       "path": "web/src/components/theme-toggle.tsx",
@@ -7000,18 +7585,18 @@
     },
     {
       "path": "web/src/components/user-menu.tsx",
-      "size": 2283,
-      "sha256": "642ce0e458364d1487710b3255db9691a3228e7973d7924cefd27c3cde9ea2cf"
+      "size": 2501,
+      "sha256": "1c444d2fdedeeeb87ec8196d08fda8aea1a956f5b8da6bc262b568c216003543"
     },
     {
       "path": "web/src/components/work-overview.css",
-      "size": 13563,
-      "sha256": "6efa086fb0a0ab238815626aa57abc83af356996f93578289551d5149802606a"
+      "size": 22533,
+      "sha256": "8c273e227ed3e7e4990c09ca710f902d4d903b1bfffc6877224e51faa803c3a9"
     },
     {
       "path": "web/src/components/workflow-actions.tsx",
-      "size": 7918,
-      "sha256": "8019f106ee6befc844d27bb7b9bd4131d46248600bfe10508f0ed04693ee681d"
+      "size": 8362,
+      "sha256": "2c8f1ba8d8b22fbada02913b0fec58d789a98be3b5305335fa7c4b27ecdbe2ec"
     },
     {
       "path": "web/src/components/workflow-plan.tsx",
@@ -7019,24 +7604,119 @@
       "sha256": "1eceb9b58679d6aac6a943f46ab49f030776700924d27fa91c255736f44eb989"
     },
     {
+      "path": "web/src/data/dingtalk-login.ts",
+      "size": 803,
+      "sha256": "835d2f772f538aa88b9a2b989a0bde2085c0554700fe2858816da164bb627b41"
+    },
+    {
+      "path": "web/src/data/personnel.ts",
+      "size": 5564,
+      "sha256": "0a9ee9de2f18070bc4dd33a86a7da4c0b36dfa284022b25ef07e295562ea2d9b"
+    },
+    {
+      "path": "web/src/hooks/use-data-control.ts",
+      "size": 33953,
+      "sha256": "2dc00c02851d678725121fec17cf0e72813a2c525bdc733edcb52e85a654a56d"
+    },
+    {
+      "path": "web/src/hooks/use-dingtalk-login.ts",
+      "size": 1477,
+      "sha256": "3634496dd781c3c94c143e4b982f69e34155a0f6fbb87db864a8745a23d6b7d0"
+    },
+    {
       "path": "web/src/hooks/use-mobile.ts",
       "size": 565,
       "sha256": "ad0936f84f1df79d3697bfbff9c18f8ad58431c1cbaf2359c6a853b0fcc9f28b"
     },
     {
+      "path": "web/src/hooks/use-personnel-operation.ts",
+      "size": 4832,
+      "sha256": "8aa3d1889d1789deda50a963b043b9419b211ef882dc86e1974ce46ec64bd8fa"
+    },
+    {
+      "path": "web/src/hooks/use-personnel.ts",
+      "size": 12124,
+      "sha256": "19fdd2d69184d5d996dc0de0644658de40ebe128ba14898160dad30d0b1f2f0a"
+    },
+    {
       "path": "web/src/index.css",
-      "size": 6776,
-      "sha256": "e520704c757d025a6d9d25cb4789c380586f71c52b6ded6193ae1b4ba9e19ecc"
+      "size": 8127,
+      "sha256": "e943a2e4a6362eadc56cb69069914964e16d2cbf328f6c47d27538fa320436a4"
+    },
+    {
+      "path": "web/src/lib/data-control-api.ts",
+      "size": 43163,
+      "sha256": "476e0074e4bed27f486630a3065978fb28fbd8bf3fdb62e10e40a041ba5808a3"
+    },
+    {
+      "path": "web/src/lib/data-control-client.ts",
+      "size": 1823,
+      "sha256": "1c45335cff7f47b018d7f5445e648e10c2a73c9270c9858d1802bd9df4f9c116"
+    },
+    {
+      "path": "web/src/lib/data-control-demo-data.ts",
+      "size": 45600,
+      "sha256": "632bb98fc5e372cf3481dfe7825ab99adccf7a31e852d0bb1c1f586fc7945bf0"
+    },
+    {
+      "path": "web/src/lib/data-control-types.ts",
+      "size": 12350,
+      "sha256": "610133838ea0da5616e8dfbc0d9e5dec1a3df2f75bd9b7ff1e24e326c71b43f0"
+    },
+    {
+      "path": "web/src/lib/data-control-workbench.ts",
+      "size": 2768,
+      "sha256": "a91df453b0cf642bf5a93db460b26a9a6fed9a032b8d28f399d403657927c980"
+    },
+    {
+      "path": "web/src/lib/planning-center-divider.ts",
+      "size": 12857,
+      "sha256": "bc5c16975506666d083265c488733874c0e1da2f32e2d01eddc35f98f7d345b5"
+    },
+    {
+      "path": "web/src/lib/planning-center-drafts.ts",
+      "size": 16832,
+      "sha256": "1861a30bc91b3586a40bf91fa42e1cb77fa55031e1582fbd92feeccb81bb1c58"
+    },
+    {
+      "path": "web/src/lib/planning-center-elements.ts",
+      "size": 8326,
+      "sha256": "4530a3275eeac5087571693764ca8d4f16d30d62154e63d9c6f08315adf69594"
+    },
+    {
+      "path": "web/src/lib/planning-center-layout-sync.ts",
+      "size": 38324,
+      "sha256": "44f1bd9baef004e8edbc5bd81845ca0a793485cdb9a77e7d231a23ecb95258af"
+    },
+    {
+      "path": "web/src/lib/planning-center-v4-content.ts",
+      "size": 101181,
+      "sha256": "a78405ce87c802e7872e4be991f54d2391c185674b580629e8e51dcb9b818f3b"
+    },
+    {
+      "path": "web/src/lib/planning-center-v4-matcher.ts",
+      "size": 17433,
+      "sha256": "51c370e7be5d6e8a5252504cc78e74e5cfc7c1ea0bf05f3e82cf5367b568e50e"
+    },
+    {
+      "path": "web/src/lib/planning-center-wps-geometry.ts",
+      "size": 16013,
+      "sha256": "7ddfd62ac694b896b67f76ee55eac7c9e0f9cb3add220bd3142ccc6b6b5e7ab8"
     },
     {
       "path": "web/src/lib/planning-center.ts",
-      "size": 12035,
-      "sha256": "35f189715b876228121144df3978021c864be9a0a2f111f5c3d36066e017019a"
+      "size": 15596,
+      "sha256": "ac65f59a29075f9d01ea5b9b97b78e777fb573af5ab7b2b119c4a4ae3a4f3c1c"
+    },
+    {
+      "path": "web/src/lib/planning-directory-templates.ts",
+      "size": 9226,
+      "sha256": "cf4194bf73d9aca9283b8ac57117b361349a2771840f50e169476a7537e196e0"
     },
     {
       "path": "web/src/lib/platform-api.ts",
-      "size": 772,
-      "sha256": "12c029591edd32c69b10dc130acf47691285ac3a127acb008cbdbe67feaee896"
+      "size": 4586,
+      "sha256": "438a8042a849f7bdb5bbf6f276893a0fc4ece1f6317f7cc5d70b15d114b4dc51"
     },
     {
       "path": "web/src/lib/project-labels.ts",
@@ -7055,8 +7735,8 @@
     },
     {
       "path": "web/src/lib/research-templates.ts",
-      "size": 8703,
-      "sha256": "a7d9fa3fed16219895fdb040490f2f175bf8033810f81fbfcfe2469c6bd389e6"
+      "size": 8737,
+      "sha256": "76bf3d671a2a1ffb957bc2b468e8ea32f0ed1aef30fad4c4bfcdfa448872cd30"
     },
     {
       "path": "web/src/lib/research-utils.ts",
@@ -7065,13 +7745,13 @@
     },
     {
       "path": "web/src/lib/reviews.ts",
-      "size": 2454,
-      "sha256": "ee7987d6be590b93af760c853ed2d4600f6fdd9a79972a4354970655a12d0fb0"
+      "size": 4185,
+      "sha256": "22358c1b04b8b97fcdfbe0cc2f7a7806ba24e355e8b6700662f2ad191e72378d"
     },
     {
       "path": "web/src/lib/task-progress.ts",
-      "size": 2534,
-      "sha256": "494a00e776f056778f8062907cdad8f16600e9d7d4e2b4836412325aab3f30c3"
+      "size": 2740,
+      "sha256": "e54409d9c13397aae6cf7191345e4af01a55b2e37ec70916a880026571fedc2d"
     },
     {
       "path": "web/src/lib/utils.ts",
@@ -7115,8 +7795,8 @@
     },
     {
       "path": "web/vite.config.ts",
-      "size": 2452,
-      "sha256": "d88896577b0a0d14116cc89f8976f6655c9bbd4e51a41e7919902b6bd934d458"
+      "size": 2512,
+      "sha256": "2ae4e4d9e21403e3d9fdcd629d244da24780b2ed48c721186e03dfa308aee529"
     },
     {
       "path": "windows-github-代码更新.md",
@@ -7460,8 +8140,8 @@
     },
     {
       "path": "底层能力/交互组件/src/ui/catalog.ts",
-      "size": 2992,
-      "sha256": "b1901acc354f5700069f4b03ff3d00e4df23cb33d92ef3166810b8f9e2fd177d"
+      "size": 3165,
+      "sha256": "639de4c70f03d2388a38ed31715673dd66aa82983f46c4d8297c243b7a84f818"
     },
     {
       "path": "底层能力/交互组件/src/ui/chart.tsx",
@@ -7475,8 +8155,8 @@
     },
     {
       "path": "底层能力/交互组件/src/ui/command.tsx",
-      "size": 4908,
-      "sha256": "77778dc7ad1eca1a17c67d1e231435888b9ac024d2a9c22fda16402673e001f3"
+      "size": 5115,
+      "sha256": "d707f1692742229d401df0bd979b53ee9a1b9b1f1f76d4a42e8a37b0d0269263"
     },
     {
       "path": "底层能力/交互组件/src/ui/dialog.tsx",
@@ -7505,18 +8185,18 @@
     },
     {
       "path": "底层能力/交互组件/src/ui/draft-store.ts",
-      "size": 5137,
-      "sha256": "06de29bbb72b4ce74a231e676384ff6a8bdf37a0c3af63e5380d86458bc4216e"
+      "size": 7360,
+      "sha256": "c45063488deac7c5536b701e177cbcb37871e23a6aff688bb691fe418b2af7d1"
     },
     {
       "path": "底层能力/交互组件/src/ui/dropdown-menu.tsx",
-      "size": 8807,
-      "sha256": "1b9c748a8ea8c2890124f316e3edf840153ef43f6df76b3ff1878d8fd37f9685"
+      "size": 8752,
+      "sha256": "5685cf8164f205177ed5efc05f766ae1cee0fa237636d7daf9112a31c0d9ce66"
     },
     {
       "path": "底层能力/交互组件/src/ui/faceted-filter.tsx",
-      "size": 3390,
-      "sha256": "7e157d2cb18bf20be8f9a7f52c4e31210945a48d1bf9ea2dbff76555ec4bc966"
+      "size": 6880,
+      "sha256": "384544de7f41fefed981452b105fbb1ee37033694e49164d7d8cb69147e69123"
     },
     {
       "path": "底层能力/交互组件/src/ui/inline-name-form.tsx",
@@ -7532,6 +8212,16 @@
       "path": "底层能力/交互组件/src/ui/input.tsx",
       "size": 1007,
       "sha256": "a61ae854b1530d4e397fde5f0a5875065597cc9fa10abec42fd69fd890b3a469"
+    },
+    {
+      "path": "底层能力/交互组件/src/ui/loading-indicator.css",
+      "size": 155,
+      "sha256": "132b69d47cfa4de68b69f114e29412920c5525c5857875b3e23bd01a6ab9d0bb"
+    },
+    {
+      "path": "底层能力/交互组件/src/ui/loading-indicator.tsx",
+      "size": 2487,
+      "sha256": "43e860c5682fe01237b474c7ff0486ef4dae3b5547ebb4be7b51b75c379edd12"
     },
     {
       "path": "底层能力/交互组件/src/ui/month-agenda-calendar.css",
@@ -7605,8 +8295,8 @@
     },
     {
       "path": "底层能力/交互组件/src/ui/page-layout.css",
-      "size": 3696,
-      "sha256": "2730e87a1da46016915b352b1716250e0e0c743f897fdb299e40e2370e064312"
+      "size": 3958,
+      "sha256": "967b964c8b109c4442ee0c781c34ef841710707120281aca37c49bcf8b02bb8e"
     },
     {
       "path": "底层能力/交互组件/src/ui/page-search.tsx",
@@ -7615,13 +8305,13 @@
     },
     {
       "path": "底层能力/交互组件/src/ui/popover.tsx",
-      "size": 791,
-      "sha256": "51d36f7cced22db7b8db12e21cf2adf1236da1a1c7f7c63f6d5406f8a5d5219e"
+      "size": 1137,
+      "sha256": "79f538e71eb7acc191f9fa0355486a8135f50527e9dc9f18cd2357cb69fe5b57"
     },
     {
       "path": "底层能力/交互组件/src/ui/ppt-box-tree.tsx",
-      "size": 87356,
-      "sha256": "835a8b2d8f420332d4943513a773635fda688ebe1ab49c954e31b16bcb133a5b"
+      "size": 101889,
+      "sha256": "5548b3edcfa8128a0af057465fd018c0fab958b5adfb103f423bb5bea96815bb"
     },
     {
       "path": "底层能力/交互组件/src/ui/ppt-business-icons.ts",
@@ -7629,9 +8319,14 @@
       "sha256": "e87a2531fd245528ddb47f94d11d58eee45f37469837ca75f728ef9465bb9d58"
     },
     {
+      "path": "底层能力/交互组件/src/ui/ppt-canvas-table.tsx",
+      "size": 45114,
+      "sha256": "53d5095741cf1eaeec2a61d571b80bd3dad539e0b66c6457d7c24ad1d4bac3b1"
+    },
+    {
       "path": "底层能力/交互组件/src/ui/ppt-floating-toolbar.tsx",
-      "size": 29287,
-      "sha256": "a2de87894f9079cc47148c2b7417bbbfa44157eb64abcc36cd2f02b93c78a7cd"
+      "size": 32004,
+      "sha256": "c826915f33e49cd2612ecbd4d0d318962c8c26ff835edcace4bf52d6a9e3629d"
     },
     {
       "path": "底层能力/交互组件/src/ui/ppt-format-bar.tsx",
@@ -7639,14 +8334,29 @@
       "sha256": "1c656b59e5679558639facdcb7a70a76af5b646c16211f2ed904a5a9c6ceee25"
     },
     {
+      "path": "底层能力/交互组件/src/ui/ppt-free-layer.tsx",
+      "size": 27437,
+      "sha256": "3083d4ff38886f757b662ca8cf84ae475cc5883fb0c404d8ad21a3853f35c8c9"
+    },
+    {
+      "path": "底层能力/交互组件/src/ui/ppt-inline-rich-text.tsx",
+      "size": 22520,
+      "sha256": "d58c7b9ee097f1525af2cd68d29f943852d655327fc20db2420cbbb7dfdbefbc"
+    },
+    {
       "path": "底层能力/交互组件/src/ui/ppt-slide-skeleton.tsx",
-      "size": 72383,
-      "sha256": "d7b57bdf5977ffea45125f2f333da961fe2f5326c0c767b4cda41aa1f8af72da"
+      "size": 78269,
+      "sha256": "06b84b515fac2c762fc05bd45be0d8c399b9aa0e9352ad7130eb06703559c55b"
     },
     {
       "path": "底层能力/交互组件/src/ui/ppt-smart-layout.tsx",
-      "size": 96107,
-      "sha256": "99810dd1059beb1aa9612207d7346c6c59cd8c837fd2d0fce15fb4a2fc0029b3"
+      "size": 100892,
+      "sha256": "4db33d192417f31abbdc95ec7d126793947208f0766433d919062c5224ca93bd"
+    },
+    {
+      "path": "底层能力/交互组件/src/ui/ppt-table-model.ts",
+      "size": 12459,
+      "sha256": "53c2b91b958065d2130ce5771a35206804a584fc8e53bfb4997764b2666a7853"
     },
     {
       "path": "底层能力/交互组件/src/ui/project-library.css",
@@ -9410,8 +10120,8 @@
     },
     {
       "path": "底层能力/交互组件/src/ui/select.tsx",
-      "size": 2220,
-      "sha256": "f12dfc57007be1acbd159337c5cbbe0f1190dc9a3e66d288aee93701e338bcf9"
+      "size": 3488,
+      "sha256": "6a6353bfd0d3e07c42ab123ac852b37f060bd072bc0db0b6b7d6cf8b78435650"
     },
     {
       "path": "底层能力/交互组件/src/ui/separator.tsx",
@@ -10075,8 +10785,8 @@
     },
     {
       "path": "底层能力/表格组件/README.md",
-      "size": 2360,
-      "sha256": "192864f3d94ac003606457f8777009837db632493de373be32c271b6561184ee"
+      "size": 2706,
+      "sha256": "b76ca7ac141f1d3e26322cbecc3c2e0fe323f3fb6649628ace0f790050986b16"
     },
     {
       "path": "底层能力/表格组件/index.html",
@@ -10100,8 +10810,8 @@
     },
     {
       "path": "底层能力/表格组件/src/data-table.tsx",
-      "size": 10225,
-      "sha256": "783556b4d645eca96a50e80801441fe8cdb2d6601914d4f7fdc7b4d5bde52129"
+      "size": 12988,
+      "sha256": "ae8659ffe17eea82be9b4ac102000f322ace3cf305d3cf580d1ea81c3823e822"
     },
     {
       "path": "底层能力/表格组件/src/fixtures.js",
@@ -10150,8 +10860,8 @@
     },
     {
       "path": "进度&规则.md",
-      "size": 356398,
-      "sha256": "2481baf2a58686f507cb155b20b488f1c64a4f42b48771ecef44771aa4c920e2"
+      "size": 595107,
+      "sha256": "02c22efee7a74963bd2ccfb8486303151f0b97f48d5080cd7817f1b5edeb3319"
     }
   ]
 }

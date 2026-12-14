@@ -198,6 +198,27 @@ class ResearchTemplateManagementTests(unittest.TestCase):
         registry.apply(old, catalog['revision'], '管理员')
         self.assertEqual(registry.listing()['events'], [])
 
+    def test_publish_apply_now_and_delete_disabled_builtin_not_reseeded(self):
+        # Publish with applyNow=True sets active version immediately
+        self.store.draft_action('industry-research', {'action': 'open'}, '管理员')
+        d = self.store.detail('industry-research', True)
+        pub = self.store.publish('industry-research', {'version': '1.3', 'note': '一步生效', 'draftRevision': d['draft']['revision'], 'applyNow': True}, '管理员')
+        self.assertEqual(pub['activeVersion'], '1.3')
+        self.assertTrue(pub['enabled'])
+
+        # Enabled/default template cannot be deleted directly
+        with self.assertRaises(ResearchTemplateError) as e:
+            self.store.delete_template('industry-research', pub['revision'])
+        self.assertEqual(e.exception.status, 409)
+
+        # Unset default -> disable -> physical delete succeeds and does not re-seed on restart
+        u = self.store.change_status('industry-research', {'action': 'unset_default', 'revision': pub['revision']}, '管理员')
+        dis = self.store.change_status('industry-research', {'action': 'disable', 'revision': u['revision']}, '管理员')
+        res = self.store.delete_template('industry-research', dis['revision'])
+        self.assertTrue(res['deleted'])
+        reloaded = ResearchTemplates(self.data)
+        self.assertEqual(reloaded.listing(True)['items'], [])
+
 
 if __name__ == '__main__':
     unittest.main()

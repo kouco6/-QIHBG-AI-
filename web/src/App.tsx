@@ -1,4 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { managementWorkbench, closeManagementWorkbench } from "@/lib/data-control-workbench"
+import { syncBusinessDraftCleanup } from "@/lib/data-control-client"
 
 import { StatusPage } from "@/components/status-page"
 import { AppSidebar } from "@/components/app-sidebar"
@@ -17,7 +19,6 @@ import { TemplatesPage, type LeaveGuard } from "@/components/templates-page"
 import { AiPage, type AiPage as AiPageId } from "@/components/ai-page"
 import { platformApi, PlatformApiError, type PlatformAccount } from "@/lib/platform-api"
 import { ExhibitionsPage } from "@/components/exhibitions-page"
-import { ProjectsPage } from "@/components/projects-page"
 import { TaskOutputs } from "@/components/task-artifacts"
 import { TaskProgressPage } from "@/components/task-progress-page"
 import { ReviewsPage } from "@/components/reviews-page"
@@ -27,10 +28,10 @@ import { HubPage } from "@/components/hub-page"
 
 const ResearchPage = lazy(() => import("@/components/research-page").then(module => ({default:module.ResearchPage})))
 const PlanningCenterPage = lazy(() => import("@/components/planning-center-page").then(module => ({default:module.PlanningCenterPage})))
+const DataControlPage = lazy(() => import("@/components/data-control/data-control-page").then(module => ({default:module.DataControlPage})))
 
 type ModuleId = "planning" | "capabilities" | "ai"
-type PageId = "hub" | "hub-workspace" | "hub-admin" | "outputs" | "approval-center" | "progress" | "reviews" | "research" | "planning-center" | "projects" | "overview" | "table" | "interaction" | "type" | "status" | "templates" | "people" | "exhibitions" | "dashboard" | `ai-${AiPageId}`
-
+type PageId = "hub" | "hub-workspace" | "hub-admin" | "outputs" | "approval-center" | "data-control" | "progress" | "reviews" | "research" | "planning-center" | "overview" | "table" | "interaction" | "type" | "status" | "templates" | "people" | "exhibitions" | "dashboard" | `ai-${AiPageId}`
 
 function hubPageFromHash(hash: string): PageId | null {
   if (!hash.startsWith("#hub/")) return null
@@ -49,23 +50,31 @@ export default function App() {
   const [account, setAccount] = useState<PlatformAccount | null>(null)
   const [signedIn, setSignedIn] = useState(false)
   const [moduleId, setModuleId] = useState<ModuleId>(location.hash.startsWith("#ai/") ? "ai" : location.hash.startsWith("#capabilities") ? "capabilities" : "planning")
-  const [pageId, setPageId] = useState<PageId>(hubPageFromHash(location.hash) || (location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : location.hash === "#capabilities" ? "table" : location.hash.startsWith("#ai/") && ["worksite","collab","artifacts","templates","runner","stats","settings"].includes(location.hash.slice(4)) ? `ai-${location.hash.slice(4) as AiPageId}` : location.hash.startsWith("#ai/") ? "ai-worksite" : (location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : location.hash.startsWith("#planning/research") ? "research" : location.hash.startsWith("#planning/center") ? "planning-center" : location.hash.startsWith("#planning/projects") ? "projects" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : "overview"))
+  const [pageId, setPageId] = useState<PageId>(hubPageFromHash(location.hash) || (location.hash.startsWith("#management/data-control") ? "data-control" : location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : location.hash === "#capabilities" ? "table" : location.hash.startsWith("#ai/") && ["worksite","collab","artifacts","templates","runner","stats","settings"].includes(location.hash.slice(4)) ? `ai-${location.hash.slice(4) as AiPageId}` : location.hash.startsWith("#ai/") ? "ai-worksite" : (location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : location.hash.startsWith("#planning/research") ? "research" : (location.hash.startsWith("#planning/center") || location.hash.startsWith("#planning/projects")) ? "planning-center" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : "overview"))
   const [sessionError, setSessionError] = useState("")
   const leaveGuard = useRef<LeaveGuard | null>(null)
+  useEffect(() => {
+    if (!signedIn) return
+    const sync = () => { void syncBusinessDraftCleanup().catch(() => {}) }
+    sync()
+    const timer = window.setInterval(sync, 20000)
+    window.addEventListener('online', sync)
+    return () => { window.clearInterval(timer); window.removeEventListener('online', sync) }
+  }, [signedIn, account?.id])
   const registerGuard = useCallback((guard: LeaveGuard | null) => { leaveGuard.current = guard }, [])
   const refreshAccount = useCallback(async () => {
     try {
       const next = await platformApi<PlatformAccount>('/platform/session')
       setAccount(next)
       setSignedIn(!next.must_change_password)
-      if (next.role !== 'admin') setPageId(page => (page === 'people' || page === 'approval-center' || page === 'hub-admin') ? 'overview' : page)
+      if (next.role !== 'admin') setPageId(page => (page === 'people' || page === 'approval-center' || page === 'data-control' || page === 'hub-admin') ? 'overview' : page)
       setSessionError('')
     } catch (reason) {
       if (reason instanceof PlatformApiError && reason.status === 401) { setAccount(null); setSignedIn(false) }
       else setSessionError('无法更新账号状态，请检查连接后重试。')
     }
   }, [])
-  useEffect(() => { void platformApi<PlatformAccount>('/platform/session').then(account => { setAccount(account); setSignedIn(!account.must_change_password) }).catch(() => {}) }, [])
+  useEffect(() => { void platformApi<PlatformAccount>('/platform/session').then(account => { setAccount(account); setSignedIn(!account.must_change_password); if (account.role !== 'admin') setPageId(page => (page === 'people' || page === 'approval-center' || page === 'data-control' || page === 'hub-admin') ? 'overview' : page) }).catch(() => {}) }, [])
   useEffect(() => {
     const logout = async () => {
       if (leaveGuard.current && !await leaveGuard.current()) return
@@ -77,17 +86,23 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (location.hash.startsWith("#planning/projects")) {
+      history.replaceState(null, "", "#planning/center")
+    }
     const followHash = async () => {
+      if (location.hash.startsWith("#planning/projects")) {
+        history.replaceState(null, "", "#planning/center")
+      }
       const capabilityPage = location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : null
-      const next = hubPageFromHash(location.hash) || capabilityPage || ((location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : location.hash.startsWith("#planning/research") ? "research" : location.hash.startsWith("#planning/center") ? "planning-center" : location.hash.startsWith("#planning/projects") ? "projects" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : null)
+      const next = (hubPageFromHash(location.hash) === "hub-admin" && account?.role !== "admin" ? "overview" : hubPageFromHash(location.hash)) || (location.hash.startsWith("#management/data-control") ? (account?.role === "admin" ? "data-control" : "overview") : (capabilityPage || ((location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : location.hash.startsWith("#planning/research") ? "research" : (location.hash.startsWith("#planning/center") || location.hash.startsWith("#planning/projects")) ? "planning-center" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : null)))
       if (!next || next === pageId) return
-      if (leaveGuard.current && !await leaveGuard.current()) { history.replaceState(null, "", "#planning/" + pageId); return }
+      if (leaveGuard.current && !await leaveGuard.current()) { history.replaceState(null, "", pageId === "data-control" ? "#management/data-control/tasks" : "#planning/" + pageId); return }
       setModuleId(capabilityPage ? "capabilities" : "planning")
       setPageId(next)
     }
     window.addEventListener("hashchange", followHash)
     return () => window.removeEventListener("hashchange", followHash)
-  }, [pageId])
+  }, [pageId, account?.role])
 
   const selectAiPage = useCallback((page: AiPageId) => {
     setPageId(`ai-${page}`)
@@ -99,7 +114,7 @@ export default function App() {
   }, [signedIn])
 
   if (!signedIn) {
-    return <LoginPage onSuccess={next => { setAccount(next); setSignedIn(true); if (next.role !== 'admin' && (pageId === 'people' || pageId === 'approval-center' || pageId === 'hub-admin')) setPageId('overview'); setSessionError('') }} />
+    return <LoginPage onSuccess={next => { setAccount(next); setSignedIn(true); if (next.role !== 'admin' && (pageId === 'people' || pageId === 'approval-center' || pageId === 'data-control' || pageId === 'hub-admin')) { setPageId('overview'); if (location.hash.startsWith('#management/data-control')) history.replaceState(null, '', '#planning/overview') } setSessionError('') }} />
   }
 
   async function openModule(next: ModuleId) {
@@ -109,18 +124,19 @@ export default function App() {
     history.replaceState(null, "", next === "ai" ? "#ai/worksite" : "#" + next)
   }
   async function openPage(id: string) {
-    if ((id === 'people' || id === 'approval-center' || id === 'hub-admin') && account?.role !== 'admin') return
+    if ((id === 'people' || id === 'approval-center' || id === 'data-control' || id === 'hub-admin') && account?.role !== 'admin') return
     if (id === pageId) return
     if (leaveGuard.current && !await leaveGuard.current()) return
     setPageId(id as PageId)
     if (id.startsWith("ai-")) history.replaceState(null, "", "#ai/" + id.slice(3))
+    else if (id === "data-control") { if (!location.hash.startsWith("#management/data-control")) history.replaceState(null, "", "#management/data-control/tasks") }
     else if (id === "templates") { if (!location.hash.startsWith("#planning/templates")) history.replaceState(null, "", "#planning/templates/research") }
     else if (id === "overview") history.replaceState(null, "", "#planning/overview")
     else if (id === "planning-center") history.replaceState(null, "", "#planning/center")
-    else if (id === "outputs" || id === "progress" || id === "reviews" || id === "research" || id === "projects" || id === "exhibitions" || id === "dashboard") history.replaceState(null, "", "#planning/" + (id === "progress" ? "tasks" : id))
+    else if (id === "outputs" || id === "progress" || id === "reviews" || id === "research" || id === "exhibitions" || id === "dashboard") history.replaceState(null, "", "#planning/" + (id === "progress" ? "tasks" : id))
     else if (id.startsWith("hub")) history.replaceState(null, "", "#hub/" + (id === "hub" ? "square" : id.slice(4)))
     else if (["table","interaction","type","status"].includes(id)) history.replaceState(null, "", "#capabilities/" + id)
-    else if (location.hash.startsWith("#planning/")) history.replaceState(null, "", "#planning")
+    else if (location.hash.startsWith("#planning/") || location.hash.startsWith("#management/")) history.replaceState(null, "", "#planning")
   }
 
   return (
@@ -149,6 +165,12 @@ export default function App() {
             </div>
           </header>
           <main className={moduleId === "ai" && pageId.startsWith("ai-") ? "flex min-w-0 flex-1 flex-col" : "flex min-w-0 flex-1 flex-col gap-4 p-4"}>
+            {account?.role === "admin" && managementWorkbench() && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted p-3 text-sm" role="status">
+                <span>管理员正在管理：{managementWorkbench()?.ownerName} · {managementWorkbench()?.versionId ? "历史版本修订" : "当前内容"}</span>
+                <button className="rounded-md border bg-card px-3 py-1 text-sm" onClick={() => void closeManagementWorkbench().catch(error => setSessionError(String(error.message)))}>返回数据管控</button>
+              </div>
+            )}
             {sessionError ? <p role="alert" className="text-sm text-destructive">{sessionError}</p> : null}
             {moduleId === "ai" && pageId.startsWith("ai-") ? <AiPage page={pageId.slice(3) as AiPageId} onSelect={selectAiPage} onAdmin={setAiAdmin} registerGuard={registerGuard} /> : null}
             {(pageId === "overview" || pageId === "dashboard") && account ? <Overview key={account.id} owner={account.id}/> : null}
@@ -162,13 +184,13 @@ export default function App() {
             {pageId === "research" && account ? <Suspense fallback={<p role="status">正在加载调研编辑器…</p>}><ResearchPage account={account} registerGuard={registerGuard}/></Suspense> : null}
             {pageId === "planning-center" && account ? <Suspense fallback={<p role="status">正在加载企划中心…</p>}><PlanningCenterPage account={account} registerGuard={registerGuard}/></Suspense> : null}
             {pageId === "reviews" && account ? <ReviewsPage account={account} registerGuard={registerGuard} /> : null}
-            {pageId === "projects" && account ? <ProjectsPage account={account} registerGuard={registerGuard} /> : null}
             {pageId === "templates" ? <TemplatesPage account={account} registerGuard={registerGuard} /> : null}
             {pageId === "approval-center" && account?.role === "admin" ? <TaskApprovalWorkspace /> : null}
             {pageId === "people" && account?.role === "admin" ? <PersonnelPage account={account} refreshAccount={refreshAccount} registerGuard={registerGuard} /> : null}
             {pageId === "hub" && account ? <HubPage view="square" account={account} /> : null}
             {pageId === "hub-workspace" && account ? <HubPage view="workspace" account={account} /> : null}
-            {pageId === "hub-admin" && account ? <HubPage view="admin" account={account} /> : null}
+            {pageId === "hub-admin" && account?.role === "admin" ? <HubPage view="admin" account={account} /> : null}
+            {pageId === "data-control" && account?.role === "admin" ? <Suspense fallback={<p role="status">正在加载数据管控…</p>}><DataControlPage account={account} refreshAccount={refreshAccount} registerGuard={registerGuard} /></Suspense> : null}
           </main>
         </SidebarInset>
         <PlatformOpenSource />

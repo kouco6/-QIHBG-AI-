@@ -903,10 +903,10 @@ class PlanningCenterStoreAndHttpTest(unittest.TestCase):
             self.assertTrue(found_recolored, 'Expected tinted 16x16 icon PNG in exported PPTX')
 
     def test_smart_adaptive_layouts_seed_blueprint_import_and_dynamic_ooxml_export(self):
-        # 1. Verify all 8 built-in Smart Adaptive Layouts are auto-seeded as active system layouts
+        # 1. Verify all 12 built-in Smart Adaptive Layouts (9 body + 3 divider) are auto-seeded as active system layouts
         all_lays = self.store.list_layouts(self.alice, status='active')
         smart_lays = [l for l in all_lays if l.get('isSmart') and l.get('builtin')]
-        self.assertEqual(len(smart_lays), 9)
+        self.assertEqual(len(smart_lays), 12)
         presets = {l['smartSpec']['preset'] for l in smart_lays}
         self.assertEqual(presets, {
             'three-cols', 'split-left-hero', 'h-bands', 'numbered-2x2',
@@ -1122,6 +1122,190 @@ class PlanningCenterStoreAndHttpTest(unittest.TestCase):
             )
             self.assertIn('¥128亿', txt_all2)
             self.assertIn('实填卡一', txt_all2)
+
+    def test_v4_catalog_52_sections_with_dividers_and_export(self):
+        from planning_center_template import SYSTEM_V4_SECTIONS
+
+        self.assertEqual(len(SYSTEM_V4_SECTIONS), 52)
+        codes = [s['code'] for s in SYSTEM_V4_SECTIONS]
+        self.assertEqual(len(codes), len(set(codes)))
+        self.assertEqual(codes[0], 'cover')
+        self.assertEqual(codes[-1], 'ending')
+
+        chapters = []
+        for s in SYSTEM_V4_SECTIONS:
+            if not chapters or chapters[-1] != s['chapter']:
+                chapters.append(s['chapter'])
+        self.assertEqual(chapters, [
+            '00 卷首', '01 项目概述', '02 政策分析', '03 行业调研',
+            '04 产品竞争力', '05 营销目标', '06 开发计划', '07 卷尾',
+        ])
+
+        expected_dividers = ['divider-01', 'divider-02', 'divider-03', 'divider-04', 'divider-05', 'divider-06']
+        for dcode in expected_dividers:
+            self.assertIn(dcode, codes)
+
+        expected_new = {
+            'standards-ref', 'toc', 'market-bids', 'scorecard', 'bid-response',
+            'ui-design', 'ux-engineering', 'ops-data', 'marketing-strategy',
+            'roi', 'hardware-resources', 'page-stats', 'ending', *expected_dividers,
+        }
+        self.assertTrue(expected_new.issubset(set(codes)))
+
+        proj = self.store.create_project(self.alice, {'name': 'V4目录52页含过渡页验收项目', 'preset': 'system-v4'})
+        self.assertEqual(len(proj['sections']), 52)
+        enabled = [s for s in proj['sections'] if s['enabled']]
+        self.assertEqual(len(enabled), 35)
+
+        by_code = {s['code']: s for s in proj['sections']}
+        self.assertEqual(len(by_code['standards']['table']['rows']), 12)
+        self.assertEqual(len(by_code['performance']['table']['headers']), 9)
+        self.assertEqual(len(by_code['resources']['table']['headers']), 9)
+        self.assertEqual(by_code['manpower']['table']['headers'], ['项目阶段', '负责部门', '主要负责人', '人员', '人员投入（人天）', '预计周期'])
+        self.assertNotIn('主导', ''.join(by_code['manpower']['table']['headers']))
+        self.assertEqual(by_code['toc']['layout_id'], '')
+        self.assertEqual(by_code['ending']['layout_id'], '')
+        for dcode in expected_dividers:
+            self.assertEqual(by_code[dcode]['layout_type'], 'divider')
+            self.assertIn(by_code[dcode]['layout_id'], ('smart-divider-dark-gradient', 'smart-divider-minimal-line', 'smart-divider-agenda-list'))
+            self.assertTrue(by_code[dcode]['enabled'])
+            blocks = (by_code[dcode].get('contentModel') or {}).get('blocks') or {}
+            expected_num = dcode.split('-')[1]
+            self.assertEqual((blocks.get('div_num') or {}).get('text'), expected_num)
+
+        exp = self.store.export_pptx(self.alice, proj['id'], {'themePackId': 'builtin-tech-blue'})
+        self.assertEqual(exp['slideCount'], 35)
+        dl = self.store.get_export_file(self.alice, proj['id'], exp['id'])['payload']
+        audit = validate_pptx_package(dl)
+        self.assertEqual(audit['slideCount'], 35)
+        self.assertEqual(audit['brokenRels'], 0)
+
+    def test_three_column_export_keeps_five_cards_on_two_rows(self):
+        items = [{'title': f'要点 {index + 1}', 'desc': '版面一致性'} for index in range(5)]
+        payload, audit = compose_presentation({'slides': [{
+            'kind': 'smart',
+            'smartSpec': {'preset': 'three-cols'},
+            'contentModel': {'items': items},
+            'title': '五张卡片',
+        }]})
+        self.assertEqual(audit['brokenRels'], 0)
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            slide = ET.fromstring(archive.read('ppt/slides/slide1.xml'))
+            coordinates = []
+            for shape in slide.findall('.//p:sp', NS):
+                definition = shape.find('p:nvSpPr/p:cNvPr', NS)
+                if definition is not None and definition.get('name', '').startswith('ColCard'):
+                    offset = shape.find('p:spPr/a:xfrm/a:off', NS)
+                    coordinates.append((int(offset.get('x')), int(offset.get('y'))))
+            self.assertEqual(len(coordinates), 5)
+            first, second, third, fourth, fifth = coordinates
+            self.assertEqual(first[1], second[1])
+            self.assertEqual(first[1], third[1])
+            self.assertLess(first[1], fourth[1])
+            self.assertEqual(fourth[1], fifth[1])
+            self.assertEqual(first[0], fourth[0])
+            self.assertEqual(second[0], fifth[0])
+
+    def test_content_objects_keep_native_group_table_line_and_cover_during_export(self):
+        project = self.store.create_project(self.alice, {'name': '原生封面与对象', 'preset': 'system-v4'})
+        pid = project['id']
+        cover = next(section for section in project['sections'] if section['code'] == 'cover')
+        baseline_order = [section['id'] for section in project['sections']]
+        revised_order = [baseline_order[0], baseline_order[2], baseline_order[1], *baseline_order[3:]]
+        updated = self.store.mutate_sections(self.alice, pid, {
+            'action': 'reorder', 'order': revised_order, 'baseOrder': baseline_order,
+        })
+        self.assertEqual([section['id'] for section in updated['sections']], revised_order)
+        with self.assertRaises(PlanningCenterError) as conflict:
+            self.store.mutate_sections(self.alice, pid, {
+                'action': 'reorder', 'order': baseline_order, 'baseOrder': baseline_order,
+            })
+        self.assertEqual(conflict.exception.status, 409)
+
+        self.store.save_section(self.alice, pid, cover['id'], {
+            'revision': cover['revision'],
+            'contentModel': {
+                'defaultCoverObjects': True,
+                'freeItems': [
+                    {'id': 'cover-title', 'kind': 'text', 'xPct': 6, 'yPct': 38, 'wPct': 58, 'hPct': 10,
+                     'runs': [{'text': '已编辑标题', 'bold': True, 'color': '#DC2626'}]},
+                    {'id': 'shape', 'kind': 'shape', 'shape': 'ellipse', 'xPct': 6, 'yPct': 52, 'wPct': 14,
+                     'hPct': 12, 'text': '成员形状'},
+                    {'id': 'line', 'kind': 'line', 'xPct': 28, 'yPct': 52, 'wPct': 16, 'hPct': 2, 'rotation': 30},
+                    {'id': 'table', 'kind': 'table', 'xPct': 6, 'yPct': 73, 'wPct': 50, 'hPct': 16,
+                     'cells': [['投入', '费用'], ['10', '3.4']]},
+                ],
+                'groups': {'group': ['free:shape', 'free:line']},
+            },
+        })
+        record = self.store.export_pptx(self.alice, pid)
+        payload = self.store.get_export_file(self.alice, pid, record['id'])['payload']
+        self.assertEqual(validate_pptx_package(payload)['brokenRels'], 0)
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            slide = ET.fromstring(archive.read('ppt/slides/slide1.xml'))
+            group = slide.find('.//p:spTree/p:grpSp', NS)
+            self.assertIsNotNone(group)
+            self.assertEqual(group.find('.//p:sp/p:spPr/a:prstGeom', NS).get('prst'), 'ellipse')
+            self.assertEqual(group.find('p:cxnSp/p:spPr/a:xfrm', NS).get('rot'), '1800000')
+            self.assertLess(int(group.find('p:grpSpPr/a:xfrm/a:ext', NS).get('cx')), 8_000_000)
+            self.assertEqual([node.text for node in slide.findall('.//a:tbl//a:t', NS)], ['投入', '费用', '10', '3.4'])
+            runs = {run.find('a:t', NS).text: run for run in slide.findall('.//a:r', NS)}
+            self.assertEqual(runs['已编辑标题'].find('a:rPr/a:solidFill/a:srgbClr', NS).get('val'), 'DC2626')
+
+    def test_page_batch_delete_restore_smart_create_and_divider_sync(self):
+        proj = self.store.create_project(self.alice, {'name': '删页加页过渡页专项验证', 'preset': 'system-v4'})
+        pid = proj['id']
+        orig_count = len(proj['sections'])
+
+        # 1. Create custom body page in chapter 01 with explicit layout -> must insert at end of chapter 01 and NEVER bind cover
+        created = self.store.mutate_sections(self.alice, pid, {
+            'action': 'create',
+            'chapter': '01 项目概述',
+            'title': '核心客户案例背书',
+            'layoutId': 'smart-three-cols',
+        })
+        new_sid = created.get('createdSectionId')
+        self.assertTrue(new_sid)
+        secs = created['sections']
+        self.assertEqual(len(secs), orig_count + 1)
+        idx_new = next(i for i, s in enumerate(secs) if s['id'] == new_sid)
+        self.assertEqual(secs[idx_new]['chapter'], '01 项目概述')
+        self.assertEqual(secs[idx_new]['layout_id'], 'smart-three-cols')
+        # Next section should be chapter 02 divider (proves inserted at end of chapter 01, not end of deck)
+        self.assertEqual(secs[idx_new + 1]['chapter'], '02 政策分析')
+
+        # 2. Batch delete 2 sections and restore them via undo snapshot
+        target_ids = [new_sid, next(s['id'] for s in secs if s['code'] == 'concept')]
+        deleted_res = self.store.mutate_sections(self.alice, pid, {
+            'action': 'batch_delete',
+            'sectionIds': target_ids,
+        })
+        self.assertEqual(len(deleted_res['sections']), orig_count - 1)
+        snaps = deleted_res.get('deletedSections') or []
+        self.assertEqual(len(snaps), 2)
+
+        restored_res = self.store.mutate_sections(self.alice, pid, {
+            'action': 'restore',
+            'sections': snaps,
+        })
+        self.assertEqual(len(restored_res['sections']), orig_count + 1)
+        self.assertTrue(any(s['title'] == '核心客户案例背书' for s in restored_res['sections']))
+
+        # 3. Sync all 6 dividers to agenda-list style and verify 1:1 native PPTX export
+        sync_res = self.store.mutate_sections(self.alice, pid, {
+            'action': 'sync_divider_layout',
+            'layoutId': 'smart-divider-agenda-list',
+        })
+        self.assertEqual(sync_res.get('syncedDividerCount'), 6)
+        for s in sync_res['sections']:
+            if s['code'].startswith('divider-'):
+                self.assertEqual(s['layout_id'], 'smart-divider-agenda-list')
+
+        exp = self.store.export_pptx(self.alice, pid, {'themePackId': 'builtin-tech-blue'})
+        dl = self.store.get_export_file(self.alice, pid, exp['id'])['payload']
+        audit = validate_pptx_package(dl)
+        self.assertEqual(audit['brokenRels'], 0)
+        self.assertGreaterEqual(audit['slideCount'], 35)
 
 
 if __name__ == '__main__':

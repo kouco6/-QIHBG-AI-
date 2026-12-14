@@ -1,13 +1,21 @@
 import { useMemo, useRef, useState } from 'react'
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Download,
   FolderTree,
+  LayoutGrid,
+  Pin,
   Plus,
   Search,
   Settings2,
+  Star,
   Trash2,
+  Unlink,
   Upload,
 } from 'lucide-react'
 import { Button } from '@capability-ui/button'
@@ -93,6 +101,8 @@ export function PlanningCenterLayouts({
   account,
   layouts,
   sectionCatalog,
+  sectionDefaults = {},
+  sectionOrders = {},
   activePacks = [],
   previewTheme,
   canManageShared,
@@ -101,11 +111,14 @@ export function PlanningCenterLayouts({
   account: PlatformAccount
   layouts: PcStyleLayout[]
   sectionCatalog: PcSectionCatalogItem[]
+  sectionDefaults?: Record<string, string>
+  sectionOrders?: Record<string, string[]>
   activePacks?: PcStylePack[]
   previewTheme?: SlideThemeTokens
   canManageShared: boolean
   onChanged: () => Promise<void>
 }) {
+  const [viewMode, setViewMode] = useState<'gallery' | 'by-page'>('gallery')
   const [librarySpace, setLibrarySpace] = useState<'custom' | 'builtin'>('custom')
   const [category, setCategory] = useState<CategoryKey>('all')
   const [query, setQuery] = useState('')
@@ -115,6 +128,16 @@ export function PlanningCenterLayouts({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
+  // Page-centric management state (full V4.0 catalog: 00 卷首 ~ 07 卷尾)
+  const contentPages = useMemo(() => sectionCatalog, [sectionCatalog])
+  const [selectedPageCode, setSelectedPageCode] = useState<string>('')
+  const [pageSearch, setPageSearch] = useState('')
+  const [collapsedChapters, setCollapsedChapters] = useState<Record<string, boolean>>({})
+  const [addToPageOpen, setAddToPageOpen] = useState(false)
+  const [addToPageSpace, setAddToPageSpace] = useState<'all' | 'custom' | 'builtin'>('all')
+  const [addToPageQuery, setAddToPageQuery] = useState('')
+  const [addToPageChecked, setAddToPageChecked] = useState<string[]>([])
+
   // Multi-slide .pptx elastic compiler staging picker
   const [staging, setStaging] = useState<PcStagingInspect | null>(null)
   const [stageSelected, setStageSelected] = useState<Record<number, { checked: boolean; name: string; targetCode: string }>>({})
@@ -123,12 +146,14 @@ export function PlanningCenterLayouts({
   // Full-screen Visual Elastic Canvas Editor
   const [editingLayout, setEditingLayout] = useState<PcStyleLayout | null>(null)
   const [creatingLayout, setCreatingLayout] = useState(false)
+  const [creatingTargetCode, setCreatingTargetCode] = useState<string>('overview')
 
   // Quick 6-Chapter Checkbox Tree Page-Binding modal
   const [bindingLayout, setBindingLayout] = useState<PcStyleLayout | null>(null)
   const [bindingCodes, setBindingCodes] = useState<string[]>([])
 
   const importInputRef = useRef<HTMLInputElement | null>(null)
+  const importTargetCodeRef = useRef<string>('')
   const theme = previewTheme || DEFAULT_PREVIEW_THEME
 
   const sectionNameByCode = useMemo(() => {
@@ -179,6 +204,108 @@ export function PlanningCenterLayouts({
     [filteredLayouts, canManageShared, account.id],
   )
 
+  const activePage = useMemo(
+    () => contentPages.find(p => p.code === selectedPageCode) || contentPages[0] || null,
+    [contentPages, selectedPageCode],
+  )
+
+  const chapterGroups = useMemo(() => {
+    const q = pageSearch.trim().toLowerCase()
+    const order: string[] = []
+    const byChapter = new Map<string, PcSectionCatalogItem[]>()
+    for (const p of contentPages) {
+      if (q && !`${p.chapter} ${p.title} ${p.code}`.toLowerCase().includes(q)) continue
+      if (!byChapter.has(p.chapter)) {
+        order.push(p.chapter)
+        byChapter.set(p.chapter, [])
+      }
+      byChapter.get(p.chapter)!.push(p)
+    }
+    return order.map(ch => ({ chapter: ch, pages: byChapter.get(ch) || [] }))
+  }, [contentPages, pageSearch])
+
+  const layoutsByPageCode = useMemo(() => {
+    const m = new Map<string, PcStyleLayout[]>()
+    for (const p of contentPages) m.set(p.code, [])
+    for (const lay of elasticLayouts) {
+      for (const code of lay.recommendedSections || []) {
+        if (m.has(code)) m.get(code)!.push(lay)
+      }
+    }
+    // Also ensure pinned default layout appears under its page even if not in recommendedSections
+    for (const [code, lid] of Object.entries(sectionDefaults)) {
+      if (!m.has(code)) continue
+      const list = m.get(code)!
+      if (!list.some(l => l.id === lid)) {
+        const hit = elasticLayouts.find(l => l.id === lid)
+        if (hit) list.unshift(hit)
+      }
+    }
+    for (const [code, list] of m.entries()) {
+      const defId = sectionDefaults[code] || ''
+      const customOrder = sectionOrders[code] || []
+      const orderMap = new Map(customOrder.map((id, idx) => [id, idx]))
+      list.sort((a, b) => {
+        if (a.id === defId && b.id !== defId) return -1
+        if (b.id === defId && a.id !== defId) return 1
+        const oa = orderMap.has(a.id) ? orderMap.get(a.id)! : 9999
+        const ob = orderMap.has(b.id) ? orderMap.get(b.id)! : 9999
+        if (oa !== ob) return oa - ob
+        if (Boolean(a.builtin) !== Boolean(b.builtin)) return Number(Boolean(a.builtin)) - Number(Boolean(b.builtin))
+        if ((a.status === 'active') !== (b.status === 'active')) return a.status === 'active' ? -1 : 1
+        return a.name.localeCompare(b.name, 'zh-CN')
+      })
+    }
+    return m
+  }, [contentPages, elasticLayouts, sectionDefaults, sectionOrders])
+
+  const activePageLayouts = useMemo(
+    () => (activePage ? layoutsByPageCode.get(activePage.code) || [] : []),
+    [activePage, layoutsByPageCode],
+  )
+
+  const addableForActivePage = useMemo(() => {
+    if (!activePage) return []
+    const boundSet = new Set(activePageLayouts.map(l => l.id))
+    const q = addToPageQuery.trim().toLowerCase()
+    return elasticLayouts.filter(lay => {
+      if (boundSet.has(lay.id)) return false
+      if (addToPageSpace === 'custom' && lay.builtin) return false
+      if (addToPageSpace === 'builtin' && !lay.builtin) return false
+      if (q && !`${lay.name} ${lay.smartSpec?.summary || ''}`.toLowerCase().includes(q)) return false
+      return true
+    })
+  }, [activePage, activePageLayouts, elasticLayouts, addToPageSpace, addToPageQuery])
+
+  const runPageSectionAction = async (
+    action: 'bind' | 'unbind' | 'set-default' | 'clear-default' | 'reorder',
+    sectionCode: string,
+    extra: { layoutId?: string; layoutIds?: string[] },
+    okMsg: string,
+  ) => {
+    setBusy(true)
+    setError('')
+    try {
+      await pcPost('/layouts/section-manage', { action, sectionCode, ...extra })
+      await onChanged()
+      setNotice(okMsg)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleMovePageLayout = async (sectionCode: string, layoutId: string, delta: -1 | 1) => {
+    const ids = (layoutsByPageCode.get(sectionCode) || []).map(l => l.id)
+    const idx = ids.indexOf(layoutId)
+    const nextIdx = idx + delta
+    if (idx < 0 || nextIdx < 0 || nextIdx >= ids.length) return
+    const nextIds = [...ids]
+    ;[nextIds[idx], nextIds[nextIdx]] = [nextIds[nextIdx], nextIds[idx]]
+    await runPageSectionAction('reorder', sectionCode, { layoutIds: nextIds }, '已更新本页版式展示顺序。')
+  }
+
   const openEditor = (lay: PcStyleLayout) => {
     setCreatingLayout(false)
     setEditingLayout(lay)
@@ -227,8 +354,9 @@ export function PlanningCenterLayouts({
     }
   }
 
-  const handleDropOrPickFile = async (file: File) => {
+  const handleDropOrPickFile = async (file: File, targetSectionCode = '') => {
     const lower = file.name.toLowerCase()
+    const secParam = targetSectionCode ? `&sectionCode=${encodeURIComponent(targetSectionCode)}` : ''
     setError('')
     setNotice('')
 
@@ -237,15 +365,23 @@ export function PlanningCenterLayouts({
       try {
         const res = await pcUploadBinary<
           PcStyleLayout | { bundle: true; count: number; items: PcStyleLayout[]; skipped?: { filename: string; reason: string }[] }
-        >(`/layouts/import-zip?scope=${scope}`, file)
+        >(`/layouts/import-zip?scope=${scope}${secParam}`, file)
         await onChanged()
         setLibrarySpace('custom')
         if ('bundle' in res && res.bundle) {
-          setNotice(`已批量导入 ${res.count} 套 1:1 弹性版式（草稿），点击「绑定页面」或「编辑」核对后即可启用。`)
+          setNotice(
+            targetSectionCode
+              ? `已批量导入 ${res.count} 套 1:1 弹性版式并绑定至「${sectionNameByCode[targetSectionCode] || targetSectionCode}」（草稿）。`
+              : `已批量导入 ${res.count} 套 1:1 弹性版式（草稿），点击「绑定页面」或「编辑」核对后即可启用。`,
+          )
         } else {
           const single = res as PcStyleLayout
           openEditor(single)
-          setNotice(`已导入 1:1 弹性版式「${single.name}」（草稿），可在右侧树形目录勾选绑定页面并启用。`)
+          setNotice(
+            targetSectionCode
+              ? `已导入 1:1 弹性版式「${single.name}」并绑定至「${sectionNameByCode[targetSectionCode] || targetSectionCode}」（草稿）。`
+              : `已导入 1:1 弹性版式「${single.name}」（草稿），可在右侧树形目录勾选绑定页面并启用。`,
+          )
         }
       } catch (e) {
         setError((e as Error).message)
@@ -258,7 +394,7 @@ export function PlanningCenterLayouts({
     if (lower.endsWith('.json')) {
       setBusy(true)
       try {
-        const imported = await pcUploadBinary<PcStyleLayout>(`/layouts/import-smart?scope=${scope}`, file)
+        const imported = await pcUploadBinary<PcStyleLayout>(`/layouts/import-smart?scope=${scope}${secParam}`, file)
         await onChanged()
         openEditor(imported)
         setNotice(`已导入弹性版式蓝图「${imported.name}」（草稿），核对后可立即启用。`)
@@ -281,7 +417,7 @@ export function PlanningCenterLayouts({
       const inspected = await pcUploadBinary<PcStagingInspect>('/layouts/inspect-pptx', file)
       if (inspected.isSingleSlide) {
         const slide0 = inspected.slides[0]
-        const targetCode = slide0.recommendedSections?.[0] || 'overview'
+        const targetCode = targetSectionCode || slide0.recommendedSections?.[0] || 'overview'
         const res = await pcPost<{ items: PcStyleLayout[] }>('/layouts/extract-from-staging', {
           stagingId: inspected.stagingId,
           scope,
@@ -304,7 +440,7 @@ export function PlanningCenterLayouts({
           initSel[sl.slideNo] = {
             checked: sl.charCount >= 15 || sl.tables.length > 0 || sl.slideNo === 1,
             name: sl.name,
-            targetCode: sl.recommendedSections?.[0] || sectionCatalog[0]?.code || 'overview',
+            targetCode: targetSectionCode || sl.recommendedSections?.[0] || sectionCatalog[0]?.code || 'overview',
           }
         })
         setStageSelected(initSel)
@@ -431,58 +567,93 @@ export function PlanningCenterLayouts({
         if (f) void handleDropOrPickFile(f)
       }}
     >
-      {/* 独立空间切换：自建与导入 vs 系统内置（彻底防混淆） */}
+      {/* 顶部双视图切换（按版式浏览 vs 按企划页管理）+ 空间与筛选 */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex rounded-lg border bg-muted/45 p-0.5 text-xs" role="tablist" aria-label="版式来源空间">
+          <div className="inline-flex rounded-lg border bg-muted/50 p-0.5 text-xs" role="tablist" aria-label="内容版式管理视角">
             <button
               type="button"
               role="tab"
-              aria-selected={librarySpace === 'custom'}
-              className={`rounded-md px-3 py-1.5 font-semibold transition ${
-                librarySpace === 'custom' ? 'bg-primary text-primary-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+              aria-selected={viewMode === 'gallery'}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold transition ${
+                viewMode === 'gallery' ? 'bg-primary text-primary-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
               }`}
-              onClick={() => { setLibrarySpace('custom'); setCategory('all') }}
+              onClick={() => setViewMode('gallery')}
             >
-              自建与导入 ({customLayouts.length})
+              <LayoutGrid className="size-3.5" />
+              按版式浏览
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={librarySpace === 'builtin'}
-              className={`rounded-md px-3 py-1.5 font-semibold transition ${
-                librarySpace === 'builtin' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+              aria-selected={viewMode === 'by-page'}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold transition ${
+                viewMode === 'by-page' ? 'bg-primary text-primary-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
               }`}
-              onClick={() => { setLibrarySpace('builtin'); setCategory('all') }}
+              onClick={() => setViewMode('by-page')}
             >
-              系统内置 ({builtinLayouts.length})
+              <FolderTree className="size-3.5" />
+              按企划页管理 ({contentPages.length})
             </button>
           </div>
-          <span className="h-4 w-px bg-border" />
-          <div className="pc-filter-pills" role="tablist" aria-label="按构图类型筛选">
-            {CATEGORY_PILLS.map(p => (
-              <button
-                key={p.key}
-                type="button"
-                role="tab"
-                aria-selected={category === p.key}
-                className={`pc-f-pill ${category === p.key ? 'is-active' : ''}`}
-                onClick={() => setCategory(p.key)}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <div className="relative w-44">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label="搜索版式名称或绑定页"
-              className="h-8 pl-8 text-xs"
-              placeholder="搜构图或绑定页…"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-            />
-          </div>
+
+          {viewMode === 'gallery' ? (
+            <>
+              <span className="h-4 w-px bg-border" />
+              <div className="inline-flex rounded-lg border bg-muted/45 p-0.5 text-xs" role="tablist" aria-label="版式来源空间">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={librarySpace === 'custom'}
+                  className={`rounded-md px-2.5 py-1.5 font-semibold transition ${
+                    librarySpace === 'custom' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  onClick={() => { setLibrarySpace('custom'); setCategory('all') }}
+                >
+                  自建与导入 ({customLayouts.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={librarySpace === 'builtin'}
+                  className={`rounded-md px-2.5 py-1.5 font-semibold transition ${
+                    librarySpace === 'builtin' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  onClick={() => { setLibrarySpace('builtin'); setCategory('all') }}
+                >
+                  系统内置 ({builtinLayouts.length})
+                </button>
+              </div>
+              <div className="pc-filter-pills" role="tablist" aria-label="按构图类型筛选">
+                {CATEGORY_PILLS.map(p => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={category === p.key}
+                    className={`pc-f-pill ${category === p.key ? 'is-active' : ''}`}
+                    onClick={() => setCategory(p.key)}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <div className="relative w-40">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  aria-label="搜索版式名称或绑定页"
+                  className="h-8 pl-8 text-xs"
+                  placeholder="搜构图或绑定页…"
+                  value={query}
+                  onChange={e => setQuery(e.target.value)}
+                />
+              </div>
+            </>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              点选左侧任意企划页，直观管理该页可用的全部版式与「默认首推」版式
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -526,14 +697,32 @@ export function PlanningCenterLayouts({
             onChange={e => {
               const f = e.target.files?.[0]
               e.target.value = ''
-              if (f) void handleDropOrPickFile(f)
+              const targetCode = importTargetCodeRef.current
+              importTargetCodeRef.current = ''
+              if (f) void handleDropOrPickFile(f, targetCode)
             }}
           />
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => importInputRef.current?.click()}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              importTargetCodeRef.current = viewMode === 'by-page' && activePage ? activePage.code : ''
+              importInputRef.current?.click()
+            }}
+          >
             <Upload className="size-3.5" />
             {busy ? '处理中…' : '导入 .zip / .pptx'}
           </Button>
-          <Button size="sm" disabled={busy} onClick={() => { setEditingLayout(null); setCreatingLayout(true) }}>
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setEditingLayout(null)
+              setCreatingTargetCode(viewMode === 'by-page' && activePage ? activePage.code : 'overview')
+              setCreatingLayout(true)
+            }}
+          >
             <Plus className="size-3.5" />
             新建版式
           </Button>
@@ -543,8 +732,338 @@ export function PlanningCenterLayouts({
       {error ? <p role="alert" className="rounded-lg border border-destructive p-3 text-sm text-destructive">{error}</p> : null}
       {notice ? <p role="status" className="rounded-lg border bg-muted p-3 text-sm">{notice}</p> : null}
 
-      {/* 极简构图画廊网格 */}
-      {librarySpace === 'builtin' ? (
+      {/* ==================== 视图二：按企划页管理（V4.0 00 卷首 ~ 07 卷尾完整目录 -> 每页可用版式与默认首推） ==================== */}
+      {viewMode === 'by-page' ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[276px_minmax(0,1fr)]" aria-label="按企划页管理版式">
+          {/* 左侧：V4.0 可折叠企划页目录树 */}
+          <aside className="flex max-h-[72vh] flex-col overflow-hidden rounded-xl border bg-card">
+            <div className="border-b p-3">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  aria-label="搜索企划页面"
+                  className="h-8 pl-8 text-xs"
+                  placeholder="搜章节或页面名称…"
+                  value={pageSearch}
+                  onChange={e => setPageSearch(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-2">
+              {chapterGroups.map(grp => {
+                const collapsed = Boolean(collapsedChapters[grp.chapter])
+                return (
+                  <div key={grp.chapter} className="mb-1.5">
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[11.5px] font-bold text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                      onClick={() => setCollapsedChapters(prev => ({ ...prev, [grp.chapter]: !prev[grp.chapter] }))}
+                    >
+                      <span className="flex items-center gap-1 truncate">
+                        {collapsed ? <ChevronRight className="size-3.5 shrink-0" /> : <ChevronDown className="size-3.5 shrink-0" />}
+                        <span className="truncate">{grp.chapter}</span>
+                      </span>
+                      <span className="shrink-0 text-[10px] font-normal">{grp.pages.length}</span>
+                    </button>
+                    {!collapsed ? (
+                      <div className="mt-0.5 flex flex-col gap-0.5 pl-2">
+                        {grp.pages.map(pg => {
+                          const isSel = activePage?.code === pg.code
+                          const bound = layoutsByPageCode.get(pg.code) || []
+                          const hasDef = Boolean(sectionDefaults[pg.code])
+                          return (
+                            <button
+                              key={pg.code}
+                              type="button"
+                              aria-current={isSel ? 'page' : undefined}
+                              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                                isSel
+                                  ? 'bg-primary/12 font-semibold text-primary ring-1 ring-primary/25'
+                                  : 'text-foreground/85 hover:bg-muted/60'
+                              }`}
+                              onClick={() => setSelectedPageCode(pg.code)}
+                            >
+                              <span className="flex min-w-0 items-center gap-1.5 truncate">
+                                {hasDef ? <Star className="size-3 shrink-0 fill-amber-400 text-amber-500" /> : null}
+                                <span className="truncate">{pg.title}</span>
+                              </span>
+                              <span
+                                className={`shrink-0 rounded-full px-1.5 py-0.2 text-[10px] font-medium ${
+                                  bound.length > 0
+                                    ? isSel
+                                      ? 'bg-primary/15 text-primary'
+                                      : 'bg-muted text-muted-foreground'
+                                    : 'bg-amber-500/10 text-amber-600'
+                                }`}
+                              >
+                                {bound.length} 套
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </div>
+          </aside>
+
+          {/* 右侧：当前选中企划页的已绑定版式与默认首推管理 */}
+          <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+            {activePage ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-bold text-foreground">{activePage.title}</h3>
+                      <Badge variant="outline" className="text-[10.5px]">{activePage.chapter}</Badge>
+                      {activePage.required ? (
+                        <Badge variant="secondary" className="text-[10.5px] text-primary">必填页</Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10.5px] text-muted-foreground">可选页</Badge>
+                      )}
+                      <Badge variant="secondary" className="text-[10.5px]">已绑定 {activePageLayouts.length} 套</Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {activePage.guidance
+                        ? `${activePage.guidance} `
+                        : ''}
+                      在工作室切到「{activePage.title}」时，优先使用标有「默认首推」的已启用版式。
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        importTargetCodeRef.current = activePage.code
+                        importInputRef.current?.click()
+                      }}
+                    >
+                      <Upload className="size-3.5" />
+                      导入到本页
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        setEditingLayout(null)
+                        setCreatingTargetCode(activePage.code)
+                        setCreatingLayout(true)
+                      }}
+                    >
+                      <Plus className="size-3.5" />
+                      新建到本页
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => {
+                        setAddToPageChecked([])
+                        setAddToPageQuery('')
+                        setAddToPageSpace('all')
+                        setAddToPageOpen(true)
+                      }}
+                    >
+                      <Plus className="size-3.5" />
+                      为本页添加版式
+                    </Button>
+                  </div>
+                </div>
+
+                {activePageLayouts.length === 0 ? (
+                  <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-muted/20 p-12 text-center text-sm text-muted-foreground">
+                    <div>「{activePage.title}」尚未绑定任何版式。</div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setAddToPageChecked([])
+                        setAddToPageQuery('')
+                        setAddToPageSpace('all')
+                        setAddToPageOpen(true)
+                      }}
+                    >
+                      <Plus className="size-3.5" />
+                      立即为本页添加版式
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {activePageLayouts.map((lay, layIdx) => {
+                      const isDefault = sectionDefaults[activePage.code] === lay.id
+                      return (
+                        <div
+                          key={lay.id}
+                          className={`group flex flex-col overflow-hidden rounded-xl border bg-card transition ${
+                            isDefault ? 'border-primary ring-1 ring-primary/35 shadow-sm' : 'hover:border-primary/45 hover:shadow-sm'
+                          }`}
+                        >
+                          <div
+                            className="relative cursor-pointer bg-muted/20 p-3"
+                            onClick={() => (canEdit(lay) ? openEditor(lay) : undefined)}
+                          >
+                            <PptSlideSkeleton
+                              compact
+                              theme={theme}
+                              layoutId={lay.id}
+                              layoutType={lay.layout_type}
+                              sectionCode={activePage?.code}
+                              title={lay.name.replace(/^自适应\s*·\s*/, '')}
+                              smartSpec={lay.smartSpec}
+                            />
+                            <div className="pointer-events-none absolute top-4 left-4 flex items-center gap-1.5">
+                              {isDefault ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-2xs">
+                                  <Star className="size-3 fill-white" />
+                                  默认首推
+                                </span>
+                              ) : null}
+                            </div>
+                            <span
+                              className={`pointer-events-none absolute top-4 right-4 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold shadow-2xs ${
+                                lay.status === 'active'
+                                  ? 'bg-emerald-600/90 text-white'
+                                  : 'bg-slate-700/85 text-white'
+                              }`}
+                            >
+                              {lay.status === 'active' ? '已启用' : '草稿'}
+                            </span>
+                          </div>
+                          <div className="flex flex-1 flex-col gap-2 p-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-semibold text-foreground" title={lay.name}>
+                                  {lay.name.replace(/^自适应\s*·\s*/, '')}
+                                </div>
+                                <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">
+                                  {lay.smartSpec?.summary || '1:1 弹性自适应通用版式'}
+                                </p>
+                              </div>
+                              <Badge variant="outline" className="shrink-0 text-[10px]">
+                                {lay.builtin ? '内置' : lay.scope === 'shared' ? '共享' : '个人'}
+                              </Badge>
+                            </div>
+                            <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5 border-t pt-2.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {isDefault ? (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    className="h-7 px-2.5 text-xs"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void runPageSectionAction(
+                                        'clear-default',
+                                        activePage.code,
+                                        {},
+                                        `已取消「${activePage.title}」的默认首推固定。`,
+                                      )
+                                    }
+                                  >
+                                    <Pin className="size-3" />
+                                    取消默认
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 px-2.5 text-xs"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void runPageSectionAction(
+                                        'set-default',
+                                        activePage.code,
+                                        { layoutId: lay.id },
+                                        `已将「${lay.name}」设为「${activePage.title}」默认首推版式。`,
+                                      )
+                                    }
+                                  >
+                                    <Star className="size-3" />
+                                    设为默认首推
+                                  </Button>
+                                )}
+                                {canManage(lay) && lay.status !== 'active' ? (
+                                  <Button size="sm" className="h-7 px-2.5 text-xs" disabled={busy} onClick={() => void runLayoutAction(lay, 'activate')}>
+                                    <Check className="size-3" />
+                                    启用
+                                  </Button>
+                                ) : null}
+                                {canEdit(lay) ? (
+                                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => openEditor(lay)}>
+                                    <Settings2 className="size-3" />
+                                    编辑
+                                  </Button>
+                                ) : null}
+                              </div>
+                              <div className="flex items-center gap-0.5">
+                                {activePageLayouts.length > 1 ? (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                                      title="前移（提高推荐顺序）"
+                                      aria-label={`前移 ${lay.name}`}
+                                      disabled={busy || layIdx === 0 || (layIdx === 1 && sectionDefaults[activePage.code] === activePageLayouts[0]?.id)}
+                                      onClick={() => void handleMovePageLayout(activePage.code, lay.id, -1)}
+                                    >
+                                      <ArrowUp className="size-3" />
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                                      title="后移（降低推荐顺序）"
+                                      aria-label={`后移 ${lay.name}`}
+                                      disabled={busy || layIdx === activePageLayouts.length - 1 || isDefault}
+                                      onClick={() => void handleMovePageLayout(activePage.code, lay.id, 1)}
+                                    >
+                                      <ArrowDown className="size-3" />
+                                    </Button>
+                                  </>
+                                ) : null}
+                                {canEdit(lay) && (lay.recommendedSections || []).includes(activePage.code) ? (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 px-2 text-xs text-destructive/80 hover:bg-destructive/10 hover:text-destructive"
+                                    disabled={busy}
+                                    title="仅从当前页面解绑，不会删除版式本身"
+                                    onClick={() =>
+                                      void runPageSectionAction(
+                                        'unbind',
+                                        activePage.code,
+                                        { layoutId: lay.id },
+                                        `已将「${lay.name}」从「${activePage.title}」移出（版式本身仍保留在库中）。`,
+                                      )
+                                    }
+                                  >
+                                    <Unlink className="size-3" />
+                                    移出本页
+                                  </Button>
+                                ) : null}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="p-8 text-center text-sm text-muted-foreground">暂无标准企划页面目录。</div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* 极简构图画廊网格 */}
+          {librarySpace === 'builtin' ? (
         <div className="rounded-lg border bg-muted/35 px-3.5 py-2 text-xs text-muted-foreground">
           此空间为平台预置的 {builtinLayouts.length} 套系统内置弹性版式（已与您的「自建与导入」完全隔离）；可直接选用，或点卡片右下角「复制副本」到自建空间独立改造。
         </div>
@@ -587,6 +1106,7 @@ export function PlanningCenterLayouts({
                     compact
                     theme={theme}
                     layoutId={lay.id}
+                    layoutType={lay.layout_type}
                     title={lay.name.replace(/^自适应\s*·\s*/, '')}
                     smartSpec={lay.smartSpec}
                   />
@@ -701,6 +1221,141 @@ export function PlanningCenterLayouts({
           })}
         </div>
       )}
+        </>
+      )}
+
+      {/* ==================== 「为本页添加版式」多选弹窗 ==================== */}
+      <Dialog open={addToPageOpen && !!activePage} onOpenChange={open => { if (!open) setAddToPageOpen(false) }}>
+        <DialogContent className="w-[min(94vw,860px)] max-w-none!">
+          <DialogHeader>
+            <DialogTitle>为「{activePage?.title}」添加可用版式</DialogTitle>
+            <DialogDescription>
+              勾选要绑定到本页的版式（可从自建与导入或系统内置中任选）；绑定后即可在本页将其设为「默认首推」或在工作室自由切换。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="pc-filter-pills">
+              {([
+                ['all', '全部未绑定'],
+                ['custom', '自建与导入'],
+                ['builtin', '系统内置'],
+              ] as const).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`pc-f-pill ${addToPageSpace === k ? 'is-active' : ''}`}
+                  onClick={() => setAddToPageSpace(k)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            <div className="relative w-56">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="h-8 pl-8 text-xs"
+                placeholder="搜索版式名称…"
+                value={addToPageQuery}
+                onChange={e => setAddToPageQuery(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="grid max-h-[54vh] grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+            {addableForActivePage.length === 0 ? (
+              <div className="col-span-full rounded-lg border border-dashed p-8 text-center text-xs text-muted-foreground">
+                暂无可添加的未绑定版式。
+              </div>
+            ) : (
+              addableForActivePage.map(lay => {
+                const editable = canEdit(lay)
+                const checked = addToPageChecked.includes(lay.id)
+                return (
+                  <div
+                    key={lay.id}
+                    className={`flex flex-col overflow-hidden rounded-lg border p-2 transition ${
+                      checked ? 'border-primary bg-primary/5 ring-1 ring-primary/30' : 'bg-card hover:border-primary/40'
+                    }`}
+                    onClick={() => {
+                      if (!editable) return
+                      setAddToPageChecked(prev =>
+                        prev.includes(lay.id) ? prev.filter(x => x !== lay.id) : [...prev, lay.id],
+                      )
+                    }}
+                  >
+                    <PptSlideSkeleton
+                      compact
+                      theme={theme}
+                      layoutId={lay.id}
+                      layoutType={lay.layout_type}
+                      title={lay.name.replace(/^自适应\s*·\s*/, '')}
+                      smartSpec={lay.smartSpec}
+                    />
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <label className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-semibold">
+                        <Checkbox
+                          disabled={!editable}
+                          checked={checked}
+                          onCheckedChange={v => {
+                            if (!editable) return
+                            setAddToPageChecked(prev =>
+                              v ? [...new Set([...prev, lay.id])] : prev.filter(x => x !== lay.id),
+                            )
+                          }}
+                        />
+                        <span className="truncate">{lay.name.replace(/^自适应\s*·\s*/, '')}</span>
+                      </label>
+                      <Badge variant="outline" className="shrink-0 text-[9.5px]">
+                        {lay.builtin ? '内置' : lay.status === 'active' ? '已启用' : '草稿'}
+                      </Badge>
+                    </div>
+                    {!editable && activePage ? (
+                      <div className="mt-1.5 flex items-center justify-between gap-1 text-[10.5px] text-muted-foreground">
+                        <span>非管理员不可改内置绑定</span>
+                        <button
+                          type="button"
+                          className="font-medium text-primary hover:underline"
+                          onClick={e => {
+                            e.stopPropagation()
+                            setAddToPageOpen(false)
+                            void runPageSectionAction(
+                              'set-default',
+                              activePage.code,
+                              { layoutId: lay.id },
+                              `已将「${lay.name}」设为「${activePage.title}」个人默认首推。`,
+                            )
+                          }}
+                        >
+                          设为个人默认
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                )
+              })
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddToPageOpen(false)}>取消</Button>
+            <Button
+              disabled={busy || !activePage || addToPageChecked.length === 0}
+              onClick={async () => {
+                if (!activePage || !addToPageChecked.length) return
+                const count = addToPageChecked.length
+                setAddToPageOpen(false)
+                await runPageSectionAction(
+                  'bind',
+                  activePage.code,
+                  { layoutIds: addToPageChecked },
+                  `已为「${activePage.title}」添加 ${count} 套可用版式。`,
+                )
+              }}
+            >
+              <Check className="size-3.5" />
+              确认添加 ({addToPageChecked.length} 套)
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* ==================== 快捷「绑定企划页面」树形打勾弹窗 ==================== */}
       <Dialog open={!!bindingLayout} onOpenChange={open => { if (!open) setBindingLayout(null) }}>
@@ -808,6 +1463,7 @@ export function PlanningCenterLayouts({
           sectionCatalog={sectionCatalog}
           activePacks={activePacks}
           defaultTheme={theme}
+          defaultTargetCode={creatingTargetCode || 'overview'}
           onClose={() => { setCreatingLayout(false); setEditingLayout(null) }}
           onSaved={async (saved, alsoActivate) => {
             setCreatingLayout(false)

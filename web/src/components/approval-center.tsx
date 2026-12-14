@@ -14,7 +14,6 @@ import {
   ListChecks,
   Paperclip,
   Search,
-  ShieldCheck,
   Tag,
   X,
 } from "lucide-react"
@@ -302,10 +301,6 @@ export function ApprovalCenter() {
   return (
     <section className={"approval-center" + (mobileDetailOpen ? " mobile-detail-open" : "")} aria-label="审核中心">
       <aside className="approval-queue-pane" aria-label="审核队列导航">
-        <div className="approval-brand">
-          <span className="approval-brand-icon"><ShieldCheck className="size-5" /></span>
-          <span className="approval-brand-copy"><strong>审核中心</strong><small>工作空间管理</small></span>
-        </div>
         <div className="approval-nav-section">
           <p className="approval-section-label">工作队列</p>
           <nav className="approval-folder-list" aria-label="事项状态">

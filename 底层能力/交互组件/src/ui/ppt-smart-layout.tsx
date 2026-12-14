@@ -6,12 +6,16 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { BUSINESS_ICONS } from './ppt-business-icons'
+import { BoxInlineRichText } from './ppt-inline-rich-text'
+import { PptCanvasTable } from './ppt-canvas-table'
 import {
   SmartBoxCanvas,
   collectBoxNodes,
   type SmartBoxBlockOverride,
   type SmartBoxNode,
+  type SmartTextRun,
 } from './ppt-box-tree'
+import type { FreeSlideItem } from './ppt-free-layer'
 import type { SlideThemeTokens } from './ppt-slide-skeleton'
 
 export type SmartLayoutPreset =
@@ -31,6 +35,8 @@ export type SmartLayoutDensity = 'compact' | 'normal' | 'spacious'
 export type SmartCardVariant = 'top-bar' | 'left-bar' | 'soft' | 'minimal'
 
 export type SmartBlockSkin = {
+  rotation?: number
+  textRuns?: import('./ppt-box-tree').SmartTextRun[]
   bg?: string
   bgAlpha?: number
   gradient?: { from: string; to: string; angle?: number }
@@ -46,14 +52,24 @@ export type SmartBlockSkin = {
   metricPt?: number
   textColor?: string
   bold?: boolean
+  italic?: boolean
+  underline?: boolean
   lineHeight?: number
   align?: 'left' | 'center' | 'right'
   badgeStyle?: 'pill' | 'square' | 'circle' | 'none'
   connector?: 'none' | 'arrow' | 'chevron' | 'line'
+  offsetXPct?: number
+  offsetYPct?: number
+  widthPct?: number
+  heightPct?: number
+  zIndex?: number
 }
 
 export type SmartLayoutItem = {
   title?: string
+  titleRuns?: SmartTextRun[]
+  metricRuns?: SmartTextRun[]
+  descRuns?: SmartTextRun[]
   badge?: string
   showThumb?: boolean
   thumbCaption?: string
@@ -107,6 +123,7 @@ export type SmartLayoutStyle = {
 export type SmartLayoutContentModel = {
   title?: string
   headline?: string
+  headlineRuns?: SmartTextRun[]
   heroVal?: string
   heroSub?: string
   items?: SmartLayoutItem[]
@@ -114,6 +131,10 @@ export type SmartLayoutContentModel = {
   blockSkins?: Record<string, SmartBlockSkin>
   blocks?: Record<string, SmartBoxBlockOverride>
   images?: Record<string, { mediaId: string; filename: string; url: string; tint?: boolean }>
+  freeItems?: FreeSlideItem[]
+  defaultCoverObjects?: boolean
+  groups?: Record<string, string[]>
+  hiddenBlocks?: Record<string, boolean>
 }
 
 export type SmartLayoutSpec = {
@@ -384,7 +405,7 @@ export function presetToBlockRows(spec: SmartLayoutSpec): SmartRow[] {
   out.push({
     id: 'r_cols',
     grow: true,
-    cols: [{ id: 'c_cols', weight: 1, block: { id: 'b_cols', type: 'cards', variant: 'top-bar', columns: Math.max(2, Math.min(5, items.length || 3)), items } }],
+    cols: [{ id: 'c_cols', weight: 1, block: { id: 'b_cols', type: 'cards', variant: 'top-bar', columns: 3, items } }],
   })
   return out
 }
@@ -619,19 +640,24 @@ export type SmartLayoutCanvasProps = {
   onSelectBlock?: (blockId: string | null, opts?: { shift?: boolean }) => void
   onIconClick?: (targetKey: string) => void
   onEditingChange?: (editing: boolean) => void
+  onTextSelectionChange?: (state: import('./ppt-inline-rich-text').CanvasTextSelectionState | null) => void
   onItemClick?: (idx: number) => void
   onHeadlineClick?: () => void
   onPhotoClick?: (imageKey: string) => void
   onGraphicClick?: () => void
-  onHeadlineChange?: (nextHeadline: string) => void
+  onHeadlineChange?: (nextHeadline: string, runs?: SmartTextRun[]) => void
   onHeroChange?: (patch: { heroVal?: string; heroSub?: string }) => void
   onItemChange?: (idx: number, patch: Partial<SmartLayoutItem>) => void
   onBoxOverrideChange?: (nodeId: string, patch: Partial<SmartBoxBlockOverride>) => void
   onEditorBoxPatch?: (nodeId: string, patch: Partial<SmartBoxNode>) => void
+  onExpandTable?: (nodeId: string) => void
+  onTableNotice?: (message: string) => void
+  onLegacyTableChange?: (patch: { headers: string[]; rows: string[][]; colWidths?: number[] }) => void
   onSplitContinuation?: () => void
   editorProps?: SmartCanvasEditorProps
   compact?: boolean
   readOnly?: boolean
+  fullBleed?: boolean
 }
 
 export function SmartLayoutCanvas(props: SmartLayoutCanvasProps) {
@@ -651,14 +677,18 @@ export function SmartLayoutCanvas(props: SmartLayoutCanvasProps) {
         onSelectBlock={props.editorProps ? props.editorProps.onSelectBlock : props.onSelectBlock}
         onIconClick={props.onIconClick}
         onEditingChange={props.onEditingChange}
+        onTextSelectionChange={props.onTextSelectionChange}
         onBlockOverrideChange={props.onBoxOverrideChange}
         onPhotoClick={props.onPhotoClick}
         onGraphicClick={props.onGraphicClick}
+        onExpandTable={props.onExpandTable}
+        onTableNotice={props.onTableNotice}
         onSplitContinuation={props.onSplitContinuation}
         isEditor={Boolean(props.editorProps)}
         onEditorNodePatch={props.onEditorBoxPatch}
         compact={props.compact}
         readOnly={props.readOnly}
+        fullBleed={props.fullBleed}
       />
     )
   }
@@ -680,6 +710,7 @@ function LegacySmartLayoutCanvas({
   onSelectBlock,
   onIconClick,
   onEditingChange,
+  onTextSelectionChange,
   onItemClick,
   onHeadlineClick,
   onPhotoClick,
@@ -687,6 +718,9 @@ function LegacySmartLayoutCanvas({
   onHeadlineChange,
   onHeroChange,
   onItemChange,
+  onExpandTable,
+  onTableNotice,
+  onLegacyTableChange,
   onSplitContinuation,
   editorProps,
   compact = false,
@@ -799,6 +833,22 @@ function LegacySmartLayoutCanvas({
     if (sh === 'md') return '0 6px 16px rgba(15, 23, 42, 0.08)'
     if (sh === 'lg') return '0 10px 26px rgba(15, 23, 42, 0.14)'
     return '0 1px 3px rgba(15, 23, 42, 0.05)'
+  }
+
+  const offsetCss = (sk?: SmartBlockSkin | null): CSSProperties => {
+    if (!sk) return {}
+    const dx = sk.offsetXPct || 0
+    const dy = sk.offsetYPct || 0
+    const w = sk.widthPct === undefined ? undefined : `${sk.widthPct}cqw`
+    const h = sk.heightPct === undefined ? undefined : `${sk.heightPct * 0.5625}cqw`
+    return {
+      ...(dx || dy || sk.rotation ? {
+        transform: `translate(${dx}cqw, ${dy * 0.5625}cqw) rotate(${sk.rotation || 0}deg)`,
+      } : {}),
+      ...(dx || dy || sk.zIndex !== undefined ? { position: 'relative', zIndex: sk.zIndex ?? 12 } : {}),
+      ...(w ? { width: w, minWidth: w, maxWidth: w, flex: '0 0 auto' } : {}),
+      ...(h ? { height: h, minHeight: h, flexShrink: 0, alignSelf: 'flex-start' } : {}),
+    }
   }
 
   const photoRef =
@@ -1054,6 +1104,31 @@ function LegacySmartLayoutCanvas({
     )
   }
 
+  const renderRichObjectText = (
+    key: string, label: string, text: string, runs: SmartTextRun[] | undefined,
+    basePt: number, baseColor: string, baseBold: boolean,
+    commit?: (text: string, runs?: SmartTextRun[]) => void,
+  ) => (
+    <BoxInlineRichText
+      targetKey={key}
+      ariaLabel={label}
+      plainText={text}
+      runs={runs?.map(run => run.text).join('') === text ? runs : undefined}
+      editable={interactive && !isEditor && Boolean(commit)}
+      isSelected={isKeySingleSel(key)}
+      basePt={basePt}
+      baseColor={baseColor}
+      baseBold={baseBold}
+      baseUnderline={false}
+      resolveColor={resolveSkinColor}
+      szPt={(pt, fallback) => szPt(pt, fallback / 9.6)}
+      onSelect={shift => selectSub(key, shift)}
+      onEditingChange={onEditingChange}
+      onTextSelectionChange={onTextSelectionChange}
+      onCommit={commit ? next => commit(next.text, next.runs) : undefined}
+    />
+  )
+
   const renderBlockContent = (blk: SmartBlock) => {
     const bt = blk.type
     const bv = blk.variant || ''
@@ -1112,7 +1187,7 @@ function LegacySmartLayoutCanvas({
               核心结论
             </span>
             <div style={{ flex: 1, minWidth: 0, fontSize: szPt(bskin?.bodyPt, txt.length > 85 ? 1.0 : 1.12), fontWeight: bskin?.bold === false ? 500 : 700, lineHeight: bskin?.lineHeight ?? 1.42, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-              <InlineText
+              {!isEditor && isPrimaryBanner ? renderRichObjectText(blk.id, "编辑核心结论", txt, contentModel?.headlineRuns, bskin?.bodyPt ?? 12, darkFg, bskin?.bold !== false, onHeadlineChange) : (<InlineText
                 value={txt}
                 placeholder="输入核心结论…"
                 editable={interactive && Boolean(commitTxt)}
@@ -1120,7 +1195,7 @@ function LegacySmartLayoutCanvas({
                 accentColor={secondary}
                 ariaLabel="编辑核心结论"
                 onCommit={commitTxt}
-              />
+              />)}
             </div>
           </div>
         )
@@ -1150,7 +1225,7 @@ function LegacySmartLayoutCanvas({
             <div style={{ width: `${(bskin?.accentBar?.thicknessCqw ?? 0.42).toFixed(2)}cqw`, borderRadius: '0.3cqw', backgroundColor: bskin?.accentBar?.color ? resolveSkinColor(bskin.accentBar.color, primary) : primary, flexShrink: 0 }} />
           ) : null}
           <div style={{ flex: 1, minWidth: 0, fontSize: szPt(bskin?.bodyPt, txt.length > 105 ? 1.06 : 1.2), fontWeight: bskin?.bold === false ? 500 : 700, color: bskin?.textColor ? resolveSkinColor(bskin.textColor, fg) : fg, lineHeight: bskin?.lineHeight ?? 1.48, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-            <InlineText
+            {!isEditor && isPrimaryBanner ? renderRichObjectText(blk.id, "编辑顶部综述", txt, contentModel?.headlineRuns, bskin?.bodyPt ?? 12, fg, bskin?.bold !== false, onHeadlineChange) : (<InlineText
               value={txt}
               placeholder="输入顶部综述…"
               editable={interactive && Boolean(commitTxt)}
@@ -1161,7 +1236,7 @@ function LegacySmartLayoutCanvas({
               onSelect={sh => selectSub(blk.id, sh)}
               onEditingChange={onEditingChange}
               onCommit={commitTxt}
-            />
+            />)}
           </div>
         </div>
       )
@@ -1363,6 +1438,37 @@ function LegacySmartLayoutCanvas({
     if (bt === 'table') {
       const th = !isEditor && isPrimaryTable && tableHeaders && tableHeaders.length > 0 ? tableHeaders : (blk.headers || ['维度', '规划', '优势'])
       const tr = !isEditor && isPrimaryTable && tableRows && tableRows.length > 0 ? tableRows : (blk.rows || [])
+      if (!isEditor) {
+        const displayRows = compact ? tr.slice(0, 4) : tr
+        const isTblSelected = !compact && (selectedBlockId === blk.id || Boolean(selectedBlockIds?.includes(blk.id)))
+        return (
+          <PptCanvasTable
+            nodeId={blk.id}
+            headers={th}
+            rows={displayRows}
+            fontSizeCss={sz(1.0)}
+            lineHeight={1.38}
+            dense={displayRows.length > 8}
+            interactive={interactive && isPrimaryTable}
+            isEditor={false}
+            isSelected={isTblSelected}
+            colors={{ primary, card, soft, border, fg, body, muted, darkBg, darkFg }}
+            onSelectTable={shift => onSelectBlock?.(blk.id, { shift: Boolean(shift) })}
+            onEditingChange={onEditingChange}
+            onCommit={
+              interactive && isPrimaryTable && onLegacyTableChange
+                ? patch => onLegacyTableChange({ headers: patch.headers, rows: patch.rows, colWidths: patch.colWidths })
+                : undefined
+            }
+            onExpandTable={
+              interactive && isPrimaryTable && onExpandTable
+                ? () => onExpandTable(blk.id)
+                : undefined
+            }
+            onNotice={onTableNotice}
+          />
+        )
+      }
       return (
         <div style={{ height: '100%', borderRadius: '0.78cqw', border: `1px solid ${border}`, overflow: 'hidden', backgroundColor: card, display: 'flex', flexDirection: 'column' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: sz(1.0), tableLayout: 'fixed' }}>
@@ -1381,24 +1487,22 @@ function LegacySmartLayoutCanvas({
                       wordBreak: 'break-word',
                     }}
                   >
-                    {isEditor ? (
-                      <InlineText
-                        value={h}
-                        editable
-                        accentColor={secondary}
-                        ariaLabel={`编辑表头 ${ci + 1}`}
-                        onCommit={v => {
-                          const nextH = th.map((x, idx) => (idx === ci ? v : x))
-                          editorProps?.onUpdateBlock(blk.id, { headers: nextH })
-                        }}
-                      />
-                    ) : h}
+                    <InlineText
+                      value={h}
+                      editable
+                      accentColor={secondary}
+                      ariaLabel={`编辑表头 ${ci + 1}`}
+                      onCommit={v => {
+                        const nextH = th.map((x, idx) => (idx === ci ? v : x))
+                        editorProps?.onUpdateBlock(blk.id, { headers: nextH })
+                      }}
+                    />
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {tr.slice(0, compact ? 4 : 8).map((row, ri) => (
+              {tr.map((row, ri) => (
                 <tr key={ri} style={{ backgroundColor: ri % 2 === 1 ? soft : card }}>
                   {th.map((_, ci) => (
                     <td
@@ -1435,6 +1539,9 @@ function LegacySmartLayoutCanvas({
         title: (it.title || '').trim() || `模块 ${idx + 1}`,
         metric: (it.metric || '').trim(),
         desc: (it.desc || '').trim(),
+        titleRuns: it.titleRuns,
+        metricRuns: it.metricRuns,
+        descRuns: it.descRuns,
         tone: (it.tone || tplRef?.tone || 'auto') as SmartCardTone,
         iconId: it.iconId || tplRef?.iconId || '',
         iconAsset: it.iconAsset || tplRef?.iconAsset || '',
@@ -1531,25 +1638,26 @@ function LegacySmartLayoutCanvas({
                   cursor: !isEditor && interactive ? 'pointer' : undefined,
                   ...stepSurf,
                   borderTop: itemMergedSkin?.accentBar ? stepSurf.borderTop : undefined,
+                  ...(!isEditor ? offsetCss(itemSkinOv) : {}),
                 }}
               >
                 {(!hasUserVectorIcon && icAssetUrl) ? (
                   <div
-                    role={!isEditor && interactive ? 'button' : undefined}
-                    title={!isEditor && interactive ? '单击从 42 套矢量图标库替换' : undefined}
+                    role={!compact && (isEditor || interactive) ? 'button' : undefined}
+                    title={!compact && (isEditor || interactive) ? '单击从 42 套矢量图标库替换' : undefined}
                     {...selAttrs(iconKey, `卡片 ${idx + 1} · 图标`)}
-                    onClick={!isEditor && interactive ? e => { e.stopPropagation(); selectSub(iconKey, e.shiftKey); if (!e.shiftKey) onIconClick?.(iconKey) } : undefined}
-                    style={{ display: 'inline-flex', cursor: !isEditor && interactive ? 'pointer' : undefined, borderRadius: '0.5cqw' }}
+                    onClick={!compact && (isEditor || interactive) ? e => { e.stopPropagation(); selectSub(iconKey, e.shiftKey); if (!e.shiftKey) onIconClick?.(iconKey) } : undefined}
+                    style={{ display: 'inline-flex', cursor: !compact && (isEditor || interactive) ? 'pointer' : undefined, borderRadius: '0.5cqw' }}
                   >
                     <img src={icAssetUrl} alt="" style={{ width: '2.9cqw', height: '2.9cqw', objectFit: 'contain', flexShrink: 0 }} />
                   </div>
                 ) : icId ? (
                   <div
-                    role={!isEditor && interactive ? 'button' : undefined}
-                    title={!isEditor && interactive ? '单击从 42 套矢量图标库替换' : undefined}
+                    role={!compact && (isEditor || interactive) ? 'button' : undefined}
+                    title={!compact && (isEditor || interactive) ? '单击从 42 套矢量图标库替换' : undefined}
                     {...selAttrs(iconKey, `卡片 ${idx + 1} · 图标`)}
-                    onClick={!isEditor && interactive ? e => { e.stopPropagation(); selectSub(iconKey, e.shiftKey); if (!e.shiftKey) onIconClick?.(iconKey) } : undefined}
-                    style={{ width: '3.0cqw', height: '3.0cqw', borderRadius: '0.75cqw', backgroundColor: isDarkCard ? 'rgba(255,255,255,0.14)' : `color-mix(in srgb, ${acc} 13%, ${bg})`, border: `1px solid color-mix(in srgb, ${acc} 26%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: !isEditor && interactive ? 'pointer' : undefined }}
+                    onClick={!compact && (isEditor || interactive) ? e => { e.stopPropagation(); selectSub(iconKey, e.shiftKey); if (!e.shiftKey) onIconClick?.(iconKey) } : undefined}
+                    style={{ width: '3.0cqw', height: '3.0cqw', borderRadius: '0.75cqw', backgroundColor: isDarkCard ? 'rgba(255,255,255,0.14)' : `color-mix(in srgb, ${acc} 13%, ${bg})`, border: `1px solid color-mix(in srgb, ${acc} 26%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: !compact && (isEditor || interactive) ? 'pointer' : undefined }}
                   >
                     <ThemeIcon iconId={icId} color={isDarkCard ? darkFg : acc} sizeCqw={1.52} />
                   </div>
@@ -1567,9 +1675,10 @@ function LegacySmartLayoutCanvas({
                         flex: 1,
                         minWidth: 0,
                         borderRadius: '0.3cqw',
+                        ...(!isEditor ? offsetCss(titleSk) : {}),
                       }}
                     >
-                      <InlineText value={it.title} editable={!isEditor && canEditItem} isSelected={isKeySingleSel(titleKey)} accentColor={acc} ariaLabel={`编辑卡片 ${idx + 1} 标题`} onSelect={sh => selectSub(titleKey, sh)} onEditingChange={onEditingChange} onCommit={v => commitItem(idx, { title: v })} />
+                      {renderRichObjectText(titleKey, "编辑卡片 " + (idx + 1) + " 标题", it.title || '', it.titleRuns, 14, fg, true, canEditItem ? (text, runs) => commitItem(idx, { title: text, titleRuns: runs }) : undefined)}
                     </div>
                     {it.metric ? (
                       <span
@@ -1586,9 +1695,10 @@ function LegacySmartLayoutCanvas({
                           fontWeight: metricSk?.bold === false ? 500 : 700,
                           flexShrink: 0,
                           cursor: !isEditor && interactive ? 'pointer' : undefined,
+                          ...(!isEditor ? offsetCss(metricSk) : {}),
                         }}
                       >
-                        <InlineText value={it.metric} editable={!isEditor && canEditItem} isSelected={isKeySingleSel(metricKey)} accentColor={acc} ariaLabel={`编辑卡片 ${idx + 1} 指标`} onSelect={sh => selectSub(metricKey, sh)} onEditingChange={onEditingChange} onCommit={v => commitItem(idx, { metric: v })} />
+                        {renderRichObjectText(metricKey, "编辑卡片 " + (idx + 1) + " 指标", it.metric || '', it.metricRuns, 11, acc, true, canEditItem ? (text, runs) => commitItem(idx, { metric: text, metricRuns: runs }) : undefined)}
                       </span>
                     ) : null}
                   </div>
@@ -1604,9 +1714,10 @@ function LegacySmartLayoutCanvas({
                         whiteSpace: 'pre-wrap',
                         wordBreak: 'break-word',
                         borderRadius: '0.3cqw',
+                        ...(!isEditor ? offsetCss(descSk) : {}),
                       }}
                     >
-                      <InlineText value={it.desc} placeholder="双击补充说明…" editable={!isEditor && canEditItem} isSelected={isKeySingleSel(descKey)} multiline accentColor={acc} ariaLabel={`编辑卡片 ${idx + 1} 说明`} onSelect={sh => selectSub(descKey, sh)} onEditingChange={onEditingChange} onCommit={v => commitItem(idx, { desc: v })} />
+                      {renderRichObjectText(descKey, "编辑卡片 " + (idx + 1) + " 说明", it.desc || '', it.descRuns, 11, fg, false, canEditItem ? (text, runs) => commitItem(idx, { desc: text, descRuns: runs }) : undefined)}
                     </div>
                   ) : null}
                 </div>
@@ -1713,17 +1824,18 @@ function LegacySmartLayoutCanvas({
                 textAlign: mergedSkin?.align || 'left',
                 cursor: !isEditor && interactive ? 'pointer' : undefined,
                 ...cardSurface(acc, it.tone, idx, effVariant, isPrimaryList, mergedSkin),
+                ...(!isEditor ? offsetCss(itemSkinOv) : {}),
               }}
             >
               <div {...selAttrs(titleKey, `指标卡 ${idx + 1} · 标题`)} onClick={!isEditor && interactive ? e => { e.stopPropagation(); selectSub(titleKey, e.shiftKey) } : undefined} style={{ fontSize: szPt(titleSk?.bodyPt ?? mergedSkin?.titlePt, 0.96), fontWeight: titleSk?.bold === false ? 500 : 700, color: titleSk?.textColor && titleSk.textColor !== 'auto' ? resolveSkinColor(titleSk.textColor, muted) : (isDarkCard ? 'rgba(255,255,255,0.75)' : muted), borderRadius: '0.25cqw' }}>
-                <InlineText value={it.title} editable={!isEditor && canEditItem} isSelected={isKeySingleSel(titleKey)} accentColor={acc} ariaLabel={`编辑卡片 ${idx + 1} 标题`} onSelect={sh => selectSub(titleKey, sh)} onEditingChange={onEditingChange} onCommit={v => commitItem(idx, { title: v })} />
+                {renderRichObjectText(titleKey, "编辑卡片 " + (idx + 1) + " 标题", it.title || '', it.titleRuns, 14, fg, true, canEditItem ? (text, runs) => commitItem(idx, { title: text, titleRuns: runs }) : undefined)}
               </div>
               <div {...selAttrs(metricKey, `指标卡 ${idx + 1} · 数值`)} onClick={!isEditor && interactive ? e => { e.stopPropagation(); selectSub(metricKey, e.shiftKey) } : undefined} style={{ fontSize: szPt(metricSk?.bodyPt ?? mergedSkin?.metricPt, 1.75), fontWeight: 900, color: metricSk?.textColor && metricSk.textColor !== 'auto' ? resolveSkinColor(metricSk.textColor, acc) : (isDarkCard ? darkFg : acc), lineHeight: 1.15, borderRadius: '0.25cqw' }}>
-                <InlineText value={it.metric || '—'} editable={!isEditor && canEditItem} isSelected={isKeySingleSel(metricKey)} accentColor={acc} ariaLabel={`编辑卡片 ${idx + 1} 指标`} onSelect={sh => selectSub(metricKey, sh)} onEditingChange={onEditingChange} onCommit={v => commitItem(idx, { metric: v })} />
+                {renderRichObjectText(metricKey, "编辑卡片 " + (idx + 1) + " 指标", it.metric || '', it.metricRuns, 11, acc, true, canEditItem ? (text, runs) => commitItem(idx, { metric: text, metricRuns: runs }) : undefined)}
               </div>
               {it.desc || canEditItem ? (
                 <div {...selAttrs(descKey, `指标卡 ${idx + 1} · 说明`)} onClick={!isEditor && interactive ? e => { e.stopPropagation(); selectSub(descKey, e.shiftKey) } : undefined} style={{ fontSize: szPt(descSk?.bodyPt ?? mergedSkin?.bodyPt, 0.94), color: descSk?.textColor && descSk.textColor !== 'auto' ? resolveSkinColor(descSk.textColor, body) : (isDarkCard ? 'rgba(255,255,255,0.84)' : body), lineHeight: descSk?.lineHeight ?? 1.4, whiteSpace: 'pre-wrap', wordBreak: 'break-word', borderRadius: '0.25cqw' }}>
-                  <InlineText value={it.desc} placeholder="双击补充说明…" editable={!isEditor && canEditItem} isSelected={isKeySingleSel(descKey)} multiline accentColor={acc} ariaLabel={`编辑卡片 ${idx + 1} 说明`} onSelect={sh => selectSub(descKey, sh)} onEditingChange={onEditingChange} onCommit={v => commitItem(idx, { desc: v })} />
+                  {renderRichObjectText(descKey, "编辑卡片 " + (idx + 1) + " 说明", it.desc || '', it.descRuns, 11, fg, false, canEditItem ? (text, runs) => commitItem(idx, { desc: text, descRuns: runs }) : undefined)}
                 </div>
               ) : null}
             </div>
@@ -1743,13 +1855,14 @@ function LegacySmartLayoutCanvas({
                 textAlign: mergedSkin?.align || 'left',
                 cursor: !isEditor && interactive ? 'pointer' : undefined,
                 ...cardSurface(acc, it.tone, idx, effVariant, isPrimaryList, mergedSkin),
+                ...(!isEditor ? offsetCss(itemSkinOv) : {}),
               }}
             >
               {(badgeStyle !== 'none' || icAssetUrl || it.iconId || it.metric) ? (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: mergedSkin?.align === 'center' ? 'center' : 'space-between', gap: '0.45cqw' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45cqw' }}>
                     {icAssetUrl ? (
-                      <div role={!isEditor && interactive ? 'button' : undefined} title={!isEditor && interactive ? '单击更换矢量图标' : undefined} {...selAttrs(iconKey, `卡片 ${idx + 1} · 图标`)} onClick={!isEditor && interactive ? e => { e.stopPropagation(); selectSub(iconKey, e.shiftKey); if (!e.shiftKey) onIconClick?.(iconKey) } : undefined} style={{ display: 'inline-flex', cursor: !isEditor && interactive ? 'pointer' : undefined, borderRadius: '0.4cqw' }}>
+                      <div role={!compact && (isEditor || interactive) ? 'button' : undefined} title={!compact && (isEditor || interactive) ? '单击更换矢量图标' : undefined} {...selAttrs(iconKey, `卡片 ${idx + 1} · 图标`)} onClick={!compact && (isEditor || interactive) ? e => { e.stopPropagation(); selectSub(iconKey, e.shiftKey); if (!e.shiftKey) onIconClick?.(iconKey) } : undefined} style={{ display: 'inline-flex', cursor: !compact && (isEditor || interactive) ? 'pointer' : undefined, borderRadius: '0.4cqw' }}>
                         <img src={icAssetUrl} alt="" style={{ width: '2.5cqw', height: '2.5cqw', objectFit: 'contain', flexShrink: 0 }} />
                       </div>
                     ) : badgeStyle !== 'none' ? (
@@ -1767,7 +1880,7 @@ function LegacySmartLayoutCanvas({
                       </span>
                     ) : null}
                     {!icAssetUrl && it.iconId ? (
-                      <div role={!isEditor && interactive ? 'button' : undefined} title={!isEditor && interactive ? '单击更换矢量图标' : undefined} {...selAttrs(iconKey, `卡片 ${idx + 1} · 图标`)} onClick={!isEditor && interactive ? e => { e.stopPropagation(); selectSub(iconKey, e.shiftKey); if (!e.shiftKey) onIconClick?.(iconKey) } : undefined} style={{ display: 'inline-flex', cursor: !isEditor && interactive ? 'pointer' : undefined, borderRadius: '0.4cqw' }}>
+                      <div role={!compact && (isEditor || interactive) ? 'button' : undefined} title={!compact && (isEditor || interactive) ? '单击更换矢量图标' : undefined} {...selAttrs(iconKey, `卡片 ${idx + 1} · 图标`)} onClick={!compact && (isEditor || interactive) ? e => { e.stopPropagation(); selectSub(iconKey, e.shiftKey); if (!e.shiftKey) onIconClick?.(iconKey) } : undefined} style={{ display: 'inline-flex', cursor: !compact && (isEditor || interactive) ? 'pointer' : undefined, borderRadius: '0.4cqw' }}>
                         <ThemeIcon iconId={it.iconId} color={isDarkCard ? darkFg : acc} sizeCqw={1.42} />
                       </div>
                     ) : null}
@@ -1790,9 +1903,10 @@ function LegacySmartLayoutCanvas({
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
                         cursor: !isEditor && interactive ? 'pointer' : undefined,
+                        ...(!isEditor ? offsetCss(metricSk) : {}),
                       }}
                     >
-                      <InlineText value={it.metric} editable={!isEditor && canEditItem} isSelected={isKeySingleSel(metricKey)} accentColor={acc} ariaLabel={`编辑卡片 ${idx + 1} 指标`} onSelect={sh => selectSub(metricKey, sh)} onEditingChange={onEditingChange} onCommit={v => commitItem(idx, { metric: v })} />
+                      {renderRichObjectText(metricKey, "编辑卡片 " + (idx + 1) + " 指标", it.metric || '', it.metricRuns, 11, acc, true, canEditItem ? (text, runs) => commitItem(idx, { metric: text, metricRuns: runs }) : undefined)}
                     </span>
                   ) : null}
                 </div>
@@ -1807,9 +1921,10 @@ function LegacySmartLayoutCanvas({
                   lineHeight: titleSk?.lineHeight ?? 1.3,
                   wordBreak: 'break-word',
                   borderRadius: '0.3cqw',
+                  ...(!isEditor ? offsetCss(titleSk) : {}),
                 }}
               >
-                <InlineText value={it.title} editable={!isEditor && canEditItem} isSelected={isKeySingleSel(titleKey)} accentColor={acc} ariaLabel={`编辑卡片 ${idx + 1} 标题`} onSelect={sh => selectSub(titleKey, sh)} onEditingChange={onEditingChange} onCommit={v => commitItem(idx, { title: v })} />
+                {renderRichObjectText(titleKey, "编辑卡片 " + (idx + 1) + " 标题", it.title || '', it.titleRuns, 14, fg, true, canEditItem ? (text, runs) => commitItem(idx, { title: text, titleRuns: runs }) : undefined)}
               </div>
               <div
                 {...selAttrs(descKey, `卡片 ${idx + 1} · 正文`)}
@@ -1823,9 +1938,10 @@ function LegacySmartLayoutCanvas({
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                   borderRadius: '0.3cqw',
+                  ...(!isEditor ? offsetCss(descSk) : {}),
                 }}
               >
-                <InlineText value={it.desc} placeholder="双击补充说明…" editable={!isEditor && canEditItem} isSelected={isKeySingleSel(descKey)} multiline accentColor={acc} ariaLabel={`编辑卡片 ${idx + 1} 说明`} onSelect={sh => selectSub(descKey, sh)} onEditingChange={onEditingChange} onCommit={v => commitItem(idx, { desc: v })} />
+                {renderRichObjectText(descKey, "编辑卡片 " + (idx + 1) + " 说明", it.desc || '', it.descRuns, 11, fg, false, canEditItem ? (text, runs) => commitItem(idx, { desc: text, descRuns: runs }) : undefined)}
               </div>
             </div>
           )
@@ -1933,10 +2049,14 @@ function LegacySmartLayoutCanvas({
       {isEditor ? renderInsertTrigger(0, visibleRows.length === 0) : null}
 
       {visibleRows.map((row, rowIdx) => {
-        const hasTwoColSplit = !isEditor && row.cols.length === 2 && st.splitPct !== undefined
+        const effCols = !isEditor && contentModel?.hiddenBlocks
+          ? row.cols.filter(c => !contentModel.hiddenBlocks?.[c.block.id])
+          : row.cols
+        if (!effCols.length) return null
+        const hasTwoColSplit = !isEditor && effCols.length === 2 && st.splitPct !== undefined
         const colWeights = hasTwoColSplit
           ? [Math.max(24, Math.min(68, st.splitPct!)), Math.max(32, 100 - Math.max(24, Math.min(68, st.splitPct!)))]
-          : row.cols.map(c => c.weight || 1)
+          : effCols.map(c => c.weight || 1)
         const totalW = colWeights.reduce((a, b) => a + b, 0) || 1
 
         return (
@@ -1960,7 +2080,7 @@ function LegacySmartLayoutCanvas({
                 position: 'relative',
               }}
             >
-              {row.cols.map((col, cIdx) => {
+              {effCols.map((col, cIdx) => {
                 const blk = col.block
                 const activeSelId = isEditor ? editorProps?.selectedBlockId : selectedBlockId
                 const isSelected = Boolean(activeSelId && activeSelId === blk.id)
@@ -1994,6 +2114,7 @@ function LegacySmartLayoutCanvas({
                         outline: isEditor && isSelected ? `2px solid ${primary}` : isEditor ? '1px dashed transparent' : undefined,
                         outlineOffset: 2,
                         cursor: isEditor ? 'pointer' : undefined,
+                        ...(!isEditor ? offsetCss(contentModel?.blockSkins?.[blk.id]) : {}),
                       }}
                     >
                       {isSelected && editorProps ? (

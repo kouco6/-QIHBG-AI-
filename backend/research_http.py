@@ -22,6 +22,8 @@ def handle(h, parsed, cookie):
     if account['must_change_password'] or 'bg' not in account['modules']:
         return h._error(403, '当前账号没有企划模块权限。')
     owner = account['id']
+    management = getattr(h, '_data_control_scope', None)
+    if management: owner = management['owner']
     try:
         with h.server.template_lock:
             if not hasattr(h.server, 'research'):

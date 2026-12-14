@@ -24,6 +24,7 @@ export default defineConfig(({ mode }) => {
   },
   server: {
     proxy: {
+      '/api/auth/dingtalk': { target, changeOrigin: true },
       '/ai': { target, changeOrigin: true, configure(proxy) { proxy.on('proxyReq', (request, incoming) => { if (incoming.headers.origin === `http://${incoming.headers.host}`) request.setHeader('Origin', new URL(target).origin) }) } },
       '/platform': { target, changeOrigin: true,
         configure(proxy) {

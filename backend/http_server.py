@@ -4,6 +4,8 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 from identity import REMEMBER_AGE
+from dingtalk import Config as DingTalkConfig, DingTalk, PREFIX as DINGTALK_PREFIX
+from dingtalk_http import handle as handle_dingtalk
 from exhibitions import Exhibitions, ExhibitionError, PREFIX as EXHIBITION_PREFIX
 from dashboard_snapshot import snapshot_dashboard, LedgerError
 from work_overview import work_overview
@@ -12,6 +14,8 @@ from planning_templates_v2 import PREFIX as V2_TEMPLATE_PREFIX, migrate_package
 from planning_projects import Projects, ProjectError, PREFIX as PROJECT_PREFIX
 from planning_center import PREFIX as PLANNING_CENTER_PREFIX
 from planning_center_http import handle as handle_planning_center
+from planning_directory_templates import PREFIX as PLANNING_DIR_TEMPLATE_PREFIX
+from planning_directory_templates_http import handle as handle_planning_directory_templates
 from project_content import validate as validate_project_content
 from research import PREFIX as RESEARCH_PREFIX
 from research_http import handle as handle_research
@@ -32,9 +36,36 @@ class Server(ThreadingHTTPServer):
         self.settings, self.identity, self.modules = settings, identity, modules
         self.template_lock = threading.RLock()
         self.template_tickets = {}
+        self.dingtalk = DingTalk(DingTalkConfig.load(settings.data, settings.port))
         super().__init__(("127.0.0.1", settings.port), Handler)
+        self.management_stop=threading.Event()
+        self.management_boot=threading.Thread(target=self._management_maintenance,name='management-startup-check',daemon=True)
+        self.management_boot.start()
+
+    def _management_maintenance(self):
+        # Do not initialize business stores for a new/identity-only installation.
+        while not self.management_stop.is_set():
+            path=self.settings.data/'research.sqlite3'
+            if path.is_file():
+                try:
+                    with sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=2) as db:
+                        names={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                        pending=('dc_trash' in names and db.execute('SELECT 1 FROM dc_trash LIMIT 1').fetchone()
+                            or 'dc_operations' in names and db.execute("SELECT 1 FROM dc_operations WHERE status IN ('queued','running','unknown') LIMIT 1").fetchone()
+                            or 'dc_cleanup' in names and db.execute("SELECT 1 FROM dc_cleanup WHERE status IN ('queued','running') LIMIT 1").fetchone()
+                            or (self.settings.data/'data-control'/'deletion-ledger.sqlite3').is_file())
+                    if pending:
+                        from data_control_http import service
+                        service(self).maintenance.start()
+                        return
+                except (sqlite3.Error,OSError):pass
+            self.management_stop.wait(5)
 
     def server_close(self):
+        self.management_stop.set()
+        if threading.current_thread() is not self.management_boot:self.management_boot.join(timeout=3)
+        management = getattr(self, 'data_control', None)
+        if management: management.maintenance.close()
         assets = getattr(self, 'drawio_assets', None)
         if assets:
             assets.close()
@@ -61,42 +92,15 @@ class Handler(BaseHTTPRequestHandler):
             owner = current['id']
             parts = parsed.path[len(PROJECT_PREFIX):].strip('/').split('/')
             read = self.command in {'GET','HEAD'}
-            body = {} if read else json.loads(self.rfile.read(self._length(16*1024*1024)))
-            if not isinstance(body, dict):
-                raise ProjectError('请求须为对象。', 422)
+            if not read:
+                raise ProjectError('旧十二维「企划项目」模块已下线，历史记录仅保留只读查看；新企划请在「企划中心」开展。', 410)
             if parts == ['']:
-                if read:
-                    return self._json(200, {'items': store.listing(owner)})
-                if self.command == 'POST':
-                    raise ProjectError('新流程请先创建调研，通过最终评审后自动创建企划项目。', 409)
+                return self._json(200, {'items': store.listing(owner)})
             pid = parts[0]
-            if len(parts) == 1 and read:
+            if len(parts) == 1:
                 return self._json(200, store.get(owner,pid))
-            if len(parts) == 2 and parts[1] == 'manage' and self.command == 'POST':
-                def compatible(old, new, dims):
-                    versions = {v['id']:v for v in registry.listing()['items']}
-                    if new not in versions or old not in versions:
-                        raise ProjectError('模版版本不存在。')
-                    # Refuse changed entry contracts until an explicit migration adapter exists.
-                    if versions[old]['dimensions'] != versions[new]['dimensions']:
-                        raise ProjectError('新版模版入口或字段合同改变，暂不能安全升级。')
-                    if versions[new].get('projectWorkspace') != 1 or versions[old].get('dataProtocol') != versions[new].get('dataProtocol'):
-                        raise ProjectError('新版模版项目保存合同不兼容。')
-                    for d in dims:
-                        if validate_project_content(d['dim'],json.loads(d['working'])):
-                            raise ProjectError(d['dim']+'：工作内容不兼容。')
-                return self._json(200, store.manage(owner,pid,body,compatible))
-            if len(parts) in (3,4) and parts[1] == 'dimensions':
-                dim = parts[2]
-                if len(parts) == 4 and parts[3] == 'lease' and self.command == 'POST':
-                    return self._json(200,store.lease(owner,pid,dim,body))
-                if len(parts) == 4 and parts[3] == 'versions':
-                    if read:
-                        return self._json(200,{'items':store.history(owner,pid,dim)})
-                    if self.command == 'DELETE' and body.get('confirmation') == '确认删除':
-                        return self._json(200,{'items':store.history(owner,pid,dim,body.get('id'))})
-                if len(parts) == 3 and self.command == 'POST':
-                    return self._json(200,store.write(owner,pid,dim,body,validate_project_content))
+            if len(parts) == 4 and parts[1] == 'dimensions' and parts[3] == 'versions':
+                return self._json(200,{'items':store.history(owner,pid,parts[2])})
             return self._error(404,'项目操作不存在。')
         except ProjectError as error:
             return self._error(error.status,str(error))
@@ -117,7 +121,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", str(length))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Referrer-Policy", "same-origin")
+            self.send_header("Referrer-Policy", "no-referrer" if self.path.startswith(DINGTALK_PREFIX + '/') else "same-origin")
             self.send_header("X-Frame-Options", "SAMEORIGIN")
             self.send_header("Connection", "close")
             for name, value in headers:
@@ -280,6 +284,8 @@ class Handler(BaseHTTPRequestHandler):
             if suffix == '' and read:
                 return self._json(200, store.listing(account))
             if suffix == '/import-template' and read:
+                if not store.can_manage(account):
+                    return self._error(403, '当前账号没有展会维护权限。')
                 template = ROOT / 'backend/assets/exhibitions-import-template.xlsx'
                 payload = template.read_bytes()
                 self._headers(200, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', len(payload),
@@ -287,15 +293,6 @@ class Handler(BaseHTTPRequestHandler):
                 if self.command != 'HEAD':
                     self.wfile.write(payload)
                 return
-            if suffix == '/maintainers':
-                if account['role'] != 'admin':
-                    return self._error(403, '只有管理员可以指定维护人员。')
-                people = [p for p in self.server.identity.list_accounts(cookie)
-                          if p['active'] and 'bg' in p['modules'] and p['role'] != 'admin']
-                if read:
-                    return self._json(200, {
-                        'items': [{'id': p['id'], 'name': p['name'], 'login': p['login']} for p in people],
-                        'selected': store.maintainers()})
             if read:
                 return self._error(404, '展会接口不存在。')
             if self.command != 'POST':
@@ -316,19 +313,12 @@ class Handler(BaseHTTPRequestHandler):
             raw = json.loads(self.rfile.read(self._length(256 * 1024)))
             if not isinstance(raw, dict):
                 raise ExhibitionError('请求内容须为对象。')
-            if suffix == '/maintainers':
-                if current['role'] != 'admin':
-                    return self._error(403, '只有管理员可以指定维护人员。')
-                ids = raw.get('ids')
-                if not isinstance(ids, list) or any(not isinstance(i, str) for i in ids):
-                    raise ExhibitionError('维护人员无效。')
-                if not set(ids) <= {p['id'] for p in people}:
-                    raise ExhibitionError('请选择已启用且有企划权限的普通用户。')
-                return self._json(200, store.set_maintainers(ids))
             if suffix == '/topics':
                 return self._json(200, store.topic(raw, current))
             if suffix == '/records':
                 return self._json(201, store.save(raw, current))
+            if suffix == '/records/delete':
+                return self._json(200, store.delete(raw.get('records')))
             matched = re.fullmatch(r'/records/([a-f0-9]{32})(/archive)?', suffix)
             if matched:
                 if matched[2]:
@@ -456,10 +446,10 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, sqlite3.Error):
                 return self._error(503, '模板存储暂不可用，请检查磁盘后重试。')
 
-    def _body_json(self):
+    def _body_json(self, limit=8192):
             if self.headers.get('Content-Type', '').split(';', 1)[0].strip().lower() != 'application/json':
                 raise ValueError('请使用 JSON 提交。')
-            body = json.loads(self.rfile.read(self._length(8192)))
+            body = json.loads(self.rfile.read(self._length(limit)))
             if not isinstance(body, dict):
                 raise ValueError('请求内容须为对象。')
             return body
@@ -471,6 +461,33 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(403, '人员管理仅向完成密码修改的管理员开放。')
             identity = self.server.identity
             try:
+                if path.startswith('/platform/accounts/operations') or path == '/platform/accounts/events':
+                    import personnel
+                    if path == '/platform/accounts/operations/preflight' and self.command == 'POST':
+                        return self._json(200, personnel.prepare(identity, self.server.dingtalk, cookie, self._body_json(65536)))
+                    if path == '/platform/accounts/operations' and self.command == 'POST':
+                        return self._json(200, personnel.execute(identity, cookie, self._body_json()))
+                    if path.startswith('/platform/accounts/operations/') and self.command in {'GET', 'HEAD'}:
+                        return self._json(200, personnel.read_operation(identity, cookie, path.rsplit('/', 1)[1]))
+                    if path == '/platform/accounts/events' and self.command in {'GET', 'HEAD'}:
+                        return self._json(200, personnel.events(identity, cookie, parse_qs(urlsplit(self.path).query)))
+                    return self._error(405, '不支持此操作。')
+                if path in {'/platform/accounts/directory', '/platform/accounts/directory/sync'}:
+                    from dingtalk_directory import read, sync
+                    try:
+                        if path.endswith('/sync') and self.command == 'POST':
+                            self._body_json()
+                            return self._json(200, sync(identity, self.server.dingtalk, cookie))
+                        if not path.endswith('/sync') and self.command in {'GET', 'HEAD'}:
+                            return self._json(200, read(identity, self.server.dingtalk, cookie))
+                        return self._error(405, '不支持此操作。')
+                    except sqlite3.Error:
+                        return self._error(503, '人员资料存储暂不可用，请稍后重试。')
+                    except Exception as error:
+                        from dingtalk import DingTalkError
+                        if isinstance(error, DingTalkError):
+                            return self._error(503, '钉钉同步失败，已保留上次资料。请检查应用通讯录权限和数据范围后重试。')
+                        raise
                 if path == '/platform/accounts':
                     if self.command in {'GET', 'HEAD'}:
                         return self._json(200, {'items': identity.list_accounts(cookie)})
@@ -494,7 +511,12 @@ class Handler(BaseHTTPRequestHandler):
             except LookupError as error:
                 return self._error(404, str(error))
             except ValueError as error:
+                from personnel import Conflict
+                if isinstance(error, Conflict):
+                    return self._error(409, str(error))
                 return self._error(400, str(error))
+            except sqlite3.Error:
+                return self._error(503, '人员资料存储暂不可用；请查询操作结果后再重试。')
 
     def _handle(self):
             self.connection.settimeout(60)
@@ -526,6 +548,11 @@ class Handler(BaseHTTPRequestHandler):
         if runner: return self._runner_member(parsed)
         identity = self.server.identity
         cookie = self._token()
+        if path == '/platform/v2/data-control' or path.startswith('/platform/v2/data-control/'):
+            from data_control_http import handle
+            return handle(self, parsed, cookie)
+        if path == DINGTALK_PREFIX or path.startswith(DINGTALK_PREFIX + '/'):
+            return handle_dingtalk(self, parsed)
         if path == '/platform/login' and self.command == 'POST':
             body = self._body_json()
             if not isinstance(body.get('login'),str) or not isinstance(body.get('password'),str):
@@ -561,6 +588,8 @@ class Handler(BaseHTTPRequestHandler):
             return handle_research(self, parsed, cookie)
         if path == PROJECT_PREFIX or path.startswith(PROJECT_PREFIX + '/'):
             return self._projects(parsed,account,cookie)
+        if path == PLANNING_DIR_TEMPLATE_PREFIX or path.startswith(PLANNING_DIR_TEMPLATE_PREFIX + '/'):
+            return handle_planning_directory_templates(self, parsed, cookie)
         if path == PLANNING_CENTER_PREFIX or path.startswith(PLANNING_CENTER_PREFIX + '/'):
             return handle_planning_center(self, parsed, cookie)
         if path == EXHIBITION_PREFIX or path.startswith(EXHIBITION_PREFIX + '/'):

@@ -15,7 +15,8 @@ NAMES = {'created': '创建任务', 'submit': '提交评审', 'decision': '确�
          'withdraw': '撤回内部评审', 'reopen': '审核重启任务', 'pause': '暂停任务',
          'resume': '恢复任务', 'plan': '调整阶段计划', 'artifact': '指定最终成果',
          'link': '关联调研成果', 'research_archive': '归档已完成调研',
-         'research_unarchive': '恢复已完成调研'}
+         'research_unarchive': '恢复已完成调研', 'planning_archive': '归档已完成企划',
+         'planning_unarchive': '恢复已完成企划'}
 KEY_ACTIONS = {'created', 'submit', 'decision', 'withdraw', 'reopen', 'resume'}
 TRANSITIONS = {'created', 'submit', 'decision', 'withdraw', 'reopen'}
 
@@ -94,28 +95,37 @@ def work_overview(data, owner, now=None):
               'limitations': ['彻底删除且未发布的任务不再保留历史；正文保存不计阶段推进。',
                               '历史名称使用现存任务名称，阶段、版本和计划按当时记录还原。']}
     research = data / 'research.sqlite3'
+    excluded=set()
+    ledger=data/'data-control'/'deletion-ledger.sqlite3'
+    if ledger.is_file():
+        with readonly(ledger) as db:excluded.update(row[0] for row in db.execute('SELECT project FROM receipts'))
     if research.exists():
         with readonly(research) as db:
             tables(db, {'wf_tasks', 'wf_subjects', 'wf_flows', 'wf_events', 'wf_reviews', 'wf_publications', 'wf_materials'})
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dc_trash'").fetchone():excluded.update(row[0] for row in db.execute('SELECT project FROM dc_trash'))
             subjects = db.execute('SELECT s.project,s.kind,s.flow,f.name,f.type,f.created FROM wf_tasks t JOIN wf_subjects s ON s.project=t.project JOIN wf_flows f ON f.id=s.flow WHERE s.owner=? AND f.owner=? ORDER BY f.created DESC', (owner, owner)).fetchall()
             for s in subjects:
                 pid = s['project']
+                if pid in excluded:continue
                 events = db.execute('SELECT * FROM wf_events WHERE project=? ORDER BY created,rowid', (pid,)).fetchall()
                 reviews = {r['id']: dict(r) for r in db.execute('SELECT id,level,major,minor FROM wf_reviews WHERE project=?', (pid,))}
                 history = replay(s['kind'], events, reviews)
                 result['tasks'].append({'id': pid, 'flow': s['flow'], 'name': s['name'], 'kind': s['kind'], 'type': s['type'],
                                         'created': local_date(s['created']), 'history': history})
             for p in db.execute('SELECT p.*,f.name,s.kind,m.content FROM wf_publications p JOIN wf_subjects s ON s.project=p.project JOIN wf_flows f ON f.id=s.flow JOIN wf_materials m ON m.id=p.material WHERE s.owner=? AND f.owner=? ORDER BY p.created DESC,p.id', (owner, owner)):
+                if p['project'] in excluded:continue
                 content = json.loads(p['content'])
+                fmt = '平台企划稿' if (p['artifact'] == 'document' and content.get('kind') == 'planning_center') else ('平台文档' if p['artifact'] == 'document' else '外部文档')
                 result['publications'].append({'id': p['id'], 'project': p['project'], 'name': content.get('name') or p['name'],
                                                'taskName': p['name'], 'kind': p['kind'], 'version': f"V{p['major']}.{p['minor']}",
                                                'round': p['round'], 'date': local_date(p['created']), 'at': p['created'],
-                                               'format': '平台文档' if p['artifact'] == 'document' else '外部文档', 'review': p['review']})
+                                               'format': fmt, 'review': p['review']})
     planning = data / 'planning-center.sqlite3'
     if planning.exists():
         with readonly(planning) as db:
             tables(db, {'pc_projects', 'pc_exports'})
             for p in db.execute('SELECT e.id,e.project_id,e.filename,e.kind,e.slide_count,e.created,p.name FROM pc_exports e JOIN pc_projects p ON p.id=e.project_id WHERE e.owner=? AND p.owner=? ORDER BY e.created DESC,e.id', (owner, owner)):
+                if p['project_id'] in excluded:continue
                 result['production'].append({'id': p['id'], 'project': p['project_id'], 'name': p['name'], 'filename': p['filename'],
                                              'kind': p['kind'], 'pages': p['slide_count'], 'date': local_date(p['created'])})
     return result

@@ -29,6 +29,7 @@ export const foundationComponents = [
   ["input-group", "InputGroup", "组合输入", "带前后操作的表单输入"],
   ["sidebar", "Sidebar", "侧栏", "平台导航与折叠布局"],
   ["skeleton", "Skeleton", "加载占位", "内容加载过程"],
+  ["loading-indicator", "LoadingIndicator", "等待与结果动画", "复用 StatusMark 运行／完成／失败状态，支持弹窗、按钮与减少动态效果偏好"],
   ["chart", "Chart", "图表", "图表容器、图例和提示"],
   ["status-badge", "StatusBadge", "状态栏", "统一状态目录、语义样式及调度适配"],
 ] as const

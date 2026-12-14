@@ -148,11 +148,24 @@ declare global {
 const rootEl = document.getElementById('root')!
 const root = createRoot(rootEl)
 window.qaReady = false
-window.qaRender = (folder, spec, title = '', overrides = {}) => {
+window.qaRender = (folder, spec, title = '', overrides = {}, manifest = window.qaManifest || {}) => {
   window.qaSpec = spec
+  window.qaManifest = manifest
   const tEl = document.getElementById('slide-title')
   const mEl = document.getElementById('slide-meta')
+  const hEl = document.getElementById('slide-header')
+  const fEl = document.getElementById('slide-footer')
   const merged = { ...BASE_THEME, ...overrides }
+  const ltype = String(manifest?.layoutType || '')
+  const secs = Array.isArray(manifest?.recommendedSections) ? manifest.recommendedSections.map(String) : []
+  const isFullBleed =
+    ltype.startsWith('cover') ||
+    ltype === 'toc' ||
+    ltype === 'divider' ||
+    ltype === 'ending' ||
+    secs.some(s => s === 'cover' || s === 'toc' || s === 'ending' || s === 'divider' || s.startsWith('divider-'))
+  if (hEl) hEl.style.display = isFullBleed ? 'none' : 'flex'
+  if (fEl) fEl.style.display = isFullBleed ? 'none' : 'flex'
   if (tEl) {
     tEl.textContent = title || folder
     tEl.style.color = '#' + String(merged.accentPrimary || '2563EB').replace(/^#/, '')
@@ -166,6 +179,7 @@ window.qaRender = (folder, spec, title = '', overrides = {}) => {
       assetBaseUrl: '/qa-assets',
       isEditor: false,
       readOnly: true,
+      fullBleed: isFullBleed,
     })
   )
   requestAnimationFrame(() => { window.qaReady = true })
@@ -177,7 +191,7 @@ if (folder) {
     fetch('/qa-meta/' + encodeURIComponent(folder) + '/elastic.json').then(r => r.json()),
     fetch('/qa-meta/' + encodeURIComponent(folder) + '/manifest.json').then(r => (r.ok ? r.json() : {})).catch(() => ({})),
   ]).then(([spec, manifest]) => {
-    window.qaRender(folder, spec, manifest?.name || folder)
+    window.qaRender(folder, spec, manifest?.name || folder, {}, manifest)
   })
 }
 `
@@ -331,6 +345,23 @@ if (folder) {
             }
           }
         }
+        const canvasRect = canvas ? canvas.getBoundingClientRect() : null
+        let minL = Infinity, minT = Infinity, maxR = -Infinity, maxB = -Infinity
+        for (const el of document.querySelectorAll('[data-smart-block-id]')) {
+          const r = el.getBoundingClientRect()
+          if (r.width > 4 && r.height > 4) {
+            minL = Math.min(minL, r.left)
+            minT = Math.min(minT, r.top)
+            maxR = Math.max(maxR, r.right)
+            maxB = Math.max(maxB, r.bottom)
+          }
+        }
+        const fillWidthPct = canvasRect && canvasRect.width > 0 && maxR > minL
+          ? Number((((maxR - minL) / canvasRect.width) * 100).toFixed(1))
+          : 0
+        const fillHeightPct = canvasRect && canvasRect.height > 0 && maxB > minT
+          ? Number((((maxB - minT) / canvasRect.height) * 100).toFixed(1))
+          : 0
         return {
           textChars: text.replace(/\s+/g, '').length,
           placeholderLeaks: foundLeaks,
@@ -338,6 +369,8 @@ if (folder) {
           brokenImages: imgs.filter(i => !i.loaded).length,
           overflows,
           cardCount: document.querySelectorAll('[data-box-card-idx]').length,
+          fillWidthPct,
+          fillHeightPct,
         }
       }, PLACEHOLDER_LEAKS)
 
@@ -345,13 +378,15 @@ if (folder) {
       await page.screenshot({ path: shotPath, type: 'png' })
       results.push({ folder, shotPath, ...audit })
 
-      // Run elastic reflow + red-theme test on first folder with a 1-row >=3-card repeat or tier-cards block
+      // Run elastic reflow + red-theme test on first body folder with a 1-row 3~4-card repeat or tier-cards block
       if (!elasticCheck) {
         const hasElasticTarget = await page.evaluate(() => {
+          const secs = Array.isArray(window.qaManifest?.recommendedSections) ? window.qaManifest.recommendedSections : []
+          if (secs.some(s => s === 'cover' || s === 'toc' || s === 'ending' || String(s).startsWith('divider'))) return false
           const find = n => {
             if (!n) return null
-            if (n.type === 'repeat' && (n.direction || 'row') === 'row' && (n.children || []).length >= 3) return n
-            if (n.type === 'tier-cards' && (!n.columns || n.columns >= (n.items || []).length) && (n.items || []).length >= 3) return n
+            if (n.type === 'repeat' && (n.direction || 'row') === 'row' && (n.children || []).length >= 3 && (n.children || []).length <= 4) return n
+            if (n.type === 'tier-cards' && (!n.columns || n.columns >= (n.items || []).length) && (n.items || []).length >= 3 && (n.items || []).length <= 4) return n
             for (const c of n.children || []) {
               const hit = find(c)
               if (hit) return hit

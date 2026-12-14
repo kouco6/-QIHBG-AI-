@@ -9,11 +9,14 @@ import re
 import secrets
 import sqlite3
 import time
+from account_initials import available_login
 from contextlib import contextmanager
+from personnel import audit, Conflict
 
 MODULES = ("bg", "capabilities", "ai")
 TAGS = {"体验": ("ai", "capabilities"), "企划": ("bg", "ai", "capabilities"),
-        "产品": ("ai", "capabilities"), "UI": ("ai", "capabilities")}
+        "产品": ("ai", "capabilities"), "UI": ("ai", "capabilities"),
+        "展会": ("bg", "ai", "capabilities")}
 FIXED_LOGIN = DEFAULT_LOGIN = "bg"
 FIXED_NAME = DEFAULT_NAME = "BG"
 FIXED_PASSWORD = "123"  # Development fixture only; blocked from modules until changed.
@@ -46,13 +49,21 @@ class Identity:
                 CREATE TABLE IF NOT EXISTS login_limit (
                     bucket TEXT PRIMARY KEY, hits INTEGER NOT NULL, until INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS external_identity (
+                    provider TEXT NOT NULL, client TEXT NOT NULL, corp TEXT NOT NULL,
+                    subject TEXT NOT NULL, account TEXT NOT NULL REFERENCES account(id),
+                    PRIMARY KEY(provider, client, corp, subject)
+                );
             """)
+            from dingtalk_directory import schema
+            schema(db)
             db.execute("BEGIN IMMEDIATE")
             columns = {r[1] for r in db.execute('PRAGMA table_info(account)')}
             migrating = 'role' not in columns
             for column, definition in [('role', "TEXT NOT NULL DEFAULT 'user'"),
                                        ('tags', "TEXT NOT NULL DEFAULT '[]'"),
-                                       ('must_change_password', 'INTEGER NOT NULL DEFAULT 1')]:
+                                       ('must_change_password', 'INTEGER NOT NULL DEFAULT 1'),
+                                       ('profile', "TEXT NOT NULL DEFAULT '{}' ")]:
                 if column not in columns:
                     db.execute(f'ALTER TABLE account ADD COLUMN {column} {definition}')
             if migrating:
@@ -73,6 +84,8 @@ class Identity:
                 if stored != expected:
                     self._grants(db, row['id'], row['role'], tags)
                     db.execute('DELETE FROM session WHERE account=?', (row['id'],))
+            from personnel import schema as personnel_schema
+            personnel_schema(db)
         path.chmod(0o600)
 
     @contextmanager
@@ -109,10 +122,16 @@ class Identity:
     @classmethod
     def public(cls, row):
         tags = json.loads(row['tags'])
+        profile = json.loads(row['profile']) if 'profile' in row.keys() else {}
+        profile = {k: v for k, v in profile.items() if k in {'source', 'avatar', 'title', 'department_ids', 'departments', 'synced'}}
         return {k: row[k] for k in ('id', 'login', 'name', 'role')} | {
             'active': bool(row['active']), 'tags': tags,
             'must_change_password': bool(row['must_change_password']),
-            'modules': cls.modules_for(row['role'], tags)}
+            'modules': cls.modules_for(row['role'], tags),
+            'profile': profile,
+            **{k: row[k] for k in ('created_at', 'last_login_at', 'login_method', 'deleted_at',
+                'departed_at', 'departure_date', 'frozen_at', 'revision', 'profile_error')},
+            'directory_missing': bool(row['directory_missing'])}
 
     @staticmethod
     def validate_password(password):
@@ -127,7 +146,7 @@ class Identity:
         if role not in ('admin', 'user'):
             raise ValueError('管理身份只能为管理员或普通用户。')
         if not isinstance(tags, list) or any(not isinstance(t, str) or t not in TAGS for t in tags):
-            raise ValueError('岗位标签只能选择体验、企划、产品、UI。')
+            raise ValueError('岗位标签只能选择体验、企划、产品、UI、展会。')
         tags = [t for t in TAGS if t in tags]
         if role == 'user' and not tags:
             raise ValueError('普通用户至少选择一个岗位标签。')
@@ -147,6 +166,7 @@ class Identity:
                 VALUES (?,?,?,?,?,1,?,'admin','[]',1)''',
                        (account, login, name, salt, password_hash, experience))
             self._grants(db, account, 'admin', [])
+            db.execute('UPDATE account SET created_at=? WHERE id=?', (int(time.time()), account))
 
     def ensure_fixed_operator(self, experience=None):
         # Only bootstrap an empty fixture; never resurrect/reset an existing user.
@@ -158,12 +178,16 @@ class Identity:
         if not isinstance(token, str) or not token or len(token) > 64:
             return None
         return db.execute('''SELECT a.* FROM session s JOIN account a ON a.id=s.account
-            WHERE s.digest=? AND s.expires>? AND a.active=1''', (self.digest(token), time.time())).fetchone()
+            WHERE s.digest=? AND s.expires>? AND a.active=1 AND a.deleted_at IS NULL
+            AND a.departed_at IS NULL''', (self.digest(token), time.time())).fetchone()
 
     def current(self, token):
         with self.db() as db:
             row = self._current_row(db, token)
-            return (self.public(row) | {'experience': row['experience']}) if row else None
+            if not row:
+                return None
+            from dingtalk_directory import profile_for
+            return self.public(row) | {'experience': row['experience'], 'profile': profile_for(db, row['id'])}
 
     def _admin(self, db, token):
         row = self._current_row(db, token)
@@ -174,7 +198,8 @@ class Identity:
     def list_accounts(self, token):
         with self.db() as db:
             self._admin(db, token)
-            return [self.public(row) for row in db.execute('SELECT * FROM account ORDER BY rowid')]
+            from dingtalk_directory import profile_for
+            return [self.public(row) | {'profile': profile_for(db, row['id'])} for row in db.execute('SELECT * FROM account ORDER BY rowid')]
 
     def create_account(self, token, data, provision):
         if set(data) - {'login', 'name', 'role', 'tags', 'active', 'password'}:
@@ -189,7 +214,7 @@ class Identity:
         hashed = self.password_hash(data['password'], salt)
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
-            self._admin(db, token)
+            actor = self._admin(db, token)
             if db.execute('SELECT 1 FROM account WHERE login=?', (login,)).fetchone():
                 raise ValueError('该登录账号已存在。')
             experience = provision(login, name, None)
@@ -199,10 +224,13 @@ class Identity:
                 VALUES (?,?,?,?,?,?,?,?,?,1)''',
                        (account, login, name, salt, hashed, int(active), experience, role, json.dumps(tags)))
             self._grants(db, account, role, tags)
-            return self.public(db.execute('SELECT * FROM account WHERE id=?', (account,)).fetchone())
+            db.execute('UPDATE account SET created_at=? WHERE id=?', (int(time.time()), account))
+            result = self.public(db.execute('SELECT * FROM account WHERE id=?', (account,)).fetchone())
+            audit(db, actor, result, '开通本地账号', {}, result)
+            return result
 
     def update_account(self, token, account_id, data, provision):
-        if set(data) - {'name', 'role', 'tags', 'active'}:
+        if set(data) - {'name', 'role', 'tags', 'active', 'revision'}:
             raise ValueError('登录账号不可修改；请仅修改姓名、标签、身份或状态。')
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -210,22 +238,36 @@ class Identity:
             row = db.execute('SELECT * FROM account WHERE id=?', (account_id,)).fetchone()
             if not row:
                 raise LookupError('未找到账号。')
-            profile = self.public(row) | data
+            if row['deleted_at']:
+                raise ValueError('请先恢复已删除账号。')
+            if 'revision' in data and (type(data['revision']) is not int or data['revision'] != row['revision']):
+                raise Conflict('资料已变化，请刷新核对。')
+            before = self.public(row)
+            profile = before | data
             name, role, tags, active = self.validate_profile(profile)
+            if name != row['name'] and db.execute("SELECT 1 FROM external_identity WHERE provider='dingtalk' AND account=?", (account_id,)).fetchone():
+                raise ValueError('钉钉姓名由通讯录同步，请在钉钉中修改。')
+            if active and row['departed_at']:
+                raise ValueError('请先办理返岗，再核对权限启用。')
+            if active and not row['active']:
+                raise ValueError('请通过“启用账号”操作预检并确认登录方式与权限。')
             if actor['id'] == account_id and not active:
                 raise ValueError('不能停用自己的账号。')
             if row['role'] == 'admin' and row['active'] and (role != 'admin' or not active):
-                if db.execute("SELECT count(*) FROM account WHERE role='admin' AND active=1").fetchone()[0] <= 1:
+                if db.execute("SELECT count(*) FROM account WHERE role='admin' AND active=1 AND deleted_at IS NULL AND departed_at IS NULL").fetchone()[0] <= 1:
                     raise ValueError('不能停用或降级最后一名启用中的管理员。')
             experience = row['experience']
             if name != row['name'] or not experience:
                 experience = provision(row['login'], name, experience)
-            db.execute('UPDATE account SET name=?,role=?,tags=?,active=?,experience=? WHERE id=?',
+            db.execute('UPDATE account SET name=?,role=?,tags=?,active=?,experience=?,revision=revision+1 WHERE id=?',
                        (name, role, json.dumps(tags), int(active), experience, account_id))
             self._grants(db, account_id, role, tags)
             if role != row['role'] or tags != json.loads(row['tags']) or active != bool(row['active']):
                 db.execute('DELETE FROM session WHERE account=?', (account_id,))
-            return self.public(db.execute('SELECT * FROM account WHERE id=?', (account_id,)).fetchone())
+            result = self.public(db.execute('SELECT * FROM account WHERE id=?', (account_id,)).fetchone())
+            action = '编辑平台权限' if role != row['role'] or tags != json.loads(row['tags']) else '修改本地姓名' if name != row['name'] else '启用账号' if active else '停用账号'
+            audit(db, actor, result, action, before, result)
+            return result
 
     def reset_password(self, token, account_id, password):
         self.validate_password(password)
@@ -233,11 +275,15 @@ class Identity:
         hashed = self.password_hash(password, salt)
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
-            self._admin(db, token)
-            if not db.execute('SELECT 1 FROM account WHERE id=?', (account_id,)).fetchone():
+            actor = self._admin(db, token)
+            row = db.execute('SELECT * FROM account WHERE id=?', (account_id,)).fetchone()
+            if not row:
                 raise LookupError('未找到账号。')
-            db.execute('UPDATE account SET salt=?,password=?,must_change_password=1 WHERE id=?', (salt, hashed, account_id))
+            if row['login_method'] != 'password' or row['deleted_at']:
+                raise ValueError('仅未删除的本地密码账号可重置密码。')
+            db.execute('UPDATE account SET salt=?,password=?,must_change_password=1,revision=revision+1 WHERE id=?', (salt, hashed, account_id))
             db.execute('DELETE FROM session WHERE account=?', (account_id,))
+            audit(db, actor, self.public(row), '重置密码', {'待首次改密': bool(row['must_change_password'])}, {'待首次改密': True})
 
     def change_password(self, token, old_password, password):
         self.validate_password(password)
@@ -250,6 +296,8 @@ class Identity:
             row = self._current_row(db, token)
             if not row:
                 raise PermissionError('登录已失效。')
+            if row['login_method'] != 'password':
+                raise ValueError('钉钉账号仅使用扫码登录。')
             if not secrets.compare_digest(row['password'], self.password_hash(old_password, row['salt'])):
                 raise ValueError('当前密码不正确。')
             if secrets.compare_digest(row['password'], self.password_hash(password, row['salt'])):
@@ -273,14 +321,15 @@ class Identity:
                     DO UPDATE SET hits=hits+1''', (bucket, now + 300))
             row = db.execute('SELECT * FROM account WHERE login=?', (login,)).fetchone()
         candidate = self.password_hash(password[:128], row['salt'] if row else '00' * 16)
-        if not row or len(password) > 128 or not secrets.compare_digest(row['password'], candidate) or not row['active']:
+        if not row or len(password) > 128 or not secrets.compare_digest(row['password'], candidate) or not row['active'] or row['deleted_at'] or row['departed_at'] or row['login_method'] != 'password':
             return None, 401
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
             current = db.execute('SELECT * FROM account WHERE id=?', (row['id'],)).fetchone()
-            if not current or not current['active'] or current['password'] != row['password']:
+            if not current or not current['active'] or current['deleted_at'] or current['departed_at'] or current['login_method'] != 'password' or current['password'] != row['password']:
                 return None, 401
             db.execute('DELETE FROM login_limit WHERE bucket=?', ('account:' + login,))
+            db.execute('UPDATE account SET last_login_at=? WHERE id=?', (now, row['id']))
             token = secrets.token_urlsafe(32)
             db.execute('INSERT INTO session VALUES (?,?,?)',
                        (self.digest(token), row['id'], now + (REMEMBER_AGE if remember else SESSION_AGE)))
@@ -291,9 +340,69 @@ class Identity:
         now = int(time.time())
         with self.db() as db:
             db.execute('DELETE FROM session WHERE expires <= ?', (now,))
-            created = db.execute('INSERT INTO session SELECT ?,id,? FROM account WHERE id=? AND active=1',
+            created = db.execute('INSERT INTO session SELECT ?,id,? FROM account WHERE id=? AND active=1 AND deleted_at IS NULL AND departed_at IS NULL',
                                  (self.digest(token), now + (REMEMBER_AGE if remember else SESSION_AGE), account))
         return token if created.rowcount else None
+
+    def dingtalk_login(self, corp, client, subject, name, tag, provision, remember=False, profile=None):
+        """Create a normal platform account once; never match existing people by name."""
+        if tag not in TAGS or not all(isinstance(v, str) and v for v in (corp, client, subject, name)):
+            raise ValueError('钉钉账号参数无效。')
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('''SELECT a.* FROM external_identity e JOIN account a ON a.id=e.account
+                WHERE e.provider='dingtalk' AND e.client=? AND e.corp=? AND e.subject=?''',
+                             (client, corp, subject)).fetchone()
+            if db.execute('SELECT 1 FROM personnel_member WHERE corp=? AND client=? AND subject=? AND banned=1', (corp, client, subject)).fetchone():
+                raise PermissionError('该钉钉身份已被禁止开通。')
+            if not row:
+                if not profile or profile.get('subject') != subject or not profile.get('userid') or not profile.get('name'):
+                    from dingtalk import DingTalkError
+                    raise DingTalkError('provider')
+                name = profile['name']
+                account = secrets.token_hex(16)
+                login = available_login(db, name, subject)
+                salt = secrets.token_hex(16)
+                # A random unknown local password; OAuth users can enter without a password reset.
+                hashed = self.password_hash(secrets.token_urlsafe(48), salt)
+                experience = provision(login, name[:64], None)
+                db.execute('''INSERT INTO account
+                    (id,login,name,salt,password,active,experience,role,tags,must_change_password)
+                    VALUES (?,?,?,?,?,1,?,'user',?,0)''',
+                           (account, login, name[:64], salt, hashed, experience, json.dumps([tag])))
+                self._grants(db, account, 'user', [tag])
+                db.execute("INSERT INTO external_identity VALUES ('dingtalk',?,?,?,?)",
+                           (client, corp, subject, account))
+                row = db.execute('SELECT * FROM account WHERE id=?', (account,)).fetchone()
+                db.execute("UPDATE account SET login_method='dingtalk',created_at=? WHERE id=?", (int(time.time()), account))
+                row = db.execute('SELECT * FROM account WHERE id=?', (account,)).fetchone()
+                audit(db, None, self.public(row), '首次钉钉开通', {}, self.public(row))
+            if not row['active'] or row['deleted_at'] or row['departed_at']:
+                raise PermissionError('平台账号已停用、离职或删除，请联系管理员处理。')
+            db.execute("UPDATE account SET login_method='dingtalk',must_change_password=0,last_login_at=?,profile_error=? WHERE id=?",
+                (int(time.time()), '' if profile else '本次未更新钉钉资料，沿用最近成功资料。', row['id']))
+            from dingtalk_directory import save_profile, migrate_logins
+            if profile:
+                save_profile(db, corp, client, profile)
+                db.execute('UPDATE account SET directory_missing=0 WHERE id=?', (row['id'],))
+            migrate_logins(db)
+            now = int(time.time())
+            db.execute('DELETE FROM session WHERE expires <= ?', (now,))
+            token = secrets.token_urlsafe(32)
+            db.execute('INSERT INTO session VALUES (?,?,?)',
+                       (self.digest(token), row['id'], now + (REMEMBER_AGE if remember else SESSION_AGE)))
+        return token
+
+    def owner_labels(self, token, accounts):
+        """Only explicitly associated owners in an already authorized business list."""
+        with self.db() as db:
+            self._admin(db, token)
+            result = {}
+            for account in set(accounts):
+                row = db.execute('SELECT name,active,deleted_at,departed_at FROM account WHERE id=?', (account,)).fetchone()
+                if row:
+                    result[account] = {'name': row['name'], 'status': '已删除' if row['deleted_at'] else '已离职' if row['departed_at'] else '' if row['active'] else '已停用'}
+            return result
 
     def logout(self, token):
         with self.db() as db:
@@ -305,6 +414,8 @@ class Identity:
             row = db.execute('SELECT * FROM account WHERE login=?', (login.strip().lower(),)).fetchone()
             if not row:
                 return False
+            if active and (row['deleted_at'] or row['departed_at']):
+                raise ValueError('请先恢复或返岗。')
             if not active and row['role'] == 'admin' and row['active']:
                 if db.execute("SELECT count(*) FROM account WHERE role='admin' AND active=1").fetchone()[0] <= 1:
                     raise ValueError('不能停用最后一名启用中的管理员。')

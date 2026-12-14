@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Layers, LayoutTemplate, Palette, Plus, Presentation } from 'lucide-react'
+import { ArrowRight, Layers, LayoutTemplate, Palette, Presentation } from 'lucide-react'
 import { Button } from '@capability-ui/button'
 import { ProjectLibraryHeader } from '@capability-ui/project-library'
 import { platformApi, type PlatformAccount } from '@/lib/platform-api'
@@ -42,14 +42,14 @@ export function PlanningCenterPage({
   const [topTab, setTopTab] = useState<TopTab>(initNav.top)
   const [assetSub, setAssetSub] = useState<AssetSubTab>(initNav.sub)
   const [previewPackId, setPreviewPackId] = useState<string>('')
-  const [archived, setArchived] = useState('0')
   const [projects, setProjects] = useState<PcProjectSummary[]>([])
   const [packs, setPacks] = useState<PcStylePack[]>([])
   const [layouts, setLayouts] = useState<PcStyleLayout[]>([])
+  const [sectionDefaults, setSectionDefaults] = useState<Record<string, string>>({})
+  const [sectionOrders, setSectionOrders] = useState<Record<string, string[]>>({})
   const [chromeAssets, setChromeAssets] = useState<PcChromeAsset[]>([])
   const [meta, setMeta] = useState<PcMeta | null>(null)
   const [activeProject, setActiveProject] = useState<PcProjectDetail | null>(null)
-  const [createOpen, setCreateOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -58,15 +58,17 @@ export function PlanningCenterPage({
     setError('')
     try {
       const [projRes, packRes, layRes, chromeRes, metaRes] = await Promise.all([
-        platformApi<{ items: PcProjectSummary[] }>(`${PLANNING_CENTER_API}/projects?archived=${archived}`),
+        platformApi<{ items: PcProjectSummary[] }>(`${PLANNING_CENTER_API}/projects?managed=1`),
         platformApi<{ items: PcStylePack[] }>(`${PLANNING_CENTER_API}/packs`),
-        platformApi<{ items: PcStyleLayout[] }>(`${PLANNING_CENTER_API}/layouts`),
+        platformApi<{ items: PcStyleLayout[]; sectionDefaults?: Record<string, string>; sectionOrders?: Record<string, string[]> }>(`${PLANNING_CENTER_API}/layouts`),
         platformApi<{ items: PcChromeAsset[] }>(`${PLANNING_CENTER_API}/chrome`),
         platformApi<PcMeta>(`${PLANNING_CENTER_API}/meta`),
       ])
       setProjects(projRes.items)
       setPacks(packRes.items)
       setLayouts(layRes.items.filter(l => Boolean(l.smartSpec)))
+      setSectionDefaults(layRes.sectionDefaults || metaRes.sectionDefaults || {})
+      setSectionOrders(layRes.sectionOrders || metaRes.sectionOrders || {})
       setChromeAssets(chromeRes.items)
       setMeta(metaRes)
     } catch (e) {
@@ -74,17 +76,19 @@ export function PlanningCenterPage({
     } finally {
       setLoading(false)
     }
-  }, [archived])
+  }, [])
 
   const refreshAssetsOnly = useCallback(async () => {
     try {
       const [packRes, layRes, chromeRes] = await Promise.all([
         platformApi<{ items: PcStylePack[] }>(`${PLANNING_CENTER_API}/packs`),
-        platformApi<{ items: PcStyleLayout[] }>(`${PLANNING_CENTER_API}/layouts`),
+        platformApi<{ items: PcStyleLayout[]; sectionDefaults?: Record<string, string>; sectionOrders?: Record<string, string[]> }>(`${PLANNING_CENTER_API}/layouts`),
         platformApi<{ items: PcChromeAsset[] }>(`${PLANNING_CENTER_API}/chrome`),
       ])
       setPacks(packRes.items)
       setLayouts(layRes.items.filter(l => Boolean(l.smartSpec)))
+      if (layRes.sectionDefaults) setSectionDefaults(layRes.sectionDefaults)
+      if (layRes.sectionOrders) setSectionOrders(layRes.sectionOrders)
       setChromeAssets(chromeRes.items)
     } catch {
       // Keep current assets on transient error
@@ -110,9 +114,19 @@ export function PlanningCenterPage({
   }, [refreshList])
 
   useEffect(() => {
-    const m = location.hash.match(/^#planning\/center\/([a-f0-9]{32})$/)
-    if (m) void openProject(m[1])
-  }, [openProject])
+    const follow = () => {
+      const m = location.hash.match(/^#planning\/center\/([a-f0-9]{32})$/)
+      if (m) {
+        void openProject(m[1])
+      } else if (location.hash === '#planning/center' || location.hash === '#planning/center/') {
+        setActiveProject(null)
+        void refreshList()
+      }
+    }
+    follow()
+    window.addEventListener('hashchange', follow)
+    return () => window.removeEventListener('hashchange', follow)
+  }, [openProject, refreshList])
 
   const activePacks = useMemo(() => packs.filter(p => p.status === 'active'), [packs])
   const activeLayouts = useMemo(() => layouts.filter(l => l.status === 'active' && l.enabled && Boolean(l.smartSpec)), [layouts])
@@ -143,6 +157,9 @@ export function PlanningCenterPage({
         project={activeProject}
         activePacks={activePacks}
         activeLayouts={activeLayouts}
+        sectionCatalog={meta?.sectionCatalog || []}
+        sectionDefaults={sectionDefaults}
+        sectionOrders={sectionOrders}
         activeChrome={activeChrome}
         canManageSharedPacks={!!meta?.canManageSharedPacks}
         onProjectChange={setActiveProject}
@@ -162,11 +179,11 @@ export function PlanningCenterPage({
       <ProjectLibraryHeader
         icon={<Presentation />}
         title="企划中心"
-        description="统一 1:1 弹性自适应引擎：先在「母版与版式库」配置通用版式、配色与页眉，再在「企划项目」中个性化成稿并一键导出原生 .pptx。"
+        description="统一管理产品企划项目、关联调研基线与多版本评审进度；新建、暂停与删除统一在「任务进度」发起。"
         actions={
-          <Button onClick={() => { goTop('projects'); setCreateOpen(true) }}>
-            <Plus className="size-4" />
-            新建企划
+          <Button variant="outline" onClick={() => { location.hash = 'planning/tasks?create=planning' }}>
+            前往任务进度新建企划
+            <ArrowRight className="size-4" />
           </Button>
         }
       />
@@ -260,16 +277,11 @@ export function PlanningCenterPage({
 
       {topTab === 'projects' ? (
         <PlanningCenterLibrary
+          owner={account.id}
           items={projects}
-          archived={archived}
-          onArchivedChange={setArchived}
           busy={loading}
-          meta={meta}
-          activePacks={activePacks}
           onOpen={pid => void openProject(pid)}
           onChanged={refreshList}
-          createOpen={createOpen}
-          onCreateOpenChange={setCreateOpen}
         />
       ) : assetSub === 'themes' ? (
         <PlanningCenterPacks
@@ -291,6 +303,8 @@ export function PlanningCenterPage({
           account={account}
           layouts={layouts}
           sectionCatalog={meta?.sectionCatalog || []}
+          sectionDefaults={sectionDefaults}
+          sectionOrders={sectionOrders}
           activePacks={activePacks}
           previewTheme={previewPack?.theme}
           canManageShared={!!meta?.canManageSharedPacks}

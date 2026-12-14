@@ -61,7 +61,7 @@ class Modules:
             token = token_path.read_text().strip()
             env = dict(os.environ)
             for key in list(env):
-                if key.startswith('WORKBUDDY_'): env.pop(key)
+                if key.startswith(('WORKBUDDY_', 'DINGTALK_')): env.pop(key)
             env.update(WORKBUDDY_PLATFORM_MANAGED='1', WORKBUDDY_GATEWAY_TOKEN=token,
                 WORKBUDDY_CONFIG_FILE=str(data / 'gateway.config.json'), WORKBUDDY_ALLOWED_ROOTS=str(data),
                 WORKBUDDY_HOST='127.0.0.1', WORKBUDDY_PORT=str(port),

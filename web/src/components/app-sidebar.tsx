@@ -2,7 +2,7 @@ import {
   BarChart3,
   CalendarDays,
   ClipboardCheck,
-  FolderKanban,
+  Database,
   LayoutDashboard,
   LayoutTemplate,
   ListChecks,
@@ -36,7 +36,6 @@ const planningItems = [
   { id: "progress", title: "任务进度", icon: ListChecks },
   { id: "research", title: "调研中心", icon: Search },
   { id: "planning-center", title: "企划中心", icon: Presentation },
-  { id: "projects", title: "企划项目", icon: FolderKanban },
   { id: "reviews", title: "评审项目", icon: ClipboardCheck },
   { id: "exhibitions", title: "展会情况", icon: CalendarDays },
   { id: "templates", title: "模版管理", icon: LayoutTemplate },
@@ -100,7 +99,7 @@ export function AppSidebar({
           activeId={activeId}
           onSelect={onSelect}
         />
-        {account?.role === "admin" && <SidebarMenuList label="工作空间管理" items={[{ id: "people", title: "人员管理", icon: Users }, { id: "approval-center", title: "审核中心", icon: ClipboardCheck }, { id: "hub-admin", title: "能力库管理", icon: ShieldCheck }]} activeId={activeId} onSelect={onSelect} />}
+        {account?.role === "admin" && <SidebarMenuList label="工作空间管理" items={[{ id: "people", title: "人员管理", icon: Users }, { id: "approval-center", title: "审核中心", icon: ClipboardCheck }, { id: "data-control", title: "数据管控", icon: Database }, { id: "hub-admin", title: "能力库管理", icon: ShieldCheck }]} activeId={activeId} onSelect={onSelect} />}
       </SidebarContent>
       <SidebarFooter>
         <UserMenu compact account={account} />
@@ -132,7 +131,7 @@ function SidebarMenuList({
                 className="h-9"
                 isActive={item.id === activeId}
                 tooltip={item.title}
-                onClick={item.id.startsWith("hub") || item.id.startsWith("ai-") || item.id === "progress" || item.id === "outputs" || item.id === "reviews" || item.id === "research" || item.id === "planning-center" || item.id === "projects" || item.id === "overview" || item.id === "templates" || item.id === "exhibitions" || item.id === "dashboard" || item.id === "people" || item.id === "approval-center" || label === "底层能力" ? () => onSelect(item.id) : undefined}
+                onClick={item.id.startsWith("hub") || item.id.startsWith("ai-") || item.id === "progress" || item.id === "outputs" || item.id === "reviews" || item.id === "research" || item.id === "planning-center" || item.id === "overview" || item.id === "templates" || item.id === "exhibitions" || item.id === "dashboard" || item.id === "people" || item.id === "approval-center" || item.id === "data-control" || label === "底层能力" ? () => onSelect(item.id) : undefined}
               >
                 <item.icon />
                 <span>{item.title}</span>

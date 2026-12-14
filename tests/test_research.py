@@ -124,7 +124,7 @@ class ResearchStorageTests(unittest.TestCase):
         with self.assertRaises(ResearchError):import_archive(self.store,'owner',target['id'],parent,target['revision'],payload)
         self.assertEqual(len(self.store.get('owner',target['id'])['nodes']),80)
 
-    def test_project_delete_restore_preserves_content_history_and_files(self):
+    def test_project_delete_recycles_and_preserves_content_history_and_files(self):
         a=self.node();b=self.node(a['id']);self.save(b,key='preserved-node-save')
         file=self.store.upload('owner',b['id'],'preserved.txt','text/plain',b'preserved attachment')
         before=self.store.get('owner',self.pid);history=self.store.history('owner',b['id'])
@@ -132,15 +132,16 @@ class ResearchStorageTests(unittest.TestCase):
         with self.assertRaises(ResearchError):self.store.manage('owner',self.pid,{'action':'delete','revision':-1})
         result=self.store.manage('owner',self.pid,{'action':'delete','revision':before['revision']})
         self.assertEqual(self.store.listing('owner'),[])
-        deleted=self.store.listing('owner',deleted=True);self.assertEqual(deleted[0]['node_count'],2)
+        self.assertTrue(result['recycled'])
+        self.assertEqual(self.store.listing('owner',deleted=True),[])
         for operation in [lambda:self.store.get('owner',self.pid),lambda:self.store.history('owner',b['id']),lambda:self.save(b,key='deleted-node-save'),lambda:self.store.file('owner',file['id']),lambda:self.store.upload('owner',b['id'],'new.txt','text/plain',b'new')]:
             with self.assertRaises(ResearchError) as error:operation()
             self.assertEqual(error.exception.status,404)
-        self.store.manage('owner',self.pid,{'action':'restore','revision':result['revision']})
-        self.assertEqual(self.store.get('owner',self.pid)['nodes'],before['nodes'])
-        self.assertEqual(self.store.history('owner',b['id']),history)
-        self.assertEqual(self.store.file('owner',file['id'])['payload'],b'preserved attachment')
-        self.assertEqual(self.store.listing('owner',deleted=True),[])
+        with self.assertRaises(ResearchError):self.store.manage('owner',self.pid,{'action':'restore','revision':result['revision']})
+        with self.store.db() as db:
+            self.assertEqual(db.execute('SELECT payload FROM research_files WHERE id=?',(file['id'],)).fetchone()[0],b'preserved attachment')
+            self.assertEqual(db.execute('SELECT count(*) FROM research_versions WHERE node=?',(b['id'],)).fetchone()[0],len(history))
+            self.assertEqual(db.execute('SELECT deleted FROM research_projects WHERE id=?',(self.pid,)).fetchone()[0],0)
 
     def test_existing_database_migration_is_additive_and_repeatable(self):
         legacy=Path(self.tmp.name)/'legacy.sqlite3'
@@ -380,8 +381,9 @@ class ResearchHttpTests(unittest.TestCase):
         self.assertEqual(self.req(route,'POST',{'action':'delete','revision':0},origin=False)[0],403)
         status,body,_=self.req(route,'POST',{'action':'delete','revision':0});self.assertEqual(status,200)
         self.assertEqual(self.req(base+'/projects/'+project['id'])[0],404)
-        self.assertEqual(len(json.loads(self.req(base+'/projects?deleted=1')[1])['items']),1)
-        self.assertEqual(self.req(route,'POST',{'action':'restore','revision':json.loads(body)['revision']})[0],200)
+        self.assertTrue(json.loads(body)['recycled'])
+        self.assertEqual(len(json.loads(self.req(base+'/projects?deleted=1')[1])['items']),0)
+        self.assertEqual(self.req(route,'POST',{'action':'restore','revision':json.loads(body)['revision']})[0],404)
         current=self.identity.current(self.token)
         with patch.object(self.identity,'current',return_value={**current,'modules':['ai']}):
             self.assertEqual(self.req(base+'/license')[0],200)

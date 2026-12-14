@@ -163,6 +163,31 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(ExhibitionError):
             read_xlsx(b'not xlsx')
 
+    def test_delete_single_archived_batch_and_reimport(self):
+        a = self.store.save(record(), ADMIN)['id']
+        b = self.store.save(record(reason='归档展会', city='上海') | {'name': '第二场'}, ADMIN)['id']
+        self.store.archive(b, 1, True, ADMIN)
+        self.assertEqual(self.store.delete([{'id': a, 'revision': 1}]), {'deleted': 1})
+        self.assertEqual([i['id'] for i in self.store.listing(ADMIN)['items']], [b])
+        c = self.store.save(record(), ADMIN)['id']  # Deleted signature no longer blocks reimport/create.
+        self.assertEqual(self.store.delete([{'id': b, 'revision': 2}, {'id': c, 'revision': 1}]), {'deleted': 2})
+        self.assertEqual(Exhibitions(Path(self.tmp.name)).listing(ADMIN)['items'], [])
+
+    def test_batch_delete_conflict_is_atomic_and_rejects_invalid_selection(self):
+        a = self.store.save(record(), ADMIN)['id']
+        b = self.store.save(record() | {'name': '第二场'}, ADMIN)['id']
+        self.store.save(record(reason='另一人刚更新') | {'name': '第二场'}, MEMBER, b, 1)
+        for records in ([{'id': a, 'revision': 1}, {'id': b, 'revision': 1}],
+                        [{'id': a, 'revision': 1}, {'id': 'f' * 32, 'revision': 1}]):
+            with self.assertRaises(ExhibitionError) as caught:
+                self.store.delete(records)
+            self.assertEqual(caught.exception.status, 409)
+            self.assertEqual(len(self.store.listing(ADMIN)['items']), 2)
+        for records in (None, [], [{}], [{'id': a, 'revision': True}],
+                        [{'id': a, 'revision': 1}] * 2, [{'id': a, 'revision': 1}] * 1001):
+            with self.subTest(records=str(records)[:80]), self.assertRaises(ExhibitionError):
+                self.store.delete(records)
+
     def test_empty_shared_cells_are_ignored_but_invalid_indices_are_rejected(self):
         for value in ('missing', '', '   '):
             with self.subTest(value=value):
@@ -266,10 +291,96 @@ class TemplateHTTPTests(unittest.TestCase):
         self.assertIn('attachment', headers['Content-Disposition'])
         self.assertTrue(body.startswith(b'PK'))
         self.assertEqual(self.request(self.token, 'HEAD')[2], b'')
+        provision = lambda login, name, previous: previous or 'synthetic-' + login
+        password = secrets.token_urlsafe(20)
+        self.identity.create_account(self.token, {'login': 'planner-only', 'name': '普通企划',
+            'role': 'user', 'tags': ['企划'], 'password': password}, provision)
+        planner_token, _ = self.identity.login('planner-only', password, False)
+        self.identity.change_password(planner_token, password, password + '-new')
+        planner_token, _ = self.identity.login('planner-only', password + '-new', False)
+        self.assertEqual(self.request(planner_token)[0], 403)
+        self.assertEqual(self.request(planner_token, 'HEAD')[0], 403)
+        self.identity.create_account(self.token, {'login': 'expo-only', 'name': '展会专员',
+            'role': 'user', 'tags': ['展会'], 'password': password}, provision)
+        expo_token, _ = self.identity.login('expo-only', password, False)
+        self.identity.change_password(expo_token, password, password + '-new')
+        expo_token, _ = self.identity.login('expo-only', password + '-new', False)
+        self.assertEqual(self.request(expo_token)[0], 200)
+        self.assertEqual(self.request(expo_token, 'HEAD')[0], 200)
         account = self.identity.current(self.token)
         with self.identity.db() as db:
             db.execute('UPDATE account SET active=0 WHERE id=?', (account['id'],))
         self.assertEqual(self.request(self.token)[0], 401)
+
+    def test_delete_requires_live_exhibition_tag_and_batch_is_atomic(self):
+        store = Exhibitions(Path(self.tmp.name))
+        a = store.save(record(), ADMIN)['id']
+        b = store.save(record() | {'name': '另一场'}, ADMIN)['id']
+        provision = lambda login, name, previous: previous or 'synthetic-' + login
+        password = secrets.token_urlsafe(20)
+        person = self.identity.create_account(self.token, {'login': 'reader', 'name': '合成普通用户',
+            'role': 'user', 'tags': ['企划'], 'password': password}, provision)
+        token, _ = self.identity.login('reader', password, False)
+        self.identity.change_password(token, password, password + '-new')
+        token, _ = self.identity.login('reader', password + '-new', False)
+
+        def call(method, suffix, payload=None, auth=token, origin=True):
+            conn = http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=10)
+            headers = {}
+            if auth:
+                headers['Cookie'] = 'bg_platform_session=' + auth
+            if origin:
+                headers['Origin'] = f'http://127.0.0.1:{self.server.server_port}'
+            body = None
+            if payload is not None:
+                headers['Content-Type'] = 'application/json'
+                body = json.dumps(payload)
+            conn.request(method, PREFIX + suffix, body, headers)
+            response = conn.getresponse(); status, raw = response.status, response.read()
+            conn.close()
+            return status, json.loads(raw)
+
+        def delete(records, auth=token, origin=True):
+            return call('POST', '/records/delete', {'records': records}, auth=auth, origin=origin)
+
+        # Removed maintainers endpoint is unavailable; legacy table rows grant no access.
+        self.assertEqual(call('GET', '/maintainers', auth=self.token)[0], 404)
+        self.assertEqual(call('POST', '/maintainers', {'ids': [person['id']]}, auth=self.token)[0], 404)
+        store.set_maintainers([person['id']])
+
+        records = [{'id': a, 'revision': 1}, {'id': b, 'revision': 1}]
+        self.assertEqual(delete(records, auth=None)[0], 401)
+        self.assertEqual(delete(records)[0], 403)
+        self.assertFalse(call('GET', '', auth=token)[1]['canManage'])
+
+        # Granting 展会 tag revokes old session and enables exhibition management on re-login.
+        self.identity.update_account(self.token, person['id'], {'tags': ['企划', '展会']}, provision)
+        self.assertEqual(delete(records, auth=token)[0], 401)
+        token, _ = self.identity.login('reader', password + '-new', False)
+        self.assertTrue(call('GET', '', auth=token)[1]['canManage'])
+        self.assertEqual(delete(records, auth=token, origin=False)[0], 403)
+        store.save(record(reason='更新'), ADMIN, a, 1)
+        self.assertEqual(delete(records, auth=token)[0], 409)
+        self.assertEqual(len(store.listing(ADMIN)['items']), 2)
+        self.assertEqual(delete([{'id': a, 'revision': 2}], auth=self.token), (200, {'deleted': 1}))
+        self.assertEqual(delete([{'id': b, 'revision': 1}], auth=token), (200, {'deleted': 1}))
+
+        # Removing 展会 tag revokes session and drops management access.
+        self.identity.update_account(self.token, person['id'], {'tags': ['企划']}, provision)
+        self.assertEqual(call('GET', '', auth=token)[0], 401)
+        token, _ = self.identity.login('reader', password + '-new', False)
+        self.assertFalse(call('GET', '', auth=token)[1]['canManage'])
+        self.assertEqual(delete([{'id': a, 'revision': 2}], auth=token)[0], 403)
+
+        # Single 展会 tag grants bg/ai/capabilities modules and full exhibition management.
+        solo = self.identity.create_account(self.token, {'login': 'expo-solo', 'name': '单标签展会管理员',
+            'role': 'user', 'tags': ['展会'], 'password': password}, provision)
+        self.assertEqual(set(solo['modules']), {'bg', 'ai', 'capabilities'})
+        solo_token, _ = self.identity.login('expo-solo', password, False)
+        self.identity.change_password(solo_token, password, password + '-new')
+        solo_token, _ = self.identity.login('expo-solo', password + '-new', False)
+        self.assertTrue(call('GET', '', auth=solo_token)[1]['canManage'])
+        self.assertEqual(call('POST', '/records', record() | {'name': '单标签新增展会'}, auth=solo_token)[0], 201)
 
 
 

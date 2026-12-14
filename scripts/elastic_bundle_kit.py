@@ -66,11 +66,15 @@ SEMANTIC_TYPES = {
     'photo', 'graphic', 'table', 'frame', 'text', 'shape', 'repeat',
 }
 VALID_SECS = {
-    'cover', 'change-plan', 'standards', 'overview', 'positioning', 'concept', 'value',
-    'policy-pos', 'policy-neg', 'swot', 'industry-overview', 'market-size', 'demand',
+    'cover', 'change-plan', 'standards-ref', 'standards', 'toc',
+    'divider', 'divider-01', 'divider-02', 'divider-03', 'divider-04', 'divider-05', 'divider-06',
+    'overview', 'positioning', 'concept', 'value',
+    'policy-pos', 'policy-neg', 'swot', 'industry-overview', 'market-size', 'market-bids', 'demand',
     'competitors', 'ecosystem', 'similar-products', 'scenarios', 'certs', 'design-standards',
-    'tech-advanced', 'func-arch', 'performance', 'ai-plan', 'cost-advantage', 'bid-control',
-    'appearance-ui', 'ux-ops', 'localization', 'marketing', 'cost', 'manpower', 'resources', 'roadmap',
+    'tech-advanced', 'func-arch', 'scorecard', 'performance', 'ai-plan', 'cost-advantage',
+    'bid-control', 'bid-response', 'appearance-ui', 'ui-design', 'ux-ops', 'ux-engineering',
+    'ops-data', 'localization', 'marketing', 'marketing-strategy', 'cost', 'roi', 'manpower',
+    'resources', 'hardware-resources', 'roadmap', 'page-stats', 'ending',
 }
 
 # Themes used by the WCAG Contrast Gate

@@ -3,8 +3,9 @@ import json
 import sqlite3
 from urllib.parse import parse_qs, quote, unquote
 
-from planning_center import PREFIX, PlanningCenter, PlanningCenterError
-from planning_center_template import PRESETS, SYSTEM_V4_SECTIONS
+from planning_center import LOCK as PC_LOCK, PREFIX, PlanningCenter, PlanningCenterError
+from planning_center_template import PRESETS
+from planning_directory_templates import PlanningDirectoryTemplates
 
 PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 ZIP_MIME = 'application/zip'
@@ -16,6 +17,9 @@ def handle(h, parsed, cookie):
         return h._error(401, '请登录平台。')
     if account['must_change_password'] or 'bg' not in account['modules']:
         return h._error(403, '当前账号没有企划模块权限。')
+    management = getattr(h, '_data_control_scope', None)
+    if management:
+        account = {**account, 'id': management['owner'], 'role': 'user'}
 
     try:
         with h.server.template_lock:
@@ -167,10 +171,13 @@ def handle(h, parsed, cookie):
 
         if len(parts) == 5 and parts[0] == 'projects' and parts[2] == 'exports' and parts[4] == 'download' and read:
             item = store.get_export_file(account, parts[1], parts[3])
+            mime = item.get('mime') or PPTX_MIME
+            disp = 'inline' if mime == 'application/pdf' and query.get('inline') == ['1'] else 'attachment'
             headers = (
-                ('Content-Disposition', "attachment; filename*=UTF-8''" + quote(item['filename'], safe='')),
+                ('Content-Disposition', f"{disp}; filename*=UTF-8''" + quote(item['filename'], safe='')),
+                ('Content-Security-Policy', "sandbox; default-src 'none'"),
             )
-            h._headers(200, PPTX_MIME, len(item['payload']), headers)
+            h._headers(200, mime, len(item['payload']), headers)
             if h.command != 'HEAD':
                 h.wfile.write(item['payload'])
             return
@@ -179,14 +186,32 @@ def handle(h, parsed, cookie):
         if not isinstance(body, dict):
             raise PlanningCenterError('请求须为 JSON 对象。', 422)
 
-        # Presets, canonical 6-chapter section catalog & owned research listing
+        # Directory templates (managed in 模版管理 → 企划模版), dynamic section catalog & owned research listing
         if parts == ['meta'] and read:
+            with h.server.template_lock:
+                if not hasattr(h.server, 'planning_directory_templates'):
+                    h.server.planning_directory_templates = PlanningDirectoryTemplates(h.server.settings.data, PC_LOCK)
+            dir_templates = h.server.planning_directory_templates.listing(account['role'] == 'admin', selectable_only=True)['items']
+            dynamic_presets = [
+                {
+                    'id': item['id'],
+                    'name': f"{item['name']} V{item['activeVersion']}" + ('（默认）' if item['isDefault'] else ''),
+                    'description': item['description'] or f"共 {item['chapterCount']} 章 · 默认纳入 {item['enabledCount']}/{item['sectionCount']} 页",
+                    'version': item['activeVersion'],
+                    'isDefault': item['isDefault'],
+                    'sectionCount': item['sectionCount'],
+                    'enabledCount': item['enabledCount'],
+                    'chapterCount': item['chapterCount'],
+                }
+                for item in dir_templates
+            ]
+            dynamic_presets.append(PRESETS['blank'])
             return h._json(200, {
-                'presets': list(PRESETS.values()),
-                'sectionCatalog': [
-                    {'chapter': s['chapter'], 'code': s['code'], 'title': s['title'], 'layoutType': s['layoutType']}
-                    for s in SYSTEM_V4_SECTIONS
-                ],
+                'presets': dynamic_presets,
+                'directoryTemplates': dir_templates,
+                'sectionCatalog': store.get_dynamic_section_catalog(),
+                'sectionDefaults': store.get_section_defaults(account),
+                'sectionOrders': store.get_section_orders(account),
                 'researchProjects': store.list_owned_research(account),
                 'canManageSharedPacks': account['role'] == 'admin',
             })
@@ -213,7 +238,11 @@ def handle(h, parsed, cookie):
                     status=query.get('status', [''])[0],
                     scope=query.get('scope', [''])[0],
                 ),
+                'sectionDefaults': store.get_section_defaults(account),
+                'sectionOrders': store.get_section_orders(account),
             })
+        if parts == ['layouts', 'section-manage'] and h.command == 'POST':
+            return h._json(200, store.manage_section_layouts(account, body))
         if parts == ['layouts', 'extract-from-staging'] and h.command == 'POST':
             return h._json(201, store.extract_layouts_from_staging(account, body))
         if parts == ['layouts', 'create-smart'] and h.command == 'POST':
@@ -248,6 +277,8 @@ def handle(h, parsed, cookie):
         # Projects
         if parts == ['projects']:
             if read:
+                if query.get('managed') == ['1']:
+                    return h._json(200, {'items': store.list_managed_projects(account)})
                 archived = query.get('archived') == ['1']
                 return h._json(200, {'items': store.list_projects(account, archived=archived)})
             if h.command == 'POST':
@@ -279,3 +310,5 @@ def handle(h, parsed, cookie):
         return h._error(422, '请求内容格式无效。')
     except (sqlite3.Error, OSError):
         return h._error(503, '企划中心存储暂不可用，请重试。')
+    except Exception:
+        return h._error(500, '企划中心处理请求时发生内部异常，请重试。')

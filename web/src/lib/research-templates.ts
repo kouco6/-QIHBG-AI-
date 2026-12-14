@@ -25,7 +25,7 @@ const json = (method: string, body: unknown): RequestInit => ({ method, headers:
 export const researchTemplateApi = {
   list: (selectable = false) => platformApi<TemplateCatalog>(RESEARCH_TEMPLATE_API + (selectable ? '?selectable=1' : '')),
   detail: (id: string) => platformApi<TemplateDetail>(`${RESEARCH_TEMPLATE_API}/${id}`),
-  version: (id: string, versionId: string) => platformApi<{ id: string; version: string; note: string; created: string; actor: string; nodes: TemplateNode[] }>(`${RESEARCH_TEMPLATE_API}/${id}/versions/${versionId}`),
+  version: (id: string, versionId: string, signal?: AbortSignal) => platformApi<{ id: string; version: string; note: string; created: string; actor: string; nodes: TemplateNode[] }>(`${RESEARCH_TEMPLATE_API}/${id}/versions/${versionId}`, { signal }),
   create: (body: Record<string, unknown>) => platformApi<TemplateSummary>(RESEARCH_TEMPLATE_API, json('POST', body)),
   update: (id: string, body: Record<string, unknown>) => platformApi<TemplateSummary>(`${RESEARCH_TEMPLATE_API}/${id}`, json('PATCH', body)),
   remove: (id: string, revision: number) => platformApi<{ deleted: boolean }>(`${RESEARCH_TEMPLATE_API}/${id}`, json('DELETE', { revision })),

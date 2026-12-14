@@ -11,8 +11,25 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from functools import wraps
+from data_control_context import authorized
+
+
+def serialized_workflow(method):
+    @wraps(method)
+    def serialized(*args, **kwargs):
+        from review_schema import LOCK as BUSINESS_LOCK
+        with BUSINESS_LOCK:
+            return method(*args, **kwargs)
+    return serialized
 
 from planning_center_template import PRESETS, SYSTEM_V4_SECTIONS, build_preset_sections
+from planning_directory_templates import (
+    PlanningDirectoryTemplateError,
+    build_dynamic_section_catalog,
+    ensure_directory_template_schema,
+    resolve_directory_template_for_project,
+)
 from ppt_ooxml import (
     DEFAULT_THEME_COLORS,
     ELASTIC_ASSET_EXTS,
@@ -222,7 +239,7 @@ BUILTIN_SMART_LAYOUTS = [
         'item_capacity': 3,
         'has_images': 0,
         'position': 1,
-        'recommended_sections': ['overview', 'positioning', 'value', 'concept', 'demand', 'tech-advanced', 'ai-plan'],
+        'recommended_sections': ['overview', 'positioning', 'value', 'concept', 'demand', 'tech-advanced', 'ai-plan', 'marketing-strategy', 'ux-engineering', 'roi'],
         'smart_spec': {
             'engine': 'smart-flex-v1',
             'preset': 'three-cols',
@@ -252,7 +269,7 @@ BUILTIN_SMART_LAYOUTS = [
         'item_capacity': 4,
         'has_images': 0,
         'position': 2,
-        'recommended_sections': ['overview', 'positioning', 'value', 'concept', 'policy-pos', 'policy-neg', 'marketing'],
+        'recommended_sections': ['overview', 'positioning', 'value', 'concept', 'policy-pos', 'policy-neg', 'market-size', 'market-bids', 'marketing', 'marketing-strategy', 'roi'],
         'smart_spec': {
             'engine': 'smart-flex-v1',
             'preset': 'split-left-hero',
@@ -284,7 +301,7 @@ BUILTIN_SMART_LAYOUTS = [
         'item_capacity': 3,
         'has_images': 1,
         'position': 3,
-        'recommended_sections': ['overview', 'scenarios', 'appearance-ui', 'ux-ops', 'similar-products', 'roadmap'],
+        'recommended_sections': ['overview', 'scenarios', 'appearance-ui', 'ui-design', 'ux-ops', 'ux-engineering', 'similar-products', 'roadmap'],
         'smart_spec': {
             'engine': 'smart-flex-v1',
             'preset': 'process-photo',
@@ -314,7 +331,7 @@ BUILTIN_SMART_LAYOUTS = [
         'item_capacity': 4,
         'has_images': 0,
         'position': 4,
-        'recommended_sections': ['policy-pos', 'policy-neg', 'demand', 'bid-control', 'localization', 'cost-advantage'],
+        'recommended_sections': ['policy-pos', 'policy-neg', 'demand', 'bid-control', 'bid-response', 'localization', 'cost-advantage', 'ux-engineering'],
         'smart_spec': {
             'engine': 'smart-flex-v1',
             'preset': 'h-bands',
@@ -344,7 +361,7 @@ BUILTIN_SMART_LAYOUTS = [
         'item_capacity': 4,
         'has_images': 0,
         'position': 5,
-        'recommended_sections': ['func-arch', 'tech-advanced', 'ai-plan', 'scenarios', 'ux-ops', 'value', 'change-plan'],
+        'recommended_sections': ['func-arch', 'tech-advanced', 'ai-plan', 'scenarios', 'ux-ops', 'ux-engineering', 'value', 'change-plan', 'standards-ref'],
         'smart_spec': {
             'engine': 'smart-flex-v1',
             'preset': 'numbered-2x2',
@@ -375,7 +392,7 @@ BUILTIN_SMART_LAYOUTS = [
         'item_capacity': 4,
         'has_images': 0,
         'position': 6,
-        'recommended_sections': ['swot', 'competitors', 'bid-control'],
+        'recommended_sections': ['swot', 'competitors', 'bid-control', 'bid-response'],
         'smart_spec': {
             'engine': 'smart-flex-v1',
             'preset': 'swot-4',
@@ -406,7 +423,7 @@ BUILTIN_SMART_LAYOUTS = [
         'item_capacity': 3,
         'has_images': 0,
         'position': 7,
-        'recommended_sections': ['competitors', 'performance', 'cost-advantage', 'func-arch', 'certs', 'design-standards', 'cost', 'manpower', 'resources'],
+        'recommended_sections': ['competitors', 'scorecard', 'performance', 'ops-data', 'cost-advantage', 'func-arch', 'certs', 'design-standards', 'bid-control', 'bid-response', 'cost', 'manpower', 'resources', 'hardware-resources'],
         'smart_spec': {
             'engine': 'smart-flex-v1',
             'preset': 'kpi-table',
@@ -443,7 +460,7 @@ BUILTIN_SMART_LAYOUTS = [
         'item_capacity': 3,
         'has_images': 0,
         'position': 8,
-        'recommended_sections': ['market-size', 'industry-overview', 'cost', 'manpower', 'roadmap', 'marketing', 'standards'],
+        'recommended_sections': ['market-size', 'market-bids', 'industry-overview', 'cost', 'roi', 'manpower', 'roadmap', 'marketing', 'standards', 'page-stats'],
         'smart_spec': {
             'engine': 'smart-flex-v1',
             'preset': 'hero-kpi-left',
@@ -546,6 +563,302 @@ BUILTIN_SMART_LAYOUTS = [
                     {'title': '统一平台底座', 'metric': '全栈自主', 'desc': '底层算力、安全加密与多端协同引擎一体化封装。', 'tone': 'accent1'},
                     {'title': '业务能力中台', 'metric': '模块化编排', 'desc': '支持按行业场景灵活插拔功能组件，降低交付成本。', 'tone': 'accent2'},
                     {'title': '全生命周期闭环', 'metric': '100% 留痕', 'desc': '数据采集、智能分析到审计归档端到端打通。', 'tone': 'accent1'},
+                ],
+            },
+        },
+    },
+    {
+        'id': 'smart-divider-dark-gradient',
+        'name': '过渡页 · 深色渐变商务大章号',
+        'layout_type': 'divider',
+        'zone': 'divider',
+        'structure_kind': 'cards',
+        'item_capacity': 1,
+        'has_images': 0,
+        'position': 10,
+        'recommended_sections': ['divider', 'divider-01', 'divider-02', 'divider-03', 'divider-04', 'divider-05', 'divider-06'],
+        'smart_spec': {
+            'engine': 'smart-box-v4',
+            'preset': 'custom',
+            'summary': '全出血深色主题渐变背景 + 巨幅章号 + 竖线分隔 + 高亮章节标题与导语',
+            'minItems': 1,
+            'maxItems': 4,
+            'hasPhoto': False,
+            'hasTable': False,
+            'hasHeroMetric': False,
+            'hasGraphic': False,
+            'root': {
+                'id': 'r_div_dark',
+                'type': 'frame',
+                'label': '深色商务章节过渡页',
+                'direction': 'v',
+                'overflow': 'hidden',
+                'skin': {'gradient': {'from': 'dark', 'to': 'accent1', 'angle': 135}, 'radiusCqw': 0.0},
+                'children': [
+                    {
+                        'id': 'div_dk_hdr',
+                        'type': 'frame',
+                        'direction': 'h',
+                        'justify': 'between',
+                        'align': 'center',
+                        'heightCqw': 9.0,
+                        'pad': [2.2, 5.0, 1.0, 5.0],
+                        'children': [
+                            {'id': 'div_corp', 'type': 'text', 'label': '品牌抬头', 'heightMode': 'hug', 'pt': 13.0, 'bold': True, 'color': 'card', 'text': 'PRODUCT PLANNING'},
+                            {'id': 'div_tag', 'type': 'text', 'label': '右上章节英文标', 'heightMode': 'hug', 'pt': 11.5, 'color': 'soft', 'skin': {'align': 'right'}, 'text': 'CHAPTER // PROJECT OVERVIEW'},
+                        ],
+                    },
+                    {
+                        'id': 'div_dk_mid',
+                        'type': 'frame',
+                        'weight': 1.0,
+                        'heightMode': 'fill',
+                        'direction': 'h',
+                        'justify': 'start',
+                        'align': 'center',
+                        'gapCqw': 3.6,
+                        'pad': [1.0, 6.0, 2.0, 6.0],
+                        'children': [
+                            {
+                                'id': 'div_dk_num_box',
+                                'type': 'frame',
+                                'label': '巨幅章号区',
+                                'widthCqw': 28.0,
+                                'direction': 'v',
+                                'justify': 'center',
+                                'align': 'center',
+                                'pad': [2.0, 1.0, 2.0, 1.0],
+                                'skin': {'bg': 'accent2', 'radiusCqw': 1.2, 'shadow': 'md'},
+                                'children': [
+                                    {'id': 'div_num', 'type': 'text', 'label': '章节序号', 'heightMode': 'hug', 'pt': 136.0, 'lineHeight': 1.08, 'bold': True, 'color': 'card', 'skin': {'align': 'center'}, 'text': '01'},
+                                ],
+                            },
+                            {'id': 'div_dk_vline', 'type': 'shape', 'widthCqw': 0.45, 'heightCqw': 24.0, 'color': 'accent2', 'shapeKind': 'vline'},
+                            {
+                                'id': 'div_dk_info',
+                                'type': 'frame',
+                                'label': '章节标题区',
+                                'weight': 1.0,
+                                'direction': 'v',
+                                'justify': 'center',
+                                'align': 'start',
+                                'gapCqw': 1.3,
+                                'children': [
+                                    {
+                                        'id': 'div_pill',
+                                        'type': 'shape',
+                                        'label': '章标胶囊',
+                                        'widthCqw': 11.5,
+                                        'heightCqw': 3.2,
+                                        'pt': 13.5,
+                                        'bold': True,
+                                        'shapeKind': 'rect',
+                                        'skin': {'bg': 'card', 'radiusCqw': 0.5, 'textColor': 'accent1'},
+                                        'text': '第一章',
+                                    },
+                                    {'id': 'div_title', 'type': 'text', 'label': '章节大标题', 'heightMode': 'hug', 'pt': 46.0, 'lineHeight': 1.18, 'bold': True, 'color': 'card', 'text': '项目概述'},
+                                    {'id': 'div_en', 'type': 'text', 'label': '英文主题标', 'heightMode': 'hug', 'pt': 15.0, 'bold': True, 'color': 'soft', 'text': 'PROJECT OVERVIEW'},
+                                    {'id': 'div_sub', 'type': 'text', 'label': '章节导语', 'heightMode': 'hug', 'pt': 15.0, 'lineHeight': 1.55, 'color': 'soft', 'text': '聚焦项目核心目标、系统组成与增量价值，奠定整份企划方案的战略基线。'},
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        'id': 'div_dk_ftr',
+                        'type': 'frame',
+                        'direction': 'h',
+                        'justify': 'between',
+                        'align': 'center',
+                        'heightCqw': 6.4,
+                        'pad': [0.0, 5.0, 0.0, 5.0],
+                        'skin': {'bg': 'dark'},
+                        'children': [
+                            {'id': 'div_fl', 'type': 'text', 'label': '左下角标', 'heightMode': 'hug', 'pt': 11.0, 'color': 'soft', 'text': 'PRODUCT PLANNING CENTER'},
+                            {'id': 'div_fr', 'type': 'text', 'label': '右下角标', 'heightMode': 'hug', 'pt': 11.0, 'color': 'soft', 'skin': {'align': 'right'}, 'text': 'SYSTEM PROPOSAL'},
+                        ],
+                    },
+                ],
+            },
+        },
+    },
+    {
+        'id': 'smart-divider-minimal-line',
+        'name': '过渡页 · 极简留白几何线条',
+        'layout_type': 'divider',
+        'zone': 'divider',
+        'structure_kind': 'cards',
+        'item_capacity': 1,
+        'has_images': 0,
+        'position': 11,
+        'recommended_sections': ['divider', 'divider-01', 'divider-02', 'divider-03', 'divider-04', 'divider-05', 'divider-06'],
+        'smart_spec': {
+            'engine': 'smart-box-v4',
+            'preset': 'custom',
+            'summary': '高克制咨询风浅底留白 + 顶部细色带 + 巨幅主题色章号 + 极简横线构图',
+            'minItems': 1,
+            'maxItems': 4,
+            'hasPhoto': False,
+            'hasTable': False,
+            'hasHeroMetric': False,
+            'hasGraphic': False,
+            'root': {
+                'id': 'r_div_min',
+                'type': 'frame',
+                'label': '极简咨询风章节过渡页',
+                'direction': 'v',
+                'overflow': 'hidden',
+                'skin': {'bg': 'card', 'radiusCqw': 0.0},
+                'children': [
+                    {
+                        'id': 'div_min_top_bar',
+                        'type': 'frame',
+                        'heightCqw': 1.2,
+                        'direction': 'h',
+                        'skin': {'gradient': {'from': 'accent1', 'to': 'accent2', 'angle': 90}},
+                        'children': [],
+                    },
+                    {
+                        'id': 'div_min_hdr',
+                        'type': 'frame',
+                        'direction': 'h',
+                        'justify': 'between',
+                        'align': 'center',
+                        'heightCqw': 8.5,
+                        'pad': [1.8, 6.0, 0.8, 6.0],
+                        'children': [
+                            {'id': 'div_pill', 'type': 'text', 'label': '章节标签', 'heightMode': 'hug', 'pt': 13.5, 'bold': True, 'color': 'accent1', 'text': '第一章'},
+                            {'id': 'div_en', 'type': 'text', 'label': '英文主题标', 'heightMode': 'hug', 'pt': 12.0, 'bold': True, 'color': 'muted', 'skin': {'align': 'right'}, 'text': 'PROJECT OVERVIEW'},
+                        ],
+                    },
+                    {
+                        'id': 'div_min_body',
+                        'type': 'frame',
+                        'weight': 1.0,
+                        'heightMode': 'fill',
+                        'direction': 'v',
+                        'justify': 'center',
+                        'align': 'start',
+                        'gapCqw': 1.4,
+                        'pad': [0.0, 10.0, 3.0, 8.0],
+                        'children': [
+                            {'id': 'div_num', 'type': 'text', 'label': '章节序号', 'heightMode': 'hug', 'pt': 128.0, 'lineHeight': 1.0, 'bold': True, 'color': 'accent1', 'text': '01'},
+                            {'id': 'div_min_rule', 'type': 'shape', 'widthCqw': 16.0, 'heightCqw': 0.6, 'shapeKind': 'rect', 'skin': {'gradient': {'from': 'accent1', 'to': 'accent2', 'angle': 90}, 'radiusCqw': 0.3}},
+                            {'id': 'div_title', 'type': 'text', 'label': '章节大标题', 'heightMode': 'hug', 'pt': 46.0, 'lineHeight': 1.18, 'bold': True, 'color': 'dk1', 'text': '项目概述'},
+                            {'id': 'div_sub', 'type': 'text', 'label': '章节导语', 'heightMode': 'hug', 'pt': 16.0, 'lineHeight': 1.58, 'color': 'muted', 'text': '聚焦项目核心目标、系统组成与增量价值，奠定整份企划方案的战略基线。'},
+                        ],
+                    },
+                    {
+                        'id': 'div_min_ftr',
+                        'type': 'frame',
+                        'direction': 'h',
+                        'justify': 'between',
+                        'align': 'center',
+                        'heightCqw': 6.0,
+                        'pad': [0.0, 6.0, 0.0, 6.0],
+                        'skin': {'bg': 'soft'},
+                        'children': [
+                            {'id': 'div_fl', 'type': 'text', 'label': '左下角标', 'heightMode': 'hug', 'pt': 11.0, 'color': 'muted', 'text': 'PRODUCT PLANNING'},
+                            {'id': 'div_fr', 'type': 'text', 'label': '右下角标', 'heightMode': 'hug', 'pt': 11.0, 'color': 'muted', 'skin': {'align': 'right'}, 'text': 'SECTION TRANSITION'},
+                        ],
+                    },
+                ],
+            },
+        },
+    },
+    {
+        'id': 'smart-divider-agenda-list',
+        'name': '过渡页 · 含本章子页目录清单',
+        'layout_type': 'divider',
+        'zone': 'divider',
+        'structure_kind': 'cards',
+        'item_capacity': 6,
+        'has_images': 0,
+        'position': 12,
+        'recommended_sections': ['divider', 'divider-01', 'divider-02', 'divider-03', 'divider-04', 'divider-05', 'divider-06'],
+        'smart_spec': {
+            'engine': 'smart-box-v4',
+            'preset': 'custom',
+            'summary': '左 42% 主题渐变章号卡 + 右 58% 自动汇总本章已启用子页清单，汇报转场一目了然',
+            'minItems': 1,
+            'maxItems': 8,
+            'hasPhoto': False,
+            'hasTable': False,
+            'hasHeroMetric': False,
+            'hasGraphic': False,
+            'root': {
+                'id': 'r_div_agenda',
+                'type': 'frame',
+                'label': '含子目录清单章节过渡页',
+                'direction': 'h',
+                'overflow': 'hidden',
+                'skin': {'bg': 'card', 'radiusCqw': 0.0},
+                'children': [
+                    {
+                        'id': 'div_ag_left',
+                        'type': 'frame',
+                        'label': '左侧章节主卡',
+                        'widthCqw': 42.0,
+                        'heightMode': 'fill',
+                        'direction': 'v',
+                        'justify': 'between',
+                        'pad': [4.2, 3.6, 3.6, 4.4],
+                        'skin': {'gradient': {'from': 'accent1', 'to': 'accent2', 'angle': 155}},
+                        'children': [
+                            {
+                                'id': 'div_pill',
+                                'type': 'shape',
+                                'label': '章标胶囊',
+                                'widthCqw': 11.5,
+                                'heightCqw': 3.2,
+                                'pt': 13.0,
+                                'bold': True,
+                                'shapeKind': 'rect',
+                                'skin': {'bg': 'card', 'radiusCqw': 0.5, 'textColor': 'accent1'},
+                                'text': '第一章',
+                            },
+                            {
+                                'id': 'div_ag_center',
+                                'type': 'frame',
+                                'direction': 'v',
+                                'justify': 'center',
+                                'align': 'start',
+                                'gapCqw': 1.2,
+                                'children': [
+                                    {'id': 'div_num', 'type': 'text', 'label': '章节序号', 'heightMode': 'hug', 'pt': 118.0, 'lineHeight': 1.0, 'bold': True, 'color': 'card', 'text': '01'},
+                                    {'id': 'div_title', 'type': 'text', 'label': '章节大标题', 'heightMode': 'hug', 'pt': 36.0, 'lineHeight': 1.18, 'bold': True, 'color': 'card', 'text': '项目概述'},
+                                    {'id': 'div_en', 'type': 'text', 'label': '英文主题标', 'heightMode': 'hug', 'pt': 13.0, 'bold': True, 'color': 'soft', 'text': 'PROJECT OVERVIEW'},
+                                ],
+                            },
+                            {'id': 'div_sub', 'type': 'text', 'label': '章节导语', 'heightMode': 'hug', 'pt': 13.5, 'lineHeight': 1.5, 'color': 'soft', 'text': '围绕本章核心议题逐页展开，清晰呈现调研依据与关键决策结论。'},
+                        ],
+                    },
+                    {
+                        'id': 'div_ag_right',
+                        'type': 'frame',
+                        'label': '右侧本章目录清单',
+                        'weight': 1.0,
+                        'heightMode': 'fill',
+                        'direction': 'v',
+                        'justify': 'start',
+                        'gapCqw': 1.4,
+                        'pad': [4.6, 5.2, 4.2, 4.8],
+                        'skin': {'bg': 'soft'},
+                        'children': [
+                            {'id': 'div_ag_head', 'type': 'text', 'label': '目录抬头', 'heightMode': 'hug', 'pt': 16.0, 'bold': True, 'color': 'accent1', 'text': '本章核心议题 · CHAPTER AGENDA'},
+                            {
+                                'id': 'div_agenda_list',
+                                'type': 'icon-list',
+                                'label': '本章子页清单',
+                                'weight': 1.0,
+                                'gapCqw': 0.85,
+                                'items': [
+                                    {'title': '01 · 项目概述', 'desc': '明确项目背景、核心目标与关键能力特性', 'iconId': 'target-goal', 'tone': 'accent1'},
+                                    {'title': '02 · 项目定位', 'desc': '界定目标市场、核心客户群体与典型应用场景', 'iconId': 'compass-dir', 'tone': 'accent2'},
+                                    {'title': '03 · 项目价值', 'desc': '量化对公司、客户及终端用户的增量价值', 'iconId': 'trend-up', 'tone': 'accent1'},
+                                ],
+                            },
+                        ],
+                    },
                 ],
             },
         },
@@ -930,9 +1243,15 @@ class PlanningCenter:
         for col_name, col_def in (
             ('background_id', "TEXT NOT NULL DEFAULT ''"),
             ('header_id', "TEXT NOT NULL DEFAULT ''"),
+            ('template_id', "TEXT NOT NULL DEFAULT ''"),
+            ('template_name', "TEXT NOT NULL DEFAULT ''"),
+            ('template_version', "TEXT NOT NULL DEFAULT ''"),
+            ('research_publication_id', "TEXT NOT NULL DEFAULT ''"),
+            ('has_user_edits', 'INTEGER NOT NULL DEFAULT 0'),
         ):
             if col_name not in proj_cols:
                 db.execute(f'ALTER TABLE pc_projects ADD COLUMN {col_name} {col_def}')
+        ensure_directory_template_schema(db)
 
         sec_cols = {row['name'] for row in db.execute('PRAGMA table_info(pc_sections)').fetchall()}
         for col_name, col_def in (
@@ -944,6 +1263,28 @@ class PlanningCenter:
         ):
             if col_name not in sec_cols:
                 db.execute(f'ALTER TABLE pc_sections ADD COLUMN {col_name} {col_def}')
+        # Per-section default layout pinning (shared admin default + personal user override)
+        db.execute('''
+            CREATE TABLE IF NOT EXISTS pc_section_layout_defaults(
+                section_code TEXT NOT NULL,
+                scope TEXT NOT NULL DEFAULT 'personal',
+                owner TEXT NOT NULL DEFAULT '',
+                layout_id TEXT NOT NULL,
+                updated TEXT NOT NULL,
+                PRIMARY KEY (section_code, scope, owner)
+            )
+        ''')
+        # Per-section layout display ordering (shared admin order + personal user override)
+        db.execute('''
+            CREATE TABLE IF NOT EXISTS pc_section_layout_orders(
+                section_code TEXT NOT NULL,
+                scope TEXT NOT NULL DEFAULT 'personal',
+                owner TEXT NOT NULL DEFAULT '',
+                layout_ids_json TEXT NOT NULL DEFAULT '[]',
+                updated TEXT NOT NULL,
+                PRIMARY KEY (section_code, scope, owner)
+            )
+        ''')
         # Backfill legacy pack-linked layouts
         db.execute('''
             UPDATE pc_style_layouts
@@ -958,17 +1299,32 @@ class PlanningCenter:
 
     @contextmanager
     def db(self):
-        with LOCK:
+        from data_control_context import TRANSACTION, PC_CONNECTION
+        from review_schema import LOCK as BUSINESS_LOCK
+        active = TRANSACTION.get()
+        if active is not None and active[0] == self.data_dir:
+            yield active[1]
+            return
+        native = PC_CONNECTION.get()
+        if native is not None and native[0] == self.db_path:
+            yield native[1]
+            return
+        with BUSINESS_LOCK, LOCK:
             conn = sqlite3.connect(self.db_path, timeout=10)
             conn.row_factory = sqlite3.Row
             try:
+                research_path = self.data_dir / 'research.sqlite3'
+                if research_path.is_file():
+                    conn.execute('ATTACH DATABASE ? AS workflow', (str(research_path),))
                 conn.execute('BEGIN IMMEDIATE')
+                native_token = PC_CONNECTION.set((self.db_path,conn))
                 yield conn
                 conn.commit()
             except BaseException:
                 conn.rollback()
                 raise
             finally:
+                if 'native_token' in locals(): PC_CONNECTION.reset(native_token)
                 conn.close()
 
     def _seed_builtin_packs(self, db):
@@ -997,6 +1353,7 @@ class PlanningCenter:
         now = stamp()
         for item in BUILTIN_SMART_LAYOUTS:
             exists = db.execute('SELECT revision FROM pc_style_layouts WHERE id=?', (item['id'],)).fetchone()
+            zone = str(item.get('zone') or 'body')
             if not exists:
                 db.execute(
                     '''INSERT INTO pc_style_layouts(
@@ -1006,20 +1363,20 @@ class PlanningCenter:
                        washed_nodes,size_bytes,revision,created,updated,
                        images_json,structure_kind,item_capacity,has_images,fingerprint,zone,smart_spec_json)
                        VALUES(?,'',1,?,?,?,'[]','[]','[]',0,?,1,?,'system','shared','active','','','{}','内置智能自适应版式',
-                       0,0,0,?,?,'[]',?,?,?,?,'body',?)''',
+                       0,0,0,?,?,'[]',?,?,?,?,?,?)''',
                     (
                         item['id'], item['name'], item['layout_type'],
                         encode_json(item['recommended_sections']),
                         item['has_images'], item['position'], now, now,
                         item['structure_kind'], item['item_capacity'], item['has_images'],
-                        f"smart:{item['smart_spec']['preset']}",
+                        f"smart:{item['smart_spec']['preset']}", zone,
                         encode_json(item['smart_spec']),
                     ),
                 )
             elif int(exists['revision'] or 0) == 0:
                 db.execute(
-                    'UPDATE pc_style_layouts SET recommended_sections_json=? WHERE id=?',
-                    (encode_json(item['recommended_sections']), item['id']),
+                    'UPDATE pc_style_layouts SET recommended_sections_json=?, zone=?, smart_spec_json=? WHERE id=?',
+                    (encode_json(item['recommended_sections']), zone, encode_json(item['smart_spec']), item['id']),
                 )
 
     # -------------------- Style Packs --------------------
@@ -1083,7 +1440,21 @@ class PlanningCenter:
     def _can_read_layout(self, row, account):
         if row['scope'] == 'shared':
             return row['status'] == 'active' or account['role'] == 'admin'
-        return row['owner'] == account['id']
+        return row['owner'] == account['id'] or self._project_asset_grant(account,'layout',row['id'])
+
+    def _project_asset_grant(self, account, kind, asset):
+        with self.db() as db:
+            aliases={r[1] for r in db.execute('PRAGMA database_list')}
+            asset_schema='pc' if 'pc' in aliases else 'main'
+            if not db.execute(f"SELECT 1 FROM {asset_schema}.sqlite_master WHERE name='dc_project_assets'").fetchone():
+                return False
+            row=db.execute('SELECT p.id FROM dc_project_assets g JOIN pc_projects p ON p.id=g.project WHERE g.kind=? AND g.asset=? AND p.owner=? AND p.deleted=0',(kind,asset,account['id'])).fetchone()
+            if not row:return False
+            from data_control_context import available, TRANSACTION
+            active=TRANSACTION.get();alias='main' if active is not None and active[1] is db else 'workflow'
+            if alias=='main' or any(r[1]=='workflow' for r in db.execute('PRAGMA database_list')):
+                available(db,row[0],PlanningCenterError,alias)
+            return True
 
     def _can_edit_layout(self, row, account):
         """Admins can edit built-in & shared layouts directly; personal layouts are editable by owner."""
@@ -2140,7 +2511,7 @@ class PlanningCenter:
                 out['paddingCqw'] = round(max(0.0, min(6.0, float(raw_skin['paddingCqw']))), 2)
             except (TypeError, ValueError):
                 pass
-        for pt_k, lo, hi in (('titlePt', 9.0, 96.0), ('bodyPt', 9.0, 96.0), ('metricPt', 9.0, 96.0)):
+        for pt_k, lo, hi in (('titlePt', 9.0, 180.0), ('bodyPt', 9.0, 180.0), ('metricPt', 9.0, 180.0)):
             if raw_skin.get(pt_k) is not None:
                 try:
                     out[pt_k] = round(max(lo, min(hi, float(raw_skin[pt_k]))), 1)
@@ -2162,6 +2533,14 @@ class PlanningCenter:
             out['badgeStyle'] = raw_skin['badgeStyle']
         if raw_skin.get('connector') in ('none', 'arrow', 'chevron', 'line'):
             out['connector'] = raw_skin['connector']
+        for off_k in ('offsetXPct', 'offsetYPct'):
+            if raw_skin.get(off_k) is not None:
+                try:
+                    val = round(max(-95.0, min(95.0, float(raw_skin[off_k]))), 2)
+                    if abs(val) > 0.001:
+                        out[off_k] = val
+                except (TypeError, ValueError):
+                    pass
         return out or None
 
     def _normalize_smart_rows(self, raw_rows):
@@ -2308,7 +2687,7 @@ class PlanningCenter:
             ('titleWidthCqw', 4.0, 36.0),
             ('widthCqw', 0.08, 100.0),
             ('heightCqw', 0.08, 60.0),
-            ('pt', 9.0, 96.0),
+            ('pt', 9.0, 180.0),
             ('lineHeight', 1.0, 2.5),
             ('overlayPt', 9.0, 36.0),
         ):
@@ -2341,7 +2720,7 @@ class PlanningCenter:
                 robj = {'text': rt}
                 if rr.get('pt') is not None:
                     try:
-                        robj['pt'] = round(max(9.0, min(96.0, float(rr['pt']))), 1)
+                        robj['pt'] = round(max(9.0, min(180.0, float(rr['pt']))), 1)
                     except (TypeError, ValueError):
                         pass
                 if 'bold' in rr and rr['bold'] is not None:
@@ -2714,7 +3093,7 @@ class PlanningCenter:
             ltype = str(body.get('layoutType', body.get('layout_type', row['layout_type']))).strip()[:40] or row['layout_type']
 
             recs = body.get('recommendedSections', body.get('targetSections'))
-            recs_json = encode_json([str(x).strip()[:40] for x in recs[:12] if str(x).strip()]) if isinstance(recs, list) else row['recommended_sections_json']
+            recs_json = encode_json(list(dict.fromkeys([str(x).strip()[:40] for x in recs[:36] if str(x).strip()]))) if isinstance(recs, list) else row['recommended_sections_json']
 
             slots_json = row['slot_schema_json']
             if isinstance(body.get('slots'), list):
@@ -2797,12 +3176,240 @@ class PlanningCenter:
             elif action == 'archive':
                 db.execute('UPDATE pc_style_layouts SET status="archived",enabled=0,revision=revision+1,updated=? WHERE id=?', (now, layout_id))
             elif action == 'delete':
+                db.execute('DELETE FROM pc_section_layout_defaults WHERE layout_id=?', (layout_id,))
                 db.execute('DELETE FROM pc_style_layouts WHERE id=?', (layout_id,))
                 shutil.rmtree(self.assets_dir / 'layouts' / layout_id, ignore_errors=True)
                 return {'deleted': True}
             else:
                 raise PlanningCenterError('不支持的单页版式操作。', 422)
             return self._fetch_layout(db, account, layout_id)
+
+    def get_section_defaults(self, account, db=None):
+        """Resolve per-section default layout IDs (personal override > shared default), filtering unreadable layouts."""
+        def _query(conn):
+            rows = conn.execute(
+                '''SELECT section_code, scope, owner, layout_id
+                   FROM pc_section_layout_defaults
+                   WHERE (scope='shared' AND owner='') OR (scope='personal' AND owner=?)''',
+                (account['id'],),
+            ).fetchall()
+            if not rows:
+                return {}
+            # Prioritize shared first, then personal overlay
+            ordered = sorted(rows, key=lambda r: 0 if r['scope'] == 'shared' else 1)
+            layout_cache = {}
+            out = {}
+            for r in ordered:
+                lid = r['layout_id']
+                if lid not in layout_cache:
+                    lrow = conn.execute('SELECT * FROM pc_style_layouts WHERE id=?', (lid,)).fetchone()
+                    layout_cache[lid] = bool(lrow and self._can_read_layout(lrow, account) and lrow['status'] != 'archived')
+                if layout_cache[lid]:
+                    out[r['section_code']] = lid
+            return out
+
+        if db is not None:
+            return _query(db)
+        with self.db() as conn:
+            return _query(conn)
+
+    def get_section_orders(self, account, db=None):
+        """Resolve per-section custom layout display ordering (personal override > shared order)."""
+        def _query(conn):
+            rows = conn.execute(
+                '''SELECT section_code, scope, owner, layout_ids_json
+                   FROM pc_section_layout_orders
+                   WHERE (scope='shared' AND owner='') OR (scope='personal' AND owner=?)''',
+                (account['id'],),
+            ).fetchall()
+            if not rows:
+                return {}
+            ordered = sorted(rows, key=lambda r: 0 if r['scope'] == 'shared' else 1)
+            layout_cache = {}
+            out = {}
+            for r in ordered:
+                try:
+                    raw_ids = json.loads(r['layout_ids_json'] or '[]')
+                except Exception:
+                    raw_ids = []
+                if not isinstance(raw_ids, list):
+                    continue
+                valid_ids = []
+                for lid in raw_ids:
+                    s_lid = str(lid or '').strip()
+                    if not s_lid or s_lid in valid_ids:
+                        continue
+                    if s_lid not in layout_cache:
+                        lrow = conn.execute('SELECT * FROM pc_style_layouts WHERE id=?', (s_lid,)).fetchone()
+                        layout_cache[s_lid] = bool(lrow and self._can_read_layout(lrow, account) and lrow['status'] != 'archived')
+                    if layout_cache[s_lid]:
+                        valid_ids.append(s_lid)
+                if valid_ids:
+                    out[r['section_code']] = valid_ids
+            return out
+
+        if db is not None:
+            return _query(db)
+        with self.db() as conn:
+            return _query(conn)
+
+    def manage_section_layouts(self, account, body):
+        """Page-centric layout management: bind/unbind layouts to a section code, reorder, or pin/clear the default layout."""
+        sec_code = str(body.get('sectionCode') or body.get('section_code') or '').strip()[:40]
+        if not sec_code:
+            raise PlanningCenterError('请指定目标企划页面代码。', 422)
+        action = str(body.get('action') or '').strip()
+        if action not in ('bind', 'unbind', 'set-default', 'clear-default', 'reorder'):
+            raise PlanningCenterError('不支持的页面版式管理操作。', 422)
+
+        now = stamp()
+        is_admin = account.get('role') == 'admin'
+        with self.db() as db:
+            if action == 'bind':
+                raw_ids = body.get('layoutIds')
+                if not isinstance(raw_ids, list):
+                    single = str(body.get('layoutId') or '').strip()
+                    raw_ids = [single] if single else []
+                clean_ids = list(dict.fromkeys([str(x).strip() for x in raw_ids if str(x).strip()]))
+                if not clean_ids:
+                    raise PlanningCenterError('请选择至少一套版式。', 422)
+                updated_count = 0
+                for lid in clean_ids:
+                    row = db.execute('SELECT * FROM pc_style_layouts WHERE id=?', (lid,)).fetchone()
+                    if not row or not self._can_read_layout(row, account):
+                        raise PlanningCenterError('所选版式不存在或无权访问。', 404)
+                    if not self._can_edit_layout(row, account):
+                        raise PlanningCenterError('仅管理员可调整共享/内置版式的绑定页面，您可先复制到自建空间或直接设为默认首推。', 403)
+                    recs = list(json.loads(row['recommended_sections_json'] or '[]'))
+                    if sec_code not in recs:
+                        recs = (recs + [sec_code])[:36]
+                        db.execute(
+                            'UPDATE pc_style_layouts SET recommended_sections_json=?,revision=revision+1,updated=? WHERE id=?',
+                            (encode_json(recs), now, lid),
+                        )
+                        updated_count += 1
+                return {
+                    'ok': True,
+                    'sectionCode': sec_code,
+                    'updated': updated_count,
+                    'sectionDefaults': self.get_section_defaults(account, db=db),
+                    'sectionOrders': self.get_section_orders(account, db=db),
+                }
+
+            if action == 'unbind':
+                lid = str(body.get('layoutId') or '').strip()
+                if not lid:
+                    raise PlanningCenterError('请指定要移出的版式。', 422)
+                row = db.execute('SELECT * FROM pc_style_layouts WHERE id=?', (lid,)).fetchone()
+                if not row or not self._can_read_layout(row, account):
+                    raise PlanningCenterError('所选版式不存在或无权访问。', 404)
+                if not self._can_edit_layout(row, account):
+                    raise PlanningCenterError('仅管理员可调整共享/内置版式的绑定页面。', 403)
+                recs = [c for c in json.loads(row['recommended_sections_json'] or '[]') if c != sec_code]
+                db.execute(
+                    'UPDATE pc_style_layouts SET recommended_sections_json=?,revision=revision+1,updated=? WHERE id=?',
+                    (encode_json(recs), now, lid),
+                )
+                db.execute(
+                    'DELETE FROM pc_section_layout_defaults WHERE section_code=? AND layout_id=? AND ((scope="personal" AND owner=?) OR (?=1 AND scope="shared"))',
+                    (sec_code, lid, account['id'], 1 if is_admin else 0),
+                )
+                return {
+                    'ok': True,
+                    'sectionCode': sec_code,
+                    'sectionDefaults': self.get_section_defaults(account, db=db),
+                    'sectionOrders': self.get_section_orders(account, db=db),
+                }
+
+            if action == 'reorder':
+                raw_ids = body.get('layoutIds')
+                if not isinstance(raw_ids, list):
+                    raise PlanningCenterError('请提供有效的版式排序列表。', 422)
+                clean_ids = []
+                for x in raw_ids:
+                    lid = str(x or '').strip()
+                    if not lid or lid in clean_ids:
+                        continue
+                    row = db.execute('SELECT * FROM pc_style_layouts WHERE id=?', (lid,)).fetchone()
+                    if row and self._can_read_layout(row, account) and row['status'] != 'archived':
+                        clean_ids.append(lid)
+                req_scope = 'shared' if (is_admin and body.get('scope') != 'personal') else 'personal'
+                owner_val = '' if req_scope == 'shared' else account['id']
+                db.execute(
+                    '''INSERT INTO pc_section_layout_orders(section_code, scope, owner, layout_ids_json, updated)
+                       VALUES(?,?,?,?,?)
+                       ON CONFLICT(section_code, scope, owner)
+                       DO UPDATE SET layout_ids_json=excluded.layout_ids_json, updated=excluded.updated''',
+                    (sec_code, req_scope, owner_val, encode_json(clean_ids[:60]), now),
+                )
+                if req_scope == 'shared':
+                    db.execute(
+                        'DELETE FROM pc_section_layout_orders WHERE section_code=? AND scope="personal" AND owner=?',
+                        (sec_code, account['id']),
+                    )
+                return {
+                    'ok': True,
+                    'sectionCode': sec_code,
+                    'sectionDefaults': self.get_section_defaults(account, db=db),
+                    'sectionOrders': self.get_section_orders(account, db=db),
+                }
+
+            if action == 'set-default':
+                lid = str(body.get('layoutId') or '').strip()
+                if not lid:
+                    raise PlanningCenterError('请指定要设为默认首推的版式。', 422)
+                row = db.execute('SELECT * FROM pc_style_layouts WHERE id=?', (lid,)).fetchone()
+                if not row or not self._can_read_layout(row, account):
+                    raise PlanningCenterError('所选版式不存在或无权访问。', 404)
+                if row['status'] == 'archived':
+                    raise PlanningCenterError('已归档版式不能设为默认首推。', 422)
+                # Ensure bound to this section if caller can edit the layout
+                if self._can_edit_layout(row, account):
+                    recs = list(json.loads(row['recommended_sections_json'] or '[]'))
+                    if sec_code not in recs:
+                        recs = (recs + [sec_code])[:36]
+                        db.execute(
+                            'UPDATE pc_style_layouts SET recommended_sections_json=?,revision=revision+1,updated=? WHERE id=?',
+                            (encode_json(recs), now, lid),
+                        )
+                req_scope = 'shared' if (is_admin and body.get('scope') != 'personal') else 'personal'
+                owner_val = '' if req_scope == 'shared' else account['id']
+                db.execute(
+                    '''INSERT INTO pc_section_layout_defaults(section_code, scope, owner, layout_id, updated)
+                       VALUES(?,?,?,?,?)
+                       ON CONFLICT(section_code, scope, owner)
+                       DO UPDATE SET layout_id=excluded.layout_id, updated=excluded.updated''',
+                    (sec_code, req_scope, owner_val, lid, now),
+                )
+                if req_scope == 'shared':
+                    db.execute(
+                        'DELETE FROM pc_section_layout_defaults WHERE section_code=? AND scope="personal" AND owner=?',
+                        (sec_code, account['id']),
+                    )
+                return {
+                    'ok': True,
+                    'sectionCode': sec_code,
+                    'layoutId': lid,
+                    'sectionDefaults': self.get_section_defaults(account, db=db),
+                    'sectionOrders': self.get_section_orders(account, db=db),
+                }
+
+            # clear-default
+            db.execute(
+                'DELETE FROM pc_section_layout_defaults WHERE section_code=? AND scope="personal" AND owner=?',
+                (sec_code, account['id']),
+            )
+            if is_admin:
+                db.execute(
+                    'DELETE FROM pc_section_layout_defaults WHERE section_code=? AND scope="shared" AND owner=""',
+                    (sec_code,),
+                )
+            return {
+                'ok': True,
+                'sectionCode': sec_code,
+                'sectionDefaults': self.get_section_defaults(account, db=db),
+                'sectionOrders': self.get_section_orders(account, db=db),
+            }
 
     def export_layout_zip(self, account, layout_id):
         """Export a single-page layout as .pc-elastic.zip (for smart/elastic) or .pc-layout.zip (for fixed .pptx)."""
@@ -3050,7 +3657,7 @@ class PlanningCenter:
     def _can_read_chrome(self, row, account):
         if row['builtin'] or row['scope'] == 'shared':
             return row['status'] == 'active' or account['role'] == 'admin'
-        return row['owner'] == account['id']
+        return row['owner'] == account['id'] or self._project_asset_grant(account,'chrome',row['id'])
 
     def _can_manage_chrome(self, row, account):
         if row['builtin'] or row['owner'] == 'system':
@@ -3222,6 +3829,230 @@ class PlanningCenter:
 
     # -------------------- Projects & Sections --------------------
 
+    # -------------------- Unified Workflow Integration Helpers --------------------
+
+    def _workflow_info(self, owner, pid):
+        """Read-only lookup of unified workflow metadata for a planning project from research.sqlite3."""
+        r_db_path = self.data_dir / 'research.sqlite3'
+        if not r_db_path.exists():
+            return None
+        from data_control_context import TRANSACTION, available
+        active = TRANSACTION.get()
+        shared = active is not None and active[0] == self.data_dir
+        conn = active[1] if shared else sqlite3.connect(f'file:{r_db_path}?mode=ro', uri=True, timeout=5)
+        conn.row_factory = sqlite3.Row
+        try:
+            available(conn, pid, PlanningCenterError)
+            has_wf = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='wf_subjects'").fetchone()
+            if not has_wf:
+                return None
+            row = conn.execute('SELECT * FROM wf_subjects WHERE project=? AND owner=?', (pid, owner)).fetchone()
+            if not row:
+                return None
+            s = dict(row)
+            has_tasks = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='wf_tasks'").fetchone()
+            task = conn.execute('SELECT * FROM wf_tasks WHERE project=?', (pid,)).fetchone() if has_tasks else None
+            if task:
+                engine = task['engine'] if 'engine' in task.keys() else ''
+                s.update(unified=True, round=task['round'], engine=engine or '')
+            version = f"V{s['major']}.{s['minor']}"
+            entries = (
+                ['internal'] if s.get('unified') and s['state'] == 'content' and not s['archived']
+                else [] if s.get('unified')
+                else ['internal', 'final'] if s['state'] == 'content' and s['last_rejection'] == 'final'
+                else ['internal'] if s['state'] == 'content'
+                else []
+            )
+            wf_summary = {**s, 'version': version, 'entries': entries}
+            rev = conn.execute(
+                """SELECT id FROM wf_reviews WHERE project=? AND major=? AND minor=? AND status<>'withdrawn'
+                   ORDER BY created DESC, rowid DESC LIMIT 1""",
+                (pid, s['major'], s['minor']),
+            ).fetchone()
+            hist_cnt = 0
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='wf_business_versions'").fetchone():
+                hist_cnt = conn.execute(
+                    'SELECT count(*) FROM wf_business_versions WHERE project=? AND (major<>? OR minor<>?)',
+                    (pid, s['major'], s['minor']),
+                ).fetchone()[0]
+            lib_archived = 0
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='wf_planning_archives'").fetchone():
+                lib_archived = 1 if conn.execute('SELECT 1 FROM wf_planning_archives WHERE project=?', (pid,)).fetchone() else 0
+            from unified_tasks import _linked_pub
+            task_dict = dict(task) if task else None
+            linked_pub = _linked_pub(conn, owner, task_dict.get('link') if task_dict else None, pid)
+            remediation = ''
+            last_rev = conn.execute(
+                "SELECT minutes FROM wf_reviews WHERE project=? AND status='submitted' ORDER BY submitted DESC, rowid DESC LIMIT 1",
+                (pid,),
+            ).fetchone()
+            if last_rev and last_rev['minutes']:
+                try:
+                    remediation = json.loads(last_rev['minutes']).get('remediation', '') or ''
+                except Exception:
+                    remediation = ''
+            wf_summary['remediation'] = remediation
+            return {
+                'workflow': wf_summary,
+                'task': task_dict,
+                'review_id': rev['id'] if rev else None,
+                'history_count': hist_cnt,
+                'library_archived': lib_archived,
+                'linkedPublication': linked_pub,
+            }
+        except sqlite3.Error as error:
+            raise PlanningCenterError('无法校验任务流程状态，请稍后重试。',503) from error
+        finally:
+            if not shared: conn.close()
+
+    def _workflow_guard(self, owner, pid, *, deletion=False, archive_action=False, rename=False):
+        """Block unauthorized writes/deletes/renames on workflow-managed planning projects."""
+        info = self._workflow_info(owner, pid)
+        from data_control_context import authorized
+        if authorized(pid): return info
+        if not info:
+            return None
+        s = info['workflow']
+        if deletion:
+            raise PlanningCenterError('流程企划不可直接删除，请前往「任务进度」管理删除。', 409)
+        if archive_action:
+            raise PlanningCenterError('流程企划请前往「任务进度」暂停/恢复，或在完成后通过列表「归档项目」收纳。', 409)
+        if rename:
+            raise PlanningCenterError('流程企划名称创建后锁定。', 409)
+        editable = s['state'] == 'content' or (s.get('unified') and s['state'] in ('internal', 'final'))
+        if s['archived'] or not editable:
+            raise PlanningCenterError('当前流程内容只读；任务暂停请先恢复，已完成任务须经审核重启后方可修改。', 409)
+        return info
+
+    def list_managed_projects(self, account):
+        """Return unified-task-backed Planning Center projects for the Planning Center library (excluding paused tasks)."""
+        r_db_path = self.data_dir / 'research.sqlite3'
+        if not r_db_path.exists():
+            return []
+        owner = account['id']
+        # Collect managed planning_center project workflow rows from research.sqlite3
+        wf_map = {}
+        conn = sqlite3.connect(f'file:{r_db_path}?mode=ro', uri=True, timeout=5)
+        conn.row_factory = sqlite3.Row
+        try:
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='wf_tasks'").fetchone():
+                return []
+            task_cols = {r[1] for r in conn.execute('PRAGMA table_info(wf_tasks)')}
+            if 'engine' not in task_cols:
+                return []
+            has_pa = bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='wf_planning_archives'").fetchone())
+            pa_expr = 'EXISTS(SELECT 1 FROM wf_planning_archives a WHERE a.project=s.project)' if has_pa else '0'
+            rows = conn.execute(
+                f'''SELECT s.*, t.round AS task_round, t.artifact AS task_artifact, t.link AS task_link, t.engine AS task_engine,
+                       f.type AS product_type,
+                       {pa_expr} AS library_archived,
+                       (SELECT count(*) FROM wf_business_versions v WHERE v.project=s.project
+                           AND (v.major<>s.major OR v.minor<>s.minor)) AS history_count
+                    FROM wf_subjects s
+                    JOIN wf_tasks t ON t.project=s.project
+                    JOIN wf_flows f ON f.id=s.flow
+                    WHERE s.owner=? AND s.kind='planning' AND t.engine='planning_center' AND s.archived=0 AND NOT EXISTS(SELECT 1 FROM dc_trash d WHERE d.project=s.project)''',
+                (owner,),
+            ).fetchall()
+            for r in rows:
+                d = dict(r)
+                pid = d['project']
+                from data_control_context import available
+                try:available(conn,pid,PlanningCenterError)
+                except PlanningCenterError as error:
+                    if error.status==404:continue
+                    raise
+                rev = conn.execute(
+                    """SELECT id FROM wf_reviews WHERE project=? AND major=? AND minor=? AND status<>'withdrawn'
+                       ORDER BY created DESC, rowid DESC LIMIT 1""",
+                    (pid, d['major'], d['minor']),
+                ).fetchone()
+                linked_pub = None
+                if d['task_link']:
+                    prow = conn.execute(
+                        '''SELECT p.id, p.project, p.major, p.minor, p.created, f.name
+                           FROM wf_publications p JOIN wf_subjects s2 ON s2.project=p.project
+                           JOIN wf_flows f ON f.id=s2.flow
+                           WHERE p.id=? AND s2.owner=?''',
+                        (d['task_link'], owner),
+                    ).fetchone()
+                    if prow:
+                        linked_pub = dict(prow)
+                wf_summary = {
+                    'project': pid,
+                    'flow': d['flow'],
+                    'owner': d['owner'],
+                    'kind': d['kind'],
+                    'major': d['major'],
+                    'minor': d['minor'],
+                    'state': d['state'],
+                    'last_rejection': d['last_rejection'],
+                    'revision': d['revision'],
+                    'archived': d['archived'],
+                    'updated': d['updated'],
+                    'unified': True,
+                    'round': d['task_round'],
+                    'engine': d['task_engine'],
+                    'version': f"V{d['major']}.{d['minor']}",
+                    'entries': ['internal'] if d['state'] == 'content' and not d['archived'] else [],
+                }
+                wf_map[pid] = {
+                    'workflow': wf_summary,
+                    'task': {
+                        'artifact': d['task_artifact'],
+                        'link': d['task_link'],
+                        'round': d['task_round'],
+                        'engine': d['task_engine'],
+                    },
+                    'product_type': d['product_type'],
+                    'review_id': rev['id'] if rev else None,
+                    'history_count': d['history_count'],
+                    'library_archived': int(d['library_archived'] or 0),
+                    'linkedPublication': linked_pub,
+                    'wf_updated': d['updated'],
+                }
+        except sqlite3.Error:
+            return []
+        finally:
+            conn.close()
+
+        if not wf_map:
+            return []
+
+        with self.db() as db:
+            placeholders = ','.join('?' for _ in wf_map)
+            p_rows = db.execute(
+                f'''SELECT p.*,
+                       (SELECT count(*) FROM pc_sections s WHERE s.project_id=p.id AND s.enabled=1) AS enabledCount,
+                       (SELECT count(*) FROM pc_sections s WHERE s.project_id=p.id) AS totalCount,
+                       (SELECT count(*) FROM pc_exports e WHERE e.project_id=p.id) AS exportCount,
+                       (SELECT max(e.created) FROM pc_exports e WHERE e.project_id=p.id) AS latestExportAt
+                    FROM pc_projects p
+                    WHERE p.owner=? AND p.deleted=0 AND p.id IN ({placeholders})''',
+                (owner, *wf_map.keys()),
+            ).fetchall()
+            out = []
+            for r in p_rows:
+                d = dict(r)
+                latest_exp = d.pop('latestExportAt', None) or ''
+                d['customTheme'] = json.loads(d.pop('custom_theme_json') or '{}')
+                wf = wf_map[d['id']]
+                d['workflow'] = wf['workflow']
+                d['task'] = wf['task']
+                d['productType'] = wf['product_type']
+                d['review_id'] = wf['review_id']
+                d['history_count'] = wf['history_count']
+                d['library_archived'] = wf['library_archived']
+                d['linkedPublication'] = wf['linkedPublication']
+                if wf['linkedPublication']:
+                    lp = wf['linkedPublication']
+                    d['research_publication_id'] = lp['id']
+                    d['research_project_name'] = f"{lp['name']} V{lp['major']}.{lp['minor']}"
+                d['updated'] = max(d['updated'] or '', wf['wf_updated'] or '', latest_exp or '')
+                out.append(d)
+            out.sort(key=lambda item: (item['updated'] or '', item['id']), reverse=True)
+            return out
+
     def list_projects(self, account, archived=False):
         with self.db() as db:
             rows = db.execute(
@@ -3236,6 +4067,12 @@ class PlanningCenter:
             ).fetchall()
             out = []
             for r in rows:
+                from data_control_context import available
+                if any(entry[1]=='workflow' for entry in db.execute('PRAGMA database_list')):
+                    try:available(db,r['id'],PlanningCenterError,'workflow')
+                    except PlanningCenterError as error:
+                        if error.status==404:continue
+                        raise
                 d = dict(r)
                 d['customTheme'] = json.loads(d.pop('custom_theme_json') or '{}')
                 out.append(d)
@@ -3245,6 +4082,11 @@ class PlanningCenter:
         row = db.execute('SELECT * FROM pc_projects WHERE id=? AND owner=? AND deleted=0', (pid, account['id'])).fetchone()
         if not row:
             raise PlanningCenterError('企划项目不存在或无权访问。', 404)
+        from data_control_context import available, TRANSACTION
+        active = TRANSACTION.get()
+        alias = 'main' if active is not None and active[1] is db else 'workflow'
+        if alias == 'main' or any(r[1] == 'workflow' for r in db.execute('PRAGMA database_list')):
+            available(db,pid,PlanningCenterError,alias)
         return row
 
     def _section_dict(self, row):
@@ -3261,68 +4103,270 @@ class PlanningCenter:
         d['headerOverrideId'] = d.pop('header_override_id', '') or ''
         return d
 
+    @staticmethod
+    def _is_frame_layout_row(row):
+        lt = str(row['layout_type'] or '').strip().lower()
+        zn = str(row['zone'] if 'zone' in row.keys() else '').strip().lower()
+        if zn in ('cover', 'toc', 'divider', 'ending'):
+            return True
+        if lt.startswith('cover') or lt in ('toc', 'divider', 'ending'):
+            return True
+        try:
+            recs = json.loads(row['recommended_sections_json'] or '[]')
+        except Exception:
+            recs = []
+        if recs and all(
+            r in ('cover', 'toc', 'ending', 'divider') or str(r).startswith('divider-')
+            for r in recs
+        ):
+            return True
+        return False
+
+    @staticmethod
+    def _derive_divider_meta(sec_chapter, sec_code, sec_title, all_sections=None):
+        """Derive canonical chapter number, Chinese badge, title, English subtitle, default intro & chapter agenda items."""
+        ch_raw = str(sec_chapter or '').strip()
+        code_raw = str(sec_code or '').strip()
+        title_raw = str(sec_title or '').strip()
+
+        num_match = re.match(r'^(\d{1,2})\s+(.+)$', ch_raw)
+        if num_match:
+            num = num_match.group(1).zfill(2)
+            ch_title = num_match.group(2).strip()
+        else:
+            code_match = re.match(r'^divider-(\d{1,2})', code_raw)
+            num = code_match.group(1).zfill(2) if code_match else '01'
+            ch_title = re.sub(r'^过渡页\s*[—\-·:]\s*(\d{1,2}\s*)?', '', title_raw).strip() or ch_raw or '章节概述'
+
+        cn_map = {
+            '01': '第一章', '02': '第二章', '03': '第三章', '04': '第四章', '05': '第五章',
+            '06': '第六章', '07': '第七章', '08': '第八章', '09': '第九章', '10': '第十章',
+            '11': '第十一章', '12': '第十二章',
+        }
+        cn_badge = cn_map.get(num, f'第{int(num)}章' if num.isdigit() else '章节篇')
+
+        en_map = {
+            '01': ('PROJECT OVERVIEW', '明确项目背景、核心定位与增量价值，奠定整份企划方案的战略基线。'),
+            '02': ('POLICY ANALYSIS', '梳理积极政策驱动与合规限制要求，明确市场窗口期与准入门槛。'),
+            '03': ('INDUSTRY RESEARCH', '洞察行业趋势、市场规模、客户需求与竞争格局，找准差异化切入点。'),
+            '04': ('PRODUCT COMPETITIVENESS', '围绕十二大产品竞争力维度系统拆解架构、功能、性能、体验与成本优势。'),
+            '05': ('MARKETING TARGETS', '明确年度销售目标、核心渠道策略与推广打法，确保商业化落地闭环。'),
+            '06': ('DEVELOPMENT PLAN', '量化研发总成本、投入产出比、人力周期与关键里程碑，保障项目高效交付。'),
+        }
+        en_title, default_sub = en_map.get(num, ('CHAPTER SECTION', f'围绕「{ch_title}」核心议题展开系统分析与关键结论汇报。'))
+
+        agenda_items = []
+        if all_sections:
+            idx = 1
+            for s in all_sections:
+                s_ch = str(s.get('chapter') or '').strip()
+                s_code = str(s.get('code') or '').strip()
+                s_lt = str(s.get('layout_type') or '').strip()
+                if s_ch != ch_raw:
+                    continue
+                if s_lt == 'divider' or s_code.startswith('divider-'):
+                    continue
+                if not s.get('enabled', True):
+                    continue
+                s_title = str(s.get('title') or '').strip()
+                if not s_title:
+                    continue
+                s_guide = str(s.get('guidance') or '').strip()
+                short_desc = (s_guide[:42] + '…') if len(s_guide) > 42 else s_guide
+                agenda_items.append({
+                    'title': f'{str(idx).zfill(2)} · {s_title}',
+                    'desc': short_desc or f'围绕「{s_title}」展开核心分析与结论阐述',
+                    'iconId': 'target-goal' if idx % 2 == 1 else 'layers-arch',
+                    'tone': 'accent1' if idx % 2 == 1 else 'accent2',
+                })
+                idx += 1
+                if idx > 8:
+                    break
+        if not agenda_items:
+            agenda_items = [
+                {'title': f'01 · {ch_title}核心背景', 'desc': '明确本章关键业务背景与分析口径', 'iconId': 'target-goal', 'tone': 'accent1'},
+                {'title': f'02 · {ch_title}关键结论', 'desc': '输出核心判断、数据佐证与行动建议', 'iconId': 'layers-arch', 'tone': 'accent2'},
+            ]
+
+        return {
+            'num': num,
+            'cnBadge': cn_badge,
+            'title': ch_title,
+            'en': en_title,
+            'tag': f'PRODUCT PLANNING\n// {en_title}',
+            'sub': default_sub,
+            'agendaItems': agenda_items,
+        }
+
+    @classmethod
+    def _apply_divider_auto_blocks(cls, sec, cm, all_sections=None):
+        """Non-destructively inject chapter-derived defaults into divider blocks when user has not explicitly overridden them."""
+        meta = cls._derive_divider_meta(sec.get('chapter'), sec.get('code'), sec.get('title'), all_sections)
+        out = copy.deepcopy(cm) if isinstance(cm, dict) else {}
+        blocks = dict(out.get('blocks') or {})
+        defaults_map = {
+            'p04_num': {'text': meta['num']},
+            'div_num': {'text': meta['num']},
+            'p04_pill': {'text': meta['cnBadge']},
+            'div_pill': {'text': meta['cnBadge']},
+            'p04_title': {'text': meta['title']},
+            'div_title': {'text': meta['title']},
+            'p04_en': {'text': meta['en']},
+            'div_en': {'text': meta['en']},
+            'p04_tag': {'text': meta['tag']},
+            'div_tag': {'text': f"CHAPTER // {meta['en']}"},
+            'p04_sub': {'text': meta['sub']},
+            'div_sub': {'text': meta['sub']},
+            'div_agenda_list': {'items': meta['agendaItems']},
+        }
+        for nid, val in defaults_map.items():
+            cur = blocks.get(nid)
+            if not isinstance(cur, dict) or (not cur.get('text') and not cur.get('items') and not cur.get('runs')):
+                blocks[nid] = val
+        out['blocks'] = blocks
+        return out
+
     def _pick_default_layout_id(self, db, account, sec_code, layout_type=''):
-        """Auto-bind a section to the best active elastic layout bound to sec_code (covers stay built-in cover)."""
-        if sec_code == 'cover' or layout_type == 'cover':
-            return ''
+        """Auto-bind a section to the pinned default or best active elastic layout bound to sec_code (cover/toc/divider/ending bind only when explicitly matched)."""
+        is_cover = sec_code == 'cover' or str(layout_type or '').startswith('cover')
+        is_divider = layout_type == 'divider' or str(sec_code or '').startswith('divider-')
+        is_frame_page = is_cover or is_divider or sec_code in ('toc', 'ending') or layout_type in ('toc', 'ending')
         rows = db.execute(
             "SELECT * FROM pc_style_layouts WHERE status='active' AND enabled=1 AND smart_spec_json!='' ORDER BY position ASC, created ASC"
         ).fetchall()
         readable = [r for r in rows if self._can_read_layout(r, account)]
-        for r in readable:
+        readable_ids = {r['id'] for r in readable}
+        pinned = self.get_section_defaults(account, db=db).get(sec_code)
+        if pinned and pinned in readable_ids:
+            return pinned
+        custom_order = self.get_section_orders(account, db=db).get(sec_code, [])
+        for lid in custom_order:
+            if lid in readable_ids:
+                return lid
+        # Prefer custom/user-uploaded layouts over system builtins when both are bound
+        readable_sorted = sorted(readable, key=lambda r: 1 if str(r['id']).startswith(('builtin-', 'smart-')) else 0)
+        for r in readable_sorted:
             try:
                 recs = json.loads(r['recommended_sections_json'] or '[]')
             except Exception:
                 recs = []
-            if sec_code and sec_code in recs:
+            if (sec_code and sec_code in recs) or (
+                is_divider and ('divider' in recs or str(r['layout_type'] or '') == 'divider')
+            ) or (
+                is_cover and str(r['layout_type'] or '').startswith('cover')
+            ):
                 return r['id']
+        if is_frame_page:
+            return ''
+        body_candidates = [r for r in readable_sorted if not self._is_frame_layout_row(r)]
+        if not body_candidates:
+            body_candidates = readable_sorted
         if layout_type in ('data-table', 'table-single', 'chart-kpi'):
-            for r in readable:
+            for r in body_candidates:
                 if r['structure_kind'] == 'table':
                     return r['id']
-        return readable[0]['id'] if readable else ''
+        if layout_type:
+            for r in body_candidates:
+                if str(r['layout_type'] or '') == layout_type:
+                    return r['id']
+        return body_candidates[0]['id'] if body_candidates else ''
+
+    def get_dynamic_section_catalog(self):
+        with self.db() as db:
+            return build_dynamic_section_catalog(db)
+
+    def resolve_project_seed(self, account, body):
+        """Resolve directory template, theme pack, and initial section rows (read-only) for atomic project creation."""
+        template_id = body.get('templateId')
+        preset_arg = body.get('preset')
+        theme_pack_id = str(body.get('themePackId') or 'builtin-tech-blue')
+        with self.db() as db:
+            try:
+                resolved = resolve_directory_template_for_project(db, template_id=template_id, preset=preset_arg)
+            except PlanningDirectoryTemplateError as err:
+                raise PlanningCenterError(str(err), err.status) from None
+            sections = resolved['sections']
+            t_row = db.execute('SELECT * FROM pc_style_packs WHERE id=?', (theme_pack_id,)).fetchone()
+            if not t_row or not self._can_read_pack(t_row, account):
+                theme_pack_id = 'builtin-tech-blue'
+            prepared = []
+            for idx, sec in enumerate(sections):
+                sid = new_id()
+                tbl = copy.deepcopy(sec.get('defaultTable') or {})
+                rich = empty_tiptap(sec.get('guidance', ''))
+                explicit_lid = str(sec.get('defaultLayoutId') or '').strip()
+                default_lid = ''
+                if explicit_lid:
+                    l_row = db.execute(
+                        "SELECT * FROM pc_style_layouts WHERE id=? AND status='active' AND enabled=1 AND smart_spec_json!=''",
+                        (explicit_lid,),
+                    ).fetchone()
+                    if l_row and self._can_read_layout(l_row, account):
+                        default_lid = explicit_lid
+                if not default_lid:
+                    default_lid = self._pick_default_layout_id(db, account, sec['code'], sec.get('layoutType', ''))
+                init_cm = {}
+                if sec.get('layoutType') == 'divider' or str(sec.get('code', '')).startswith('divider-'):
+                    init_cm = self._apply_divider_auto_blocks(
+                        {'chapter': sec['chapter'], 'code': sec['code'], 'title': sec['title']},
+                        {},
+                        sections,
+                    )
+                prepared.append({
+                    'id': sid,
+                    'chapter': sec['chapter'],
+                    'code': sec['code'],
+                    'title': sec['title'],
+                    'position': idx,
+                    'enabled': 1 if sec.get('enabled', True) else 0,
+                    'editor_mode': sec.get('editorMode', 'rich'),
+                    'layout_type': sec.get('layoutType', 'hero-summary'),
+                    'layout_id': default_lid,
+                    'guidance': sec.get('guidance', ''),
+                    'ai_field_schema_json': encode_json(sec.get('aiFieldSchema', [])),
+                    'table_json': encode_json(tbl),
+                    'rich_content_json': encode_json(rich),
+                    'content_model_json': encode_json(init_cm),
+                })
+        return {'resolved': resolved, 'theme_pack_id': theme_pack_id, 'sections': prepared}
 
     def create_project(self, account, body):
         name = str(body.get('name', '')).strip()
         if not 1 <= len(name) <= 120:
             raise PlanningCenterError('请填写 1~120 字以内的企划名称。', 422)
-        preset = str(body.get('preset', 'system-v4'))
-        if preset not in PRESETS:
-            raise PlanningCenterError('企划模板预设无效。', 422)
-        theme_pack_id = str(body.get('themePackId') or 'builtin-tech-blue')
         research_id = str(body.get('researchProjectId') or '').strip()
         research_name = ''
         if research_id:
             research_name = self._verify_research_owner(account['id'], research_id)
 
+        seed = self.resolve_project_seed(account, body)
+        resolved = seed['resolved']
+        theme_pack_id = seed['theme_pack_id']
         pid = new_id()
         now = stamp()
-        sections = build_preset_sections(preset)
 
         with self.db() as db:
-            t_row = db.execute('SELECT * FROM pc_style_packs WHERE id=?', (theme_pack_id,)).fetchone()
-            if not t_row or not self._can_read_pack(t_row, account):
-                theme_pack_id = 'builtin-tech-blue'
-
             db.execute(
-                '''INSERT INTO pc_projects(id,owner,name,preset,research_project_id,research_project_name,theme_pack_id,custom_theme_json,created,updated)
-                   VALUES(?,?,?,?,?,?,?,'{}',?,?)''',
-                (pid, account['id'], name, preset, research_id, research_name, theme_pack_id, now, now),
+                '''INSERT INTO pc_projects(id,owner,name,preset,template_id,template_name,template_version,
+                   research_project_id,research_project_name,research_publication_id,has_user_edits,
+                   theme_pack_id,custom_theme_json,created,updated)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,'0',?,'{}',?,?)''',
+                (
+                    pid, account['id'], name, resolved['preset'],
+                    resolved['template_id'], resolved['template_name'], resolved['template_version'],
+                    research_id, research_name, '', theme_pack_id, now, now,
+                ),
             )
-            for idx, sec in enumerate(sections):
-                sid = new_id()
-                tbl = copy.deepcopy(sec.get('defaultTable') or {})
-                rich = empty_tiptap(sec.get('guidance', ''))
-                default_lid = self._pick_default_layout_id(db, account, sec['code'], sec.get('layoutType', ''))
+            for sec in seed['sections']:
                 db.execute(
                     '''INSERT INTO pc_sections(id,project_id,chapter,code,title,position,enabled,editor_mode,layout_type,
-                       layout_id,guidance,ai_field_schema_json,slots_json,table_json,rich_content_json,revision,updated)
-                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?, ?,?,0,?)''',
+                       layout_id,guidance,ai_field_schema_json,slots_json,table_json,rich_content_json,content_model_json,revision,updated)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?, ?,?,?,0,?)''',
                     (
-                        sid, pid, sec['chapter'], sec['code'], sec['title'], idx,
-                        1 if sec.get('enabled', True) else 0, sec.get('editorMode', 'rich'),
-                        sec.get('layoutType', 'hero-summary'), default_lid, sec.get('guidance', ''),
-                        encode_json(sec.get('aiFieldSchema', [])), '{}', encode_json(tbl), encode_json(rich), now,
+                        sec['id'], pid, sec['chapter'], sec['code'], sec['title'], sec['position'],
+                        sec['enabled'], sec['editor_mode'], sec['layout_type'], sec['layout_id'], sec['guidance'],
+                        sec['ai_field_schema_json'], '{}', sec['table_json'], sec['rich_content_json'],
+                        sec['content_model_json'], now,
                     ),
                 )
         return self.get_project(account, pid)
@@ -3336,19 +4380,50 @@ class PlanningCenter:
             d['sections'] = [self._section_dict(r) for r in s_rows]
             e_rows = db.execute('SELECT id,kind,filename,theme_name,slide_count,size_bytes,note,created FROM pc_exports WHERE project_id=? ORDER BY created DESC LIMIT 30', (pid,)).fetchall()
             d['exports'] = [dict(r) for r in e_rows]
-            return d
+        wf_info = self._workflow_info(account['id'], pid)
+        if wf_info:
+            d['workflow'] = wf_info['workflow']
+            d['task'] = wf_info['task']
+            d['review_id'] = wf_info['review_id']
+            d['history_count'] = wf_info['history_count']
+            d['library_archived'] = wf_info['library_archived']
+            d['linkedPublication'] = wf_info['linkedPublication']
+            if wf_info['linkedPublication']:
+                lp = wf_info['linkedPublication']
+                d['research_publication_id'] = lp['id']
+                d['research_project_name'] = f"{lp['name']} V{lp['major']}.{lp['minor']}"
+        return d
 
+    @serialized_workflow
     def manage_project(self, account, pid, body):
+        action = str(body.get('action', ''))
+        if action == 'delete':
+            self._workflow_guard(account['id'], pid, deletion=True)
+        elif action in ('archive', 'unarchive'):
+            self._workflow_guard(account['id'], pid, archive_action=True)
+        else:
+            self._workflow_guard(account['id'], pid)
+        if action == 'delete':
+            from reviews import Reviews
+            from data_control_context import move_to_trash
+            with Reviews(self.data_dir).db() as db:
+                p=self._owned_project(db,account,pid)
+                if 'revision' in body and body['revision']!=p['revision']:
+                    raise PlanningCenterError('项目已被更新，请刷新后重试。',409)
+                move_to_trash(db,pid,account['id'],'用户删除独立企划','planning_center')
+                db.execute('UPDATE pc_projects SET revision=revision+1,updated=? WHERE id=?',(stamp(),pid))
+            return {'deleted':True,'recycled':True}
         with self.db() as db:
             p = self._owned_project(db, account, pid)
             if 'revision' in body and body['revision'] != p['revision']:
                 raise PlanningCenterError('项目已被更新，请刷新后重试。', 409)
-            action = str(body.get('action', ''))
             now = stamp()
             if action == 'update':
                 name = str(body.get('name', p['name'])).strip()
                 if not 1 <= len(name) <= 120:
                     raise PlanningCenterError('项目名称须为 1~120 字。', 422)
+                if name != p['name']:
+                    self._workflow_guard(account['id'], pid, rename=True)
                 theme_pack_id = str(body.get('themePackId', p['theme_pack_id']))
                 t_row = db.execute('SELECT * FROM pc_style_packs WHERE id=?', (theme_pack_id,)).fetchone()
                 if not t_row or not self._can_read_pack(t_row, account):
@@ -3376,17 +4451,17 @@ class PlanningCenter:
                 db.execute('UPDATE pc_projects SET archived=1,revision=revision+1,updated=? WHERE id=?', (now, pid))
             elif action == 'unarchive':
                 db.execute('UPDATE pc_projects SET archived=0,revision=revision+1,updated=? WHERE id=?', (now, pid))
-            elif action == 'delete':
-                db.execute('UPDATE pc_projects SET deleted=1,revision=revision+1,updated=? WHERE id=?', (now, pid))
-                return {'deleted': True}
             else:
                 raise PlanningCenterError('不支持的项目操作。', 422)
         return self.get_project(account, pid)
 
+    @serialized_workflow
     def mutate_sections(self, account, pid, body):
+        self._workflow_guard(account['id'], pid)
+        extra_resp = {}
         with self.db() as db:
             p = self._owned_project(db, account, pid)
-            if p['archived']:
+            if p['archived'] and not authorized(pid):
                 raise PlanningCenterError('已归档项目为只读，请先恢复后再编辑。', 409)
             action = str(body.get('action', ''))
             now = stamp()
@@ -3396,20 +4471,91 @@ class PlanningCenter:
                     raise PlanningCenterError(f'单个企划最多包含 {MAX_SECTIONS} 个板块。', 422)
                 title = str(body.get('title', '新增企划页')).strip()[:80] or '新增企划页'
                 chapter = str(body.get('chapter', '04 产品竞争力')).strip()[:40] or '04 产品竞争力'
+                layout_type = str(body.get('layoutType') or '').strip()[:40]
                 mode = body.get('editorMode', 'rich')
                 if mode not in ('rich', 'table', 'slots'):
-                    mode = 'rich'
-                max_pos = db.execute('SELECT COALESCE(MAX(position), -1) FROM pc_sections WHERE project_id=?', (pid,)).fetchone()[0]
+                    mode = 'slots' if layout_type == 'divider' else 'rich'
+                if not layout_type:
+                    layout_type = 'table-single' if mode == 'table' else 'hero-summary'
                 sid = new_id()
-                default_tbl = {'headers': ['项目', '说明', '指标'], 'rows': [['', '', '']]} if mode == 'table' else {}
-                default_lid = self._pick_default_layout_id(db, account, '', 'table-single' if mode == 'table' else 'hero-summary')
+
+                # Code: support restoring/cloning a canonical V4.0 code when requested
+                req_code = str(body.get('code') or '').strip()[:40]
+                existing_codes = {
+                    r['code']
+                    for r in db.execute('SELECT code FROM pc_sections WHERE project_id=?', (pid,)).fetchall()
+                }
+                if req_code:
+                    if req_code not in existing_codes:
+                        sec_code = req_code
+                    else:
+                        sec_code = f'{req_code}-{sid[:4]}'
+                elif layout_type == 'divider':
+                    num_m = re.match(r'^(\d{1,2})\b', chapter)
+                    base_div = f"divider-{num_m.group(1).zfill(2)}" if num_m else f'divider-{sid[:4]}'
+                    sec_code = base_div if base_div not in existing_codes else f'{base_div}-{sid[:4]}'
+                else:
+                    sec_code = f'custom-{sid[:6]}'
+
+                # Layout binding: respect explicit layoutId if valid, otherwise pick best non-frame default
+                req_lid = str(body.get('layoutId') or '').strip()
+                chosen_lid = ''
+                if req_lid:
+                    lrow = db.execute('SELECT * FROM pc_style_layouts WHERE id=?', (req_lid,)).fetchone()
+                    if lrow and self._can_read_layout(lrow, account):
+                        chosen_lid = lrow['id']
+                        if not body.get('layoutType') and lrow['layout_type']:
+                            layout_type = str(lrow['layout_type'])
+                if not chosen_lid:
+                    chosen_lid = self._pick_default_layout_id(db, account, sec_code, layout_type)
+
+                # Smart insertion position: inside target chapter (start for divider, end for body)
+                insert_strategy = str(body.get('insertStrategy') or ('chapter_start' if layout_type == 'divider' else 'chapter_end'))
+                all_pos_rows = db.execute(
+                    'SELECT id, chapter, code, position FROM pc_sections WHERE project_id=? ORDER BY position ASC',
+                    (pid,),
+                ).fetchall()
+                same_ch = [r for r in all_pos_rows if str(r['chapter'] or '').strip() == chapter]
+                if same_ch and insert_strategy == 'chapter_start':
+                    insert_pos = int(same_ch[0]['position'])
+                elif same_ch and insert_strategy != 'end':
+                    insert_pos = int(same_ch[-1]['position']) + 1
+                else:
+                    # New chapter: place right before 07 卷尾 / ending if present
+                    ending_row = next(
+                        (r for r in all_pos_rows if r['code'] == 'ending' or str(r['chapter'] or '').startswith('07')),
+                        None,
+                    )
+                    if ending_row and insert_strategy != 'end':
+                        insert_pos = int(ending_row['position'])
+                    else:
+                        insert_pos = (int(all_pos_rows[-1]['position']) + 1) if all_pos_rows else 0
+
+                db.execute(
+                    'UPDATE pc_sections SET position=position+1 WHERE project_id=? AND position>=?',
+                    (pid, insert_pos),
+                )
+
+                guidance = str(body.get('guidance') or '').strip()[:300]
+                raw_tbl = body.get('defaultTable')
+                default_tbl = raw_tbl if isinstance(raw_tbl, dict) else ({'headers': ['项目', '说明', '指标'], 'rows': [['', '', '']]} if mode == 'table' else {})
+                init_cm = {}
+                if layout_type == 'divider' or sec_code.startswith('divider-'):
+                    sec_rows_now = [dict(r) for r in db.execute('SELECT * FROM pc_sections WHERE project_id=? ORDER BY position ASC', (pid,)).fetchall()]
+                    init_cm = self._apply_divider_auto_blocks(
+                        {'chapter': chapter, 'code': sec_code, 'title': title},
+                        {},
+                        sec_rows_now,
+                    )
+
                 db.execute(
                     '''INSERT INTO pc_sections(id,project_id,chapter,code,title,position,enabled,editor_mode,layout_type,
-                       layout_id,guidance,ai_field_schema_json,slots_json,table_json,rich_content_json,revision,updated)
-                       VALUES(?,?,?,?,?,?,1,?,?,?, '', '[]', '{}', ?, ?, 0, ?)''',
-                    (sid, pid, chapter, f'custom-{sid[:6]}', title, max_pos + 1, mode, 'table-single' if mode == 'table' else 'hero-summary',
-                     default_lid, encode_json(default_tbl), encode_json(empty_tiptap()), now),
+                       layout_id,guidance,ai_field_schema_json,slots_json,table_json,rich_content_json,content_model_json,revision,updated)
+                       VALUES(?,?,?,?,?,?,1,?,?,?,?, '[]', '{}', ?, ?, ?, 0, ?)''',
+                    (sid, pid, chapter, sec_code, title, insert_pos, mode, layout_type,
+                     chosen_lid, guidance, encode_json(default_tbl), encode_json(empty_tiptap(guidance)), encode_json(init_cm), now),
                 )
+                extra_resp['createdSectionId'] = sid
             elif action == 'duplicate':
                 src_id = str(body.get('sectionId', ''))
                 src = db.execute('SELECT * FROM pc_sections WHERE id=? AND project_id=?', (src_id, pid)).fetchone()
@@ -3419,19 +4565,105 @@ class PlanningCenter:
                 db.execute('UPDATE pc_sections SET position=position+1 WHERE project_id=? AND position>?', (pid, src['position']))
                 db.execute(
                     '''INSERT INTO pc_sections(id,project_id,chapter,code,title,position,enabled,editor_mode,layout_type,
-                       layout_id,guidance,ai_field_schema_json,slots_json,table_json,rich_content_json,revision,updated)
-                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)''',
+                       layout_id,guidance,ai_field_schema_json,slots_json,table_json,rich_content_json,content_model_json,
+                       layout_locked,background_override_id,header_override_id,revision,updated)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)''',
                     (sid, pid, src['chapter'], src['code'] + '-copy', (src['title'] + '（副本）')[:80], src['position'] + 1,
                      src['enabled'], src['editor_mode'], src['layout_type'], src['layout_id'], src['guidance'],
-                     src['ai_field_schema_json'], src['slots_json'], src['table_json'], src['rich_content_json'], now),
+                     src['ai_field_schema_json'], src['slots_json'], src['table_json'], src['rich_content_json'],
+                     src['content_model_json'] or '{}', src['layout_locked'] or 0,
+                     src['background_override_id'] or '', src['header_override_id'] or '', now),
                 )
+                extra_resp['createdSectionId'] = sid
             elif action == 'delete':
                 sid = str(body.get('sectionId', ''))
-                db.execute('DELETE FROM pc_sections WHERE id=? AND project_id=?', (sid, pid))
+                row = db.execute('SELECT * FROM pc_sections WHERE id=? AND project_id=?', (sid, pid)).fetchone()
+                if row:
+                    extra_resp['deletedSections'] = [dict(row)]
+                    db.execute('DELETE FROM pc_sections WHERE id=? AND project_id=?', (sid, pid))
+            elif action == 'batch_delete':
+                raw_ids = body.get('sectionIds')
+                if not isinstance(raw_ids, list) or not raw_ids:
+                    raise PlanningCenterError('请选择要删减的页面。', 422)
+                clean_ids = [str(x).strip() for x in raw_ids if str(x).strip()]
+                placeholders = ','.join('?' for _ in clean_ids)
+                rows = db.execute(
+                    f'SELECT * FROM pc_sections WHERE project_id=? AND id IN ({placeholders}) ORDER BY position ASC',
+                    [pid] + clean_ids,
+                ).fetchall()
+                extra_resp['deletedSections'] = [dict(r) for r in rows]
+                if rows:
+                    db.execute(
+                        f'DELETE FROM pc_sections WHERE project_id=? AND id IN ({placeholders})',
+                        [pid] + clean_ids,
+                    )
+            elif action == 'restore':
+                snaps = body.get('sections')
+                if not isinstance(snaps, list) or not snaps:
+                    raise PlanningCenterError('无可恢复的页面快照。', 422)
+                restored_ids = []
+                for snap in sorted(snaps, key=lambda x: int(x.get('position') or 0)):
+                    if not isinstance(snap, dict):
+                        continue
+                    orig_id = str(snap.get('id') or '').strip() or new_id()
+                    exists = db.execute('SELECT 1 FROM pc_sections WHERE id=?', (orig_id,)).fetchone()
+                    sid = new_id() if exists else orig_id
+                    pos = max(0, int(snap.get('position') or 0))
+                    db.execute('UPDATE pc_sections SET position=position+1 WHERE project_id=? AND position>=?', (pid, pos))
+                    db.execute(
+                        '''INSERT INTO pc_sections(id,project_id,chapter,code,title,position,enabled,editor_mode,layout_type,
+                           layout_id,guidance,ai_field_schema_json,slots_json,table_json,rich_content_json,content_model_json,
+                           layout_locked,background_override_id,header_override_id,revision,updated)
+                           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)''',
+                        (
+                            sid, pid,
+                            str(snap.get('chapter') or '04 产品竞争力')[:40],
+                            str(snap.get('code') or f'custom-{sid[:6]}')[:40],
+                            str(snap.get('title') or '恢复的页面')[:80],
+                            pos,
+                            1 if snap.get('enabled', 1) else 0,
+                            str(snap.get('editor_mode') or 'rich'),
+                            str(snap.get('layout_type') or 'hero-summary'),
+                            str(snap.get('layout_id') or ''),
+                            str(snap.get('guidance') or ''),
+                            str(snap.get('ai_field_schema_json') or '[]'),
+                            str(snap.get('slots_json') or '{}'),
+                            str(snap.get('table_json') or '{}'),
+                            str(snap.get('rich_content_json') or encode_json(empty_tiptap())),
+                            str(snap.get('content_model_json') or '{}'),
+                            1 if snap.get('layout_locked') else 0,
+                            str(snap.get('background_override_id') or ''),
+                            str(snap.get('header_override_id') or ''),
+                            now,
+                        ),
+                    )
+                    restored_ids.append(sid)
+                extra_resp['restoredSectionIds'] = restored_ids
+            elif action == 'sync_divider_layout':
+                lid = str(body.get('layoutId') or '').strip()
+                if lid:
+                    lrow = db.execute('SELECT * FROM pc_style_layouts WHERE id=?', (lid,)).fetchone()
+                    if not lrow or not self._can_read_layout(lrow, account):
+                        raise PlanningCenterError('所选过渡页版式不存在或无权访问。', 404)
+                div_rows = db.execute(
+                    "SELECT id FROM pc_sections WHERE project_id=? AND (layout_type='divider' OR code LIKE 'divider-%')",
+                    (pid,),
+                ).fetchall()
+                for dr in div_rows:
+                    db.execute('UPDATE pc_sections SET layout_id=?, updated=? WHERE id=?', (lid, now, dr['id']))
+                extra_resp['syncedDividerCount'] = len(div_rows)
             elif action == 'reorder':
                 order = body.get('order')
-                if not isinstance(order, list):
+                actual = [r['id'] for r in db.execute(
+                    'SELECT id FROM pc_sections WHERE project_id=? ORDER BY position ASC, id ASC', (pid,)
+                ).fetchall()]
+                if not isinstance(order, list) or any(not isinstance(sid, str) for sid in order):
                     raise PlanningCenterError('排序列表无效。', 422)
+                base_order = body.get('baseOrder')
+                if base_order is not None and base_order != actual:
+                    raise PlanningCenterError('目录已在其他窗口更新，请刷新后再调整顺序。', 409)
+                if len(order) != len(actual) or set(order) != set(actual):
+                    raise PlanningCenterError('排序列表须包含项目全部页面，且各页只出现一次。', 422)
                 for idx, sid in enumerate(order):
                     db.execute('UPDATE pc_sections SET position=? WHERE id=? AND project_id=?', (idx, str(sid), pid))
             elif action == 'batch_toggle':
@@ -3441,13 +4673,17 @@ class PlanningCenter:
                     db.execute('UPDATE pc_sections SET enabled=? WHERE id=?', (1 if r['id'] in enabled_ids else 0, r['id']))
             else:
                 raise PlanningCenterError('不支持的板块目录操作。', 422)
-            db.execute('UPDATE pc_projects SET updated=? WHERE id=?', (now, pid))
-        return self.get_project(account, pid)
+            db.execute('UPDATE pc_projects SET updated=?, has_user_edits=1 WHERE id=?', (now, pid))
+        out = self.get_project(account, pid)
+        out.update(extra_resp)
+        return out
 
+    @serialized_workflow
     def save_section(self, account, pid, sid, body):
+        self._workflow_guard(account['id'], pid)
         with self.db() as db:
             p = self._owned_project(db, account, pid)
-            if p['archived']:
+            if p['archived'] and not authorized(pid):
                 raise PlanningCenterError('已归档项目为只读，请先恢复后再编辑。', 409)
             row = db.execute('SELECT * FROM pc_sections WHERE id=? AND project_id=?', (sid, pid)).fetchone()
             if not row:
@@ -3490,15 +4726,16 @@ class PlanningCenter:
                 (title, enabled, editor_mode, layout_id, slots_json, table_json, rich_json, cm_json, layout_locked,
                  chrome_mode, bg_ov, hdr_ov, now, sid),
             )
-            db.execute('UPDATE pc_projects SET updated=? WHERE id=?', (now, pid))
+            db.execute('UPDATE pc_projects SET updated=?, has_user_edits=1 WHERE id=?', (now, pid))
             updated = db.execute('SELECT * FROM pc_sections WHERE id=?', (sid,)).fetchone()
             return self._section_dict(updated)
 
     def convert_section_to_freeform(self, account, pid, sid):
         """Freeze a Smart Adaptive slide into a standalone 1-slide editable .pptx layout bound ONLY to this section."""
+        self._workflow_guard(account['id'], pid)
         with self.db() as db:
             p = self._owned_project(db, account, pid)
-            if p['archived']:
+            if p['archived'] and not authorized(pid):
                 raise PlanningCenterError('已归档项目为只读，无法转换。', 409)
             srow = db.execute('SELECT * FROM pc_sections WHERE id=? AND project_id=?', (sid, pid)).fetchone()
             if not srow:
@@ -3573,10 +4810,11 @@ class PlanningCenter:
 
     def split_section_continuation(self, account, pid, sid, body=None):
         """Split an overloaded slide into current slide + continuation slide with the exact same layout."""
+        self._workflow_guard(account['id'], pid)
         body = body or {}
         with self.db() as db:
             p = self._owned_project(db, account, pid)
-            if p['archived']:
+            if p['archived'] and not authorized(pid):
                 raise PlanningCenterError('已归档项目为只读，无法拆分续页。', 409)
             cnt = db.execute('SELECT count(*) FROM pc_sections WHERE project_id=?', (pid,)).fetchone()[0]
             if cnt >= MAX_SECTIONS:
@@ -3603,6 +4841,8 @@ class PlanningCenter:
 
             cur_cm = copy.deepcopy(cm)
             cont_cm = copy.deepcopy(cm)
+            cont_cm.pop('layoutSnapshots', None)
+            cont_cm.pop('layoutDrafts', None)
             cur_tbl = copy.deepcopy(tbl)
             cont_tbl = copy.deepcopy(tbl)
 
@@ -3649,12 +4889,14 @@ class PlanningCenter:
                     now,
                 ),
             )
-            db.execute('UPDATE pc_projects SET updated=? WHERE id=?', (now, pid))
+            db.execute('UPDATE pc_projects SET updated=?, has_user_edits=1 WHERE id=?', (now, pid))
         proj = self.get_project(account, pid)
         return {'project': proj, 'currentSectionId': sid, 'continuationSectionId': cont_sid}
 
+    @serialized_workflow
     def upload_project_media(self, account, pid, filename, payload):
         """Store a replaceable product photo OR personalized SVG/PNG vector graphic scoped to an owned planning project."""
+        self._workflow_guard(account['id'], pid)
         if not payload or len(payload) < 24 or len(payload) > 12 * 1024 * 1024:
             raise PlanningCenterError('配图/矢量图文件为空或超过 12MB 上限。', 422)
         if payload.startswith(b'\x89PNG\r\n\x1a\n'):
@@ -3740,9 +4982,57 @@ class PlanningCenter:
         with self.db() as db:
             p = self._owned_project(db, account, pid)
             rpid = p['research_project_id']
+            pub_id = p['research_publication_id'] if 'research_publication_id' in p.keys() else ''
+        wf_info = self._workflow_info(account['id'], pid)
+        if wf_info and wf_info.get('task'):
+            pub_id = wf_info['task'].get('link') or ''
+        if wf_info and wf_info.get('linkedPublication',{}):
+            pin=wf_info['linkedPublication'];snap=pin.get('snapshot')
+            if isinstance(snap,dict):
+                items=[]
+                for node in snap.get('nodes') or []:
+                    lines=tiptap_to_bullets(node.get('content') or {})
+                    if lines:items.append({'id':node.get('id') or '', 'title':node.get('title') or '章节','excerpt':'\n'.join(lines)[:800]})
+                return {'linked':True,'publicationId':pin['id'],'researchName':pin['name'],'version':f"V{pin['major']}.{pin['minor']}",'publishedAt':pin.get('created'),'isExternalFile':snap.get('output')!='document','attachments':snap.get('attachments') or [],'items':items[:60],'outputRevision':pin.get('outputRevision'),'sourceDeleted':pin.get('sourceDeleted',False),'sourceInvalidated':pin.get('sourceInvalidated',False),'sourceUnavailable':pin.get('sourceUnavailable',False),'newRevisionAvailable':pin.get('newRevisionAvailable',False)}
+        r_db_path = self.data_dir / 'research.sqlite3'
+        if pub_id:
+            if not r_db_path.exists():
+                return {'linked': False, 'items': []}
+            conn = sqlite3.connect(f'file:{r_db_path}?mode=ro', uri=True, timeout=5)
+            conn.row_factory = sqlite3.Row
+            try:
+                prow = conn.execute(
+                    '''SELECT p.id, p.major, p.minor, p.created, p.artifact, f.name, m.content
+                       FROM wf_publications p
+                       JOIN wf_subjects s ON s.project=p.project
+                       JOIN wf_flows f ON f.id=s.flow
+                       JOIN wf_materials m ON m.id=p.material
+                       WHERE p.id=? AND s.owner=? AND s.kind='research' ''',
+                    (pub_id, account['id']),
+                ).fetchone()
+                if not prow:
+                    return {'linked': False, 'items': []}
+                snap = json.loads(prow['content'] or '{}')
+                items = []
+                for n in snap.get('nodes') or []:
+                    lines = tiptap_to_bullets(n.get('content') or {})
+                    if lines:
+                        items.append({'id': n.get('id') or '', 'title': n.get('title') or '章节', 'excerpt': '\n'.join(lines)[:800]})
+                attachments = snap.get('attachments') or []
+                return {
+                    'linked': True,
+                    'publicationId': prow['id'],
+                    'researchName': f"{prow['name']} V{prow['major']}.{prow['minor']}",
+                    'version': f"V{prow['major']}.{prow['minor']}",
+                    'publishedAt': prow['created'],
+                    'isExternalFile': prow['artifact'] != 'document',
+                    'attachments': attachments,
+                    'items': items[:60],
+                }
+            finally:
+                conn.close()
         if not rpid:
             return {'linked': False, 'items': []}
-        r_db_path = self.data_dir / 'research.sqlite3'
         if not r_db_path.exists():
             return {'linked': True, 'items': []}
         conn = sqlite3.connect(f'file:{r_db_path}?mode=ro', uri=True, timeout=5)
@@ -3770,334 +5060,410 @@ class PlanningCenter:
 
     # -------------------- Native .pptx Export & WPS Final Upload --------------------
 
+    def _compose_project_pptx(self, db, account, p, body=None):
+        body = body or {}
+        pid = p['id']
+        theme_pack_id = str(body.get('themePackId') or p['theme_pack_id'] or 'builtin-tech-blue')
+        t_row = db.execute('SELECT * FROM pc_style_packs WHERE id=?', (theme_pack_id,)).fetchone()
+        if not t_row or not self._can_read_pack(t_row, account):
+            t_row = db.execute('SELECT * FROM pc_style_packs WHERE id="builtin-tech-blue"').fetchone()
+        theme_data = json.loads(t_row['theme_json'])
+        theme_name = t_row['name']
+        ooxml_colors = theme_data.get('ooxmlColors') or DEFAULT_THEME_COLORS
+
+        s_rows = db.execute('SELECT * FROM pc_sections WHERE project_id=? AND enabled=1 ORDER BY position ASC', (pid,)).fetchall()
+        pack_bytes_map = {}
+        slides_spec = []
+        overflow_warnings = []
+
+        # Preload project-level 3-zone chrome assets (background + top header bar)
+        proj_bg_id = p['background_id'] if 'background_id' in p.keys() else ''
+        proj_hdr_id = p['header_id'] if 'header_id' in p.keys() else ''
+        chrome_cache = {}
+
+        def resolve_chrome_row(cid, expected_kind):
+            if not cid:
+                return None
+            if cid in chrome_cache:
+                return chrome_cache[cid]
+            crow = db.execute('SELECT * FROM pc_chrome_assets WHERE id=? AND kind=?', (cid, expected_kind)).fetchone()
+            val = crow if (crow and self._can_read_chrome(crow, account)) else None
+            chrome_cache[cid] = val
+            return val
+
+        def build_slide_chrome(sec_dict, layout_row, slide_seq_no):
+            # Never overlay content header/background onto cover, divider, toc, or ending slides unless explicitly forced
+            sec_code_str = str(sec_dict.get('code') or '')
+            is_cover_like = (
+                sec_code_str in ('cover', 'toc', 'ending')
+                or sec_code_str.startswith('divider-')
+                or sec_dict.get('layout_type') in ('cover', 'toc', 'divider', 'ending')
+            )
+            cmode = sec_dict.get('chromeMode') or 'auto'
+            if cmode == 'none':
+                return None
+            if is_cover_like and cmode != 'apply':
+                return None
+            bg_row = resolve_chrome_row(sec_dict.get('backgroundOverrideId') or proj_bg_id, 'background')
+            hdr_row = resolve_chrome_row(sec_dict.get('headerOverrideId') or proj_hdr_id, 'header')
+            if not bg_row and not hdr_row:
+                return None
+            lay_zone = (layout_row['zone'] if (layout_row and 'zone' in layout_row.keys()) else 'full') if layout_row else 'body'
+            # For existing full-page layouts under 'auto', preserve original full slide unless user explicitly toggled 'apply'
+            if layout_row and lay_zone == 'full' and cmode != 'apply':
+                return None
+            bg_spec = {}
+            if bg_row:
+                bcfg = json.loads(bg_row['config_json'] or '{}')
+                bg_spec = {
+                    'presetKey': bg_row['preset_key'] or '',
+                    'opacity': float(bcfg.get('opacity') if bcfg.get('opacity') is not None else 1.0),
+                    'veilOpacity': float(bcfg.get('veilOpacity') or 0.0),
+                    'tintWithAccent': bool(bcfg.get('tintWithAccent', False)),
+                }
+                if bg_row['asset_relpath']:
+                    bfp = self.assets_dir / bg_row['asset_relpath']
+                    if bfp.is_file():
+                        bg_spec['imageBytes'] = bfp.read_bytes()
+                        bg_spec['ext'] = bcfg.get('ext') or ('jpg' if bfp.suffix.lower() in ('.jpg', '.jpeg') else 'png')
+            hdr_spec = {}
+            if hdr_row:
+                hcfg = json.loads(hdr_row['config_json'] or '{}')
+                hdr_spec = {
+                    'presetKey': hdr_row['preset_key'] or '',
+                    'title': sec_dict.get('title') or '',
+                    'chapter': sec_dict.get('chapter') or '',
+                    'sectionNumber': f'{slide_seq_no:02d}',
+                    'titleSpId': hcfg.get('titleSpId') or '',
+                }
+                if hdr_row['asset_relpath']:
+                    hfp = self.assets_dir / hdr_row['asset_relpath']
+                    if hfp.is_file():
+                        hkey = f"hdr:{hdr_row['id']}"
+                        if hkey not in pack_bytes_map:
+                            pack_bytes_map[hkey] = hfp.read_bytes()
+                        hdr_spec['customPptxKey'] = hkey
+            return {
+                'apply': True,
+                'stripOriginalChrome': bool(layout_row and lay_zone == 'full' and cmode == 'apply'),
+                'background': bg_spec,
+                'header': hdr_spec,
+            }
+
+        def build_semantic_lookup(sec_dict):
+            cm = sec_dict.get('contentModel') or {}
+            out = {}
+            if cm.get('title'):
+                out['title'] = str(cm['title'])
+            if cm.get('headline'):
+                out['headline'] = str(cm['headline'])
+            if cm.get('coverTags'):
+                out['cover_tags'] = str(cm['coverTags'])
+            if cm.get('coverMeta'):
+                out['cover_meta'] = str(cm['coverMeta'])
+            for idx_i, it in enumerate(cm.get('items') or [], 1):
+                if isinstance(it, dict):
+                    if it.get('title'):
+                        out[f'item_{idx_i}_title'] = str(it['title'])
+                    if it.get('metric'):
+                        out[f'item_{idx_i}_metric'] = str(it['metric'])
+                    if it.get('desc'):
+                        out[f'item_{idx_i}_desc'] = str(it['desc'])
+            for k_ex, v_ex in (cm.get('extra') or {}).items():
+                if str(v_ex or '').strip():
+                    out[str(k_ex)] = str(v_ex)
+            # Fallback from cover slots if stored there
+            us = sec_dict.get('slots') or {}
+            if us.get('cover_title') and 'title' not in out:
+                out['title'] = str(us['cover_title'])
+            if us.get('cover_subtitle') and 'headline' not in out:
+                out['headline'] = str(us['cover_subtitle'])
+            if us.get('cover_meta') and 'cover_meta' not in out:
+                out['cover_meta'] = str(us['cover_meta'])
+            return out
+
+        for s_idx, srow in enumerate(s_rows, 1):
+            sec = self._section_dict(srow)
+            layout_id = sec.get('layout_id') or ''
+            lrow = None
+            if layout_id:
+                lrow = db.execute(
+                    '''SELECT l.*, pk.pptx_relpath AS _pack_pptx_relpath
+                       FROM pc_style_layouts l LEFT JOIN pc_style_packs pk ON pk.id=l.pack_id WHERE l.id=?''',
+                    (layout_id,),
+                ).fetchone()
+                if lrow and not self._can_read_layout(lrow, account):
+                    lrow = None
+
+            tbl_data = sec.get('table') or {}
+            if not tbl_data.get('headers'):
+                extracted_tbl = tiptap_extract_first_table(sec.get('richContent'))
+                if extracted_tbl:
+                    tbl_data = extracted_tbl
+
+            slide_rel = (lrow['pptx_relpath'] or '') if lrow else ''
+            pack_rel = (lrow['_pack_pptx_relpath'] or '') if lrow else ''
+            src_rel = slide_rel or pack_rel
+            if lrow and src_rel:
+                pack_file = self.assets_dir / src_rel
+                if pack_file.is_file():
+                    pk_key = f"lay:{lrow['id']}" if slide_rel else f"pk:{lrow['pack_id']}"
+                    src_slide_no = 1 if slide_rel else lrow['slide_no']
+                    if pk_key not in pack_bytes_map:
+                        pack_bytes_map[pk_key] = pack_file.read_bytes()
+                    slot_schema = normalize_layout_slots(json.loads(lrow['slot_schema_json'] or '[]'))
+                    tables_schema = json.loads(lrow['tables_json'] or '[]')
+                    images_schema = normalize_layout_images(json.loads(lrow['images_json'] or '[]')) if 'images_json' in lrow.keys() else []
+                    user_slots = sec.get('slots') or {}
+                    sem_map = build_semantic_lookup(sec)
+                    editable_slots = [s for s in slot_schema if not s.get('locked')]
+                    title_slot = next((s['spId'] for s in editable_slots if s.get('role') == 'title' or s.get('semanticKey') == 'title'), '')
+                    resolved_slots = {}
+                    clear_sp_ids = []
+                    bullets = tiptap_to_bullets(sec.get('richContent'))
+                    body_slots = [s for s in editable_slots if s.get('role') in ('body', 'subtitle') and s.get('spId') != title_slot]
+
+                    has_any_user_input = bool(
+                        any(str(v).strip() for v in user_slots.values())
+                        or sem_map
+                        or bullets
+                    )
+                    for slot in editable_slots:
+                        sp_id = str(slot['spId'])
+                        key = slot['id']
+                        sem_k = str(slot.get('semanticKey') or '')
+                        val = ''
+                        if sem_k and sem_k in sem_map and str(sem_map[sem_k]).strip():
+                            val = str(sem_map[sem_k])
+                        elif key in user_slots and str(user_slots[key]).strip():
+                            val = str(user_slots[key])
+                        elif sp_id in user_slots and str(user_slots[sp_id]).strip():
+                            val = str(user_slots[sp_id])
+                        elif sp_id == title_slot and sec['title']:
+                            val = sec['title']
+
+                        if val:
+                            resolved_slots[sp_id] = val
+                            max_c = int(slot.get('maxChars') or 0)
+                            if max_c and len(val) > max_c:
+                                overflow_warnings.append({
+                                    'sectionId': sec['id'],
+                                    'sectionTitle': sec['title'],
+                                    'slotLabel': slot.get('label') or key,
+                                    'length': len(val),
+                                    'maxChars': max_c,
+                                })
+                        elif has_any_user_input:
+                            # Clear unfilled editable reference slots so zero old template text leaks!
+                            clear_sp_ids.append(sp_id)
+
+                    if bullets and body_slots and not any(str(s['spId']) in resolved_slots for s in body_slots):
+                        target_body_sp = str(body_slots[0]['spId'])
+                        resolved_slots[target_body_sp] = '\n'.join(bullets[:6])
+                        if target_body_sp in clear_sp_ids:
+                            clear_sp_ids.remove(target_body_sp)
+
+                    # Resolve replaceable images from contentModel.images + theme-synced icon recoloring!
+                    cm_images = (sec.get('contentModel') or {}).get('images') or {}
+                    resolved_images = {}
+                    for im in images_schema:
+                        erid = str(im.get('embedRid') or '')
+                        if not erid:
+                            continue
+                        if im.get('replaceable'):
+                            img_ref = cm_images.get(im.get('semanticKey') or '') or cm_images.get(im.get('id') or '')
+                            if isinstance(img_ref, dict) and img_ref.get('mediaId'):
+                                mid = str(img_ref['mediaId'])
+                                if re.fullmatch(r'[a-f0-9]{32}', mid):
+                                    mdir = self.assets_dir / 'project-media' / pid
+                                    for ext in ('png', 'jpg'):
+                                        fp = mdir / f'{mid}.{ext}'
+                                        if fp.is_file():
+                                            resolved_images[erid] = {'bytes': fp.read_bytes(), 'ext': ext}
+                                            break
+                        tint_role = str(im.get('tintRole') or 'none')
+                        if erid not in resolved_images and tint_role in ('accent1', 'accent2', 'dk1', 'lt1'):
+                            target_hex = ooxml_colors.get(tint_role) or ooxml_colors.get('accent1', '2563EB')
+                            try:
+                                orig_asset = get_slide_media_asset(pack_bytes_map[pk_key], erid, slide_no=src_slide_no)
+                                tinted_bytes = recolor_icon_png_bytes(orig_asset['payload'], target_hex)
+                                resolved_images[erid] = {'bytes': tinted_bytes, 'ext': 'png'}
+                            except PptxError:
+                                pass
+
+                    spec_item = {
+                        'kind': 'cloned',
+                        'packId': pk_key,
+                        'slideNo': src_slide_no,
+                        'slots': resolved_slots,
+                        'clearSpIds': clear_sp_ids,
+                        'images': resolved_images,
+                        'titleSlotId': title_slot,
+                        'chrome': build_slide_chrome(sec, lrow, s_idx),
+                    }
+                    if tables_schema and tbl_data.get('headers'):
+                        spec_item['table'] = {
+                            'index': 0,
+                            'headers': tbl_data.get('headers', []),
+                            'rows': tbl_data.get('rows', []),
+                            'maxRowsPerSlide': int(tbl_data.get('maxRowsPerSlide') or 6),
+                        }
+                    slides_spec.append(spec_item)
+                    continue
+
+            # Smart Adaptive Layout (auto-stretching native OOXML slide from ContentModel)
+            raw_smart_json = (lrow['smart_spec_json'] if (lrow and 'smart_spec_json' in lrow.keys()) else '') or ''
+            cm = sec.get('contentModel') or {}
+            default_cover = not lrow and (sec.get('code') == 'cover' or sec.get('layout_type') == 'cover')
+            default_free = not lrow and bool(cm.get('freeItems'))
+            if raw_smart_json or default_cover or default_free:
+                try:
+                    smart_spec = json.loads(raw_smart_json) if raw_smart_json else {
+                        'preset': 'native-cover' if default_cover else 'native-basic',
+                    }
+                except (TypeError, ValueError):
+                    smart_spec = None
+                if isinstance(smart_spec, dict) and smart_spec.get('preset'):
+                    if default_cover and not cm.get('defaultCoverObjects'):
+                        cover_objects = [
+                            {'id': 'cover-title', 'kind': 'text', 'text': cm.get('title') or p['name'],
+                             'xPct': 5.5, 'yPct': 38.5, 'wPct': 62, 'hPct': 11,
+                             'skin': {'bodyPt': 40, 'bold': True, 'textColor': 'lt1'}},
+                            {'id': 'cover-subtitle', 'kind': 'text', 'text': cm.get('headline') or sec.get('guidance') or '',
+                             'xPct': 5.5, 'yPct': 49.5, 'wPct': 60, 'hPct': 11,
+                             'skin': {'bodyPt': 16, 'textColor': 'lt1'}},
+                            {'id': 'cover-meta', 'kind': 'text',
+                             'text': cm.get('coverMeta') or '产品企划中心 · 原生 WPS 可编辑演示稿',
+                             'xPct': 5.5, 'yPct': 64, 'wPct': 59, 'hPct': 6,
+                             'skin': {'bodyPt': 12, 'textColor': 'lt1'}},
+                        ]
+                        cm = {**cm, 'freeItems': [*cover_objects, *(cm.get('freeItems') or [])]}
+                    if smart_spec['preset'] == 'native-basic':
+                        smart_spec['bullets'] = tiptap_to_bullets(sec.get('richContent')) or [
+                            str(value).strip() for value in (sec.get('slots') or {}).values() if str(value).strip()
+                        ]
+                    cm_images = cm.get('images') or {}
+                    resolved_smart_imgs = {}
+                    # Resolve all project-scoped image overrides (photo, graphic, card:<nodeId>:<idx>, photo:<nodeId>)
+                    mdir = self.assets_dir / 'project-media' / pid
+                    for img_k, ref in cm_images.items():
+                        if not isinstance(ref, dict) or not ref.get('mediaId'):
+                            continue
+                        mid = str(ref['mediaId'])
+                        if not re.fullmatch(r'[a-f0-9]{32}', mid):
+                            continue
+                        exts = ('svg', 'png', 'jpg') if img_k == 'graphic' else ('png', 'jpg')
+                        for ext in exts:
+                            fp = mdir / f'{mid}.{ext}'
+                            if fp.is_file():
+                                entry = {'bytes': fp.read_bytes(), 'ext': ext}
+                                if img_k == 'graphic':
+                                    entry['tint'] = bool(ref.get('tint', True))
+                                resolved_smart_imgs[img_k] = entry
+                                if img_k in ('photo', 'hero', 'image_1') and 'photo' not in resolved_smart_imgs:
+                                    resolved_smart_imgs['photo'] = entry
+                                break
+                    # Resolve media files referenced by free-floating overlay images
+                    for fi in (cm.get('freeItems') or []):
+                        if not isinstance(fi, dict) or fi.get('kind') != 'image':
+                            continue
+                        fid = str(fi.get('id') or '').strip()
+                        mid = str(fi.get('mediaId') or '').strip()
+                        if not fid or not re.fullmatch(r'[a-f0-9]{32}', mid):
+                            continue
+                        for ext in ('png', 'jpg', 'jpeg', 'webp'):
+                            fp = mdir / f'{mid}.{ext}'
+                            if fp.is_file():
+                                resolved_smart_imgs[f'free:{fid}'] = {'bytes': fp.read_bytes(), 'ext': ext}
+                                break
+                    elastic_assets = {}
+                    el_dir = self.assets_dir / 'layouts' / lrow['id'] / 'elastic-assets' if lrow else None
+                    if el_dir and el_dir.is_dir():
+                        for ep in el_dir.iterdir():
+                            if ep.is_file() and ep.name.lower().endswith(ELASTIC_ASSET_EXTS):
+                                elastic_assets[ep.name] = ep.read_bytes()
+                    sec_code_str = str(sec.get('code') or '')
+                    lay_type_str = str((lrow['layout_type'] if lrow and 'layout_type' in lrow.keys() else '') or sec.get('layout_type') or '')
+                    is_divider_slide = sec_code_str.startswith('divider-') or lay_type_str == 'divider'
+                    if is_divider_slide:
+                        cm = self._apply_divider_auto_blocks(sec, cm, [dict(r) for r in s_rows])
+                    is_full_bleed_slide = (
+                        sec_code_str in ('cover', 'toc', 'ending')
+                        or is_divider_slide
+                        or lay_type_str.startswith('cover')
+                        or lay_type_str in ('toc', 'ending')
+                    )
+                    smart_spec_item = {
+                        'kind': 'smart',
+                        'smartSpec': smart_spec,
+                        'bullets': smart_spec.get('bullets', []),
+                        'elasticAssets': elastic_assets,
+                        'chapter': sec['chapter'].split()[0] if sec['chapter'] else '01',
+                        'title': sec['title'],
+                        'subtitle': (sec.get('guidance') or '')[:90],
+                        'contentModel': cm,
+                        'images': resolved_smart_imgs,
+                        'chrome': build_slide_chrome(sec, lrow, s_idx),
+                        'fullBleed': is_full_bleed_slide,
+                    }
+                    if tbl_data.get('headers'):
+                        smart_spec_item['table'] = {
+                            'headers': tbl_data.get('headers', []),
+                            'rows': tbl_data.get('rows', []),
+                        }
+                    slides_spec.append(smart_spec_item)
+                    continue
+
+            # Built-in clean minimalist native OOXML slide
+            bullets = tiptap_to_bullets(sec.get('richContent'))
+            if not bullets and sec.get('slots'):
+                bullets = [str(v).strip() for v in sec['slots'].values() if str(v).strip()]
+            spec_item = {
+                'kind': 'builtin',
+                'chapter': sec['chapter'].split()[0] if sec['chapter'] else '01',
+                'title': sec['title'],
+                'subtitle': (sec.get('guidance') or '')[:90],
+                'bullets': bullets,
+                'chrome': build_slide_chrome(sec, None, s_idx),
+            }
+            if tbl_data.get('headers'):
+                spec_item['table'] = {
+                    'headers': tbl_data.get('headers', []),
+                    'rows': tbl_data.get('rows', []),
+                    'maxRowsPerSlide': int(tbl_data.get('maxRowsPerSlide') or 6),
+                }
+            slides_spec.append(spec_item)
+
+        try:
+            pptx_bytes, audit = compose_presentation(
+                {'title': p['name'], 'footer': f"{p['name']} · 企划中心", 'slides': slides_spec},
+                theme_colors=ooxml_colors,
+                pack_bytes_map=pack_bytes_map,
+            )
+        except PptxError as err:
+            raise PlanningCenterError(str(err), err.status) from None
+
+        fname = safe_filename(f"{p['name']}-{theme_name}.pptx", 'planning-deck.pptx')
+        if not fname.lower().endswith('.pptx'):
+            fname += '.pptx'
+        return {
+            'pptxBytes': pptx_bytes,
+            'audit': audit,
+            'themeName': theme_name,
+            'filename': fname,
+            'overflowWarnings': overflow_warnings,
+        }
+
     def export_pptx(self, account, pid, body=None):
         body = body or {}
         with self.db() as db:
             p = self._owned_project(db, account, pid)
-            theme_pack_id = str(body.get('themePackId') or p['theme_pack_id'] or 'builtin-tech-blue')
-            t_row = db.execute('SELECT * FROM pc_style_packs WHERE id=?', (theme_pack_id,)).fetchone()
-            if not t_row or not self._can_read_pack(t_row, account):
-                t_row = db.execute('SELECT * FROM pc_style_packs WHERE id="builtin-tech-blue"').fetchone()
-            theme_data = json.loads(t_row['theme_json'])
-            theme_name = t_row['name']
-            ooxml_colors = theme_data.get('ooxmlColors') or DEFAULT_THEME_COLORS
-
-            s_rows = db.execute('SELECT * FROM pc_sections WHERE project_id=? AND enabled=1 ORDER BY position ASC', (pid,)).fetchall()
-            pack_bytes_map = {}
-            slides_spec = []
-            overflow_warnings = []
-
-            # Preload project-level 3-zone chrome assets (background + top header bar)
-            proj_bg_id = p['background_id'] if 'background_id' in p.keys() else ''
-            proj_hdr_id = p['header_id'] if 'header_id' in p.keys() else ''
-            chrome_cache = {}
-
-            def resolve_chrome_row(cid, expected_kind):
-                if not cid:
-                    return None
-                if cid in chrome_cache:
-                    return chrome_cache[cid]
-                crow = db.execute('SELECT * FROM pc_chrome_assets WHERE id=? AND kind=?', (cid, expected_kind)).fetchone()
-                val = crow if (crow and self._can_read_chrome(crow, account)) else None
-                chrome_cache[cid] = val
-                return val
-
-            def build_slide_chrome(sec_dict, layout_row, slide_seq_no):
-                # Never overlay content header/background onto cover, divider, or ending slides unless explicitly forced
-                is_cover_like = sec_dict.get('code') in ('cover', 'toc', 'ending') or sec_dict.get('layout_type') in ('cover', 'divider', 'ending')
-                cmode = sec_dict.get('chromeMode') or 'auto'
-                if cmode == 'none':
-                    return None
-                if is_cover_like and cmode != 'apply':
-                    return None
-                bg_row = resolve_chrome_row(sec_dict.get('backgroundOverrideId') or proj_bg_id, 'background')
-                hdr_row = resolve_chrome_row(sec_dict.get('headerOverrideId') or proj_hdr_id, 'header')
-                if not bg_row and not hdr_row:
-                    return None
-                lay_zone = (layout_row['zone'] if (layout_row and 'zone' in layout_row.keys()) else 'full') if layout_row else 'body'
-                # For existing full-page layouts under 'auto', preserve original full slide unless user explicitly toggled 'apply'
-                if layout_row and lay_zone == 'full' and cmode != 'apply':
-                    return None
-                bg_spec = {}
-                if bg_row:
-                    bcfg = json.loads(bg_row['config_json'] or '{}')
-                    bg_spec = {
-                        'presetKey': bg_row['preset_key'] or '',
-                        'veilOpacity': float(bcfg.get('veilOpacity') or 0.0),
-                    }
-                    if bg_row['asset_relpath']:
-                        bfp = self.assets_dir / bg_row['asset_relpath']
-                        if bfp.is_file():
-                            bg_spec['imageBytes'] = bfp.read_bytes()
-                            bg_spec['ext'] = bcfg.get('ext') or ('jpg' if bfp.suffix.lower() in ('.jpg', '.jpeg') else 'png')
-                hdr_spec = {}
-                if hdr_row:
-                    hcfg = json.loads(hdr_row['config_json'] or '{}')
-                    hdr_spec = {
-                        'presetKey': hdr_row['preset_key'] or '',
-                        'title': sec_dict.get('title') or '',
-                        'chapter': sec_dict.get('chapter') or '',
-                        'sectionNumber': f'{slide_seq_no:02d}',
-                        'titleSpId': hcfg.get('titleSpId') or '',
-                    }
-                    if hdr_row['asset_relpath']:
-                        hfp = self.assets_dir / hdr_row['asset_relpath']
-                        if hfp.is_file():
-                            hkey = f"hdr:{hdr_row['id']}"
-                            if hkey not in pack_bytes_map:
-                                pack_bytes_map[hkey] = hfp.read_bytes()
-                            hdr_spec['customPptxKey'] = hkey
-                return {
-                    'apply': True,
-                    'stripOriginalChrome': bool(layout_row and lay_zone == 'full' and cmode == 'apply'),
-                    'background': bg_spec,
-                    'header': hdr_spec,
-                }
-
-            def build_semantic_lookup(sec_dict):
-                cm = sec_dict.get('contentModel') or {}
-                out = {}
-                if cm.get('title'):
-                    out['title'] = str(cm['title'])
-                if cm.get('headline'):
-                    out['headline'] = str(cm['headline'])
-                if cm.get('coverTags'):
-                    out['cover_tags'] = str(cm['coverTags'])
-                if cm.get('coverMeta'):
-                    out['cover_meta'] = str(cm['coverMeta'])
-                for idx_i, it in enumerate(cm.get('items') or [], 1):
-                    if isinstance(it, dict):
-                        if it.get('title'):
-                            out[f'item_{idx_i}_title'] = str(it['title'])
-                        if it.get('metric'):
-                            out[f'item_{idx_i}_metric'] = str(it['metric'])
-                        if it.get('desc'):
-                            out[f'item_{idx_i}_desc'] = str(it['desc'])
-                for k_ex, v_ex in (cm.get('extra') or {}).items():
-                    if str(v_ex or '').strip():
-                        out[str(k_ex)] = str(v_ex)
-                # Fallback from cover slots if stored there
-                us = sec_dict.get('slots') or {}
-                if us.get('cover_title') and 'title' not in out:
-                    out['title'] = str(us['cover_title'])
-                if us.get('cover_subtitle') and 'headline' not in out:
-                    out['headline'] = str(us['cover_subtitle'])
-                if us.get('cover_meta') and 'cover_meta' not in out:
-                    out['cover_meta'] = str(us['cover_meta'])
-                return out
-
-            for s_idx, srow in enumerate(s_rows, 1):
-                sec = self._section_dict(srow)
-                layout_id = sec.get('layout_id') or ''
-                lrow = None
-                if layout_id:
-                    lrow = db.execute(
-                        '''SELECT l.*, pk.pptx_relpath AS _pack_pptx_relpath
-                           FROM pc_style_layouts l LEFT JOIN pc_style_packs pk ON pk.id=l.pack_id WHERE l.id=?''',
-                        (layout_id,),
-                    ).fetchone()
-                    if lrow and not self._can_read_layout(lrow, account):
-                        lrow = None
-
-                tbl_data = sec.get('table') or {}
-                if not tbl_data.get('headers'):
-                    extracted_tbl = tiptap_extract_first_table(sec.get('richContent'))
-                    if extracted_tbl:
-                        tbl_data = extracted_tbl
-
-                slide_rel = (lrow['pptx_relpath'] or '') if lrow else ''
-                pack_rel = (lrow['_pack_pptx_relpath'] or '') if lrow else ''
-                src_rel = slide_rel or pack_rel
-                if lrow and src_rel:
-                    pack_file = self.assets_dir / src_rel
-                    if pack_file.is_file():
-                        pk_key = f"lay:{lrow['id']}" if slide_rel else f"pk:{lrow['pack_id']}"
-                        src_slide_no = 1 if slide_rel else lrow['slide_no']
-                        if pk_key not in pack_bytes_map:
-                            pack_bytes_map[pk_key] = pack_file.read_bytes()
-                        slot_schema = normalize_layout_slots(json.loads(lrow['slot_schema_json'] or '[]'))
-                        tables_schema = json.loads(lrow['tables_json'] or '[]')
-                        images_schema = normalize_layout_images(json.loads(lrow['images_json'] or '[]')) if 'images_json' in lrow.keys() else []
-                        user_slots = sec.get('slots') or {}
-                        sem_map = build_semantic_lookup(sec)
-                        editable_slots = [s for s in slot_schema if not s.get('locked')]
-                        title_slot = next((s['spId'] for s in editable_slots if s.get('role') == 'title' or s.get('semanticKey') == 'title'), '')
-                        resolved_slots = {}
-                        clear_sp_ids = []
-                        bullets = tiptap_to_bullets(sec.get('richContent'))
-                        body_slots = [s for s in editable_slots if s.get('role') in ('body', 'subtitle') and s.get('spId') != title_slot]
-
-                        has_any_user_input = bool(
-                            any(str(v).strip() for v in user_slots.values())
-                            or sem_map
-                            or bullets
-                        )
-                        for slot in editable_slots:
-                            sp_id = str(slot['spId'])
-                            key = slot['id']
-                            sem_k = str(slot.get('semanticKey') or '')
-                            val = ''
-                            if sem_k and sem_k in sem_map and str(sem_map[sem_k]).strip():
-                                val = str(sem_map[sem_k])
-                            elif key in user_slots and str(user_slots[key]).strip():
-                                val = str(user_slots[key])
-                            elif sp_id in user_slots and str(user_slots[sp_id]).strip():
-                                val = str(user_slots[sp_id])
-                            elif sp_id == title_slot and sec['title']:
-                                val = sec['title']
-
-                            if val:
-                                resolved_slots[sp_id] = val
-                                max_c = int(slot.get('maxChars') or 0)
-                                if max_c and len(val) > max_c:
-                                    overflow_warnings.append({
-                                        'sectionId': sec['id'],
-                                        'sectionTitle': sec['title'],
-                                        'slotLabel': slot.get('label') or key,
-                                        'length': len(val),
-                                        'maxChars': max_c,
-                                    })
-                            elif has_any_user_input:
-                                # Clear unfilled editable reference slots so zero old template text leaks!
-                                clear_sp_ids.append(sp_id)
-
-                        if bullets and body_slots and not any(str(s['spId']) in resolved_slots for s in body_slots):
-                            target_body_sp = str(body_slots[0]['spId'])
-                            resolved_slots[target_body_sp] = '\n'.join(bullets[:6])
-                            if target_body_sp in clear_sp_ids:
-                                clear_sp_ids.remove(target_body_sp)
-
-                        # Resolve replaceable images from contentModel.images + theme-synced icon recoloring!
-                        cm_images = (sec.get('contentModel') or {}).get('images') or {}
-                        resolved_images = {}
-                        for im in images_schema:
-                            erid = str(im.get('embedRid') or '')
-                            if not erid:
-                                continue
-                            if im.get('replaceable'):
-                                img_ref = cm_images.get(im.get('semanticKey') or '') or cm_images.get(im.get('id') or '')
-                                if isinstance(img_ref, dict) and img_ref.get('mediaId'):
-                                    mid = str(img_ref['mediaId'])
-                                    if re.fullmatch(r'[a-f0-9]{32}', mid):
-                                        mdir = self.assets_dir / 'project-media' / pid
-                                        for ext in ('png', 'jpg'):
-                                            fp = mdir / f'{mid}.{ext}'
-                                            if fp.is_file():
-                                                resolved_images[erid] = {'bytes': fp.read_bytes(), 'ext': ext}
-                                                break
-                            tint_role = str(im.get('tintRole') or 'none')
-                            if erid not in resolved_images and tint_role in ('accent1', 'accent2', 'dk1', 'lt1'):
-                                target_hex = ooxml_colors.get(tint_role) or ooxml_colors.get('accent1', '2563EB')
-                                try:
-                                    orig_asset = get_slide_media_asset(pack_bytes_map[pk_key], erid, slide_no=src_slide_no)
-                                    tinted_bytes = recolor_icon_png_bytes(orig_asset['payload'], target_hex)
-                                    resolved_images[erid] = {'bytes': tinted_bytes, 'ext': 'png'}
-                                except PptxError:
-                                    pass
-
-                        spec_item = {
-                            'kind': 'cloned',
-                            'packId': pk_key,
-                            'slideNo': src_slide_no,
-                            'slots': resolved_slots,
-                            'clearSpIds': clear_sp_ids,
-                            'images': resolved_images,
-                            'titleSlotId': title_slot,
-                            'chrome': build_slide_chrome(sec, lrow, s_idx),
-                        }
-                        if tables_schema and tbl_data.get('headers'):
-                            spec_item['table'] = {
-                                'index': 0,
-                                'headers': tbl_data.get('headers', []),
-                                'rows': tbl_data.get('rows', []),
-                                'maxRowsPerSlide': int(tbl_data.get('maxRowsPerSlide') or 6),
-                            }
-                        slides_spec.append(spec_item)
-                        continue
-
-                # Smart Adaptive Layout (auto-stretching native OOXML slide from ContentModel)
-                raw_smart_json = (lrow['smart_spec_json'] if (lrow and 'smart_spec_json' in lrow.keys()) else '') or ''
-                if lrow and raw_smart_json:
-                    try:
-                        smart_spec = json.loads(raw_smart_json)
-                    except Exception:
-                        smart_spec = None
-                    if isinstance(smart_spec, dict) and smart_spec.get('preset'):
-                        cm = sec.get('contentModel') or {}
-                        cm_images = cm.get('images') or {}
-                        resolved_smart_imgs = {}
-                        # Resolve all project-scoped image overrides (photo, graphic, card:<nodeId>:<idx>, photo:<nodeId>)
-                        mdir = self.assets_dir / 'project-media' / pid
-                        for img_k, ref in cm_images.items():
-                            if not isinstance(ref, dict) or not ref.get('mediaId'):
-                                continue
-                            mid = str(ref['mediaId'])
-                            if not re.fullmatch(r'[a-f0-9]{32}', mid):
-                                continue
-                            exts = ('svg', 'png', 'jpg') if img_k == 'graphic' else ('png', 'jpg')
-                            for ext in exts:
-                                fp = mdir / f'{mid}.{ext}'
-                                if fp.is_file():
-                                    entry = {'bytes': fp.read_bytes(), 'ext': ext}
-                                    if img_k == 'graphic':
-                                        entry['tint'] = bool(ref.get('tint', True))
-                                    resolved_smart_imgs[img_k] = entry
-                                    if img_k in ('photo', 'hero', 'image_1') and 'photo' not in resolved_smart_imgs:
-                                        resolved_smart_imgs['photo'] = entry
-                                    break
-                        elastic_assets = {}
-                        el_dir = self.assets_dir / 'layouts' / lrow['id'] / 'elastic-assets'
-                        if el_dir.is_dir():
-                            for ep in el_dir.iterdir():
-                                if ep.is_file() and ep.name.lower().endswith(ELASTIC_ASSET_EXTS):
-                                    elastic_assets[ep.name] = ep.read_bytes()
-                        smart_spec_item = {
-                            'kind': 'smart',
-                            'smartSpec': smart_spec,
-                            'elasticAssets': elastic_assets,
-                            'chapter': sec['chapter'].split()[0] if sec['chapter'] else '01',
-                            'title': sec['title'],
-                            'subtitle': (sec.get('guidance') or '')[:90],
-                            'contentModel': cm,
-                            'images': resolved_smart_imgs,
-                            'chrome': build_slide_chrome(sec, lrow, s_idx),
-                        }
-                        if tbl_data.get('headers'):
-                            smart_spec_item['table'] = {
-                                'headers': tbl_data.get('headers', []),
-                                'rows': tbl_data.get('rows', []),
-                            }
-                        slides_spec.append(smart_spec_item)
-                        continue
-
-                # Built-in clean minimalist native OOXML slide
-                bullets = tiptap_to_bullets(sec.get('richContent'))
-                if not bullets and sec.get('slots'):
-                    bullets = [str(v).strip() for v in sec['slots'].values() if str(v).strip()]
-                spec_item = {
-                    'kind': 'builtin',
-                    'chapter': sec['chapter'].split()[0] if sec['chapter'] else '01',
-                    'title': sec['title'],
-                    'subtitle': (sec.get('guidance') or '')[:90],
-                    'bullets': bullets,
-                    'chrome': build_slide_chrome(sec, None, s_idx),
-                }
-                if tbl_data.get('headers'):
-                    spec_item['table'] = {
-                        'headers': tbl_data.get('headers', []),
-                        'rows': tbl_data.get('rows', []),
-                        'maxRowsPerSlide': int(tbl_data.get('maxRowsPerSlide') or 6),
-                    }
-                slides_spec.append(spec_item)
-
-            try:
-                pptx_bytes, audit = compose_presentation(
-                    {'title': p['name'], 'footer': f"{p['name']} · 企划中心", 'slides': slides_spec},
-                    theme_colors=ooxml_colors,
-                    pack_bytes_map=pack_bytes_map,
-                )
-            except PptxError as err:
-                raise PlanningCenterError(str(err), err.status) from None
+            composed = self._compose_project_pptx(db, account, p, body)
+            pptx_bytes = composed['pptxBytes']
+            audit = composed['audit']
+            theme_name = composed['themeName']
+            fname = composed['filename']
+            overflow_warnings = composed['overflowWarnings']
 
             eid = new_id()
             now = stamp()
@@ -4105,9 +5471,6 @@ class PlanningCenter:
             out_dir.mkdir(parents=True, exist_ok=True)
             relpath = f'exports/{pid}/{eid}.pptx'
             (self.assets_dir / relpath).write_bytes(pptx_bytes)
-            fname = safe_filename(f"{p['name']}-{theme_name}.pptx", 'planning-deck.pptx')
-            if not fname.lower().endswith('.pptx'):
-                fname += '.pptx'
 
             db.execute(
                 '''INSERT INTO pc_exports(id,project_id,owner,kind,filename,theme_name,slide_count,file_relpath,size_bytes,note,created)
@@ -4127,16 +5490,235 @@ class PlanningCenter:
                 'created': now,
             }
 
+    @staticmethod
+    def _section_has_user_content(sec):
+        """Return True if a section has substantive user-entered text, table, media, or block overrides."""
+        cm = sec.get('contentModel') or {}
+        if isinstance(cm, dict):
+            if str(cm.get('headline') or '').strip():
+                return True
+            if str(cm.get('heroVal') or '').strip() or str(cm.get('heroSub') or '').strip():
+                return True
+            if isinstance(cm.get('items'), list) and len(cm['items']) > 0:
+                for it in cm['items']:
+                    if isinstance(it, dict) and any(str(it.get(k) or '').strip() for k in ('title', 'metric', 'desc')):
+                        return True
+            if isinstance(cm.get('blocks'), dict):
+                for bval in cm['blocks'].values():
+                    if not isinstance(bval, dict):
+                        continue
+                    if str(bval.get('text') or '').strip():
+                        return True
+                    if isinstance(bval.get('items'), list) and len(bval['items']) > 0:
+                        return True
+                    if isinstance(bval.get('rows'), list) and len(bval['rows']) > 0:
+                        return True
+                    if isinstance(bval.get('mediaId'), str) and bval['mediaId']:
+                        return True
+            if isinstance(cm.get('images'), dict) and len(cm['images']) > 0:
+                return True
+            if isinstance(cm.get('freeItems'), list) and len(cm['freeItems']) > 0:
+                return True
+        slots = sec.get('slots') or {}
+        if isinstance(slots, dict) and any(str(v or '').strip() for v in slots.values()):
+            return True
+        tbl = sec.get('table') or {}
+        if isinstance(tbl, dict) and isinstance(tbl.get('rows'), list):
+            for r in tbl['rows']:
+                if isinstance(r, list) and any(str(c or '').strip() for c in r):
+                    return True
+        return False
+
+    def has_substantive_content(self, account, pid, db=None):
+        """Lightweight non-empty check for Planning Center internal review submission."""
+        def _check(conn):
+            p = self._owned_project(conn, account, pid)
+            s_rows = conn.execute('SELECT * FROM pc_sections WHERE project_id=? AND enabled=1 ORDER BY position ASC', (pid,)).fetchall()
+            if not s_rows:
+                return False, '请至少保留 1 页纳入 PPT 的企划页面，或切换为外部终版文件。'
+            if int(p['has_user_edits'] if 'has_user_edits' in p.keys() else 0) == 1:
+                return True, ''
+            for r in s_rows:
+                if int(r['revision'] or 0) > 0:
+                    return True, ''
+            return False, '请先在企划工作台填写并保存至少一页内容，或切换为外部终版文件后再提交评审。'
+        if db is not None:
+            return _check(db)
+        with self.db() as conn:
+            return _check(conn)
+
+    def build_deck_snapshot(self, account, pid, *, include_pptx=False, linked_publication=None, db=None):
+        """Build a self-contained 16:9 Planning Center snapshot (+ optional immutable .pptx & referenced assets) for review/history/publication."""
+        if db is not None:
+            return self._build_deck_snapshot_in_db(db, account, pid, include_pptx=include_pptx, linked_publication=linked_publication)
+        with self.db() as conn:
+            return self._build_deck_snapshot_in_db(conn, account, pid, include_pptx=include_pptx, linked_publication=linked_publication)
+
+    def _build_deck_snapshot_in_db(self, db, account, pid, *, include_pptx=False, linked_publication=None):
+        p = self._owned_project(db, account, pid)
+        theme_pack_id = p['theme_pack_id'] or 'builtin-tech-blue'
+        t_row = db.execute('SELECT * FROM pc_style_packs WHERE id=?', (theme_pack_id,)).fetchone()
+        if not t_row or not self._can_read_pack(t_row, account):
+            t_row = db.execute('SELECT * FROM pc_style_packs WHERE id="builtin-tech-blue"').fetchone()
+        theme_pack = self._pack_dict(db, t_row) if t_row else None
+
+        proj_bg_id = p['background_id'] if 'background_id' in p.keys() else ''
+        proj_hdr_id = p['header_id'] if 'header_id' in p.keys() else ''
+        bg_row = db.execute('SELECT * FROM pc_chrome_assets WHERE id=? AND kind="background"', (proj_bg_id,)).fetchone() if proj_bg_id else None
+        hdr_row = db.execute('SELECT * FROM pc_chrome_assets WHERE id=? AND kind="header"', (proj_hdr_id,)).fetchone() if proj_hdr_id else None
+        bg_asset = self._chrome_dict(bg_row) if (bg_row and self._can_read_chrome(bg_row, account)) else None
+        hdr_asset = self._chrome_dict(hdr_row) if (hdr_row and self._can_read_chrome(hdr_row, account)) else None
+
+        s_rows = db.execute('SELECT * FROM pc_sections WHERE project_id=? AND enabled=1 ORDER BY position ASC', (pid,)).fetchall()
+        sections_out = []
+        layouts_by_id = {}
+        chrome_by_id = {}
+        if bg_asset:
+            chrome_by_id[bg_asset['id']] = bg_asset
+        if hdr_asset:
+            chrome_by_id[hdr_asset['id']] = hdr_asset
+
+        for r in s_rows:
+            sec = self._section_dict(r)
+            lid = sec.get('layout_id') or ''
+            if lid and lid not in layouts_by_id:
+                l_row = db.execute('SELECT * FROM pc_style_layouts WHERE id=?', (lid,)).fetchone()
+                if l_row and self._can_read_layout(l_row, account):
+                    layouts_by_id[lid] = self._layout_dict(l_row)
+            for ov_id, ov_kind in ((sec.get('backgroundOverrideId'), 'background'), (sec.get('headerOverrideId'), 'header')):
+                if ov_id and ov_id not in chrome_by_id:
+                    cr = db.execute('SELECT * FROM pc_chrome_assets WHERE id=? AND kind=?', (ov_id, ov_kind)).fetchone()
+                    if cr and self._can_read_chrome(cr, account):
+                        chrome_by_id[ov_id] = self._chrome_dict(cr)
+            sections_out.append(sec)
+
+        # Collect referenced binary files so freeze_material can persist immutable copies in wf_files
+        freeze_files = {}
+        url_rewrites = {}
+
+        def collect_file(url_path, filename, mime, payload_bytes):
+            if not payload_bytes:
+                return None
+            if url_path in url_rewrites:
+                return url_rewrites[url_path]
+            fid = new_id()
+            freeze_files[fid] = {'id': fid, 'filename': filename, 'mime': mime, 'payload': payload_bytes}
+            url_rewrites[url_path] = fid
+            return fid
+
+        # 1) Project media referenced in sections
+        sec_raw = encode_json(sections_out)
+        for media_id in sorted(set(re.findall(r'/platform/v2/planning-center/projects/' + re.escape(pid) + r'/media/([a-f0-9]{32})', sec_raw))):
+            mdir = self.assets_dir / 'project-media' / pid
+            for ext, mime in (('svg', 'image/svg+xml'), ('png', 'image/png'), ('jpg', 'image/jpeg')):
+                fp = mdir / f'{media_id}.{ext}'
+                if fp.is_file():
+                    collect_file(
+                        f'{PREFIX}/projects/{pid}/media/{media_id}',
+                        f'{media_id}.{ext}',
+                        mime,
+                        fp.read_bytes(),
+                    )
+                    break
+
+        # 2) Chrome custom media referenced in chrome_by_id
+        for cid, ca in chrome_by_id.items():
+            if ca.get('hasCustomAsset') and ca.get('mediaUrl'):
+                cr = db.execute('SELECT * FROM pc_chrome_assets WHERE id=?', (cid,)).fetchone()
+                if cr and cr['asset_relpath']:
+                    fp = self.assets_dir / cr['asset_relpath']
+                    if fp.is_file():
+                        ext = fp.suffix.lower().lstrip('.')
+                        mime = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp', 'svg': 'image/svg+xml'}.get(ext, 'image/png')
+                        collect_file(ca['mediaUrl'], fp.name, mime, fp.read_bytes())
+
+        # 3) Layout elastic assets referenced by embedded layouts
+        for lid, lay in layouts_by_id.items():
+            for asset_name in (lay.get('elasticAssets') or []):
+                fp = self.assets_dir / 'layouts' / lid / 'elastic-assets' / asset_name
+                if fp.is_file():
+                    ext = fp.suffix.lower().lstrip('.')
+                    mime = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp', 'svg': 'image/svg+xml'}.get(ext, 'image/png')
+                    collect_file(
+                        f'{PREFIX}/layouts/{lid}/elastic-asset/{asset_name}',
+                        asset_name,
+                        mime,
+                        fp.read_bytes(),
+                    )
+
+        pptx_info = None
+        if include_pptx and s_rows:
+            composed = self._compose_project_pptx(db, account, p)
+            pptx_fid = new_id()
+            freeze_files[pptx_fid] = {
+                'id': pptx_fid,
+                'filename': composed['filename'],
+                'mime': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                'payload': composed['pptxBytes'],
+            }
+            pptx_info = {
+                'id': pptx_fid,
+                'filename': composed['filename'],
+                'mime': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                'slideCount': composed['audit']['slideCount'],
+                'sizeBytes': len(composed['pptxBytes']),
+            }
+
+        tpl_name = (p['template_name'] if 'template_name' in p.keys() else '') or p['preset']
+        tpl_ver = (p['template_version'] if 'template_version' in p.keys() else '') or ''
+        snapshot = {
+            'kind': 'planning_center',
+            'outputMode': 'document',
+            'name': p['name'],
+            'projectId': pid,
+            'templateName': tpl_name,
+            'templateVersion': tpl_ver,
+            'themePackId': theme_pack['id'] if theme_pack else theme_pack_id,
+            'themeName': theme_pack['name'] if theme_pack else '默认配色',
+            'themePack': theme_pack,
+            'backgroundId': proj_bg_id,
+            'headerId': proj_hdr_id,
+            'chromeAssets': chrome_by_id,
+            'layouts': layouts_by_id,
+            'sections': sections_out,
+            'slideCount': len(sections_out),
+            'linkedPublication': linked_publication,
+            'pptxFile': pptx_info,
+        }
+        return snapshot, freeze_files, url_rewrites
+
+    def cleanup_project_assets(self, pid):
+        """Remove project-scoped media/export/upload directories after permanent task deletion."""
+        for sub in ('project-media', 'exports', 'uploads'):
+            target = self.assets_dir / sub / pid
+            if target.exists() and target.is_dir():
+                shutil.rmtree(target, ignore_errors=True)
+
+    @serialized_workflow
     def upload_final_pptx(self, account, pid, filename, payload, note=''):
+        self._workflow_guard(account['id'], pid)
         fname = safe_filename(filename, 'wps-final.pptx')
-        if not fname.lower().endswith('.pptx'):
-            raise PlanningCenterError('请上传 .pptx 格式的 WPS 终版文件。', 422)
-        try:
-            audit = validate_pptx_package(payload)
-        except PptxError as err:
-            raise PlanningCenterError(str(err), 422) from None
-        except Exception:
-            raise PlanningCenterError('上传文件不是有效的 .pptx 文档。', 422) from None
+        lower = fname.lower()
+        if lower.endswith('.pptx'):
+            try:
+                audit = validate_pptx_package(payload)
+            except PptxError as err:
+                raise PlanningCenterError(str(err), 422) from None
+            except Exception:
+                raise PlanningCenterError('上传文件不是有效的 .pptx 文档。', 422) from None
+            ext = 'pptx'
+            theme_label = 'WPS 精调终版'
+            slide_count = audit['slideCount']
+        elif lower.endswith('.pdf'):
+            if not payload or len(payload) < 16 or not payload[:1024].lstrip().startswith(b'%PDF-'):
+                raise PlanningCenterError('上传文件不是有效的 .pdf 文档。', 422)
+            if len(payload) > 80 * 1024 * 1024:
+                raise PlanningCenterError('PDF 文件超过 80MB 上限。', 422)
+            ext = 'pdf'
+            theme_label = 'PDF 终版文件'
+            slide_count = 0
+        else:
+            raise PlanningCenterError('请上传 .pptx 或 .pdf 格式的终版文件。', 422)
 
         with self.db() as db:
             self._owned_project(db, account, pid)
@@ -4144,19 +5726,19 @@ class PlanningCenter:
             now = stamp()
             up_dir = self.assets_dir / 'uploads' / pid
             up_dir.mkdir(parents=True, exist_ok=True)
-            relpath = f'uploads/{pid}/{eid}.pptx'
+            relpath = f'uploads/{pid}/{eid}.{ext}'
             (self.assets_dir / relpath).write_bytes(payload)
             db.execute(
                 '''INSERT INTO pc_exports(id,project_id,owner,kind,filename,theme_name,slide_count,file_relpath,size_bytes,note,created)
                    VALUES(?,?,?,'wps_final',?,?,?,?,?,?,?)''',
-                (eid, pid, account['id'], fname, 'WPS 精调终版', audit['slideCount'], relpath, len(payload), str(note or '')[:200], now),
+                (eid, pid, account['id'], fname, theme_label, slide_count, relpath, len(payload), str(note or '')[:200], now),
             )
             return {
                 'id': eid,
                 'kind': 'wps_final',
                 'filename': fname,
-                'themeName': 'WPS 精调终版',
-                'slideCount': audit['slideCount'],
+                'themeName': theme_label,
+                'slideCount': slide_count,
                 'sizeBytes': len(payload),
                 'note': str(note or '')[:200],
                 'created': now,
@@ -4171,4 +5753,6 @@ class PlanningCenter:
             path = self.assets_dir / row['file_relpath']
             if not path.is_file():
                 raise PlanningCenterError('导出文件已丢失。', 404)
-            return {'filename': row['filename'], 'payload': path.read_bytes()}
+            fname = row['filename']
+            mime = 'application/pdf' if fname.lower().endswith('.pdf') else 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+            return {'filename': fname, 'mime': mime, 'payload': path.read_bytes()}

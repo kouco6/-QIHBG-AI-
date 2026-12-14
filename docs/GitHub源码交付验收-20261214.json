@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-14",
+  "target": "kouco6/-QIHBG-AI-:v2.0",
+  "baseRemoteCommit": "60d090505b4395dd68e21feda065b99a4751aab4",
+  "preservedRemoteHubFiles": [
+    "backend/hub_http.py",
+    "backend/hub_store.py",
+    "tests/test_hub.py",
+    "tests/test_hub_details.py",
+    "tests/test_hub_social.py",
+    "web/src/components/hub-page.tsx"
+  ],
+  "preservedHubBytes": true,
+  "frontendBuild": "passed",
+  "frontendLint": "passed with existing warnings",
+  "uiTokenAudit": {
+    "files": [
+      "web/src/App.tsx",
+      "web/src/components/app-sidebar.tsx"
+    ],
+    "violations": 0
+  },
+  "python": {
+    "total": 349,
+    "passed": 331,
+    "errors": 16,
+    "failures": 2,
+    "unchangedFailureSetFromLocalSnapshot": true,
+    "unpassedTests": [
+      "test_ended_planning_minutes_edit_does_not_reopen_or_create_projects (test_reviews.ReviewsStorageTests.test_ended_planning_minutes_edit_does_not_reopen_or_create_projects)",
+      "test_list_latest_per_project_before_filters_and_history_stays_accessible (test_reviews.ReviewsStorageTests.test_list_latest_per_project_before_filters_and_history_stays_accessible)",
+      "test_planning_completeness_drafts_excluded_na_and_establishment (test_reviews.ReviewsStorageTests.test_planning_completeness_drafts_excluded_na_and_establishment)",
+      "test_planning_lease_blocks_submit_and_versions (test_reviews.ReviewsStorageTests.test_planning_lease_blocks_submit_and_versions)",
+      "test_planning_snapshot_uses_applied_not_unapplied_draft (test_reviews.ReviewsStorageTests.test_planning_snapshot_uses_applied_not_unapplied_draft)",
+      "test_transfer_atomic_unique_blank_and_source (test_reviews.ReviewsStorageTests.test_transfer_atomic_unique_blank_and_source)",
+      "test_ended_planning_minutes_edit_does_not_reopen_or_create_projects (test_task_progress.ProgressTests.test_ended_planning_minutes_edit_does_not_reopen_or_create_projects)",
+      "test_flow_uses_unique_planning_subject_and_keeps_research_history (test_task_progress.ProgressTests.test_flow_uses_unique_planning_subject_and_keeps_research_history)",
+      "test_list_latest_per_project_before_filters_and_history_stays_accessible (test_task_progress.ProgressTests.test_list_latest_per_project_before_filters_and_history_stays_accessible)",
+      "test_planning_completeness_drafts_excluded_na_and_establishment (test_task_progress.ProgressTests.test_planning_completeness_drafts_excluded_na_and_establishment)",
+      "test_planning_lease_blocks_submit_and_versions (test_task_progress.ProgressTests.test_planning_lease_blocks_submit_and_versions)",
+      "test_planning_snapshot_uses_applied_not_unapplied_draft (test_task_progress.ProgressTests.test_planning_snapshot_uses_applied_not_unapplied_draft)",
+      "test_transfer_atomic_unique_blank_and_source (test_task_progress.ProgressTests.test_transfer_atomic_unique_blank_and_source)",
+      "test_independent_creation_and_owner_boundary (test_unified_tasks.UnifiedTaskTests.test_independent_creation_and_owner_boundary)",
+      "test_planning_still_requires_explicit_output (test_unified_tasks.UnifiedTaskTests.test_planning_still_requires_explicit_output)",
+      "test_published_link_is_optional_fixed_and_does_not_fill_dimensions (test_unified_tasks.UnifiedTaskTests.test_published_link_is_optional_fixed_and_does_not_fill_dimensions)",
+      "test_live_identity_origin_and_scope (test_reviews.ReviewHttpTests.test_live_identity_origin_and_scope)",
+      "test_planning_na_count_live_edit_and_complete (test_unified_tasks.UnifiedTaskTests.test_planning_na_count_live_edit_and_complete)"
+    ]
+  },
+  "hubTests": 55,
+  "gatewayTests": 8,
+  "upstreamFilesVerified": 326,
+  "browserSmoke": {
+    "checks": 18,
+    "runtimeErrors": 0,
+    "scope": "isolated synthetic accounts; hub/local route loading; admin gates; light/dark overflow"
+  },
+  "deployment": "source-only; no production data or service restart",
+  "publication": "pending push and remote verification"
+}

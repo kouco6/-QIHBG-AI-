@@ -254,7 +254,7 @@ def classify_layout_and_sections(slide_idx, total_slides, title, text_all, tbl_c
     if '目录' in title or 'CONTENTS' in t:
         return 'toc', ['toc']
     if len(text_all) < 28 and tbl_count == 0 and pic_count <= 2:
-        return 'divider', ['divider']
+        return 'divider', ['divider-01', 'divider-02', 'divider-03', 'divider-04', 'divider-05', 'divider-06']
     if 'SWOT' in t or 'PEST' in t:
         return 'quadrant', ['swot']
     if '生态全景' in t or '行业生态' in t or '十二大维度' in t or '12大维度' in t:
@@ -266,7 +266,7 @@ def classify_layout_and_sections(slide_idx, total_slides, title, text_all, tbl_c
     if tbl_count >= 2:
         return 'table-multi', ['manpower', 'certs', 'design-standards']
     if tbl_count == 1:
-        secs = ['certs', 'ai-plan', 'performance', 'competitor-score', 'ops-data']
+        secs = ['certs', 'ai-plan', 'performance', 'scorecard', 'ops-data']
         if '资质' in t or '证书' in t:
             secs = ['certs', 'design-standards']
         elif 'AI' in t or '智能' in t:
@@ -276,7 +276,7 @@ def classify_layout_and_sections(slide_idx, total_slides, title, text_all, tbl_c
         elif '人力' in t or '周期' in t:
             secs = ['manpower']
         elif '竞品' in t or '跑分' in t:
-            secs = ['competitors', 'competitor-score']
+            secs = ['competitors', 'scorecard']
         return 'table-single', secs
     if '概述' in title:
         return 'hero-summary', ['overview']
@@ -1126,7 +1126,7 @@ def _smart_estimate_lines(text, width_emu, font_pt):
     s = str(text or '').strip()
     if not s:
         return 1
-    usable_pt = max(40.0, (width_emu / 12700.0) - 14.0)
+    usable_pt = max(30.0, (width_emu / 12700.0) - 2.5)
     total_lines = 0
     for para in s.split('\n'):
         if not para.strip():
@@ -1134,15 +1134,62 @@ def _smart_estimate_lines(text, width_emu, font_pt):
             continue
         units = 0.0
         for ch in para:
-            units += 1.05 if ord(ch) > 127 else 0.56
+            units += 1.01 if ord(ch) > 127 else 0.55
         chars_per_line = max(4.0, usable_pt / max(7.0, float(font_pt)))
         total_lines += max(1, int((units / chars_per_line) + 0.999))
     return max(1, total_lines)
 
 
+def _shape_rotation_attribute(angle):
+    try:
+        rotation = round((float(angle or 0) % 360) * 60000) % 21600000
+    except (TypeError, ValueError, OverflowError):
+        rotation = 0
+    return f' rot="{rotation}"' if rotation else ''
+
+
+def _smart_line_xml(sid, name, x, y, width, line_xml, rotation):
+    return f"""<p:cxnSp>
+      <p:nvCxnSpPr><p:cNvPr id="{sid}" name="{_xml_esc(name)}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>
+      <p:spPr><a:xfrm{_shape_rotation_attribute(rotation)}><a:off x="{int(x)}" y="{int(y)}"/><a:ext cx="{int(width)}" cy="0"/></a:xfrm>
+        <a:prstGeom prst="line"><a:avLst/></a:prstGeom>{line_xml}</p:spPr>
+    </p:cxnSp>"""
+
+
+def _smart_group_xml(sid, objects):
+    namespace = ' '.join(f'xmlns:{prefix}="{uri}"' for prefix, uri in NS.items())
+    children = ET.fromstring(f'<objects {namespace}>{objects}</objects>')
+    bounds = []
+    for child in children:
+        transform = child.find('./p:spPr/a:xfrm', NS)
+        if transform is None:
+            transform = child.find('./p:xfrm', NS)
+        if transform is None:
+            continue
+        offset, extent = transform.find('a:off', NS), transform.find('a:ext', NS)
+        if offset is not None and extent is not None:
+            x, y = int(offset.get('x', 0)), int(offset.get('y', 0))
+            w, h = int(extent.get('cx', 0)), int(extent.get('cy', 0))
+            angle = math.radians(int(transform.get('rot', 0)) / 60000)
+            half_w = (abs(math.cos(angle)) * w + abs(math.sin(angle)) * h) / 2
+            half_h = (abs(math.sin(angle)) * w + abs(math.cos(angle)) * h) / 2
+            bounds.append((x + w / 2 - half_w, y + h / 2 - half_h,
+                           x + w / 2 + half_w, y + h / 2 + half_h))
+    x = math.floor(min((rect[0] for rect in bounds), default=0))
+    y = math.floor(min((rect[1] for rect in bounds), default=0))
+    width = max(1, math.ceil(max((rect[2] for rect in bounds), default=SLIDE_W_EMU)) - x)
+    height = max(1, math.ceil(max((rect[3] for rect in bounds), default=SLIDE_H_EMU)) - y)
+    return f"""<p:grpSp>
+      <p:nvGrpSpPr><p:cNvPr id="{sid}" name="画布组合 {sid}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr><a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{width}" cy="{height}"/>
+        <a:chOff x="{x}" y="{y}"/><a:chExt cx="{width}" cy="{height}"/></a:xfrm></p:grpSpPr>
+      {objects}
+    </p:grpSp>"""
+
+
 def _smart_sp_box(sid, name, x, y, cx, cy, fill_xml='', ln_xml='<a:ln><a:noFill/></a:ln>',
                   prst='roundRect', adj=5500, paragraphs_xml='', anchor='t',
-                  ins=(100000, 100000, 82000, 82000), effect_xml=''):
+                  ins=(100000, 100000, 82000, 82000), effect_xml='', rotation=0):
     av_xml = f'<a:gd name="adj" fmla="val {adj}"/>' if prst == 'roundRect' else ''
     fill_tag = fill_xml or '<a:noFill/>'
     tx_xml = ''
@@ -1155,7 +1202,7 @@ def _smart_sp_box(sid, name, x, y, cx, cy, fill_xml='', ln_xml='<a:ln><a:noFill/
     tx_box_attr = ' txBox="1"' if (not fill_xml and paragraphs_xml) else ''
     return f'''<p:sp>
       <p:nvSpPr><p:cNvPr id="{sid}" name="{_xml_esc(name)}"/><p:cNvSpPr{tx_box_attr}/><p:nvPr/></p:nvSpPr>
-      <p:spPr><a:xfrm><a:off x="{int(x)}" y="{int(y)}"/><a:ext cx="{max(12700, int(cx))}" cy="{max(12700, int(cy))}"/></a:xfrm>
+      <p:spPr><a:xfrm{_shape_rotation_attribute(rotation)}><a:off x="{int(x)}" y="{int(y)}"/><a:ext cx="{max(12700, int(cx))}" cy="{max(12700, int(cy))}"/></a:xfrm>
         <a:prstGeom prst="{prst}"><a:avLst>{av_xml}</a:avLst></a:prstGeom>
         {fill_tag}{ln_xml}{effect_xml}</p:spPr>
       {tx_xml}
@@ -1183,7 +1230,9 @@ def _skin_fill_xml(skin, fallback_fill):
         return fallback_fill
     grad = skin.get('gradient')
     if isinstance(grad, dict) and grad.get('from') and grad.get('to'):
-        ang = (int(grad.get('angle', 135)) % 360) * 60000
+        # CSS linear-gradient angles (0=up, 90=right, 135=down-right) map to OOXML (0=right, 45=down-right, 90=down) via -90 deg
+        ooxml_deg = (int(grad.get('angle', 135)) - 90) % 360
+        ang = ooxml_deg * 60000
         c1 = _skin_color_xml(grad['from'], 'accent1')
         c2 = _skin_color_xml(grad['to'], 'accent2')
         return f'<a:gradFill><a:gsLst><a:gs pos="0">{c1}</a:gs><a:gs pos="100000">{c2}</a:gs></a:gsLst><a:lin ang="{ang}" scaled="1"/></a:gradFill>'
@@ -1214,13 +1263,140 @@ def _skin_effect_xml(skin):
     if not isinstance(skin, dict):
         return ''
     sh = str(skin.get('shadow') or 'none')
-    if sh == 'sm':
+    if sh in ('sm', 'soft'):
         return '<a:effectLst><a:outerShdw blurRad="38100" dist="19050" dir="5400000" algn="ctr"><a:srgbClr val="0F172A"><a:alpha val="10000"/></a:srgbClr></a:outerShdw></a:effectLst>'
     if sh == 'md':
         return '<a:effectLst><a:outerShdw blurRad="76200" dist="38100" dir="5400000" algn="ctr"><a:srgbClr val="0F172A"><a:alpha val="15000"/></a:srgbClr></a:outerShdw></a:effectLst>'
     if sh == 'lg':
         return '<a:effectLst><a:outerShdw blurRad="127000" dist="57150" dir="5400000" algn="ctr"><a:srgbClr val="0F172A"><a:alpha val="20000"/></a:srgbClr></a:outerShdw></a:effectLst>'
     return ''
+
+
+def _render_business_icon_png(icon_id, color_hex='FFFFFF', size=128):
+    """Render a crisp 4x-supersampled transparent RGBA PNG for built-in business iconIds."""
+    try:
+        from PIL import Image, ImageDraw
+    except Exception:
+        return None
+    h = clean_hex(color_hex, 'FFFFFF')
+    rgb = (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+    S = max(128, int(size) * 2)
+    img = Image.new('RGBA', (S, S), (255, 255, 255, 0))
+    d = ImageDraw.Draw(img)
+    u = S / 24.0
+    sw = max(2, int(round(2.15 * u)))
+
+    def p(x, y):
+        return (x * u, y * u)
+
+    def line(x1, y1, x2, y2, w=None):
+        d.line([p(x1, y1), p(x2, y2)], fill=rgb, width=w or sw)
+
+    def poly(pts, close=False, fill=False):
+        q = [p(x, y) for x, y in pts]
+        if fill:
+            d.polygon(q, fill=rgb)
+        else:
+            if close and len(q) >= 2:
+                q = q + [q[0]]
+            d.line(q, fill=rgb, width=sw, joint='curve')
+
+    def circ(cx, cy, r, fill=False):
+        box = [(cx - r) * u, (cy - r) * u, (cx + r) * u, (cy + r) * u]
+        if fill:
+            d.ellipse(box, fill=rgb)
+        else:
+            d.ellipse(box, outline=rgb, width=sw)
+
+    def rrect(x1, y1, x2, y2, rad=2.0):
+        d.rounded_rectangle([x1 * u, y1 * u, x2 * u, y2 * u], radius=rad * u, outline=rgb, width=sw)
+
+    ic = str(icon_id or '').strip().lower()
+    if ic in ('layers-arch', 'layers'):
+        poly([(12, 3), (21, 7.5), (12, 12), (3, 7.5)], close=True)
+        poly([(3, 12.2), (12, 16.7), (21, 12.2)])
+        poly([(3, 16.8), (12, 21.3), (21, 16.8)])
+    elif ic in ('zap-perf', 'zap'):
+        poly([(13, 2.5), (4.5, 13.5), (11.5, 13.5), (10.5, 21.5), (19.5, 10.5), (12.5, 10.5)], close=True)
+    elif ic in ('shield-sec', 'shield', 'shield-check'):
+        poly([(12, 2.5), (19.5, 5.5), (19.5, 12.0), (16.5, 17.5), (12, 21.5), (7.5, 17.5), (4.5, 12.0), (4.5, 5.5)], close=True)
+        poly([(8.8, 12.0), (11.1, 14.3), (15.5, 9.6)])
+    elif ic in ('trend-up', 'trending-up'):
+        poly([(3.5, 17.5), (9.5, 11.5), (13.5, 15.0), (20.5, 7.0)])
+        poly([(15.0, 7.0), (20.5, 7.0), (20.5, 12.5)])
+    elif ic in ('check-circle', 'check'):
+        circ(12, 12, 9.0)
+        poly([(8.2, 12.2), (10.9, 14.9), (16.0, 9.5)])
+    elif ic in ('target-goal', 'target'):
+        circ(12, 12, 9.0)
+        circ(12, 12, 5.4)
+        circ(12, 12, 2.0, fill=True)
+    elif ic in ('users-team', 'users'):
+        circ(9.2, 8.2, 3.3)
+        d.arc([3.2 * u, 13.5 * u, 15.2 * u, 22.5 * u], start=180, end=360, fill=rgb, width=sw)
+        circ(16.5, 9.2, 2.4)
+        d.arc([13.2 * u, 14.5 * u, 21.2 * u, 21.5 * u], start=210, end=355, fill=rgb, width=sw)
+    elif ic in ('award-cert', 'award'):
+        circ(12, 9.0, 5.5)
+        poly([(8.8, 13.8), (7.5, 21.2), (12, 18.8), (16.5, 21.2), (15.2, 13.8)])
+    elif ic in ('building-gov', 'building'):
+        rrect(4.5, 3.5, 19.5, 20.5, 1.5)
+        for rx in (8.5, 12.0, 15.5):
+            for ry in (7.5, 11.5):
+                circ(rx, ry, 0.9, fill=True)
+        rrect(10.0, 15.5, 14.0, 20.5, 0.5)
+    elif ic in ('compass-dir', 'compass'):
+        circ(12, 12, 9.0)
+        poly([(15.8, 8.2), (13.4, 13.4), (8.2, 15.8), (10.6, 10.6)], close=True)
+    elif ic in ('diamond-value', 'diamond'):
+        poly([(6.5, 4.0), (17.5, 4.0), (21.0, 9.5), (12.0, 20.5), (3.0, 9.5)], close=True)
+        line(3.2, 9.5, 20.8, 9.5)
+    elif ic in ('flag-milestone', 'flag'):
+        line(5.5, 3.5, 5.5, 21.0)
+        poly([(5.5, 4.2), (18.8, 4.2), (16.2, 8.8), (18.8, 13.5), (5.5, 13.5)])
+    elif ic in ('lightbulb-idea', 'lightbulb'):
+        circ(12, 9.2, 5.5)
+        line(9.5, 17.5, 14.5, 17.5)
+        line(10.2, 20.2, 13.8, 20.2)
+    elif ic in ('mic-audio', 'mic'):
+        rrect(9.0, 3.0, 15.0, 13.0, 3.0)
+        d.arc([6.0 * u, 8.0 * u, 18.0 * u, 17.0 * u], start=0, end=180, fill=rgb, width=sw)
+        line(12, 17.0, 12, 20.8)
+        line(8.8, 20.8, 15.2, 20.8)
+    elif ic in ('monitor-ui', 'monitor'):
+        rrect(3.0, 4.0, 21.0, 16.0, 1.8)
+        line(12, 16.0, 12, 20.0)
+        line(8.0, 20.0, 16.0, 20.0)
+    elif ic in ('network-nodes', 'network'):
+        circ(12, 5.5, 2.5)
+        circ(6.0, 17.5, 2.5)
+        circ(18.0, 17.5, 2.5)
+        line(10.8, 7.8, 7.2, 15.2)
+        line(13.2, 7.8, 16.8, 15.2)
+        line(8.5, 17.5, 15.5, 17.5)
+    elif ic in ('refresh-loop', 'refresh'):
+        d.arc([4.0 * u, 4.0 * u, 20.0 * u, 20.0 * u], start=35, end=325, fill=rgb, width=sw)
+        poly([(16.0, 4.5), (20.0, 4.5), (20.0, 8.5)])
+    elif ic in ('rocket-launch', 'rocket'):
+        poly([(12, 3.0), (16.5, 8.5), (15.5, 15.5), (8.5, 15.5), (7.5, 8.5)], close=True)
+        circ(12, 9.8, 1.7)
+        line(9.0, 18.0, 7.0, 20.5)
+        line(15.0, 18.0, 17.0, 20.5)
+    elif ic in ('star-highlight', 'star'):
+        pts = []
+        for k in range(10):
+            ang = math.radians(-90 + k * 36)
+            rad = 9.2 if k % 2 == 0 else 4.1
+            pts.append((12 + rad * math.cos(ang), 12 + rad * math.sin(ang)))
+        poly(pts, close=True)
+    else:
+        # Clean generic diamond/sparkle badge
+        poly([(12, 3.5), (14.6, 9.4), (20.5, 12), (14.6, 14.6), (12, 20.5), (9.4, 14.6), (3.5, 12), (9.4, 9.4)], close=True)
+
+    img = img.resize((size, size), Image.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    return buf.getvalue()
 
 
 def _skin_adj(skin, w_emu, h_emu, default_adj=5500):
@@ -1234,8 +1410,33 @@ def _skin_adj(skin, w_emu, h_emu, default_adj=5500):
         return default_adj
 
 
-def _svg_to_clean_png_bytes(svg_bytes, width=680, height=480):
-    """Best-effort pure-Pillow rasterizer for clean basic SVG diagrams so PPTX/WPS always displays crisp graphics."""
+def _load_cjk_font(px_size, bold=False):
+    from PIL import ImageFont
+    px = max(8, int(round(px_size)))
+    candidates = (
+        [
+            '/System/Library/Fonts/STHeiti Medium.ttc',
+            '/System/Library/Fonts/Hiragino Sans GB.ttc',
+            '/Library/Fonts/Arial Unicode.ttf',
+        ]
+        if bold
+        else [
+            '/System/Library/Fonts/Hiragino Sans GB.ttc',
+            '/System/Library/Fonts/STHeiti Medium.ttc',
+            '/Library/Fonts/Arial Unicode.ttf',
+        ]
+    )
+    for fp in candidates:
+        if os.path.isfile(fp):
+            try:
+                return ImageFont.truetype(fp, px)
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
+
+def _svg_to_clean_png_bytes(svg_bytes, width=1600, height=1100):
+    """Pure-Pillow HiDPI SVG rasterizer supporting shapes and Chinese <text> labels so PPTX/WPS renders crisp vector diagrams."""
     try:
         from PIL import Image, ImageDraw
     except Exception:
@@ -1259,20 +1460,32 @@ def _svg_to_clean_png_bytes(svg_bytes, width=680, height=480):
     img = Image.new('RGBA', (ow, oh), (255, 255, 255, 0))
     draw = ImageDraw.Draw(img)
 
-    def parse_rgb(c):
+    def parse_rgb(c, opacity=1.0):
         s = str(c or '').strip()
         if not s or s.lower() == 'none':
             return None
+        a = max(0, min(255, int(round(255 * float(opacity)))))
         if s.startswith('#') and len(s) == 7:
-            return (int(s[1:3], 16), int(s[3:5], 16), int(s[5:7], 16), 255)
+            return (int(s[1:3], 16), int(s[3:5], 16), int(s[5:7], 16), a)
         if s.startswith('#') and len(s) == 4:
-            return (int(s[1]*2, 16), int(s[2]*2, 16), int(s[3]*2, 16), 255)
-        return None
+            return (int(s[1]*2, 16), int(s[2]*2, 16), int(s[3]*2, 16), a)
+        named = {'white': (255, 255, 255, a), 'black': (15, 23, 42, a)}
+        return named.get(s.lower())
+
+    font_cache = {}
+    def get_font(sz, is_b):
+        key = (max(8, int(round(sz))), bool(is_b))
+        if key not in font_cache:
+            font_cache[key] = _load_cjk_font(key[0], key[1])
+        return font_cache[key]
 
     for el in root.iter():
         tag = el.tag.split('}')[-1].lower()
-        fill_c = parse_rgb(el.attrib.get('fill'))
-        stroke_c = parse_rgb(el.attrib.get('stroke'))
+        op = float(el.attrib.get('opacity') or 1.0)
+        f_op = float(el.attrib.get('fill-opacity') or 1.0) * op
+        s_op = float(el.attrib.get('stroke-opacity') or 1.0) * op
+        fill_c = parse_rgb(el.attrib.get('fill'), f_op)
+        stroke_c = parse_rgb(el.attrib.get('stroke'), s_op)
         sw = max(1, int(round(float(el.attrib.get('stroke-width') or 1.5) * scale))) if stroke_c else 0
         try:
             if tag == 'rect':
@@ -1307,6 +1520,31 @@ def _svg_to_clean_png_bytes(svg_bytes, width=680, height=480):
                         draw.polygon(pts, fill=fill_c, outline=stroke_c)
                     elif stroke_c:
                         draw.line(pts, fill=stroke_c, width=sw)
+            elif tag == 'text':
+                txt = ''.join(el.itertext()).strip()
+                if not txt:
+                    continue
+                tx = (float(el.attrib.get('x', 0)) - vx) * scale
+                ty = (float(el.attrib.get('y', 0)) - vy) * scale
+                fs_raw = re.sub(r'[^0-9.]', '', str(el.attrib.get('font-size') or '12'))
+                fs_px = max(9.0, float(fs_raw or 12) * scale)
+                fw_s = str(el.attrib.get('font-weight') or '').lower()
+                is_b = fw_s in ('bold', '600', '700', '800', '900')
+                fnt = get_font(fs_px, is_b)
+                t_clr = fill_c or (15, 23, 42, 255)
+                ta = str(el.attrib.get('text-anchor') or 'start').lower()
+                db_al = str(el.attrib.get('dominant-baseline') or '').lower()
+                h_a = 'm' if ta == 'middle' else ('r' if ta == 'end' else 'l')
+                v_a = 'm' if db_al in ('central', 'middle') else 's'
+                try:
+                    draw.text((tx, ty), txt, fill=t_clr, font=fnt, anchor=f'{h_a}{v_a}')
+                except Exception:
+                    bbox = draw.textbbox((0, 0), txt, font=fnt)
+                    tw_px = bbox[2] - bbox[0]
+                    th_px = bbox[3] - bbox[1]
+                    dx = tx - (tw_px / 2.0 if h_a == 'm' else (tw_px if h_a == 'r' else 0))
+                    dy = ty - (th_px / 2.0 if v_a == 'm' else th_px * 0.85)
+                    draw.text((dx, dy), txt, fill=t_clr, font=fnt)
         except Exception:
             pass
     out = io.BytesIO()
@@ -1314,9 +1552,11 @@ def _svg_to_clean_png_bytes(svg_bytes, width=680, height=480):
     return out.getvalue()
 
 
-def _smart_para(text, sz_pt=12, bold=False, clr='dk1', alpha=None, align='l', spc_aft=4000, ln_spc=122000):
+def _smart_para(text, sz_pt=12, bold=False, clr='dk1', alpha=None, align='l', spc_aft=4000, ln_spc=122000, underline=False, italic=False):
     sz = max(750, int(round(float(sz_pt) * 100)))
     b_attr = ' b="1"' if bold else ''
+    i_attr = ' i="1"' if italic else ''
+    u_attr = ' u="sng"' if underline else ''
     alpha_xml = f'<a:alpha val="{int(alpha)}"/>' if alpha is not None else ''
     if str(clr).startswith('#'):
         clr_xml = f'<a:srgbClr val="{str(clr).lstrip("#").upper()[:6]}">{alpha_xml}</a:srgbClr>'
@@ -1327,63 +1567,138 @@ def _smart_para(text, sz_pt=12, bold=False, clr='dk1', alpha=None, align='l', sp
     for ln in lines:
         out.append(
             f'<a:p><a:pPr algn="{align}" spcAft="{spc_aft}"><a:lnSpc><a:spcPct val="{ln_spc}"/></a:lnSpc></a:pPr>'
-            f'<a:r><a:rPr lang="zh-CN" sz="{sz}"{b_attr}><a:solidFill>{clr_xml}</a:solidFill>'
+            f'<a:r><a:rPr lang="zh-CN" sz="{sz}"{b_attr}{i_attr}{u_attr}><a:solidFill>{clr_xml}</a:solidFill>'
             f'<a:latin typeface="Microsoft YaHei"/><a:ea typeface="Microsoft YaHei"/></a:rPr>'
             f'<a:t>{_xml_esc(ln)}</a:t></a:r></a:p>'
         )
     return ''.join(out)
 
 
-def _smart_table_xml(sid, x, y, cx, cy, headers, rows, col_widths=None):
+def _smart_table_xml(sid, x, y, cx, cy, headers, rows, col_widths=None, body_pt=None, header_scheme='accent1', highlight_cells=None, plain=False):
     cols = max(1, len(headers))
     if isinstance(col_widths, list) and len(col_widths) == cols:
         ws = [max(1.0, float(v)) for v in col_widths]
         wtot = sum(ws) or 1.0
-        col_ws = [max(320000, int(int(cx) * (w / wtot))) for w in ws]
+        col_ws = [max(180000, int(int(cx) * (w / wtot))) for w in ws]
         diff = int(cx) - sum(col_ws)
         if col_ws:
-            col_ws[-1] = max(320000, col_ws[-1] + diff)
+            col_ws[-1] = max(180000, col_ws[-1] + diff)
     else:
-        col_w = max(400000, int(cx) // cols)
+        col_w = max(200000, int(cx) // cols)
         col_ws = [col_w] * cols
     grid_cols = ''.join(f'<a:gridCol w="{cw}"/>' for cw in col_ws)
     dense = len(rows) > 8
-    hdr_h = min(420000 if dense else 460000, max(280000, int(cy * (0.12 if dense else 0.17))))
-    hdr_sz = 950 if dense else 1050
-    body_sz = 900 if dense else 980
+    very_dense = len(rows) > 18
+    if body_pt:
+        base_pt = float(body_pt)
+        if very_dense:
+            base_pt = max(7.5, min(base_pt, 8.2))
+    else:
+        base_pt = 7.8 if very_dense else (9.0 if dense else 9.8)
+    hdr_sz = max(750, int(round(max(base_pt, 8.0) * 100)))
+    body_sz = max(750, int(round(base_pt * 100)))
+    max_hdr_lines = max((len(str(h or '').split('\n')) for h in headers), default=1)
+    hdr_h = min(460000, max(200000 if very_dense else 240000, int(max_hdr_lines * (hdr_sz / 100.0) * 1.45 * 12700 + 80000)))
+    if len(rows) > 0:
+        hdr_h = min(hdr_h, max(180000 if very_dense else 220000, int(cy * 0.28)))
+    rem_h = max(220000, int(cy) - hdr_h)
+    row_h_floor = 95000 if very_dense else 180000
+    row_h = max(row_h_floor, rem_h // max(1, len(rows)))
+    if plain:
+        hdr_h = row_h = max(12700, int(cy) // max(1, len(rows) + 1))
+    hl_map = highlight_cells if isinstance(highlight_cells, dict) else {}
+    has_hl = bool(hl_map)
+    badge_col = next((int(k.split(':')[1]) for k, v in hl_map.items() if v == 'badge' and ':' in k), -1)
+
+    def _cell_paras(txt_val, sz_v, is_b, clr_scheme, align='l'):
+        lines = str(txt_val or '').split('\n')
+        b_attr = ' b="1"' if is_b else ''
+        return ''.join(
+            f'<a:p><a:pPr algn="{align}"/><a:r><a:rPr lang="zh-CN" sz="{sz_v}"{b_attr}>'
+            f'<a:solidFill><a:schemeClr val="{clr_scheme}"/></a:solidFill>'
+            f'<a:latin typeface="Microsoft YaHei"/><a:ea typeface="Microsoft YaHei"/></a:rPr>'
+            f'<a:t>{_xml_esc(ln)}</a:t></a:r></a:p>'
+            for ln in lines
+        )
+
+    grid_line = '<a:solidFill><a:schemeClr val="dk1"><a:alpha val="18000"/></a:schemeClr></a:solidFill>'
+
+    def _plain_cell(value):
+        lines = ''.join(f'<a:ln{side} w="9525">{grid_line}</a:ln{side}>' for side in ('L', 'R', 'T', 'B'))
+        return f'''<a:tc>
+          <a:txBody><a:bodyPr wrap="square"/><a:lstStyle/>{_cell_paras(value, body_sz, False, 'dk1')}</a:txBody>
+          <a:tcPr marL="34000" marR="34000" marT="16000" marB="16000" anchor="ctr">
+            {lines}<a:solidFill><a:schemeClr val="lt1"/></a:solidFill>
+          </a:tcPr>
+        </a:tc>'''
+
     hdr_cells = ''.join(f'''<a:tc>
-      <a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="l"/><a:r><a:rPr lang="zh-CN" sz="{hdr_sz}" b="1"><a:solidFill><a:schemeClr val="lt1"/></a:solidFill><a:ea typeface="Microsoft YaHei"/></a:rPr><a:t>{_xml_esc(h)}</a:t></a:r></a:p></a:txBody>
-      <a:tcPr marL="72000" marR="72000" marT="40000" marB="40000" anchor="ctr">
-        <a:lnL w="6350"><a:noFill/></a:lnL><a:lnR w="6350"><a:noFill/></a:lnR>
-        <a:lnT w="12700"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:lnT>
-        <a:lnB w="12700"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:lnB>
-        <a:solidFill><a:schemeClr val="dk2"/></a:solidFill>
+      <a:txBody><a:bodyPr wrap="square"/><a:lstStyle/>{_cell_paras(h, hdr_sz, True, 'lt1', 'ctr' if (badge_col >= 0 and hi == badge_col) else 'l')}</a:txBody>
+      <a:tcPr marL="34000" marR="34000" marT="18000" marB="18000" anchor="ctr">
+        <a:lnL w="6350"><a:solidFill><a:schemeClr val="lt1"><a:alpha val="22000"/></a:schemeClr></a:solidFill></a:lnL>
+        <a:lnR w="6350"><a:solidFill><a:schemeClr val="lt1"><a:alpha val="22000"/></a:schemeClr></a:solidFill></a:lnR>
+        <a:lnT w="9525"><a:solidFill><a:schemeClr val="{header_scheme}"/></a:solidFill></a:lnT>
+        <a:lnB w="9525"><a:solidFill><a:schemeClr val="{header_scheme}"/></a:solidFill></a:lnB>
+        <a:solidFill><a:schemeClr val="{header_scheme}"/></a:solidFill>
       </a:tcPr>
-    </a:tc>''' for h in headers)
-    rem_h = max(360000, int(cy) - hdr_h)
-    row_h = min(560000, max(230000 if dense else 300000, rem_h // max(1, len(rows))))
+    </a:tc>''' for hi, h in enumerate(headers))
+    if plain:
+        hdr_cells = ''.join(_plain_cell(value) for value in headers)
     body_trs = []
     for ri, row in enumerate(rows):
-        fill_xml = '<a:solidFill><a:schemeClr val="lt2"/></a:solidFill>' if ri % 2 == 1 else '<a:solidFill><a:schemeClr val="lt1"/></a:solidFill>'
+        base_fill = '<a:solidFill><a:schemeClr val="lt2"/></a:solidFill>' if ri % 2 == 1 else '<a:solidFill><a:schemeClr val="lt1"/></a:solidFill>'
         tcs = []
         for ci in range(cols):
             val = row[ci] if ci < len(row) else ''
-            bold_attr = ' b="1"' if ci == 0 else ''
+            if plain:
+                tcs.append(_plain_cell(val))
+                continue
+            hl = hl_map.get(f'{ri}:{ci}', '')
+            if hl == 'accent':
+                # Restrained, low-glare consulting highlight: 7.5% theme tint + crisp left accent stripe + dark bold text
+                cell_fill = '<a:solidFill><a:schemeClr val="accent1"><a:lumMod val="7500"/><a:lumOff val="92500"/></a:schemeClr></a:solidFill>'
+                cell_ln = (
+                    '<a:lnL w="28575"><a:solidFill><a:schemeClr val="accent1"><a:alpha val="72000"/></a:schemeClr></a:solidFill></a:lnL>'
+                    '<a:lnR w="9525"><a:solidFill><a:schemeClr val="accent1"><a:alpha val="22000"/></a:schemeClr></a:solidFill></a:lnR>'
+                    '<a:lnT w="9525"><a:solidFill><a:schemeClr val="accent1"><a:alpha val="22000"/></a:schemeClr></a:solidFill></a:lnT>'
+                    '<a:lnB w="9525"><a:solidFill><a:schemeClr val="accent1"><a:alpha val="22000"/></a:schemeClr></a:solidFill></a:lnB>'
+                )
+                cell_paras = _cell_paras(val, body_sz, True, 'dk1', 'l')
+            elif hl == 'badge':
+                is_grade = str(val or '').strip() in ('A', 'B', 'C', 'D')
+                cell_fill = '<a:solidFill><a:schemeClr val="accent1"><a:lumMod val="11000"/><a:lumOff val="89000"/></a:schemeClr></a:solidFill>' if is_grade else '<a:solidFill><a:schemeClr val="lt2"/></a:solidFill>'
+                cell_ln = (
+                    '<a:lnL w="6350"><a:solidFill><a:schemeClr val="dk1"><a:alpha val="10000"/></a:schemeClr></a:solidFill></a:lnL>'
+                    '<a:lnR w="6350"><a:solidFill><a:schemeClr val="dk1"><a:alpha val="10000"/></a:schemeClr></a:solidFill></a:lnR>'
+                    '<a:lnT w="6350"><a:noFill/></a:lnT>'
+                    '<a:lnB w="6350"><a:solidFill><a:schemeClr val="dk1"><a:alpha val="15000"/></a:schemeClr></a:solidFill></a:lnB>'
+                )
+                cell_paras = _cell_paras(val, max(body_sz, 950), True, 'accent1' if is_grade else 'accent4', 'ctr')
+            else:
+                cell_fill = base_fill
+                cell_ln = (
+                    '<a:lnL w="6350"><a:solidFill><a:schemeClr val="dk1"><a:alpha val="10000"/></a:schemeClr></a:solidFill></a:lnL>'
+                    '<a:lnR w="6350"><a:solidFill><a:schemeClr val="dk1"><a:alpha val="10000"/></a:schemeClr></a:solidFill></a:lnR>'
+                    '<a:lnT w="6350"><a:noFill/></a:lnT>'
+                    '<a:lnB w="6350"><a:solidFill><a:schemeClr val="dk1"><a:alpha val="15000"/></a:schemeClr></a:solidFill></a:lnB>'
+                )
+                txt_clr = 'dk1' if ci == 0 else ('accent4' if has_hl else 'dk1')
+                cell_paras = _cell_paras(val, body_sz, ci == 0, txt_clr, 'l')
             tcs.append(f'''<a:tc>
-              <a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="l"/><a:r><a:rPr lang="zh-CN" sz="{body_sz}"{bold_attr}><a:solidFill><a:schemeClr val="dk1"/></a:solidFill><a:ea typeface="Microsoft YaHei"/></a:rPr><a:t>{_xml_esc(val)}</a:t></a:r></a:p></a:txBody>
-              <a:tcPr marL="72000" marR="72000" marT="34000" marB="34000" anchor="ctr">
-                <a:lnL w="6350"><a:noFill/></a:lnL><a:lnR w="6350"><a:noFill/></a:lnR>
-                <a:lnT w="6350"><a:noFill/></a:lnT>
-                <a:lnB w="6350"><a:solidFill><a:schemeClr val="dk1"><a:alpha val="15000"/></a:schemeClr></a:solidFill></a:lnB>
-                {fill_xml}
+              <a:txBody><a:bodyPr wrap="square"/><a:lstStyle/>{cell_paras}</a:txBody>
+              <a:tcPr marL="34000" marR="34000" marT="16000" marB="16000" anchor="ctr">
+                {cell_ln}
+                {cell_fill}
               </a:tcPr>
             </a:tc>''')
         body_trs.append(f'<a:tr h="{row_h}">{"".join(tcs)}</a:tr>')
+    locks = '' if plain else '<a:graphicFrameLocks noGrp="1"/>'
+    table_flags = '0' if plain else '1'
     return f'''<p:graphicFrame>
-      <p:nvGraphicFramePr><p:cNvPr id="{sid}" name="SmartTable"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>
+      <p:nvGraphicFramePr><p:cNvPr id="{sid}" name="SmartTable"/><p:cNvGraphicFramePr>{locks}</p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>
       <p:xfrm><a:off x="{int(x)}" y="{int(y)}"/><a:ext cx="{int(cx)}" cy="{int(cy)}"/></p:xfrm>
       <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table">
-        <a:tbl><a:tblPr firstRow="1" bandRow="1"/><a:tblGrid>{grid_cols}</a:tblGrid>
+        <a:tbl><a:tblPr firstRow="{table_flags}" bandRow="{table_flags}"/><a:tblGrid>{grid_cols}</a:tblGrid>
           <a:tr h="{hdr_h}">{hdr_cells}</a:tr>{"".join(body_trs)}
         </a:tbl>
       </a:graphicData></a:graphic>
@@ -1423,7 +1738,7 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
             d = str(it.get('desc') or '').strip()
             tone = str(it.get('tone') or 'auto').strip()
             if t or m or d:
-                items.append({'title': t or '核心要点', 'metric': m, 'desc': d, 'tone': tone})
+                items.append({**it, 'title': t or '核心要点', 'metric': m, 'desc': d, 'tone': tone})
     if not items:
         items = [{'title': '要点 01', 'metric': '', 'desc': str(spec.get('subtitle') or '请补充具体业务要点。'), 'tone': 'auto'}]
 
@@ -1441,6 +1756,7 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
     t_headers = list(tbl.get('headers') or defaults.get('tableHeaders') or [])
     t_rows = list(tbl.get('rows') or defaults.get('tableRows') or [])
     has_chrome_header = bool((spec.get('chrome') or {}).get('header'))
+    is_full_bleed = bool(spec.get('fullBleed'))
 
     shapes = []
     extra_rels = []
@@ -1450,33 +1766,41 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
         sid[0] += 1
         return sid[0]
 
-    # Safe margins (aligned with 3-Zone Architecture: 16.5% ~ 93.5% when chrome header is active)
-    safe_x = 502920
-    safe_w = SLIDE_W_EMU - safe_x * 2  # 11,186,160 EMU
-    if not has_chrome_header:
-        # Clean built-in top title bar
-        shapes.append(_smart_sp_box(
-            next_id(), 'ChapterPill', safe_x, 280000, 560000, 320000,
-            fill_xml='<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>',
-            prst='roundRect', adj=22000, anchor='ctr', ins=(40000, 40000, 20000, 20000),
-            paragraphs_xml=_smart_para(chapter[:4], sz_pt=10.5, bold=True, clr='lt1', align='ctr', spc_aft=0),
-        ))
-        shapes.append(_smart_sp_box(
-            next_id(), 'SlideTitle', safe_x + 640000, 240000, safe_w - 640000, 420000,
-            anchor='ctr', ins=(0, 0, 0, 0),
-            paragraphs_xml=_smart_para(title, sz_pt=21, bold=True, clr='dk1', spc_aft=0),
-        ))
-        shapes.append(_smart_sp_box(
-            next_id(), 'HeaderDivider', safe_x, 760000, safe_w, 12700,
-            fill_xml='<a:solidFill><a:schemeClr val="dk1"><a:alpha val="14000"/></a:schemeClr></a:solidFill>',
-            prst='rect',
-        ))
-        body_y = 920000
+    if is_full_bleed:
+        safe_x = 0
+        safe_w = SLIDE_W_EMU
+        body_y = 0
+        body_bottom = SLIDE_H_EMU
+        body_h = SLIDE_H_EMU
+        footer = ''
     else:
-        body_y = 1160000
+        # Safe margins (aligned with 3-Zone Architecture: 16.5% ~ 93.5% when chrome header is active)
+        safe_x = 200000 if isinstance(smart.get('root'), dict) else 502920
+        safe_w = SLIDE_W_EMU - safe_x * 2
+        if not has_chrome_header:
+            # Clean built-in top title bar
+            shapes.append(_smart_sp_box(
+                next_id(), 'ChapterPill', safe_x, 280000, 560000, 320000,
+                fill_xml='<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>',
+                prst='roundRect', adj=22000, anchor='ctr', ins=(40000, 40000, 20000, 20000),
+                paragraphs_xml=_smart_para(chapter[:4], sz_pt=10.5, bold=True, clr='lt1', align='ctr', spc_aft=0),
+            ))
+            shapes.append(_smart_sp_box(
+                next_id(), 'SlideTitle', safe_x + 640000, 240000, safe_w - 640000, 420000,
+                anchor='ctr', ins=(0, 0, 0, 0),
+                paragraphs_xml=_smart_para(title, sz_pt=21, bold=True, clr='dk1', spc_aft=0),
+            ))
+            shapes.append(_smart_sp_box(
+                next_id(), 'HeaderDivider', safe_x, 760000, safe_w, 12700,
+                fill_xml='<a:solidFill><a:schemeClr val="dk1"><a:alpha val="14000"/></a:schemeClr></a:solidFill>',
+                prst='rect',
+            ))
+            body_y = 920000
+        else:
+            body_y = 1040000
 
-    body_bottom = 6400000 if footer else 6520000
-    body_h = max(3200000, body_bottom - body_y)
+        body_bottom = 6460000 if footer else 6560000
+        body_h = max(3200000, body_bottom - body_y)
 
     card_fill = '<a:solidFill><a:schemeClr val="lt2"/></a:solidFill>' if card_variant == 'soft' else '<a:solidFill><a:schemeClr val="lt1"/></a:solidFill>'
     soft_fill = '<a:solidFill><a:schemeClr val="lt2"/></a:solidFill>'
@@ -1484,25 +1808,100 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
     card_ln = '<a:ln w="9525"><a:solidFill><a:schemeClr val="dk1"><a:alpha val="14000"/></a:schemeClr></a:solidFill></a:ln>'
     accent_ln = '<a:ln w="12700"><a:solidFill><a:schemeClr val="accent1"><a:alpha val="26000"/></a:schemeClr></a:solidFill></a:ln>'
 
+    def box_txt_clr(sk, default_clr='dk1'):
+        tc = str(sk.get('textColor') or '').strip()
+        if not tc or tc == 'auto':
+            return default_clr
+        if tc.startswith('#') and re.fullmatch(r'#[0-9A-Fa-f]{6}', tc):
+            return tc
+        return {
+            'dk1': 'dk1', 'dk2': 'dk2', 'dark': 'dk2',
+            'lt1': 'lt1', 'card': 'lt1', 'lt2': 'lt2', 'soft': 'lt2',
+            'accent1': 'accent1', 'accent2': 'accent2', 'muted': 'accent4',
+        }.get(tc, default_clr)
+
+    def box_runs_paras(runs_list, def_pt=12.0, def_bold=False, def_clr='dk1', align='l', ln_spc=135000, def_underline=False):
+        # Split multi-line runs cleanly into OOXML <a:p> paragraphs with per-run <a:r>
+        para_buckets = [[]]
+        for rr in runs_list or []:
+            txt_r = str(rr.get('text') or '')
+            if not txt_r:
+                continue
+            parts_ln = txt_r.split('\n')
+            for pi, seg in enumerate(parts_ln):
+                if pi > 0:
+                    para_buckets.append([])
+                if seg:
+                    para_buckets[-1].append({**rr, 'text': seg})
+        out_ps = []
+        for bucket in para_buckets:
+            if not bucket:
+                out_ps.append(f'<a:p><a:pPr algn="{align}"/><a:endParaRPr lang="zh-CN" sz="{int(max(9.0, def_pt) * 100)}"/></a:p>')
+                continue
+            r_xmls = []
+            for rr in bucket:
+                r_pt = max(9.0, min(180.0, float(rr.get('pt') or def_pt)))
+                r_b = ' b="1"' if (rr['bold'] if 'bold' in rr else def_bold) else ''
+                r_i = ' i="1"' if rr.get('italic') else ''
+                r_u = ' u="sng"' if (rr['underline'] if 'underline' in rr else def_underline) else ''
+                c_ref = rr.get('color') or def_clr
+                resolved_c = box_txt_clr({'textColor': c_ref}, 'dk1')
+                if isinstance(resolved_c, str) and resolved_c.startswith('#') and len(resolved_c) == 7:
+                    clr_xml = f'<a:srgbClr val="{resolved_c[1:].upper()}"/>'
+                else:
+                    clr_xml = f'<a:schemeClr val="{resolved_c}"/>'
+                r_xmls.append(
+                    f'<a:r><a:rPr lang="zh-CN" sz="{int(round(r_pt * 100))}"{r_b}{r_i}{r_u}>'
+                    f'<a:solidFill>{clr_xml}</a:solidFill>'
+                    f'<a:latin typeface="Microsoft YaHei"/><a:ea typeface="Microsoft YaHei"/></a:rPr>'
+                    f'<a:t>{_xml_esc(rr["text"])}</a:t></a:r>'
+                )
+            out_ps.append(f'<a:p><a:pPr algn="{align}" spcAft="2500"><a:lnSpc><a:spcPct val="{int(ln_spc)}"/></a:lnSpc></a:pPr>{"".join(r_xmls)}</a:p>')
+        return ''.join(out_ps)
+
+    object_shapes = {}
+
+    def track(key, start):
+        if key:
+            object_shapes[key] = tuple(range(start, len(shapes)))
+
+    block_styles = cm.get('blockSkins') if isinstance(cm.get('blockSkins'), dict) else {}
+
+    def matching_runs(runs, text, **style):
+        if isinstance(runs, list) and all(isinstance(run, dict) for run in runs):
+            if ''.join(str(run.get('text') or '') for run in runs) == text and runs:
+                return box_runs_paras(runs, **style)
+        return _smart_para(text, sz_pt=style['def_pt'], bold=style.get('def_bold', False),
+                           clr=style.get('def_clr', 'dk1'), align=style.get('align', 'l'),
+                           ln_spc=style.get('ln_spc', 135000), spc_aft=0)
+
     def add_headline_banner(y_top, max_h=980000):
-        if not headline:
+        if not headline or (cm.get('hiddenBlocks') or {}).get('b_hl'):
             return y_top
+        start = len(shapes)
+        style = block_styles.get('b_hl') or {}
+        x = safe_x + int(SLIDE_W_EMU * float(style.get('offsetXPct') or 0) / 100)
+        y = y_top + int(SLIDE_H_EMU * float(style.get('offsetYPct') or 0) / 100)
+        w = int(SLIDE_W_EMU * float(style['widthPct']) / 100) if style.get('widthPct') else safe_w
         hl_pt = 12.5 if len(headline) <= 95 else (11.0 if len(headline) <= 170 else 9.8)
         est_lines = _smart_estimate_lines(headline, safe_w - 360000, hl_pt)
         h_box = min(max_h, max(470000, int(est_lines * hl_pt * 1.48 * 12700 + 210000)))
+        if style.get('heightPct'):
+            h_box = int(SLIDE_H_EMU * float(style['heightPct']) / 100)
         shapes.append(_smart_sp_box(
-            next_id(), 'HeadlineBanner', safe_x, y_top, safe_w, h_box,
+            next_id(), 'HeadlineBanner', x, y, w, h_box,
             fill_xml=soft_fill, ln_xml=accent_ln, prst='roundRect', adj=5500,
         ))
         shapes.append(_smart_sp_box(
-            next_id(), 'HeadlineBar', safe_x, y_top + 60000, 68000, h_box - 120000,
+            next_id(), 'HeadlineBar', x, y + 60000, 68000, h_box - 120000,
             fill_xml='<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>', prst='roundRect', adj=40000,
         ))
         shapes.append(_smart_sp_box(
-            next_id(), 'HeadlineText', safe_x + 150000, y_top + 30000, safe_w - 240000, h_box - 60000,
+            next_id(), 'HeadlineText', x + 150000, y + 30000, w - 240000, h_box - 60000,
             anchor='ctr', ins=(40000, 40000, 20000, 20000),
-            paragraphs_xml=_smart_para(headline, sz_pt=hl_pt, bold=True, clr='dk1', spc_aft=0, ln_spc=126000),
+            paragraphs_xml=matching_runs(cm.get('headlineRuns'), headline, def_pt=hl_pt, def_bold=True, def_clr='dk1'),
         ))
+        track('b_hl', start)
         return y_top + h_box + 150000
 
     def add_bottom_conclusion(text, y_bot, h_bar=520000):
@@ -1516,30 +1915,130 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
         ))
         return y_bot - h_bar - 140000
 
-    def embed_picture(x, y, cx, cy, img_info):
+    def embed_picture(x, y, cx, cy, img_info, object_fit='contain', radius_adj=0, ln_xml='', crop=None, rotation=0):
+        crop_values = {}
+        if isinstance(crop, dict):
+            for edge, attr in (('left', 'l'), ('right', 'r'), ('top', 't'), ('bottom', 'b')):
+                try:
+                    value = float(crop.get(edge) or 0)
+                    if 0 < value < 0.96:
+                        crop_values[attr] = round(100000 * value)
+                except (TypeError, ValueError, OverflowError):
+                    pass
+        if crop_values.get('l', 0) + crop_values.get('r', 0) >= 100000 or crop_values.get('t', 0) + crop_values.get('b', 0) >= 100000:
+            crop_values = {}
         seq = alloc_seq()
         ext = 'jpg' if str(img_info.get('ext') or 'png').lower() in ('jpg', 'jpeg') else 'png'
         media_part = f'ppt/media/smart_img_{seq}.{ext}'
-        parts[media_part] = img_info['bytes']
+        raw_bytes = img_info['bytes']
+        if str(img_info.get('ext') or '').lower() == 'webp':
+            from PIL import Image
+            converted = io.BytesIO()
+            with Image.open(io.BytesIO(raw_bytes)) as original:
+                original.convert('RGBA').save(converted, format='PNG')
+            raw_bytes = converted.getvalue()
+        parts[media_part] = raw_bytes
         ensure_default_ext(media_part, {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg'})
         rid = f'rIdSmartImg{seq}'
         extra_rels.append(f'<Relationship Id="{rid}" Type="{REL_TYPE_IMAGE}" Target="../media/smart_img_{seq}.{ext}"/>')
+        px, py, pw, ph = int(x), int(y), max(12700, int(cx)), max(12700, int(cy))
+        src_rect_xml = ''
+        try:
+            from PIL import Image
+            with Image.open(io.BytesIO(raw_bytes)) as im_probe:
+                iw_px, ih_px = im_probe.size
+            if not crop_values and iw_px > 0 and ih_px > 0 and pw > 0 and ph > 0:
+                img_ar = iw_px / float(ih_px)
+                box_ar = pw / float(ph)
+                if object_fit == 'cover':
+                    if img_ar > box_ar * 1.01:
+                        crop_lr = int(round(((1.0 - box_ar / img_ar) * 0.5) * 100000))
+                        src_rect_xml = f'<a:srcRect l="{crop_lr}" r="{crop_lr}"/>'
+                    elif box_ar > img_ar * 1.01:
+                        crop_tb = int(round(((1.0 - img_ar / box_ar) * 0.5) * 100000))
+                        src_rect_xml = f'<a:srcRect t="{crop_tb}" b="{crop_tb}"/>'
+                else:
+                    # Preserve natural aspect ratio (object-fit: contain) centered in box
+                    if img_ar > box_ar * 1.01:
+                        new_h = max(12700, int(round(pw / img_ar)))
+                        py = py + (ph - new_h) // 2
+                        ph = new_h
+                    elif box_ar > img_ar * 1.01:
+                        new_w = max(12700, int(round(ph * img_ar)))
+                        px = px + (pw - new_w) // 2
+                        pw = new_w
+        except Exception:
+            pass
+        if crop_values:
+            attrs = ' '.join(f'{attr}="{val}"' for attr, val in crop_values.items())
+            src_rect_xml = f'<a:srcRect {attrs}/>'
+        rotation_xml = _shape_rotation_attribute(rotation)
+        geom_xml = f'<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val {int(radius_adj)}"/></a:avLst></a:prstGeom>' if radius_adj else '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
         shapes.append(f'''<p:pic>
           <p:nvPicPr><p:cNvPr id="{next_id()}" name="SmartPhoto"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>
-          <p:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
-          <p:spPr><a:xfrm><a:off x="{int(x)}" y="{int(y)}"/><a:ext cx="{int(cx)}" cy="{int(cy)}"/></a:xfrm>
-            <a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 4000"/></a:avLst></a:prstGeom>
-            <a:ln w="9525"><a:solidFill><a:schemeClr val="dk1"><a:alpha val="14000"/></a:schemeClr></a:solidFill></a:ln>
+          <p:blipFill><a:blip r:embed="{rid}"/>{src_rect_xml}<a:stretch><a:fillRect/></a:stretch></p:blipFill>
+          <p:spPr><a:xfrm{rotation_xml}><a:off x="{px}" y="{py}"/><a:ext cx="{pw}" cy="{ph}"/></a:xfrm>
+            {geom_xml}{ln_xml}
           </p:spPr>
         </p:pic>''')
 
-    if isinstance(smart.get('root'), dict):
+    hidden_blocks = cm.get('hiddenBlocks') if isinstance(cm.get('hiddenBlocks'), dict) else {}
+
+    def _skin_offset_emu(sk_obj):
+        if not isinstance(sk_obj, dict):
+            return 0, 0
+        try:
+            ox = max(-95.0, min(95.0, float(sk_obj.get('offsetXPct') or 0)))
+        except (TypeError, ValueError):
+            ox = 0.0
+        try:
+            oy = max(-95.0, min(95.0, float(sk_obj.get('offsetYPct') or 0)))
+        except (TypeError, ValueError):
+            oy = 0.0
+        return int(round(SLIDE_W_EMU * ox / 100.0)), int(round(SLIDE_H_EMU * oy / 100.0))
+
+    if preset == 'native-cover':
+        def cover_box(name, x, y, width, height, fill, text='', pt=13, geometry='roundRect'):
+            shapes.append(_smart_sp_box(
+                next_id(), name, SLIDE_W_EMU * x / 100, SLIDE_H_EMU * y / 100,
+                SLIDE_W_EMU * width / 100, SLIDE_H_EMU * height / 100, fill_xml=fill,
+                prst=geometry, anchor='ctr', ins=(0, 0, 0, 0),
+                paragraphs_xml=_smart_para(text, sz_pt=pt, bold=True, clr='lt1', align='ctr', spc_aft=0) if text else '',
+            ))
+        cover_box('Cover background', 0, 0, 100, 100, dark_fill, geometry='rect')
+        cover_box('Cover panel', 70, 0, 30, 100, '<a:solidFill><a:schemeClr val="lt1"><a:alpha val="6000"/></a:schemeClr></a:solidFill>', geometry='rect')
+        cover_box('Cover emblem', 76.5, 16, 18, 32, '<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>', 'PLAN\nV4.0', 24)
+        cover_box('Cover accent', 85.5, 68, 11, 19.55, '<a:solidFill><a:schemeClr val="accent2"/></a:solidFill>')
+        cover_box('Cover deck label', 6, 31, 18, 5, '<a:solidFill><a:schemeClr val="accent2"/></a:solidFill>', 'SYSTEM PLANNING DECK', 10)
+    elif preset == 'native-basic':
+        for idx, bullet in enumerate(spec.get('bullets') or []):
+            shapes.append(_smart_sp_box(next_id(), f'Paragraph {idx + 1}', safe_x, body_y + idx * 540000, safe_w, 500000,
+                            paragraphs_xml=_smart_para(str(bullet), sz_pt=14), anchor='ctr'))
+        if t_headers:
+            shapes.append(_smart_table_xml(next_id(), safe_x, body_y, safe_w, body_h, t_headers, t_rows))
+    elif isinstance(smart.get('root'), dict):
         # Recursive Auto-Layout Box Tree OOXML Composer (smart-box-v4)
         elastic_assets = spec.get('elasticAssets') if isinstance(spec.get('elasticAssets'), dict) else {}
         block_skins_ov = cm.get('blockSkins') if isinstance(cm.get('blockSkins'), dict) else {}
         blocks_ov = cm.get('blocks') if isinstance(cm.get('blocks'), dict) else {}
         imgs_map = spec.get('images') if isinstance(spec.get('images'), dict) else {}
         cqw_emu = SLIDE_W_EMU / 100.0
+
+        def _prune_hidden(n, is_root=False):
+            if not is_root and hidden_blocks.get(n.get('id')):
+                return None
+            override = blocks_ov.get(n.get('id')) or {}
+            children = override.get('children', n.get('children')) if n.get('type') in ('frame', 'repeat') else n.get('children')
+            if children is None:
+                return n
+            kept = []
+            for ch_item in children:
+                pruned = _prune_hidden(ch_item, False)
+                if pruned is not None:
+                    kept.append(pruned)
+            out_n = dict(n)
+            out_n['children'] = kept
+            return out_n
 
         def cqw(val, default=0.8):
             try:
@@ -1556,7 +2055,12 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
 
         def box_ov(node):
             v = blocks_ov.get(node.get('id') or '')
-            return v if isinstance(v, dict) else {}
+            if not isinstance(v, dict):
+                return {}
+            if 'children' in v:
+                # Consume the same effective/pruned tree as the canvas, including explicit empty arrays.
+                return {**v, 'children': node.get('children') or []}
+            return v
 
         def box_fill_ln_eff(sk, def_bg='lt1', def_bdr='border', def_bw=1, def_dash='solid', def_sh='none'):
             bg_ref = sk.get('bg', def_bg)
@@ -1584,8 +2088,8 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
 
         def box_adj(sk, bw, bh, def_cqw=0.65):
             r_emu = cqw(sk.get('radiusCqw'), def_cqw)
-            ms = max(1, min(bw, bh))
-            return max(0, min(50000, int(round((r_emu / float(ms)) * 100000.0))))
+            ms = max(12700, min(bw, bh))
+            return max(0, min(50000, int(round((r_emu / (float(ms) * 0.5)) * 100000.0))))
 
         def box_ln_spc(sk, default_lh=1.45):
             lh = sk.get('lineHeight') or default_lh
@@ -1601,15 +2105,16 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 merged.update(ov)
             return merged
 
-        def box_txt_clr(sk, default_clr='dk1'):
-            tc = str(sk.get('textColor') or '').strip()
-            if not tc or tc == 'auto':
-                return default_clr
-            if tc.startswith('#') and re.fullmatch(r'#[0-9A-Fa-f]{6}', tc):
-                return tc
-            return {'dk1': 'dk1', 'lt1': 'lt1', 'accent1': 'accent1', 'accent2': 'accent2', 'muted': 'accent4'}.get(tc, default_clr)
+        def resolve_hex_color(clr_ref, fallback='FFFFFF'):
+            c = str(clr_ref or '').strip()
+            if c.startswith('#') and re.fullmatch(r'#[0-9A-Fa-f]{6}', c):
+                return c[1:].upper()
+            mapped = box_txt_clr({'textColor': c}, c or 'dk1')
+            if mapped.startswith('#'):
+                return mapped[1:].upper()
+            return clean_hex(colors.get(mapped) or fallback, fallback)
 
-        def embed_box_asset(ax, ay, aw, ah, asset_name, tint_role='accent1', fallback_svg=''):
+        def embed_box_asset(ax, ay, aw, ah, asset_name, tint_role='accent1', fallback_svg='', object_fit='contain', radius_adj=0, ln_xml=''):
             raw_b = elastic_assets.get(asset_name) if asset_name else None
             is_svg = (asset_name.lower().endswith('.svg') if asset_name else False) or (not raw_b and bool(fallback_svg))
             if not raw_b and fallback_svg:
@@ -1618,10 +2123,10 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 return False
             if is_svg:
                 tinted = tint_svg_bytes(raw_b, colors.get('accent1', '2563EB'), accent2_hex=colors.get('accent2', '0EA5E9'), dark_hex=colors.get('dk1', '0F172A'))
-                png_b = _svg_to_clean_png_bytes(tinted or raw_b, width=512, height=384)
+                png_b = _svg_to_clean_png_bytes(tinted or raw_b, width=1600, height=1100)
                 if not png_b:
                     return False
-                embed_picture(ax, ay, aw, ah, {'bytes': png_b, 'ext': 'png'})
+                embed_picture(ax, ay, aw, ah, {'bytes': png_b, 'ext': 'png'}, object_fit=object_fit, radius_adj=radius_adj, ln_xml=ln_xml)
                 return True
             ext = 'jpg' if asset_name.lower().endswith(('.jpg', '.jpeg')) else 'png'
             out_b = raw_b
@@ -1630,47 +2135,9 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                     out_b = recolor_icon_png_bytes(raw_b, colors.get(tint_role, colors.get('accent1', '2563EB')))
                 except Exception:
                     out_b = raw_b
-            embed_picture(ax, ay, aw, ah, {'bytes': out_b, 'ext': ext})
+            embed_picture(ax, ay, aw, ah, {'bytes': out_b, 'ext': ext}, object_fit=object_fit, radius_adj=radius_adj, ln_xml=ln_xml)
             return True
 
-        def box_runs_paras(runs_list, def_pt=12.0, def_bold=False, def_clr='dk1', align='l', ln_spc=135000):
-            # Split multi-line runs cleanly into OOXML <a:p> paragraphs with per-run <a:r>
-            para_buckets = [[]]
-            for rr in runs_list or []:
-                txt_r = str(rr.get('text') or '')
-                if not txt_r:
-                    continue
-                parts_ln = txt_r.split('\n')
-                for pi, seg in enumerate(parts_ln):
-                    if pi > 0:
-                        para_buckets.append([])
-                    if seg:
-                        para_buckets[-1].append({**rr, 'text': seg})
-            out_ps = []
-            for bucket in para_buckets:
-                if not bucket:
-                    out_ps.append(f'<a:p><a:pPr algn="{align}"/><a:endParaRPr lang="zh-CN" sz="{int(max(9.0, def_pt) * 100)}"/></a:p>')
-                    continue
-                r_xmls = []
-                for rr in bucket:
-                    r_pt = max(9.0, min(96.0, float(rr.get('pt') or def_pt)))
-                    r_b = ' b="1"' if (rr['bold'] if 'bold' in rr else def_bold) else ''
-                    r_i = ' i="1"' if rr.get('italic') else ''
-                    r_u = ' u="sng"' if rr.get('underline') else ''
-                    c_ref = rr.get('color') or def_clr
-                    resolved_c = box_txt_clr({'textColor': c_ref}, 'dk1')
-                    if isinstance(resolved_c, str) and resolved_c.startswith('#') and len(resolved_c) == 7:
-                        clr_xml = f'<a:srgbClr val="{resolved_c[1:].upper()}"/>'
-                    else:
-                        clr_xml = f'<a:schemeClr val="{resolved_c}"/>'
-                    r_xmls.append(
-                        f'<a:r><a:rPr lang="zh-CN" sz="{int(round(r_pt * 100))}"{r_b}{r_i}{r_u}>'
-                        f'<a:solidFill>{clr_xml}</a:solidFill>'
-                        f'<a:latin typeface="Microsoft YaHei"/><a:ea typeface="Microsoft YaHei"/></a:rPr>'
-                        f'<a:t>{_xml_esc(rr["text"])}</a:t></a:r>'
-                    )
-                out_ps.append(f'<a:p><a:pPr algn="{align}" spcAft="2500"><a:lnSpc><a:spcPct val="{int(ln_spc)}"/></a:lnSpc></a:pPr>{"".join(r_xmls)}</a:p>')
-            return ''.join(out_ps)
 
         def estimate_node_h(node, bw):
             nt = node.get('type')
@@ -1679,13 +2146,51 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
             if node.get('heightCqw'):
                 return max(40000, cqw(node['heightCqw']))
             if nt == 'text':
-                runs = ov.get('runs') or node.get('runs')
-                txt = ''.join(str(r.get('text') or '') for r in runs) if runs else str(ov.get('text') or node.get('text') or '')
-                max_pt = max([float(r.get('pt') or sk.get('bodyPt') or node.get('pt') or 12.0) for r in (runs or [])] or [float(sk.get('bodyPt') or node.get('pt') or 12.0)])
-                lh = float(sk.get('lineHeight') or node.get('lineHeight') or 1.4)
+                runs = ov.get('runs') if ov.get('runs') is not None else (None if ov.get('text') is not None else node.get('runs'))
+                orig_runs = node.get('runs') or []
+                prim_run = next((r for r in orig_runs if not r.get('bold') and (r.get('pt') or r.get('color'))), orig_runs[0] if orig_runs else {})
+                base_pt = float(sk.get('bodyPt') or node.get('pt') or prim_run.get('pt') or (orig_runs[0].get('pt') if orig_runs else None) or 12.0)
+                lh = float(sk.get('lineHeight') or node.get('lineHeight') or 1.38)
                 pad_v = cqw(node['pad'][0] + node['pad'][2]) if isinstance(node.get('pad'), list) and len(node['pad']) == 4 else cqw(node.get('paddingCqw', 0)) * 2
-                lines = _smart_estimate_lines(txt, max(200000, bw - 80000), max_pt)
-                return max(160000, int(lines * max_pt * lh * 12700 + pad_v + 40000))
+                pad_h = cqw(node['pad'][1] + node['pad'][3]) if isinstance(node.get('pad'), list) and len(node['pad']) == 4 else cqw(node.get('paddingCqw', 0)) * 2
+                usable_pt = max(30.0, ((bw - pad_h) / 12700.0) - 2.0)
+                if runs:
+                    # Exact per-run width & per-line max-pt height (prevents giant single-letter run inflating whole string!)
+                    line_pts = []
+                    cur_w = 0.0
+                    cur_max_pt = 0.0
+                    for rr in runs:
+                        r_pt = max(8.0, float(rr.get('pt') or base_pt))
+                        r_txt = str(rr.get('text') or '')
+                        for pi, seg in enumerate(r_txt.split('\n')):
+                            if pi > 0:
+                                line_pts.append(cur_max_pt or base_pt)
+                                cur_w = 0.0
+                                cur_max_pt = 0.0
+                            for ch_c in seg:
+                                cw_pt = (1.01 if ord(ch_c) > 127 else 0.55) * r_pt
+                                if cur_w > 0 and cur_w + cw_pt > usable_pt:
+                                    line_pts.append(cur_max_pt or r_pt)
+                                    cur_w = cw_pt
+                                    cur_max_pt = r_pt
+                                else:
+                                    cur_w += cw_pt
+                                    cur_max_pt = max(cur_max_pt, r_pt)
+                    line_pts.append(cur_max_pt or base_pt)
+                    tot_h_pt = sum(lp * lh for lp in line_pts)
+                    return max(140000, int(tot_h_pt * 12700 + pad_v + 24000))
+                txt = str(ov.get('text') if ov.get('text') is not None else (node.get('text') or ''))
+                lines = _smart_estimate_lines(txt, max(120000, bw - pad_h), base_pt)
+                return max(140000, int(lines * base_pt * lh * 12700 + pad_v + 24000))
+            if nt == 'table':
+                rws_t = ov.get('rows') if isinstance(ov.get('rows'), list) else (node.get('rows') or [])
+                n_rows = max(1, len(rws_t))
+                b_pt = float(sk.get('bodyPt') or (8.6 if n_rows > 8 else 9.6))
+                hdrs_t = ov.get('headers') if isinstance(ov.get('headers'), list) else (node.get('headers') or [])
+                max_hl = max((len(str(h or '').split('\n')) for h in hdrs_t), default=1)
+                hdr_h = max(210000, int(max_hl * b_pt * 1.45 * 12700 + 60000))
+                row_h = max(180000, int(b_pt * 1.75 * 12700 + 50000))
+                return max(360000, hdr_h + n_rows * row_h)
             if nt == 'shape':
                 kind = node.get('shapeKind') or 'pill'
                 if kind == 'hline':
@@ -1695,17 +2200,41 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 pt = float(sk.get('bodyPt') or node.get('pt') or 12.0)
                 return max(260000, int(pt * 1.45 * 12700 + 140000))
             if nt == 'frame':
-                ch = node.get('children') or []
+                ch = ov.get('children', node.get('children')) or []
                 gp = cqw(node.get('gapCqw'), 0)
                 pad_v = cqw(node['pad'][0] + node['pad'][2]) if isinstance(node.get('pad'), list) and len(node['pad']) == 4 else cqw(node.get('paddingCqw', sk.get('paddingCqw', 0))) * 2
                 pad_h = cqw(node['pad'][1] + node['pad'][3]) if isinstance(node.get('pad'), list) and len(node['pad']) == 4 else cqw(node.get('paddingCqw', sk.get('paddingCqw', 0))) * 2
                 in_w = max(200000, bw - pad_h)
                 if node.get('direction') == 'h':
-                    tot_w = sum(float(c.get('weight') or 1.0) for c in ch) or 1.0
-                    return pad_v + max([estimate_node_h(c, cqw(c['widthCqw']) if c.get('widthCqw') else int(in_w * (float(c.get('weight') or 1.0) / tot_w))) for c in ch] or [300000])
+                    fixed_sum = 0
+                    flex_w_sum = 0.0
+                    for c in ch:
+                        if c.get('widthCqw'):
+                            fixed_sum += cqw(c['widthCqw'])
+                        elif c.get('widthPct'):
+                            fixed_sum += int(in_w * max(0.05, min(1.0, float(c['widthPct']) / 100.0)))
+                        elif c.get('shapeKind') == 'dot':
+                            fixed_sum += cqw(c.get('widthCqw'), 0.72)
+                        elif c.get('shapeKind') == 'vline':
+                            fixed_sum += cqw(c.get('widthCqw'), 0.16)
+                        else:
+                            flex_w_sum += float(c.get('weight') or 1.0)
+                    rem_in_w = max(160000, in_w - fixed_sum - gp * max(0, len(ch) - 1))
+                    hs_c = []
+                    for c in ch:
+                        if c.get('widthCqw'):
+                            cw_i = cqw(c['widthCqw'])
+                        elif c.get('widthPct'):
+                            cw_i = int(in_w * max(0.05, min(1.0, float(c['widthPct']) / 100.0)))
+                        elif c.get('shapeKind') in ('dot', 'vline'):
+                            cw_i = cqw(c.get('widthCqw'), 0.72)
+                        else:
+                            cw_i = max(120000, int(rem_in_w * (float(c.get('weight') or 1.0) / max(0.1, flex_w_sum))))
+                        hs_c.append(estimate_node_h(c, cw_i))
+                    return pad_v + max(hs_c or [240000])
                 return pad_v + sum(estimate_node_h(c, in_w) for c in ch) + gp * max(0, len(ch) - 1)
             if nt == 'repeat':
-                ch = ov.get('children') or node.get('children') or []
+                ch = ov.get('children', node.get('children')) or []
                 if not ch:
                     return 1200000
                 gp = cqw(node.get('gapCqw'), 1.1)
@@ -1717,13 +2246,13 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 row_max = max(estimate_node_h(c, cw_e) for c in ch)
                 return row_max * rows_n + gp * max(0, rows_n - 1)
             if nt == 'split-bar':
-                txt = ov.get('text') or (headline if node.get('semanticRole') == 'summary' else node.get('text')) or ''
+                txt = (ov['text'] if 'text' in ov else (headline if node.get('semanticRole') == 'summary' else node.get('text'))) or ''
                 pt = max(9.0, float(sk.get('bodyPt') or 10.5))
                 tw = cqw(node.get('titleWidthCqw'), 10.5)
                 lines = _smart_estimate_lines(txt, max(400000, bw - tw - 480000), pt)
                 return max(430000, int(lines * pt * 1.48 * 12700 + 180000))
             if nt == 'banner':
-                txt = ov.get('text') or (headline if node.get('semanticRole') == 'summary' else node.get('text')) or ''
+                txt = (ov['text'] if 'text' in ov else (headline if node.get('semanticRole') == 'summary' else node.get('text'))) or ''
                 v = node.get('variant') or 'soft'
                 pt = max(9.0, float(sk.get('bodyPt') or (12.5 if v == 'plain' else 11.0)))
                 lines = _smart_estimate_lines(txt, max(400000, bw - 320000), pt)
@@ -1732,13 +2261,13 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
             if nt == 'tag-bar':
                 return 490000
             if nt == 'stage-flow':
-                its = ov.get('items') or node.get('items') or []
+                its = ov.get('items', node.get('items')) or []
                 n = max(1, len(its))
                 cw = max(500000, bw // n)
                 max_ln = max([_smart_estimate_lines(str(it.get('desc') or ''), cw - 120000, 10.5) for it in its] or [4])
                 return int(380000 + max_ln * 10.5 * 1.58 * 12700 + 160000)
             if nt == 'icon-list':
-                its = ov.get('items') or node.get('items') or []
+                its = ov.get('items', node.get('items')) or []
                 return max(900000, len(its) * 390000 + max(0, len(its) - 1) * 70000)
             if nt == 'tier-cards':
                 return 1900000
@@ -1756,27 +2285,57 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 return max([estimate_node_h(c, int(bw * (float(c.get('weight') or 1.0) / tot_w))) for c in ch] or [1200000])
             return 1800000
 
-        def render_box_node(node, bx, by, bw, bh):
+        used_box_tbl = [False]
+
+        def render_box_node(node, bx, by, bw, bh, parent_dir='v', text_valign='t'):
+            start = len(shapes)
+            render_box_node_content(node, bx, by, bw, bh, parent_dir, text_valign)
+            track(node.get('id'), start)
+
+        def render_box_node_content(node, bx, by, bw, bh, parent_dir='v', text_valign='t'):
             nt = node.get('type')
+            allocated_bounds = (bx, by, bw, bh)
             sk = box_skin(node)
             ov = box_ov(node)
-            if node.get('widthCqw'):
-                nw = min(bw, cqw(node['widthCqw']))
-                al_n = node.get('align') or 'center'
-                if al_n == 'center':
-                    bx = bx + (bw - nw) // 2
-                elif al_n == 'end':
-                    bx = bx + (bw - nw)
-                bw = nw
-            elif node.get('widthPct'):
-                pct = max(0.10, min(1.0, float(node['widthPct']) / 100.0))
-                nw = int(bw * pct)
-                al_n = node.get('align') or 'center'
-                if al_n == 'center':
-                    bx = bx + (bw - nw) // 2
-                elif al_n == 'end':
-                    bx = bx + (bw - nw)
-                bw = nw
+            off_src = dict(sk)
+            if 'offsetXPct' not in off_src and node.get('offsetXPct') is not None:
+                off_src['offsetXPct'] = node.get('offsetXPct')
+            if 'offsetYPct' not in off_src and node.get('offsetYPct') is not None:
+                off_src['offsetYPct'] = node.get('offsetYPct')
+            n_odx, n_ody = _skin_offset_emu(off_src)
+            bx += n_odx
+            by += n_ody
+            # Explicit WPS 8-handle width/height overrides (slide percentage 0..100)
+            if sk.get('widthPct'):
+                try:
+                    w_ov = max(4.0, min(96.0, float(sk['widthPct'])))
+                    bw = max(240000, int(round(SLIDE_W_EMU * w_ov / 100.0)))
+                except Exception:
+                    pass
+            if sk.get('heightPct'):
+                try:
+                    h_ov = max(4.0, min(94.0, float(sk['heightPct'])))
+                    bh = max(180000, int(round(SLIDE_H_EMU * h_ov / 100.0)))
+                except Exception:
+                    pass
+            if parent_dir != 'h':
+                if node.get('widthCqw'):
+                    nw = min(bw, cqw(node['widthCqw']))
+                    al_n = node.get('align') or 'center'
+                    if al_n == 'center':
+                        bx = bx + (bw - nw) // 2
+                    elif al_n == 'end':
+                        bx = bx + (bw - nw)
+                    bw = nw
+                elif node.get('widthPct'):
+                    pct = max(0.08, min(1.0, float(node['widthPct']) / 100.0))
+                    nw = int(bw * pct)
+                    al_n = node.get('align') or 'center'
+                    if al_n == 'center':
+                        bx = bx + (bw - nw) // 2
+                    elif al_n == 'end':
+                        bx = bx + (bw - nw)
+                    bw = nw
 
             if nt == 'frame':
                 fill_x, ln_x, eff_x = box_fill_ln_eff(sk, def_bg='transparent', def_bdr='none', def_bw=0, def_sh='none')
@@ -1789,9 +2348,11 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                     pt_p = pr_p = pb_p = pl_p = pv
                 ix, iy = bx + pl_p, by + pt_p
                 iw, ih = max(120000, bw - pl_p - pr_p), max(80000, bh - pt_p - pb_p)
-                ch = node.get('children') or []
+                ch = ov.get('children', node.get('children')) or []
                 if not ch:
                     return
+                j_mode = node.get('justify') or 'start'
+                a_mode = node.get('align') or ('stretch' if node.get('direction') == 'h' else 'stretch')
                 if node.get('direction') == 'h':
                     gp = cqw(node.get('gapCqw'), 0)
                     fixed_w = []
@@ -1799,6 +2360,8 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                     for i_c, c in enumerate(ch):
                         if c.get('widthCqw'):
                             fixed_w.append(cqw(c['widthCqw']))
+                        elif c.get('widthPct'):
+                            fixed_w.append(max(80000, int(iw * max(0.05, min(1.0, float(c['widthPct']) / 100.0)))))
                         elif c.get('shapeKind') == 'vline':
                             fixed_w.append(max(20000, cqw(c.get('widthCqw'), 0.16)))
                         elif c.get('shapeKind') == 'dot':
@@ -1807,45 +2370,129 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                             fixed_w.append(None)
                             flex_idxs.append(i_c)
                     used_w = sum(w for w in fixed_w if w is not None) + gp * max(0, len(ch) - 1)
-                    rem_w = max(200000, iw - used_w)
-                    w_sum = sum(float(ch[fi].get('weight') or 1.0) for fi in flex_idxs) or 1.0
-                    alloc_w = 0
-                    for idx_f, fi in enumerate(flex_idxs):
-                        if idx_f < len(flex_idxs) - 1:
-                            cw = max(120000, int(rem_w * (float(ch[fi].get('weight') or 1.0) / w_sum)))
-                            fixed_w[fi] = cw
-                            alloc_w += cw
+                    if flex_idxs:
+                        rem_w = max(200000, iw - used_w)
+                        w_sum = sum(float(ch[fi].get('weight') or 1.0) for fi in flex_idxs) or 1.0
+                        alloc_w = 0
+                        for idx_f, fi in enumerate(flex_idxs):
+                            if idx_f < len(flex_idxs) - 1:
+                                cw = max(120000, int(rem_w * (float(ch[fi].get('weight') or 1.0) / w_sum)))
+                                fixed_w[fi] = cw
+                                alloc_w += cw
+                            else:
+                                fixed_w[fi] = max(120000, rem_w - alloc_w)
+                        cx = ix
+                        eff_gp = gp
+                    else:
+                        slack_w = max(0, iw - used_w)
+                        eff_gp = gp
+                        if j_mode == 'center':
+                            cx = ix + slack_w // 2
+                        elif j_mode == 'end':
+                            cx = ix + slack_w
+                        elif j_mode == 'between' and len(ch) > 1:
+                            cx = ix
+                            eff_gp = gp + slack_w // (len(ch) - 1)
                         else:
-                            fixed_w[fi] = max(120000, rem_w - alloc_w)
-                    cx = ix
+                            cx = ix
                     for c, cw in zip(ch, fixed_w):
-                        c_h = cqw(c['heightCqw']) if c.get('heightCqw') else ih
-                        cy_c = iy + (ih - c_h) // 2 if node.get('align') == 'center' else iy
-                        render_box_node(c, cx, cy_c, cw, min(ih, c_h))
-                        cx += cw + gp
+                        if c.get('heightCqw'):
+                            c_h = min(ih, cqw(c['heightCqw']))
+                        elif a_mode in ('center', 'start', 'end') and c.get('heightMode') != 'fill' and c.get('type') in ('text', 'shape'):
+                            c_h = min(ih, estimate_node_h(c, cw))
+                        else:
+                            c_h = ih
+                        if a_mode == 'center':
+                            cy_c = iy + (ih - c_h) // 2
+                        elif a_mode == 'end':
+                            cy_c = iy + (ih - c_h)
+                        else:
+                            cy_c = iy
+                        render_box_node(c, cx, cy_c, cw, c_h, parent_dir='h', text_valign='ctr' if a_mode == 'center' else 't')
+                        cx += cw + eff_gp
                 else:
-                    sub = {'id': f"{node['id']}_v", 'type': 'vstack', 'gapCqw': node.get('gapCqw', 0), 'children': ch}
-                    render_box_node(sub, ix, iy, iw, ih)
+                    gp = cqw(node.get('gapCqw'), 0)
+                    avail_v = max(180000, ih - gp * max(0, len(ch) - 1))
+                    fixed_h = []
+                    fill_idxs = []
+                    for i_c, c in enumerate(ch):
+                        if c.get('heightCqw'):
+                            fixed_h.append(cqw(c['heightCqw']))
+                        elif c.get('heightMode') == 'fill':
+                            fixed_h.append(None)
+                            fill_idxs.append(i_c)
+                        else:
+                            fixed_h.append(estimate_node_h(c, iw))
+                    used_f = sum(h for h in fixed_h if h is not None)
+                    eff_gp = gp
+                    if fill_idxs:
+                        rem = max(200000, avail_v - used_f)
+                        if used_f > avail_v * 0.90:
+                            ratio = (avail_v * 0.78) / max(1, used_f)
+                            fixed_h = [int(h * ratio) if h is not None else None for h in fixed_h]
+                            rem = max(200000, avail_v - sum(h for h in fixed_h if h is not None))
+                        w_sum = sum(float(ch[fi].get('weight') or 1.0) for fi in fill_idxs) or 1.0
+                        alloc = 0
+                        for idx_f, fi in enumerate(fill_idxs):
+                            if idx_f < len(fill_idxs) - 1:
+                                fh = max(140000, int(rem * (float(ch[fi].get('weight') or 1.0) / w_sum)))
+                                fixed_h[fi] = fh
+                                alloc += fh
+                            else:
+                                fixed_h[fi] = max(140000, rem - alloc)
+                        cy = iy
+                    else:
+                        if used_f > avail_v:
+                            ratio = avail_v / float(used_f)
+                            fixed_h = [max(100000, int(h * ratio)) for h in fixed_h]
+                            used_f = sum(fixed_h)
+                        slack_h = max(0, avail_v - used_f)
+                        if j_mode == 'center':
+                            cy = iy + slack_h // 2
+                        elif j_mode == 'end':
+                            cy = iy + slack_h
+                        elif j_mode == 'between' and len(ch) > 1:
+                            cy = iy
+                            eff_gp = gp + slack_h // (len(ch) - 1)
+                        else:
+                            cy = iy
+                    for c, ch_h in zip(ch, fixed_h):
+                        c_x, c_w = ix, iw
+                        if not c.get('widthCqw') and not c.get('widthPct'):
+                            pass
+                        elif a_mode in ('start', 'center', 'end') and not c.get('align'):
+                            c = {**c, 'align': a_mode}
+                        render_box_node(c, c_x, cy, c_w, ch_h, parent_dir='v', text_valign='ctr' if j_mode == 'center' else 't')
+                        cy += ch_h + eff_gp
                 return
 
             if nt == 'text':
                 fill_x, ln_x, eff_x = box_fill_ln_eff(sk, def_bg='transparent', def_bdr='none', def_bw=0, def_sh='none')
                 al_map = {'center': 'ctr', 'right': 'r', 'left': 'l'}
                 algn = al_map.get(sk.get('align') or 'left', 'l')
-                b_pt = max(9.0, min(96.0, float(sk.get('bodyPt') or node.get('pt') or 12.0)))
-                is_b = bool(sk['bold']) if 'bold' in sk else bool(node.get('bold', False))
-                def_c = sk.get('textColor') or node.get('color') or 'dk1'
+                orig_runs = node.get('runs') or []
+                prim_run = next((r for r in orig_runs if not r.get('bold') and (r.get('pt') or r.get('color'))), orig_runs[0] if orig_runs else {})
+                runs_all_bold = bool(orig_runs and all((not str(r.get('text') or '').strip()) or r.get('bold') for r in orig_runs))
+                b_pt = max(9.0, min(180.0, float(sk.get('bodyPt') or node.get('pt') or prim_run.get('pt') or (orig_runs[0].get('pt') if orig_runs else None) or 12.0)))
+                is_b = bool(sk['bold']) if 'bold' in sk else (bool(node['bold']) if 'bold' in node else runs_all_bold)
+                is_u = bool(sk.get('underline'))
+                def_c = sk.get('textColor') or node.get('color') or prim_run.get('color') or (orig_runs[0].get('color') if orig_runs else None) or 'dk1'
                 ln_s = box_ln_spc(sk, float(node.get('lineHeight') or 1.38))
-                eff_runs = ov.get('runs') or node.get('runs')
+                eff_runs = ov.get('runs') if ov.get('runs') is not None else (None if ov.get('text') is not None else node.get('runs'))
                 if eff_runs:
-                    p_xml = box_runs_paras(eff_runs, def_pt=b_pt, def_bold=is_b, def_clr=def_c, align=algn, ln_spc=ln_s)
+                    p_xml = box_runs_paras(eff_runs, def_pt=b_pt, def_bold=is_b, def_clr=def_c, align=algn, ln_spc=ln_s, def_underline=is_u)
                 else:
-                    txt = str(ov.get('text') or node.get('text') or '')
-                    p_xml = ''.join(_smart_para(ln_t, sz_pt=b_pt, bold=is_b, clr=box_txt_clr({'textColor': def_c}, 'dk1'), align=algn, spc_aft=2500, ln_spc=ln_s) for ln_t in txt.split('\n'))
+                    txt = str(ov.get('text') if ov.get('text') is not None else (node.get('text') or ''))
+                    p_xml = ''.join(_smart_para(ln_t, sz_pt=b_pt, bold=is_b, clr=box_txt_clr({'textColor': def_c}, 'dk1'), align=algn, spc_aft=2500, ln_spc=ln_s, underline=is_u) for ln_t in txt.split('\n'))
+                if isinstance(node.get('pad'), list) and len(node['pad']) == 4:
+                    pt_t, pr_t, pb_t, pl_t = [cqw(v) for v in node['pad']]
+                else:
+                    pv_t = cqw(node.get('paddingCqw', 0))
+                    pt_t = pr_t = pb_t = pl_t = pv_t
                 shapes.append(_smart_sp_box(
                     next_id(), f"Text_{node['id']}", bx, by, bw, bh,
                     fill_xml=fill_x, ln_xml=ln_x, prst='roundRect', adj=box_adj(sk, bw, bh, 0.0), effect_xml=eff_x,
-                    anchor='t', ins=(20000, 20000, 10000, 10000), paragraphs_xml=p_xml,
+                    anchor=text_valign, ins=(pl_t + 4000, pr_t + 4000, pt_t + 4000, pb_t + 4000), paragraphs_xml=p_xml,
                 ))
                 return
 
@@ -1854,46 +2501,82 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 if kind in ('hline', 'vline', 'dot'):
                     clr_ref = sk.get('bg') or node.get('color') or ('border' if kind == 'hline' else 'accent1')
                     s_fill = _skin_fill_xml({'bg': clr_ref}, f'<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>')
+                    s_ln = ''
+                    if sk.get('borderColor') and sk.get('borderColor') != 'none':
+                        bw_px = float(sk.get('borderWidthPx') or 1.5)
+                        s_ln = f'<a:ln w="{max(9525, int(round(bw_px * 12700)))}"><a:solidFill>{_skin_color_xml(sk["borderColor"], "accent1")}</a:solidFill></a:ln>'
                     prst = 'ellipse' if kind == 'dot' else 'rect'
                     sh_w = cqw(node.get('widthCqw'), 0.16) if kind == 'vline' else (cqw(node.get('widthCqw'), 0.72) if kind == 'dot' else bw)
                     sh_h = cqw(node.get('heightCqw'), 0.14) if kind == 'hline' else (cqw(node.get('heightCqw') or node.get('widthCqw'), 0.72) if kind == 'dot' else bh)
-                    shapes.append(_smart_sp_box(next_id(), f"Shape_{node['id']}", bx + (bw - sh_w) // 2, by + (bh - sh_h) // 2, sh_w, sh_h, fill_xml=s_fill, prst=prst))
+                    shapes.append(_smart_sp_box(next_id(), f"Shape_{node['id']}", bx + (bw - sh_w) // 2, by + (bh - sh_h) // 2, sh_w, sh_h, fill_xml=s_fill, ln_xml=s_ln, prst=prst))
                     return
                 fill_x, ln_x, eff_x = box_fill_ln_eff(sk, def_bg='accent1', def_bdr='none', def_bw=0, def_sh='none')
-                prst = 'ellipse' if kind == 'circle' else ('roundRect' if kind == 'pill' else 'roundRect')
+                prst = 'ellipse' if kind == 'circle' else 'roundRect'
                 adj_v = 50000 if kind == 'pill' else box_adj(sk, bw, bh, 0.65)
-                eff_txt = str(ov.get('text') or node.get('text') or '').strip()
-                is_dark_s = (sk.get('bg') in ('accent1', 'accent2', 'dark', 'dk2') or bool(sk.get('gradient')) or not sk.get('bg'))
+                eff_txt = str(ov.get('text') if ov.get('text') is not None else (node.get('text') or '')).strip()
+                bg_s = str(sk.get('bg') or '')
+                is_dark_s = (bg_s in ('accent1', 'accent2', 'dark', 'dk2') or bool(sk.get('gradient')) or not bg_s or (bg_s.startswith('#') and len(bg_s) == 7 and luminance(bg_s) < 0.36))
                 t_clr = box_txt_clr({'textColor': sk.get('textColor') or node.get('color')}, 'lt1' if is_dark_s else 'dk1')
-                p_xml = _smart_para(eff_txt, sz_pt=max(9.0, min(96.0, float(sk.get('bodyPt') or node.get('pt') or 12.0))), bold=bool(sk.get('bold', node.get('bold', True))), clr=t_clr, align='ctr', spc_aft=0) if eff_txt else ''
+                eff_icon_id = str(ov.get('iconId') or node.get('iconId') or '').strip()
+                has_asset_ic = bool(node.get('iconAsset') and not str(ov.get('iconId') or '').strip())
+                has_any_ic = has_asset_ic or bool(eff_icon_id)
+                l_pad = 30000
+                ic_s = min(int(bw * 0.62), int(bh * 0.62), cqw(2.2))
+                if has_any_ic and eff_txt:
+                    l_pad = ic_s + 110000
+                p_xml = _smart_para(eff_txt, sz_pt=max(9.0, min(180.0, float(sk.get('bodyPt') or node.get('pt') or 12.0))), bold=bool(sk.get('bold', node.get('bold', True))), clr=t_clr, align='l' if (has_any_ic and eff_txt) else 'ctr', spc_aft=0) if eff_txt else ''
                 shapes.append(_smart_sp_box(
                     next_id(), f"Shape_{node['id']}", bx, by, bw, bh,
                     fill_xml=fill_x, ln_xml=ln_x, prst=prst, adj=adj_v, effect_xml=eff_x,
-                    anchor='ctr', ins=(30000, 30000, 10000, 10000), paragraphs_xml=p_xml,
+                    anchor='ctr', ins=(l_pad, 30000, 10000, 10000), paragraphs_xml=p_xml,
                 ))
-                if node.get('iconAsset'):
-                    ic_s = min(bw, bh, cqw(2.0))
-                    embed_box_asset(bx + (bw - ic_s) // 2, by + (bh - ic_s) // 2, ic_s, ic_s, node['iconAsset'], node.get('iconTint') or 'accent1')
+                ic_x = (bx + 65000) if eff_txt else (bx + (bw - ic_s) // 2)
+                ic_y = by + (bh - ic_s) // 2
+                if has_asset_ic:
+                    embed_box_asset(ic_x, ic_y, ic_s, ic_s, node['iconAsset'], node.get('iconTint') or 'accent1')
+                elif eff_icon_id:
+                    ic_hex = resolve_hex_color(t_clr, 'FFFFFF' if is_dark_s else '2563EB')
+                    ic_png = _render_business_icon_png(eff_icon_id, color_hex=ic_hex, size=128)
+                    if ic_png:
+                        embed_picture(ic_x, ic_y, ic_s, ic_s, {'bytes': ic_png, 'ext': 'png'}, object_fit='contain')
                 return
 
             if nt == 'repeat':
-                ch = ov.get('children') or node.get('children') or []
+                fill_x, ln_x, eff_x = box_fill_ln_eff(sk, def_bg='transparent', def_bdr='none', def_bw=0, def_sh='none')
+                if fill_x or ln_x or eff_x:
+                    shapes.append(_smart_sp_box(next_id(), f"Repeat_{node['id']}", bx, by, bw, bh, fill_xml=fill_x, ln_xml=ln_x, prst='roundRect', adj=box_adj(sk, bw, bh, 0.0), effect_xml=eff_x))
+                if isinstance(node.get('pad'), list) and len(node['pad']) == 4:
+                    pt_p, pr_p, pb_p, pl_p = [cqw(v) for v in node['pad']]
+                else:
+                    pv = cqw(node.get('paddingCqw', sk.get('paddingCqw', 0)))
+                    pt_p = pr_p = pb_p = pl_p = pv
+                rx0, ry0 = bx + pl_p, by + pt_p
+                rw0, rh0 = max(120000, bw - pl_p - pr_p), max(80000, bh - pt_p - pb_p)
+                ch = ov.get('children', node.get('children')) or []
                 if not ch:
                     return
                 gp = cqw(node.get('gapCqw'), 1.1)
                 if node.get('direction') == 'col':
-                    sub = {'id': f"{node['id']}_col", 'type': 'vstack', 'gapCqw': node.get('gapCqw', 1.1), 'children': ch}
-                    render_box_node(sub, bx, by, bw, bh)
+                    n_c = len(ch)
+                    avail_c = max(200000, rh0 - gp * max(0, n_c - 1))
+                    rh_c = max(140000, avail_c // max(1, n_c))
+                    cy_c = ry0
+                    for idx_r, child in enumerate(ch):
+                        r_odx, r_ody = _skin_offset_emu(block_skins_ov.get(f"item:{node['id']}:{idx_r}"))
+                        h_this = rh_c if idx_r < n_c - 1 else max(140000, ry0 + rh0 - cy_c)
+                        render_box_node(child, rx0 + r_odx, cy_c + r_ody, rw0, h_this, parent_dir='v')
+                        cy_c += h_this + gp
                     return
                 n = len(ch)
                 req_cols = int(node.get('columns') or 0)
                 col_cnt = min(req_cols, max(1, n)) if req_cols > 0 else max(1, n)
                 row_cnt = max(1, (n + col_cnt - 1) // col_cnt)
-                cw = (bw - gp * max(0, col_cnt - 1)) // max(1, col_cnt)
-                ch_h = (bh - gp * max(0, row_cnt - 1)) // max(1, row_cnt)
+                cw = (rw0 - gp * max(0, col_cnt - 1)) // max(1, col_cnt)
+                ch_h = (rh0 - gp * max(0, row_cnt - 1)) // max(1, row_cnt)
                 for idx_r, child in enumerate(ch):
                     ri, ci = divmod(idx_r, col_cnt)
-                    render_box_node(child, bx + ci * (cw + gp), by + ri * (ch_h + gp), cw, ch_h)
+                    r_odx, r_ody = _skin_offset_emu(block_skins_ov.get(f"item:{node['id']}:{idx_r}"))
+                    render_box_node(child, rx0 + ci * (cw + gp) + r_odx, ry0 + ri * (ch_h + gp) + r_ody, cw, ch_h, parent_dir='h')
                 return
 
             if nt == 'vstack':
@@ -1958,7 +2641,7 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 g_title = str(ov.get('title') or node.get('title') or '').strip()
                 if g_title:
                     tx0 = inner_x
-                    if node.get('iconAsset'):
+                    if node.get('iconAsset') and not str(ov.get('iconId') or '').strip():
                         ic_s = cqw(1.75)
                         if embed_box_asset(inner_x, inner_y, ic_s, ic_s, node['iconAsset'], node.get('iconTint') or 'accent1'):
                             tx0 += ic_s + cqw(0.5)
@@ -1979,16 +2662,17 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 shapes.append(_smart_sp_box(next_id(), f"SplitBar_{node['id']}", bx, by, bw, bh, fill_xml=fill_x, ln_xml=ln_x, prst='roundRect', adj=box_adj(sk, bw, bh, 0.7), effect_xml=eff_x))
                 pad = cqw(node.get('paddingCqw'), 0.85)
                 lbl = str(ov.get('title') or node.get('title') or '').strip()
-                txt = str(ov.get('text') or (headline if node.get('semanticRole') == 'summary' else node.get('text')) or '').strip()
+                txt = str((ov['text'] if 'text' in ov else (headline if node.get('semanticRole') == 'summary' else node.get('text'))) or '').strip()
                 lx = bx + pad
-                if node.get('iconAsset'):
+                if node.get('iconAsset') and not str(ov.get('iconId') or '').strip():
                     ic_s = min(cqw(2.0), max(160000, bh - 120000))
                     if embed_box_asset(lx, by + (bh - ic_s) // 2, ic_s, ic_s, node['iconAsset'], node.get('iconTint') or 'accent1'):
                         lx += ic_s + cqw(0.55)
                 lbl_w = cqw(node.get('titleWidthCqw'), 8.8)
                 t_pt = max(9.5, float(sk.get('titlePt') or 13.0))
+                sb_tdx, sb_tdy = _skin_offset_emu(block_skins_ov.get(f"sub:{node['id']}:title"))
                 shapes.append(_smart_sp_box(
-                    next_id(), f"SplitLbl_{node['id']}", lx, by + 20000, lbl_w, max(200000, bh - 40000),
+                    next_id(), f"SplitLbl_{node['id']}", lx + sb_tdx, by + 20000 + sb_tdy, lbl_w, max(200000, bh - 40000),
                     anchor='ctr', ins=(10000, 10000, 10000, 10000),
                     paragraphs_xml=_smart_para(lbl, sz_pt=t_pt, bold=True, clr='accent1', spc_aft=0),
                 ))
@@ -2008,7 +2692,7 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
 
             if nt == 'banner':
                 v = node.get('variant') or 'soft'
-                txt = str(ov.get('text') or (headline if node.get('semanticRole') == 'summary' else node.get('text')) or '').strip()
+                txt = str((ov['text'] if 'text' in ov else (headline if node.get('semanticRole') == 'summary' else node.get('text'))) or '').strip()
                 def_bg = 'lt1' if v == 'dashed' else ('transparent' if v in ('plain', 'meta') else ('dk2' if v == 'dark' else 'lt2'))
                 def_bdr = 'accent1' if v == 'dashed' else ('none' if v in ('plain', 'meta', 'dark') else 'border')
                 def_bw = 1.5 if v == 'dashed' else (0 if v in ('plain', 'meta', 'dark') else 1)
@@ -2027,7 +2711,7 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 return
 
             if nt == 'tier-cards':
-                its = ov.get('items') or (cm.get('items') if (node.get('semanticRole') == 'primary-list' and cm.get('items')) else node.get('items')) or []
+                its = ov.get('items', (cm.get('items') if (node.get('semanticRole') == 'primary-list' and cm.get('items')) else node.get('items'))) or []
                 if not its:
                     return
                 n = len(its)
@@ -2040,8 +2724,9 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 for idx_c, it in enumerate(its):
                     r_idx = idx_c // col_cnt
                     c_idx = idx_c % col_cnt
-                    cx = bx + c_idx * (cw + gp)
-                    cy_card = by + r_idx * (ch_card + gp)
+                    c_odx, c_ody = _skin_offset_emu(block_skins_ov.get(f"item:{node['id']}:{idx_c}"))
+                    cx = bx + c_idx * (cw + gp) + c_odx
+                    cy_card = by + r_idx * (ch_card + gp) + c_ody
                     csk = dict(sk)
                     if isinstance(it.get('skin'), dict):
                         csk.update(it['skin'])
@@ -2058,8 +2743,9 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                         bw_p = min(cw - 140000, max(540000, len(badge) * 145000 + 180000))
                         b_fill = _skin_fill_xml(b_sk, f'<a:solidFill><a:schemeClr val="{acc}"/></a:solidFill>')
                         b_clr = box_txt_clr(b_sk, 'lt1')
+                        b_odx, b_ody = _skin_offset_emu(block_skins_ov.get(f"sub:{node['id']}:{idx_c}:badge"))
                         shapes.append(_smart_sp_box(
-                            next_id(), f"TierBadge_{idx_c + 1}", cx + 45000, cy_card + 45000, bw_p, 240000,
+                            next_id(), f"TierBadge_{idx_c + 1}", cx + 45000 + b_odx, cy_card + 45000 + b_ody, bw_p, 240000,
                             fill_xml=b_fill, prst='roundRect', adj=22000,
                             anchor='ctr', ins=(25000, 25000, 10000, 10000),
                             paragraphs_xml=_smart_para(badge, sz_pt=max(9.0, float(b_sk.get('bodyPt') or csk.get('metricPt') or 10.5)), bold=b_sk.get('bold', True), clr=b_clr, align='ctr', spc_aft=0),
@@ -2076,10 +2762,11 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                             tx_off += ic_sz + 55000
                             tw_ttl = max(240000, tw_ttl - ic_sz - 55000)
                         if ttl:
+                            t_odx, t_ody = _skin_offset_emu(block_skins_ov.get(f"sub:{node['id']}:{idx_c}:title"))
                             shapes.append(_smart_sp_box(
-                                next_id(), f"TierTitle_{idx_c + 1}", tx_off, cur_y, tw_ttl, 270000,
+                                next_id(), f"TierTitle_{idx_c + 1}", tx_off + t_odx, cur_y + t_ody, tw_ttl, 270000,
                                 anchor='ctr', ins=(10000, 10000, 10000, 10000),
-                                paragraphs_xml=_smart_para(ttl, sz_pt=max(9.5, float(t_sk.get('bodyPt') or t_sk.get('titlePt') or 11.2)), bold=t_sk.get('bold', True), clr=box_txt_clr(t_sk, 'dk1'), align='l' if (ic_asset or t_sk.get('align') == 'left') else 'ctr', spc_aft=0),
+                                paragraphs_xml=matching_runs(it.get('titleRuns'), ttl, def_pt=max(9.5, float(t_sk.get('bodyPt') or t_sk.get('titlePt') or 11.2)), def_bold=t_sk.get('bold', True), def_clr=box_txt_clr(t_sk, 'dk1'), align='l' if (ic_asset or t_sk.get('align') == 'left') else 'ctr'),
                             ))
                         cur_y += 290000
                     rem_h = max(260000, (cy_card + ch_card - 65000) - cur_y)
@@ -2117,15 +2804,16 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                             body_w = max(240000, body_w - th_w - 70000)
                     if desc:
                         d_pt = max(9.0, float(d_sk.get('bodyPt') or 10.5))
-                        p_xml = ''.join(_smart_para(ln_s, sz_pt=d_pt, bold=bool(d_sk.get('bold')), clr=box_txt_clr(d_sk, 'dk1'), alpha=85000, spc_aft=3500, ln_spc=box_ln_spc(d_sk, 1.55)) for ln_s in desc.split('\n') if ln_s.strip())
+                        d_odx, d_ody = _skin_offset_emu(block_skins_ov.get(f"sub:{node['id']}:{idx_c}:desc"))
+                        p_xml = matching_runs(it.get('descRuns'), desc, def_pt=d_pt, def_bold=bool(d_sk.get('bold')), def_clr=box_txt_clr(d_sk, 'dk1'), ln_spc=box_ln_spc(d_sk, 1.55))
                         shapes.append(_smart_sp_box(
-                            next_id(), f"TierDesc_{idx_c + 1}", body_x, cur_y, body_w, rem_h,
+                            next_id(), f"TierDesc_{idx_c + 1}", body_x + d_odx, cur_y + d_ody, body_w, rem_h,
                             anchor='t' if is_top_thumb else 'ctr', ins=(10000, 10000, 10000, 10000), paragraphs_xml=p_xml,
                         ))
                 return
 
             if nt == 'stage-flow':
-                its = ov.get('items') or (cm.get('items') if (node.get('semanticRole') == 'primary-list' and cm.get('items')) else node.get('items')) or []
+                its = ov.get('items', (cm.get('items') if (node.get('semanticRole') == 'primary-list' and cm.get('items')) else node.get('items'))) or []
                 if not its:
                     return
                 n = len(its)
@@ -2136,12 +2824,13 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 pill_mode = node.get('pillStyle') or 'outline'
                 for idx_s, it in enumerate(its):
                     sx = bx + idx_s * (sw_item + conn_w)
+                    sp_dx, sp_dy = _skin_offset_emu(block_skins_ov.get(f"item:{node['id']}:{idx_s}"))
                     acc = 'accent2' if it.get('tone') == 'accent2' else 'accent1'
                     p_fill = f'<a:solidFill><a:schemeClr val="{acc}"/></a:solidFill>' if pill_mode == 'solid' else (soft_fill if pill_mode == 'soft' else '<a:solidFill><a:schemeClr val="lt1"/></a:solidFill>')
                     p_ln = '' if pill_mode == 'solid' else f'<a:ln w="15875"><a:solidFill><a:schemeClr val="{acc}"/></a:solidFill></a:ln>'
                     p_clr = 'lt1' if pill_mode == 'solid' else ('accent1' if pill_mode == 'soft' else 'dk1')
                     shapes.append(_smart_sp_box(
-                        next_id(), f"StagePill_{idx_s + 1}", sx, by, sw_item, hdr_h,
+                        next_id(), f"StagePill_{idx_s + 1}", sx + sp_dx, by + sp_dy, sw_item, hdr_h,
                         fill_xml=p_fill, ln_xml=p_ln, prst='roundRect', adj=18000, anchor='ctr', ins=(30000, 30000, 15000, 15000),
                         paragraphs_xml=_smart_para(str(it.get('title') or it.get('badge') or f'阶段 {idx_s + 1}'), sz_pt=max(9.5, float(sk.get('titlePt') or 12.5)), bold=True, clr=p_clr, align='ctr', spc_aft=0),
                     ))
@@ -2162,15 +2851,16 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                     desc = str(it.get('desc') or '').strip()
                     if desc:
                         b_pt = max(9.0, float(sk.get('bodyPt') or 11.0))
+                        sd_dx, sd_dy = _skin_offset_emu(block_skins_ov.get(f"sub:{node['id']}:{idx_s}:desc"))
                         p_xml = ''.join(_smart_para(ln_s, sz_pt=b_pt, bold=bool(sk.get('bold')), clr=box_txt_clr(sk, 'dk1'), alpha=85000, spc_aft=3200, ln_spc=box_ln_spc(sk, 1.6)) for ln_s in desc.split('\n') if ln_s.strip())
                         shapes.append(_smart_sp_box(
-                            next_id(), f"StageDesc_{idx_s + 1}", sx, by + hdr_h + 110000, sw_item + 60000, max(300000, bh - hdr_h - 110000),
+                            next_id(), f"StageDesc_{idx_s + 1}", sx + sd_dx, by + hdr_h + 110000 + sd_dy, sw_item + 60000, max(300000, bh - hdr_h - 110000),
                             anchor='t', ins=(15000, 15000, 10000, 10000), paragraphs_xml=p_xml,
                         ))
                 return
 
             if nt == 'icon-list':
-                its = ov.get('items') or node.get('items') or []
+                its = ov.get('items', node.get('items')) or []
                 if not its:
                     return
                 n = len(its)
@@ -2178,18 +2868,20 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 rh = max(240000, (bh - gp * max(0, n - 1)) // max(1, n))
                 fill_x, ln_x, eff_x = box_fill_ln_eff(sk, def_bg='lt1', def_bdr='border', def_bw=1, def_sh='none')
                 for idx_r, it in enumerate(its):
-                    ry = by + idx_r * (rh + gp)
-                    shapes.append(_smart_sp_box(next_id(), f"IconRow_{idx_r + 1}", bx, ry, bw, rh, fill_xml=fill_x, ln_xml=ln_x, prst='roundRect', adj=box_adj(sk, bw, rh, 0.45), effect_xml=eff_x))
+                    ir_dx, ir_dy = _skin_offset_emu(block_skins_ov.get(f"item:{node['id']}:{idx_r}"))
+                    rx = bx + ir_dx
+                    ry = by + idx_r * (rh + gp) + ir_dy
+                    shapes.append(_smart_sp_box(next_id(), f"IconRow_{idx_r + 1}", rx, ry, bw, rh, fill_xml=fill_x, ln_xml=ln_x, prst='roundRect', adj=box_adj(sk, bw, rh, 0.45), effect_xml=eff_x))
                     sq_w = min(cqw(3.2), max(280000, rh))
-                    shapes.append(_smart_sp_box(next_id(), f"IconSq_{idx_r + 1}", bx, ry, sq_w, rh, fill_xml=soft_fill, ln_xml=ln_x, prst='roundRect', adj=box_adj(sk, sq_w, rh, 0.45)))
+                    shapes.append(_smart_sp_box(next_id(), f"IconSq_{idx_r + 1}", rx, ry, sq_w, rh, fill_xml=soft_fill, ln_xml=ln_x, prst='roundRect', adj=box_adj(sk, sq_w, rh, 0.45)))
                     ic_asset = it.get('iconAsset') or node.get('iconAsset')
                     if ic_asset:
                         ic_s = min(cqw(1.6), max(130000, int(rh * 0.62)))
-                        embed_box_asset(bx + (sq_w - ic_s) // 2, ry + (rh - ic_s) // 2, ic_s, ic_s, ic_asset, it.get('iconTint') or node.get('iconTint') or 'accent1')
+                        embed_box_asset(rx + (sq_w - ic_s) // 2, ry + (rh - ic_s) // 2, ic_s, ic_s, ic_asset, it.get('iconTint') or node.get('iconTint') or 'accent1')
                     b_pt = max(9.0, float(sk.get('bodyPt') or 10.0))
                     is_b = sk.get('bold', True)
                     shapes.append(_smart_sp_box(
-                        next_id(), f"IconRowTxt_{idx_r + 1}", bx + sq_w + 85000, ry + 15000, max(240000, bw - sq_w - 130000), max(180000, rh - 30000),
+                        next_id(), f"IconRowTxt_{idx_r + 1}", rx + sq_w + 85000, ry + 15000, max(240000, bw - sq_w - 130000), max(180000, rh - 30000),
                         anchor='ctr', ins=(10000, 10000, 10000, 10000),
                         paragraphs_xml=_smart_para(str(it.get('title') or ''), sz_pt=b_pt, bold=bool(is_b), clr=box_txt_clr(sk, 'dk1'), spc_aft=0, ln_spc=box_ln_spc(sk, 1.32)),
                     ))
@@ -2199,7 +2891,7 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 fill_x, ln_x, eff_x = box_fill_ln_eff(sk, def_bg='lt1', def_bdr='border', def_bw=1, def_sh='sm')
                 shapes.append(_smart_sp_box(next_id(), f"TagBar_{node['id']}", bx, by, bw, bh, fill_xml=fill_x, ln_xml=ln_x, prst='roundRect', adj=box_adj(sk, bw, bh, 0.7), effect_xml=eff_x))
                 lbl = str(ov.get('title') or node.get('title') or '核心应用场景').strip()
-                tags = ov.get('tags') or node.get('tags') or []
+                tags = ov.get('tags', node.get('tags')) or []
                 pad = cqw(node.get('paddingCqw'), 0.75)
                 lbl_w = max(1200000, cqw(11.5))
                 shapes.append(_smart_sp_box(
@@ -2215,8 +2907,9 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                     th_pill = max(240000, bh - 150000)
                     ty_pill = by + (bh - th_pill) // 2
                     for idx_t, tg in enumerate(tags):
+                        tg_dx, tg_dy = _skin_offset_emu(block_skins_ov.get(f"item:{node['id']}:{idx_t}"))
                         shapes.append(_smart_sp_box(
-                            next_id(), f"TagPill_{idx_t + 1}", tx0 + idx_t * (tw_each + tg_gap), ty_pill, tw_each, th_pill,
+                            next_id(), f"TagPill_{idx_t + 1}", tx0 + idx_t * (tw_each + tg_gap) + tg_dx, ty_pill + tg_dy, tw_each, th_pill,
                             fill_xml=soft_fill, ln_xml=card_ln, prst='roundRect', adj=14000, anchor='ctr', ins=(25000, 25000, 10000, 10000),
                             paragraphs_xml=_smart_para(str(tg), sz_pt=max(9.0, float(sk.get('bodyPt') or 10.0)), bold=True, clr='dk1', align='ctr', spc_aft=0),
                         ))
@@ -2224,13 +2917,19 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
 
             if nt == 'photo':
                 pk = 'photo' if node['id'] == 'b_photo' else f"photo:{node['id']}"
-                img_obj = imgs_map.get(pk) or imgs_map.get('photo')
                 def_photo_asset = str(node.get('defaultPhotoAsset') or '').strip()
+                is_tiny_logo = bool(node.get('heightCqw') and float(node['heightCqw']) < 5.0 and '替换' not in str(node.get('label') or ''))
+                img_obj = imgs_map.get(pk)
+                if not img_obj and (node['id'] == 'b_photo' or (not def_photo_asset and not is_tiny_logo)):
+                    img_obj = imgs_map.get('photo')
+                obj_fit = str(node.get('fit') or node.get('objectFit') or sk.get('objectFit') or 'cover').strip()
+                p_rad = box_adj(sk, bw, bh, 0.0) if sk.get('radiusCqw') else 0
+                _, p_ln, _ = box_fill_ln_eff(sk, def_bg='transparent', def_bdr='none', def_bw=0, def_sh='none')
                 rendered_pic = False
                 if img_obj and img_obj.get('bytes'):
-                    embed_picture(bx, by, bw, bh, img_obj)
+                    embed_picture(bx, by, bw, bh, img_obj, object_fit=obj_fit, radius_adj=p_rad, ln_xml=p_ln)
                     rendered_pic = True
-                elif def_photo_asset and embed_box_asset(bx, by, bw, bh, def_photo_asset, tint_role='none'):
+                elif def_photo_asset and embed_box_asset(bx, by, bw, bh, def_photo_asset, tint_role='none', object_fit=obj_fit, radius_adj=p_rad, ln_xml=p_ln):
                     rendered_pic = True
                 else:
                     shapes.append(_smart_sp_box(
@@ -2256,14 +2955,14 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 if g_img and g_img.get('bytes'):
                     if g_img.get('ext') == 'svg':
                         raw_s = tint_svg_bytes(g_img['bytes'], colors.get('accent1', '2563EB'), accent2_hex=colors.get('accent2', '0EA5E9'), dark_hex=colors.get('dk1', '0F172A')) if g_img.get('tint', True) else g_img['bytes']
-                        png_b = _svg_to_clean_png_bytes(raw_s or g_img['bytes'], width=720, height=520)
+                        png_b = _svg_to_clean_png_bytes(raw_s or g_img['bytes'], width=1600, height=1100)
                         if png_b:
-                            embed_picture(bx, by, bw, bh, {'bytes': png_b, 'ext': 'png'})
+                            embed_picture(bx, by, bw, bh, {'bytes': png_b, 'ext': 'png'}, object_fit='contain')
                             return
                     else:
-                        embed_picture(bx, by, bw, bh, g_img)
+                        embed_picture(bx, by, bw, bh, g_img, object_fit='contain')
                         return
-                if not embed_box_asset(bx, by, bw, bh, node.get('assetPath') or '', 'accent1' if node.get('tintWithTheme', True) else 'none', fallback_svg=node.get('svgCode') or ''):
+                if not embed_box_asset(bx, by, bw, bh, node.get('assetPath') or '', 'accent1' if node.get('tintWithTheme', True) else 'none', fallback_svg=node.get('svgCode') or '', object_fit='contain'):
                     shapes.append(_smart_sp_box(
                         next_id(), f"BoxGraphicPh_{node['id']}", bx, by, bw, bh,
                         fill_xml=soft_fill, ln_xml=accent_ln, prst='roundRect', adj=5500,
@@ -2273,19 +2972,129 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 return
 
             if nt == 'table':
-                proj_tbl_h = list(tbl.get('headers') or [])
-                proj_tbl_r = list(tbl.get('rows') or [])
-                has_proj_rows = any(any(str(c or '').strip() for c in (r if isinstance(r, list) else [])) for r in proj_tbl_r)
-                if proj_tbl_h and has_proj_rows:
-                    hdrs = proj_tbl_h
-                    rws = proj_tbl_r
-                else:
-                    hdrs = list(node.get('headers') or proj_tbl_h or [])
-                    rws = list(node.get('rows') or [])
-                if hdrs:
-                    shapes.append(_smart_table_xml(next_id(), bx, by, bw, bh, hdrs, rws[:16], col_widths=node.get('colWidths')))
+                def _find_rating_cols(h_list):
+                    hs = [str(h or '').strip() for h in (h_list or [])]
+                    d_i = next((i for i, h in enumerate(hs) if re.search(r'(^|[:：\s])D($|\s|级)', h, re.I)), -1)
+                    c_i = next((i for i, h in enumerate(hs) if re.search(r'(^|[:：\s])C($|\s|级)', h, re.I)), -1)
+                    b_i = next((i for i, h in enumerate(hs) if re.search(r'(^|[:：\s])B($|\s|级)', h, re.I)), -1)
+                    a_i = next((i for i, h in enumerate(hs) if re.search(r'(^|[:：\s])A($|\s|级)', h, re.I)), -1)
+                    if d_i > 0 and c_i > 0 and b_i > 0 and a_i > 0:
+                        eval_i = next((i for i in range(1, len(hs)) if i not in (d_i, c_i, b_i, a_i)), -1)
+                        return {'D': d_i, 'C': c_i, 'B': b_i, 'A': a_i, 'eval': eval_i}
+                    return None
 
-        render_box_node(smart['root'], safe_x, body_y, safe_w, body_h)
+                node_hdrs = list(node.get('headers') or [])
+                node_rws = list(node.get('rows') or [])
+                eff_col_widths = list(node.get('colWidths')) if isinstance(node.get('colWidths'), list) else None
+                v4_form = cm.get('v4Form') if isinstance(cm.get('v4Form'), dict) else {}
+                std_ratings = v4_form.get('ratings') if (v4_form.get('sectionCode') == 'standards' and isinstance(v4_form.get('ratings'), dict)) else None
+                node_rcols = _find_rating_cols(node_hdrs)
+                rating_matrix = bool(node_rcols and len(node_rws) >= 6)
+                ov_h = list(ov.get('headers') or []) if isinstance(ov.get('headers'), list) else []
+                ov_r = list(ov.get('rows') or []) if isinstance(ov.get('rows'), list) else []
+                proj_rcols = _find_rating_cols(tbl.get('headers'))
+                if not std_ratings and node_rcols and tbl.get('headers') and tbl.get('rows') and not _find_rating_cols(tbl.get('headers')):
+                    th0 = str(tbl['headers'][0] or '')
+                    th1 = str(tbl['headers'][1] or '') if len(tbl['headers']) > 1 else ''
+                    if '维度' in th0 and ('等级' in th1 or '评估' in th1):
+                        leg_map = {str(r[0]).strip(): str(r[1]).strip() for r in tbl['rows'] if isinstance(r, list) and len(r) >= 2 and str(r[0]).strip() and str(r[1]).strip()}
+                        if len(leg_map) >= 6:
+                            std_ratings = leg_map
+                hl_cells = {}
+
+                if rating_matrix and not (ov_h or ov_r or proj_rcols) and (std_ratings or node_rcols['eval'] < 0):
+                    # Place「等级评估」right beside「维度」: [维度, 等级评估, D, C, B, A]
+                    eval_hdr = node_hdrs[node_rcols['eval']] if node_rcols['eval'] >= 0 else '等级评估'
+                    hdrs = [node_hdrs[0], eval_hdr, node_hdrs[node_rcols['D']], node_hdrs[node_rcols['C']], node_hdrs[node_rcols['B']], node_hdrs[node_rcols['A']]]
+                    rws = []
+                    for ri_s, nr in enumerate(node_rws):
+                        dim_name = str(nr[0] if nr else '').strip()
+                        grade = str((std_ratings or {}).get(dim_name) or (nr[node_rcols['eval']] if node_rcols['eval'] >= 0 and node_rcols['eval'] < len(nr) else 'B')).strip()
+                        rws.append([
+                            nr[0] if len(nr) > 0 else '',
+                            grade,
+                            nr[node_rcols['D']] if node_rcols['D'] < len(nr) else '',
+                            nr[node_rcols['C']] if node_rcols['C'] < len(nr) else '',
+                            nr[node_rcols['B']] if node_rcols['B'] < len(nr) else '',
+                            nr[node_rcols['A']] if node_rcols['A'] < len(nr) else '',
+                        ])
+                        col_for_grade = {'D': 2, 'C': 3, 'B': 4, 'A': 5}.get(grade, -1)
+                        if col_for_grade >= 0:
+                            hl_cells[f'{ri_s}:{col_for_grade}'] = 'accent'
+                        hl_cells[f'{ri_s}:1'] = 'badge'
+                else:
+                    if ov_h or ov_r:
+                        hdrs = ov_h or node_hdrs
+                        rws = ov_r
+                    else:
+                        proj_tbl_h = list(tbl.get('headers') or [])
+                        proj_tbl_r = list(tbl.get('rows') or [])
+                        has_proj_rows = any(any(str(c or '').strip() for c in (r if isinstance(r, list) else [])) for r in proj_tbl_r)
+                        if not used_box_tbl[0] and proj_tbl_h and has_proj_rows and (node.get('semanticRole') == 'table' or len(proj_tbl_h) == len(node_hdrs or proj_tbl_h)):
+                            used_box_tbl[0] = True
+                            hdrs = proj_tbl_h
+                            rws = proj_tbl_r
+                        else:
+                            hdrs = node_hdrs or proj_tbl_h
+                            rws = node_rws
+                    hl_cells = dict(ov.get('highlightCells')) if isinstance(ov.get('highlightCells'), dict) else {}
+                    rcols = _find_rating_cols(hdrs)
+                    if rcols and rcols['eval'] >= 0:
+                        if rcols['eval'] != 1:
+                            hdrs = [hdrs[0], hdrs[rcols['eval']], hdrs[rcols['D']], hdrs[rcols['C']], hdrs[rcols['B']], hdrs[rcols['A']]]
+                            rws = [
+                                [rr[0] if len(rr) > 0 else '', rr[rcols['eval']] if rcols['eval'] < len(rr) else '', rr[rcols['D']] if rcols['D'] < len(rr) else '', rr[rcols['C']] if rcols['C'] < len(rr) else '', rr[rcols['B']] if rcols['B'] < len(rr) else '', rr[rcols['A']] if rcols['A'] < len(rr) else '']
+                                for rr in rws
+                            ]
+                            if not rating_matrix and eff_col_widths and len(eff_col_widths) >= 6:
+                                eff_col_widths = [eff_col_widths[0], eff_col_widths[rcols['eval']], eff_col_widths[rcols['D']], eff_col_widths[rcols['C']], eff_col_widths[rcols['B']], eff_col_widths[rcols['A']]]
+                            elif not rating_matrix:
+                                eff_col_widths = [11.0, 8.0, 16.0, 19.0, 21.0, 25.0]
+                            hl_cells = {}
+                        if not hl_cells:
+                            for ri_s, rr in enumerate(rws):
+                                dim_name = str(rr[0] if rr else '').strip()
+                                g_val = str((std_ratings.get(dim_name) if std_ratings else '') or (rr[1] if len(rr) > 1 else '')).strip()
+                                col_g = {'D': 2, 'C': 3, 'B': 4, 'A': 5}.get(g_val, -1)
+                                if col_g >= 0:
+                                    hl_cells[f'{ri_s}:{col_g}'] = 'accent'
+                                if g_val:
+                                    hl_cells[f'{ri_s}:1'] = 'badge'
+                if rating_matrix:
+                    if len(hdrs) == 6:
+                        if eff_col_widths and len(eff_col_widths) == len(node_hdrs) and node_rcols['eval'] >= 0:
+                            eff_col_widths = [eff_col_widths[i] for i in (0, node_rcols['eval'], node_rcols['D'], node_rcols['C'], node_rcols['B'], node_rcols['A'])]
+                        else:
+                            eff_col_widths = [11.0, 8.0, 16.0, 19.0, 21.0, 25.0]
+                    ax, ay, aw, ah = allocated_bounds
+                    bw, bh = min(bw, aw), min(bh, ah)
+                    bx = max(ax, min(bx, ax + aw - bw))
+                    by = max(ay, min(by, ay + ah - bh))
+                # Respect user-adjusted column widths (ov.colWidths) when matching dynamic header count
+                ov_col_widths = ov.get('colWidths')
+                if isinstance(ov_col_widths, list) and len(ov_col_widths) == len(hdrs):
+                    try:
+                        parsed_ov_w = [float(v) for v in ov_col_widths]
+                        if all(v > 0 for v in parsed_ov_w):
+                            eff_col_widths = parsed_ov_w
+                    except (TypeError, ValueError):
+                        pass
+                elif eff_col_widths is not None and len(eff_col_widths) != len(hdrs):
+                    eff_col_widths = None
+                if hdrs:
+                    shapes.append(_smart_table_xml(
+                        next_id(), bx, by, bw, bh, hdrs, rws,
+                        col_widths=eff_col_widths,
+                        body_pt=sk.get('bodyPt'),
+                        header_scheme='accent1',
+                        highlight_cells=hl_cells,
+                    ))
+
+        pruned_root = _prune_hidden(smart['root'], True)
+        if pruned_root is not None:
+            box_safe_x = 0 if is_full_bleed else 200000
+            box_safe_w = SLIDE_W_EMU - box_safe_x * 2
+            render_box_node(pruned_root, box_safe_x, body_y, box_safe_w, body_h)
 
     elif isinstance(smart.get('rows'), list) and smart.get('rows'):
         # Universal 1:1 VisualSkin + Elastic Auto-Layout Row/Col Block-Tree OOXML Composer
@@ -2354,7 +3163,10 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
         for rr in rows_tree:
             cols_r = []
             for cc in (rr.get('cols') or []):
-                rb = resolve_block(cc.get('block') or {})
+                raw_blk = cc.get('block') or {}
+                if hidden_blocks.get(raw_blk.get('id')):
+                    continue
+                rb = resolve_block(raw_blk)
                 if rb.get('type') == 'banner' and not rb.get('_text'):
                     continue
                 cols_r.append({'weight': max(0.15, float(cc.get('weight') or 1.0)), 'block': rb})
@@ -2514,6 +3326,9 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
             base_skin = blk.get('skin') if isinstance(blk.get('skin'), dict) else {}
             ov_skin = block_skins_override.get(blk.get('id') or '') if isinstance(block_skins_override.get(blk.get('id') or ''), dict) else {}
             bskin = {**base_skin, **ov_skin} if (base_skin or ov_skin) else None
+            b_odx, b_ody = _skin_offset_emu(bskin)
+            bx += b_odx
+            by += b_ody
             if bt == 'banner':
                 txt = blk.get('_text', '')
                 if not txt:
@@ -2633,7 +3448,7 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 th = blk.get('_headers') or []
                 tr = blk.get('_rows') or []
                 if th:
-                    shapes.append(_smart_table_xml(next_id(), bx, by, bw, bh, th, tr[:8]))
+                    shapes.append(_smart_table_xml(next_id(), bx, by, bw, bh, th, tr))
             elif bt == 'steps':
                 s_its = blk.get('_items') or []
                 sn = max(1, len(s_its))
@@ -2649,8 +3464,10 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                     item_ov_sk = block_skins_override.get(f"item:{blk.get('id') or ''}:{idx_s}") or {}
                     it_skin = {**(bskin or {}), **(it.get('skin') or {}), **(item_ov_sk if isinstance(item_ov_sk, dict) else {})} or None
                     is_dk = it.get('tone') == 'dark'
+                    st_dx, st_dy = _skin_offset_emu(item_ov_sk)
+                    sbx, ssy = bx + st_dx, sy + st_dy
                     shapes.append(_smart_sp_box(
-                        next_id(), f'StepCard{idx_s + 1}', bx, sy, bw, sh_i,
+                        next_id(), f'StepCard{idx_s + 1}', sbx, ssy, bw, sh_i,
                         fill_xml=_skin_fill_xml(it_skin, dark_fill if is_dk else card_fill),
                         ln_xml=_skin_ln_xml(it_skin, card_ln),
                         prst='roundRect', adj=_skin_adj(it_skin, bw, sh_i, 5500),
@@ -2659,30 +3476,30 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                     if is_band:
                         badge_w = int(bw * 0.25)
                         shapes.append(_smart_sp_box(
-                            next_id(), f'StepBand{idx_s + 1}', bx, sy, badge_w, sh_i,
+                            next_id(), f'StepBand{idx_s + 1}', sbx, ssy, badge_w, sh_i,
                             fill_xml=f'<a:solidFill><a:schemeClr val="{acc}"/></a:solidFill>', prst='roundRect', adj=5500,
                             anchor='ctr', ins=(80000, 80000, 40000, 40000),
                             paragraphs_xml=_smart_para(it['title'], sz_pt=pt_floor((it_skin or {}).get('titlePt') or 11.5), bold=True, clr='lt1', spc_aft=2500)
                             + (_smart_para(it['metric'], sz_pt=pt_floor(9.5), clr='lt1', alpha=88000, spc_aft=0) if it['metric'] else ''),
                         ))
                         shapes.append(_smart_sp_box(
-                            next_id(), f'StepBandDesc{idx_s + 1}', bx + badge_w + 110000, sy + 25000, max(300000, bw - badge_w - 180000), max(260000, sh_i - 50000),
+                            next_id(), f'StepBandDesc{idx_s + 1}', sbx + badge_w + 110000, ssy + 25000, max(300000, bw - badge_w - 180000), max(260000, sh_i - 50000),
                             anchor='ctr', ins=(30000, 30000, 15000, 15000),
                             paragraphs_xml=_smart_para(it['desc'] or it['title'], sz_pt=pt_floor((it_skin or {}).get('bodyPt') or 10.4), clr='dk1', alpha=84000, spc_aft=0, ln_spc=122000),
                         ))
                     else:
                         if bv == 'left-bar' or (it_skin and it_skin.get('accentBar')):
-                            add_accent_bar(it_skin, bx, sy, bw, sh_i, 'left' if bv == 'left-bar' else 'none', acc, is_dk)
+                            add_accent_bar(it_skin, sbx, ssy, bw, sh_i, 'left' if bv == 'left-bar' else 'none', acc, is_dk)
                         icon_sz = min(360000, max(220000, sh_i - 80000))
                         drew_icon = False
                         if it.get('iconAsset'):
                             drew_icon = embed_elastic_asset_img(
-                                bx + 110000, sy + max(30000, (sh_i - icon_sz) // 2), icon_sz, icon_sz,
+                                sbx + 110000, ssy + max(30000, (sh_i - icon_sz) // 2), icon_sz, icon_sz,
                                 it['iconAsset'], tint_role=it.get('iconTint', 'accent1'),
                             )
                         if not drew_icon:
                             shapes.append(_smart_sp_box(
-                                next_id(), f'StepNum{idx_s + 1}', bx + 110000, sy + max(30000, (sh_i - 360000) // 2), 380000, min(360000, max(220000, sh_i - 60000)),
+                                next_id(), f'StepNum{idx_s + 1}', sbx + 110000, ssy + max(30000, (sh_i - 360000) // 2), 380000, min(360000, max(220000, sh_i - 60000)),
                                 fill_xml=f'<a:solidFill><a:schemeClr val="{acc}"/></a:solidFill>', prst='roundRect', adj=22000,
                                 anchor='ctr', ins=(15000, 15000, 10000, 10000),
                                 paragraphs_xml=_smart_para(f'0{idx_s + 1}', sz_pt=pt_floor(11.0), bold=True, clr='lt1', align='ctr', spc_aft=0),
@@ -2690,7 +3507,7 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                         ttl = f"{it['title']}  ·  {it['metric']}" if it['metric'] else it['title']
                         txt_clr = 'lt1' if is_dk else 'dk1'
                         shapes.append(_smart_sp_box(
-                            next_id(), f'StepTxt{idx_s + 1}', bx + 560000, sy + 25000, max(300000, bw - 640000), max(260000, sh_i - 50000),
+                            next_id(), f'StepTxt{idx_s + 1}', sbx + 560000, ssy + 25000, max(300000, bw - 640000), max(260000, sh_i - 50000),
                             anchor='ctr', ins=(20000, 20000, 10000, 10000),
                             paragraphs_xml=_smart_para(ttl, sz_pt=pt_floor((it_skin or {}).get('titlePt') or 11.5), bold=True, clr=txt_clr, spc_aft=2500)
                             + (_smart_para(it['desc'], sz_pt=pt_floor((it_skin or {}).get('bodyPt') or 9.8), clr=txt_clr, alpha=84000 if is_dk else 80000, spc_aft=0, ln_spc=120000) if it['desc'] else ''),
@@ -2715,9 +3532,10 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 for idx_c, it in enumerate(c_its):
                     ri = idx_c // cols_n
                     ci = idx_c % cols_n
-                    cx_p = bx + ci * (cw_i + gx)
-                    cy_p = by + ri * (ch_i + gy)
                     item_ov_sk = block_skins_override.get(f"item:{blk.get('id') or ''}:{idx_c}") or {}
+                    c_dx, c_dy = _skin_offset_emu(item_ov_sk)
+                    cx_p = bx + ci * (cw_i + gx) + c_dx
+                    cy_p = by + ri * (ch_i + gy) + c_dy
                     it_skin = {**(bskin or {}), **(it.get('skin') or {}), **(item_ov_sk if isinstance(item_ov_sk, dict) else {})} or None
                     is_dk = it.get('tone') == 'dark' or (it_skin or {}).get('bg') in ('dark', 'dk2', 'accent1')
                     acc = swot_tags[idx_c % 4][1] if (is_swot and it.get('tone') in ('', 'auto')) else resolve_item_acc(it, idx_c)
@@ -3026,7 +3844,7 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
         tbl_y = cur_y + kpi_h + 180000
         tbl_h = max(1400000, body_bottom - tbl_y)
         if t_headers:
-            shapes.append(_smart_table_xml(next_id(), safe_x, tbl_y, safe_w, tbl_h, t_headers, t_rows[:8]))
+            shapes.append(_smart_table_xml(next_id(), safe_x, tbl_y, safe_w, tbl_h, t_headers, t_rows))
 
     elif preset == 'hero-kpi-left':
         top_h = 1850000
@@ -3067,18 +3885,32 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
         tbl_y = body_y + top_h + 180000
         tbl_h = max(1400000, body_bottom - tbl_y)
         if t_headers:
-            shapes.append(_smart_table_xml(next_id(), safe_x, tbl_y, safe_w, tbl_h, t_headers, t_rows[:8]))
+            shapes.append(_smart_table_xml(next_id(), safe_x, tbl_y, safe_w, tbl_h, t_headers, t_rows))
 
     else:
         # Default: three-cols (elastic 2~5 pillar cards)
         cur_y = add_headline_banner(body_y, max_h=920000)
-        rem_h = max(2400000, body_bottom - cur_y)
-        col_items = items[:5]
+        grid_top = cur_y
+        col_items = items[:6]
         n = len(col_items)
-        gap = 160000 if n <= 4 else 110000
-        cw = (safe_w - gap * max(0, n - 1)) // max(1, n)
+        columns = min(3, max(1, n))
+        gap = 120000
+        row_count = max(1, (n + columns - 1) // columns)
+        card_width = (safe_w - gap * (columns - 1)) // columns
+        card_height = (body_bottom - grid_top - gap * (row_count - 1)) // row_count
+        list_start = len(shapes)
+        group_dx, group_dy = _skin_offset_emu(block_styles.get('b_cols'))
         for idx, it in enumerate(col_items):
-            cx_pos = safe_x + idx * (cw + gap)
+            key = f'item:b_cols:{idx}'
+            if (cm.get('hiddenBlocks') or {}).get(key):
+                continue
+            start = len(shapes)
+            card_style = block_styles.get(key) or {}
+            dx, dy = _skin_offset_emu(card_style)
+            cx_pos = safe_x + (idx % columns) * (card_width + gap) + group_dx + dx
+            cur_y = grid_top + (idx // columns) * (card_height + gap) + group_dy + dy
+            cw = int(SLIDE_W_EMU * float(card_style['widthPct']) / 100) if card_style.get('widthPct') else card_width
+            rem_h = int(SLIDE_H_EMU * float(card_style['heightPct']) / 100) if card_style.get('heightPct') else card_height
             acc = resolve_item_acc(it, idx)
             is_dark_card = it.get('tone') == 'dark'
             shapes.append(_smart_sp_box(
@@ -3103,32 +3935,217 @@ def _build_smart_layout_slide(spec, colors, parts, alloc_seq, ensure_default_ext
                 paragraphs_xml=_smart_para(f'0{idx + 1}', sz_pt=11.0 * font_scale, bold=True, clr='lt1', align='ctr', spc_aft=0),
             ))
             body_top = cur_y + 540000
-            if it['metric']:
+            if it['metric'] and not (cm.get('hiddenBlocks') or {}).get(f'sub:b_cols:{idx}:metric'):
+                sub_start = len(shapes)
+                mdx, mdy = _skin_offset_emu(block_styles.get(f'sub:b_cols:{idx}:metric'))
                 shapes.append(_smart_sp_box(
-                    next_id(), f'ColMetric{idx + 1}', cx_pos + 140000, cur_y + 530000, cw - 280000, 290000,
+                    next_id(), f'ColMetric{idx + 1}', cx_pos + 140000 + mdx, cur_y + 530000 + mdy, cw - 280000, 290000,
                     fill_xml='<a:solidFill><a:schemeClr val="lt1"><a:alpha val="16000"/></a:schemeClr></a:solidFill>' if is_dark_card else soft_fill,
                     prst='roundRect', adj=18000, anchor='ctr', ins=(70000, 70000, 15000, 15000),
-                    paragraphs_xml=_smart_para(it['metric'], sz_pt=10.5 * font_scale, bold=True, clr='lt1' if is_dark_card else acc, spc_aft=0),
+                    paragraphs_xml=matching_runs(it.get('metricRuns'), it['metric'], def_pt=10.5 * font_scale, def_bold=True, def_clr='lt1' if is_dark_card else acc),
                 ))
+                track(f'sub:b_cols:{idx}:metric', sub_start)
                 body_top = cur_y + 880000
             title_h = 460000
             t_pt = (14.0 if n <= 3 else 12.2) * font_scale
+            sub_start = len(shapes)
+            tdx, tdy = _skin_offset_emu(block_styles.get(f'sub:b_cols:{idx}:title'))
+            title_text = '' if (cm.get('hiddenBlocks') or {}).get(f'sub:b_cols:{idx}:title') else it['title']
             shapes.append(_smart_sp_box(
-                next_id(), f'ColTitle{idx + 1}', cx_pos + 140000, body_top, cw - 280000, title_h,
+                next_id(), f'ColTitle{idx + 1}', cx_pos + 140000 + tdx, body_top + tdy, cw - 280000, title_h,
                 anchor='t', ins=(10000, 10000, 10000, 10000),
-                paragraphs_xml=_smart_para(it['title'], sz_pt=t_pt, bold=True, clr='lt1' if is_dark_card else 'dk1', spc_aft=0),
+                paragraphs_xml=matching_runs(it.get('titleRuns'), title_text, def_pt=t_pt, def_bold=True, def_clr='lt1' if is_dark_card else 'dk1'),
             ))
+            track(f'sub:b_cols:{idx}:title', sub_start)
             d_pt = (11.0 if (n <= 3 and len(it['desc']) <= 110) else (9.6 if len(it['desc']) <= 180 else 8.8)) * font_scale
             desc_y = body_top + title_h + 40000
+            sub_start = len(shapes)
+            ddx, ddy = _skin_offset_emu(block_styles.get(f'sub:b_cols:{idx}:desc'))
+            desc_text = '' if (cm.get('hiddenBlocks') or {}).get(f'sub:b_cols:{idx}:desc') else it['desc']
             shapes.append(_smart_sp_box(
-                next_id(), f'ColDesc{idx + 1}', cx_pos + 140000, desc_y, cw - 280000, max(500000, cur_y + rem_h - desc_y - 120000),
+                next_id(), f'ColDesc{idx + 1}', cx_pos + 140000 + ddx, desc_y + ddy, cw - 280000, max(200000, cur_y + rem_h - desc_y - 120000),
                 anchor='t', ins=(10000, 10000, 10000, 10000),
-                paragraphs_xml=_smart_para(it['desc'], sz_pt=d_pt, clr='lt1' if is_dark_card else 'dk1', alpha=85000 if is_dark_card else 80000, spc_aft=0, ln_spc=128000),
+                paragraphs_xml=matching_runs(it.get('descRuns'), desc_text, def_pt=d_pt, def_clr='lt1' if is_dark_card else 'dk1'),
             ))
+            track(f'sub:b_cols:{idx}:desc', sub_start)
+            track(key, start)
+        track('b_cols', list_start)
+
+    # Free-Floating Overlay Layer (自由浮层三件套: text / pill / image) rendered 1:1 on top of slide
+    raw_free_items = cm.get('freeItems') if isinstance(cm.get('freeItems'), list) else []
+    if raw_free_items:
+        free_imgs_map = spec.get('images') if isinstance(spec.get('images'), dict) else {}
+        sorted_free = sorted(
+            [fi for fi in raw_free_items if isinstance(fi, dict) and fi.get('id')],
+            key=lambda x: float(x.get('zIndex') or 10),
+        )
+        for fi in sorted_free:
+            fid = str(fi.get('id') or '')
+            start = len(shapes)
+            fkind = str(fi.get('kind') or 'text')
+            try:
+                xp = max(-100.0, min(200.0, float(fi.get('xPct') or 0.0)))
+                yp = max(-100.0, min(200.0, float(fi.get('yPct') or 0.0)))
+                wp = max(0.25, min(100.0, float(fi.get('wPct') or 32.0)))
+            except Exception:
+                continue
+            fx = int(round(SLIDE_W_EMU * xp / 100.0))
+            fy = int(round(SLIDE_H_EMU * yp / 100.0))
+            fw = max(12700, int(round(SLIDE_W_EMU * wp / 100.0)))
+
+            if fkind == 'image':
+                img_entry = free_imgs_map.get(f'free:{fid}')
+                if img_entry and img_entry.get('bytes'):
+                    try:
+                        hp = max(0.25, min(100.0, float(fi.get('hPct') or 36.0)))
+                    except Exception:
+                        hp = 36.0
+                    fh = max(12700, int(round(SLIDE_H_EMU * hp / 100.0)))
+                    embed_picture(fx, fy, fw, fh, img_entry, object_fit=fi.get('fit') or 'contain', crop=fi.get('crop'), rotation=fi.get('rotation'))
+                    track(f'free:{fid}', start)
+                continue
+
+            if fkind == 'table':
+                raw_cells = fi.get('cells')
+                if isinstance(raw_cells, list) and raw_cells and isinstance(raw_cells[0], list) and raw_cells[0]:
+                    cells = [row[:12] for row in raw_cells[:20] if isinstance(row, list)]
+                    fh = max(12700, int(SLIDE_H_EMU * float(fi.get('hPct') or 24) / 100))
+                    shapes.append(_smart_table_xml(next_id(), fx, fy, fw, fh, cells[0], cells[1:], body_pt=13, plain=True))
+                    track(f'free:{fid}', start)
+                continue
+            if fkind == 'line':
+                fh = max(12700, int(SLIDE_H_EMU * float(fi.get('hPct') or 2) / 100))
+                style = fi.get('skin') or {}
+                color = _skin_color_xml(style.get('borderColor'), 'accent1')
+                ln = f'<a:ln w="{int(float(style.get("borderWidthPx") or 2) * 9525)}"><a:solidFill>{color}</a:solidFill></a:ln>'
+                shapes.append(_smart_line_xml(next_id(), f'Free_{fid}', fx, fy + fh // 2, fw, ln, fi.get('rotation')))
+                track(f'free:{fid}', start)
+                continue
+            if fkind not in ('text', 'pill', 'shape'):
+                continue
+            fi_runs = fi.get('runs') if isinstance(fi.get('runs'), list) and len(fi.get('runs')) > 0 else None
+            ftxt = (''.join(str(r.get('text') or '') for r in fi_runs) if fi_runs else str(fi.get('text') or '')).strip()
+            if not ftxt and fkind != 'shape':
+                continue
+            fsk = fi.get('skin') if isinstance(fi.get('skin'), dict) else {}
+            def_bg = 'accent1' if fkind == 'pill' else ('soft' if fkind == 'shape' else 'transparent')
+            def_fill = (
+                '<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>'
+                if fkind == 'pill'
+                else ('<a:solidFill><a:schemeClr val="lt2"/></a:solidFill>' if fkind == 'shape' else '<a:noFill/>')
+            )
+            def_ln = '<a:ln w="12700"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln>' if fkind == 'shape' else '<a:ln><a:noFill/></a:ln>'
+            fill_x = _skin_fill_xml(fsk, def_fill)
+            ln_x = _skin_ln_xml(fsk, def_ln)
+            eff_x = _skin_effect_xml(fsk)
+            try:
+                f_pt = max(9.0, min(96.0, float(fsk.get('bodyPt') or (12.0 if fkind == 'pill' else 14.0))))
+            except Exception:
+                f_pt = 12.0 if fkind == 'pill' else 14.0
+            try:
+                f_lh = max(1.0, min(2.5, float(fsk.get('lineHeight') or (1.25 if fkind == 'pill' else 1.45))))
+            except Exception:
+                f_lh = 1.4
+            f_bold = bool(fsk.get('bold', fkind == 'pill'))
+            f_under = bool(fsk.get('underline', False))
+            f_align_raw = str(fsk.get('align') or ('center' if fkind in ('pill', 'shape') else 'left'))
+            f_align = 'ctr' if f_align_raw == 'center' else ('r' if f_align_raw == 'right' else 'l')
+            bg_tok = str(fsk.get('bg') or def_bg)
+            is_dk = bg_tok in ('accent1', 'accent2', 'dark', 'dk2') or bool(fsk.get('gradient'))
+            raw_tc = str(fsk.get('textColor') or 'auto').strip()
+            if raw_tc in ('', 'auto'):
+                f_clr = 'lt1' if (is_dk or fkind == 'pill') else 'dk1'
+            elif raw_tc == 'muted':
+                f_clr = 'dk1'
+            else:
+                f_clr = raw_tc
+
+            if fi.get('hPct'):
+                try:
+                    fh = max(12700, int(round(SLIDE_H_EMU * max(0.25, min(100.0, float(fi['hPct']))) / 100.0)))
+                except Exception:
+                    fh = 480000
+            else:
+                est_lines = max(1, _smart_estimate_lines(ftxt or ' ', max(320000, fw - 140000), f_pt))
+                fh = max(320000 if fkind == 'pill' else (680000 if fkind == 'shape' else 360000), int(est_lines * f_pt * f_lh * 12700 + 160000))
+            adj_v = 50000 if fkind == 'pill' else _skin_adj(fsk, fw, fh, default_adj=8000 if fkind == 'shape' else 4500)
+            if fi_runs:
+                # Render per-run rich text inside free/cloned item 1:1
+                para_b = [[]]
+                for rr in fi_runs:
+                    t_r = str(rr.get('text') or '')
+                    if not t_r:
+                        continue
+                    for pi_r, seg_r in enumerate(t_r.split('\n')):
+                        if pi_r > 0:
+                            para_b.append([])
+                        if seg_r:
+                            para_b[-1].append({**rr, 'text': seg_r})
+                p_list = []
+                for bkt in para_b:
+                    if not bkt:
+                        p_list.append(f'<a:p><a:pPr algn="{f_align}"/><a:endParaRPr lang="zh-CN" sz="{int(round(f_pt * 100))}"/></a:p>')
+                        continue
+                    rx = []
+                    for rr in bkt:
+                        r_pt = max(9.0, min(180.0, float(rr.get('pt') or f_pt)))
+                        r_b = ' b="1"' if (rr['bold'] if 'bold' in rr else f_bold) else ''
+                        r_i = ' i="1"' if rr.get('italic') else ''
+                        r_u = ' u="sng"' if (rr['underline'] if 'underline' in rr else f_under) else ''
+                        rc = str(rr.get('color') or f_clr).strip()
+                        if rc.startswith('#') and len(rc) >= 7:
+                            c_xml = f'<a:srgbClr val="{rc[1:7].upper()}"/>'
+                        elif rc in ('accent1', 'accent2', 'dk1', 'dk2', 'lt1', 'lt2'):
+                            c_xml = f'<a:schemeClr val="{rc}"/>'
+                        elif rc == 'muted':
+                            c_xml = '<a:schemeClr val="dk1"><a:alpha val="65000"/></a:schemeClr>'
+                        else:
+                            c_xml = f'<a:schemeClr val="{f_clr if f_clr in ("accent1","accent2","dk1","dk2","lt1","lt2") else "dk1"}"/>'
+                        rx.append(
+                            f'<a:r><a:rPr lang="zh-CN" sz="{int(round(r_pt * 100))}"{r_b}{r_i}{r_u}>'
+                            f'<a:solidFill>{c_xml}</a:solidFill>'
+                            f'<a:latin typeface="Microsoft YaHei"/><a:ea typeface="Microsoft YaHei"/></a:rPr>'
+                            f'<a:t>{_xml_esc(rr["text"])}</a:t></a:r>'
+                        )
+                    p_list.append(f'<a:p><a:pPr algn="{f_align}" spcAft="2000"><a:lnSpc><a:spcPct val="{int(round(f_lh * 100000))}"/></a:lnSpc></a:pPr>{"".join(rx)}</a:p>')
+                p_xml = ''.join(p_list)
+            else:
+                p_xml = ''.join(
+                    _smart_para(line or ' ', sz_pt=f_pt, bold=f_bold, clr=f_clr, align=f_align, spc_aft=2000, ln_spc=int(round(f_lh * 100000)), underline=f_under)
+                    for line in (ftxt.splitlines() if ftxt else [''])
+                )
+            preset_geometry = fi.get('shape')
+            if preset_geometry not in ('rect', 'roundRect', 'ellipse', 'triangle', 'diamond'):
+                preset_geometry = 'roundRect'
+            shapes.append(_smart_sp_box(
+                next_id(), f'Free_{fid}', fx, fy, fw, fh,
+                fill_xml=fill_x, ln_xml=ln_x, prst=preset_geometry, adj=adj_v, effect_xml=eff_x, rotation=fi.get('rotation'),
+                anchor='ctr' if fkind in ('pill', 'shape') else 't',
+                ins=(70000, 70000, 45000, 45000),
+                paragraphs_xml=p_xml,
+            ))
+            track(f'free:{fid}', start)
+
+    grouped_indices = set()
+    for members in (cm.get('groups') or {}).values():
+        if not isinstance(members, list):
+            continue
+        parts_by_member = [set(object_shapes.get(key, ())) - grouped_indices for key in members if isinstance(key, str)]
+        present = [member for member in parts_by_member if member]
+        if len(present) < 2:
+            continue
+        indices = sorted(set.union(*present))
+        inner = ''.join(shapes[index] for index in indices)
+        for index in indices:
+            shapes[index] = ''
+        shapes[indices[-1]] = _smart_group_xml(next_id(), inner)
+        grouped_indices.update(indices)
 
     if footer:
+        has_footer_bar = ((spec.get('chrome') or {}).get('background') or {}).get('presetKey') == 'footer-bar'
+        footer_y = 6390000 if has_footer_bar else 6540000
         shapes.append(_smart_sp_box(
-            next_id(), 'Footer', safe_x, 6460000, safe_w, 240000,
+            next_id(), 'Footer', safe_x, footer_y, safe_w, 220000,
             anchor='ctr', ins=(0, 0, 0, 0),
             paragraphs_xml=_smart_para(footer, sz_pt=9.0, clr='dk1', alpha=45000, spc_aft=0),
         ))
@@ -3253,6 +4270,7 @@ def compose_presentation(deck_spec, theme_colors=None, pack_bytes_map=None):
     next_master_id = 2147483700
     next_slide_num = 1
     next_asset_seq = 1
+    chrome_bg_cache = {}
     added_overrides = {ov.attrib.get('PartName', '') for ov in ct_root if ov.tag.endswith('Override')}
     added_defaults = {df.attrib.get('Extension', '').lower() for df in ct_root if df.tag.endswith('Default')}
     imported_part_map = {}  # (pack_id, src_part) -> dst_part
@@ -3458,7 +4476,8 @@ def compose_presentation(deck_spec, theme_colors=None, pack_bytes_map=None):
                             next_asset_seq += 1
                             return next_asset_seq
                         _apply_slide_chrome_to_xml(
-                            s_root, r_iter_root, spec['chrome'], parts, _alloc_seq, ensure_default_ext, pack_zips, import_dep_part
+                            s_root, r_iter_root, spec['chrome'], parts, _alloc_seq, ensure_default_ext, pack_zips, import_dep_part,
+                            colors=colors, bg_media_cache=chrome_bg_cache,
                         )
                     append_slide(serialize_xml(s_root, src_raw), serialize_xml(r_iter_root, slide_rels_bytes))
             elif spec.get('kind') == 'smart':
@@ -3473,8 +4492,10 @@ def compose_presentation(deck_spec, theme_colors=None, pack_bytes_map=None):
                 if spec.get('chrome') and not (spec['chrome'].get('header') or {}).get('skipBuiltin'):
                     s_root = ET.fromstring(s_bytes)
                     r_iter_root = ET.fromstring(r_bytes)
+                    smart_chrome = {**spec['chrome'], 'skipReflow': True, 'stripOriginalChrome': False}
                     _apply_slide_chrome_to_xml(
-                        s_root, r_iter_root, spec['chrome'], parts, _alloc_smart_seq, ensure_default_ext, pack_zips, import_dep_part
+                        s_root, r_iter_root, smart_chrome, parts, _alloc_smart_seq, ensure_default_ext, pack_zips, import_dep_part,
+                        colors=colors, bg_media_cache=chrome_bg_cache,
                     )
                     s_bytes = serialize_xml(s_root, s_bytes)
                     r_bytes = serialize_xml(r_iter_root, r_bytes)
@@ -3495,7 +4516,8 @@ def compose_presentation(deck_spec, theme_colors=None, pack_bytes_map=None):
                         next_asset_seq += 1
                         return next_asset_seq
                     _apply_slide_chrome_to_xml(
-                        s_root, r_iter_root, spec['chrome'], parts, _alloc_seq, ensure_default_ext, pack_zips, import_dep_part
+                        s_root, r_iter_root, spec['chrome'], parts, _alloc_seq, ensure_default_ext, pack_zips, import_dep_part,
+                        colors=colors, bg_media_cache=chrome_bg_cache,
                     )
                     return serialize_xml(s_root, s_bytes), serialize_xml(r_iter_root, builtin_rels)
 
@@ -3769,110 +4791,407 @@ def _max_shape_id(s_root):
 
 
 def _build_builtin_header_shapes(preset_key, title_text, sec_no, chapter_text, alloc_id):
-    """Build native editable OOXML header shapes (0% ~ 14% top band) bound to theme accent1/accent2."""
+    """Build native editable OOXML header shapes (0% ~ 14% top band) matching SlideChromeHeaderLayer 1:1."""
     sw, sh = SLIDE_W_EMU, SLIDE_H_EMU
     t_esc = _esc_xml(title_text or '企划页面')
     num_esc = _esc_xml(sec_no or '01')
     ch_esc = _esc_xml(chapter_text or '')
     nodes = []
 
-    def rect_sp(x, y, cx, cy, fill_xml, geom='rect', name='HeaderShape'):
+    def rect_sp(x, y, cx, cy, fill_xml, geom='rect', name='HeaderShape', adj=None):
         sid = alloc_id()
+        av_lst = f'<a:avLst><a:gd name="adj" fmla="val {int(adj)}"/></a:avLst>' if adj is not None else '<a:avLst/>'
         return _xml_el(f'''
         <p:sp xmlns:p="{NS['p']}" xmlns:a="{NS['a']}">
           <p:nvSpPr><p:cNvPr id="{sid}" name="{name}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
           <p:spPr>
-            <a:xfrm><a:off x="{int(x)}" y="{int(y)}"/><a:ext cx="{int(cx)}" cy="{int(cy)}"/></a:xfrm>
-            <a:prstGeom prst="{geom}"><a:avLst/></a:prstGeom>
+            <a:xfrm><a:off x="{int(round(x))}" y="{int(round(y))}"/><a:ext cx="{max(1, int(round(cx)))}" cy="{max(1, int(round(cy)))}"/></a:xfrm>
+            <a:prstGeom prst="{geom}">{av_lst}</a:prstGeom>
             {fill_xml}
             <a:ln><a:noFill/></a:ln>
           </p:spPr>
         </p:sp>''')
 
-    def text_sp(x, y, cx, cy, txt, sz_pt=24, bold=True, color_scheme='dk1', align='l', name='HeaderTitle'):
+    def poly_sp(x, y, cx, cy, path_w, path_h, pts, fill_xml, name='HeaderPoly'):
+        """Build an exact native editable OOXML custom-geometry polygon matching frontend SVG coordinates 1:1."""
         sid = alloc_id()
-        b_attr = ' b="1"' if bold else ''
+        segs = [f'<a:moveTo><a:pt x="{int(pts[0][0])}" y="{int(pts[0][1])}"/></a:moveTo>']
+        for px, py in pts[1:]:
+            segs.append(f'<a:lnTo><a:pt x="{int(px)}" y="{int(py)}"/></a:lnTo>')
+        segs.append('<a:close/>')
+        return _xml_el(f'''
+        <p:sp xmlns:p="{NS['p']}" xmlns:a="{NS['a']}">
+          <p:nvSpPr><p:cNvPr id="{sid}" name="{name}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+          <p:spPr>
+            <a:xfrm><a:off x="{int(round(x))}" y="{int(round(y))}"/><a:ext cx="{max(1, int(round(cx)))}" cy="{max(1, int(round(cy)))}"/></a:xfrm>
+            <a:custGeom>
+              <a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/>
+              <a:rect l="l" t="t" r="r" b="b"/>
+              <a:pathLst>
+                <a:path w="{int(path_w)}" h="{int(path_h)}">{"".join(segs)}</a:path>
+              </a:pathLst>
+            </a:custGeom>
+            {fill_xml}
+            <a:ln><a:noFill/></a:ln>
+          </p:spPr>
+        </p:sp>''')
+
+    def rich_text_sp(x, y, cx, cy, runs, align='l', name='HeaderTitle', ins=(0, 0, 0, 0)):
+        """Build multi-run header text box with exact Microsoft YaHei latin+ea typeface & per-run alpha."""
+        sid = alloc_id()
+        r_xml_parts = []
+        for r_item in runs:
+            r_txt = r_item.get('text', '')
+            if not r_txt:
+                continue
+            r_sz = int(round(float(r_item.get('sz', 20.0)) * 100))
+            r_b = ' b="1"' if r_item.get('bold', True) else ''
+            r_clr = r_item.get('color', 'dk1')
+            r_alpha = r_item.get('alpha')
+            alpha_tag = f'<a:alpha val="{int(r_alpha)}"/>' if r_alpha is not None else ''
+            r_xml_parts.append(
+                f'<a:r><a:rPr lang="zh-CN" sz="{r_sz}"{r_b}>'
+                f'<a:solidFill><a:schemeClr val="{r_clr}">{alpha_tag}</a:schemeClr></a:solidFill>'
+                f'<a:latin typeface="Microsoft YaHei"/><a:ea typeface="Microsoft YaHei"/>'
+                f'</a:rPr><a:t xml:space="preserve">{r_txt}</a:t></a:r>'
+            )
+        l_ins, r_ins, t_ins, b_ins = ins
         return _xml_el(f'''
         <p:sp xmlns:p="{NS['p']}" xmlns:a="{NS['a']}">
           <p:nvSpPr><p:cNvPr id="{sid}" name="{name}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
           <p:spPr>
-            <a:xfrm><a:off x="{int(x)}" y="{int(y)}"/><a:ext cx="{int(cx)}" cy="{int(cy)}"/></a:xfrm>
+            <a:xfrm><a:off x="{int(round(x))}" y="{int(round(y))}"/><a:ext cx="{max(1, int(round(cx)))}" cy="{max(1, int(round(cy)))}"/></a:xfrm>
             <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
             <a:noFill/><a:ln><a:noFill/></a:ln>
           </p:spPr>
           <p:txBody>
-            <a:bodyPr wrap="square" anchor="ctr" lIns="45720" rIns="45720" tIns="18288" bIns="18288"/>
+            <a:bodyPr wrap="square" anchor="ctr" lIns="{l_ins}" rIns="{r_ins}" tIns="{t_ins}" bIns="{b_ins}"/>
             <a:lstStyle/>
             <a:p>
               <a:pPr algn="{align}"/>
-              <a:r>
-                <a:rPr lang="zh-CN" sz="{int(sz_pt * 100)}"{b_attr}>
-                  <a:solidFill><a:schemeClr val="{color_scheme}"/></a:solidFill>
-                  <a:ea typeface="Microsoft YaHei"/>
-                </a:rPr>
-                <a:t>{txt}</a:t>
-              </a:r>
+              {"".join(r_xml_parts)}
             </a:p>
           </p:txBody>
         </p:sp>''')
 
     a1_fill = '<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>'
     a2_fill = '<a:solidFill><a:schemeClr val="accent2"/></a:solidFill>'
+    a1_70_fill = '<a:solidFill><a:schemeClr val="accent1"><a:alpha val="70000"/></a:schemeClr></a:solidFill>'
+    a2_90_fill = '<a:solidFill><a:schemeClr val="accent2"><a:alpha val="90000"/></a:schemeClr></a:solidFill>'
     grad_fill = '''<a:gradFill><a:gsLst>
       <a:gs pos="0"><a:schemeClr val="accent1"/></a:gs>
       <a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs>
     </a:gsLst><a:lin ang="0" scaled="1"/></a:gradFill>'''
     soft_line = '<a:solidFill><a:schemeClr val="accent1"><a:alpha val="22000"/></a:schemeClr></a:solidFill>'
+    fade_line = '''<a:gradFill><a:gsLst>
+      <a:gs pos="0"><a:schemeClr val="accent1"><a:alpha val="35000"/></a:schemeClr></a:gs>
+      <a:gs pos="100000"><a:schemeClr val="accent1"><a:alpha val="0"/></a:schemeClr></a:gs>
+    </a:gsLst><a:lin ang="0" scaled="1"/></a:gradFill>'''
 
     if preset_key == 'full-bar':
-        # 通栏渐变填充标题条 + 白字标题
-        nodes.append(rect_sp(0, 0, sw, sh * 0.125, grad_fill, 'rect', 'HeaderFullBar'))
-        nodes.append(rect_sp(0, sh * 0.125, sw, sh * 0.008, a2_fill, 'rect', 'HeaderFullAccent'))
-        nodes.append(text_sp(sw * 0.04, sh * 0.015, sw * 0.68, sh * 0.095, f'{num_esc}  {t_esc}', 24, True, 'lt1'))
+        # 通栏渐变填充标题条 (height 13.5%: top 92% grad + bottom 8% accent2)
+        bar_h = sh * 0.135 * 0.92
+        stripe_h = sh * 0.135 * 0.08
+        nodes.append(rect_sp(0, 0, sw, bar_h, grad_fill, 'rect', 'HeaderFullBar'))
+        nodes.append(rect_sp(0, bar_h, sw, stripe_h, a2_fill, 'rect', 'HeaderFullAccent'))
+        nodes.append(rich_text_sp(
+            sw * 0.04, 0, sw * 0.68, bar_h,
+            [
+                {'text': f'{num_esc}  ', 'sz': 21.6, 'bold': True, 'color': 'lt1', 'alpha': 82000},
+                {'text': t_esc, 'sz': 21.6, 'bold': True, 'color': 'lt1'},
+            ],
+            align='l', name='HeaderTitle',
+        ))
         if ch_esc:
-            nodes.append(text_sp(sw * 0.74, sh * 0.03, sw * 0.22, sh * 0.065, ch_esc, 12, False, 'lt1', 'r', 'HeaderChapter'))
+            nodes.append(rich_text_sp(
+                sw * 0.72, 0, sw * 0.24, bar_h,
+                [{'text': ch_esc, 'sz': 10.6, 'bold': False, 'color': 'lt1', 'alpha': 82000}],
+                align='r', name='HeaderChapter',
+            ))
     elif preset_key == 'left-badge':
-        # 左竖条 + 序号徽章 + 标题 + 底细线
-        nodes.append(rect_sp(sw * 0.035, sh * 0.032, sw * 0.008, sh * 0.072, a1_fill, 'rect', 'HeaderLeftBar'))
-        nodes.append(rect_sp(sw * 0.052, sh * 0.038, sw * 0.048, sh * 0.06, a1_fill, 'roundRect', 'HeaderNumPill'))
-        nodes.append(text_sp(sw * 0.052, sh * 0.038, sw * 0.048, sh * 0.06, num_esc, 14, True, 'lt1', 'ctr', 'HeaderNumText'))
-        nodes.append(text_sp(sw * 0.11, sh * 0.028, sw * 0.65, sh * 0.08, t_esc, 24, True, 'dk1'))
-        nodes.append(rect_sp(sw * 0.035, sh * 0.125, sw * 0.93, sh * 0.004, soft_line, 'rect', 'HeaderBottomLine'))
+        # 左竖条 + 圆角序号徽章 + 深色大标题 + 右侧章节 + 通栏底细线 (height 13.5%)
+        hdr_h = sh * 0.135
+        bar_h = sh * (3.6 * 16.0 / 9.0 / 100.0)
+        nodes.append(rect_sp(sw * 0.036, (hdr_h - bar_h) / 2.0, sw * 0.0075, bar_h, a1_fill, 'roundRect', 'HeaderLeftBar', adj=20000))
+        pill_w = sw * 0.034
+        pill_h = sh * 0.046
+        pill_x = sw * 0.0525
+        pill_y = (hdr_h - pill_h) / 2.0
+        nodes.append(rect_sp(pill_x, pill_y, pill_w, pill_h, a1_fill, 'roundRect', 'HeaderNumPill', adj=18000))
+        nodes.append(rich_text_sp(
+            pill_x, pill_y, pill_w, pill_h,
+            [{'text': num_esc, 'sz': 13.0, 'bold': True, 'color': 'lt1'}],
+            align='ctr', name='HeaderNumText',
+        ))
+        nodes.append(rich_text_sp(
+            sw * 0.096, sh * 0.015, sw * 0.64, sh * 0.105,
+            [{'text': t_esc, 'sz': 22.1, 'bold': True, 'color': 'dk1'}],
+            align='l', name='HeaderTitle',
+        ))
+        if ch_esc:
+            nodes.append(rich_text_sp(
+                sw * 0.724, sh * 0.035, sw * 0.24, sh * 0.065,
+                [{'text': ch_esc, 'sz': 10.6, 'bold': False, 'color': 'accent4'}],
+                align='r', name='HeaderChapter',
+            ))
+        nodes.append(rect_sp(0, sh * 0.1335, sw, sh * 0.0018, soft_line, 'rect', 'HeaderBottomLine'))
     elif preset_key == 'corner-cut':
-        # 折角不规则装饰色块 + 标题 + 右侧几何饰条
-        nodes.append(rect_sp(0, 0, sw * 0.48, sh * 0.112, grad_fill, 'snip2DiagRect', 'HeaderCornerPoly'))
-        nodes.append(rect_sp(sw * 0.49, sh * 0.048, sw * 0.06, sh * 0.022, a2_fill, 'parallelogram', 'HeaderAccentChip1'))
-        nodes.append(rect_sp(sw * 0.56, sh * 0.048, sw * 0.028, sh * 0.022, a1_fill, 'parallelogram', 'HeaderAccentChip2'))
-        nodes.append(text_sp(sw * 0.04, sh * 0.014, sw * 0.42, sh * 0.084, f'{num_esc} {t_esc}', 22, True, 'lt1'))
+        # 折角不规则装饰色块 (SVG viewBox 0 0 1000 135, height 13.5% => 1 unit = 0.001*sw / 0.001*sh)
+        # Main: (0,0)-(500,0)-(455,112)-(0,112)
+        nodes.append(poly_sp(0, 0, sw * 0.500, sh * 0.112, 500, 112, [(0, 0), (500, 0), (455, 112), (0, 112)], grad_fill, 'HeaderCornerPoly'))
+        # Chip1: (518,45)-(582,45)-(568,72)-(504,72) opacity 0.9
+        nodes.append(poly_sp(sw * 0.504, sh * 0.045, sw * 0.078, sh * 0.027, 78, 27, [(14, 0), (78, 0), (64, 27), (0, 27)], a2_90_fill, 'HeaderAccentChip1'))
+        # Chip2: (596,45)-(628,45)-(614,72)-(582,72) opacity 0.7
+        nodes.append(poly_sp(sw * 0.582, sh * 0.045, sw * 0.046, sh * 0.027, 46, 27, [(14, 0), (46, 0), (32, 27), (0, 27)], a1_70_fill, 'HeaderAccentChip2'))
+        nodes.append(rich_text_sp(
+            sw * 0.036, sh * 0.0108, sw * 0.41, sh * 0.0972,
+            [
+                {'text': f'{num_esc}  ', 'sz': 19.7, 'bold': True, 'color': 'lt1', 'alpha': 85000},
+                {'text': t_esc, 'sz': 19.7, 'bold': True, 'color': 'lt1'},
+            ],
+            align='l', name='HeaderTitle',
+        ))
         if ch_esc:
-            nodes.append(text_sp(sw * 0.72, sh * 0.03, sw * 0.24, sh * 0.055, ch_esc, 11, False, 'accent1', 'r', 'HeaderChapter'))
+            nodes.append(rich_text_sp(
+                sw * 0.684, sh * 0.036, sw * 0.28, sh * 0.044,
+                [{'text': ch_esc, 'sz': 10.6, 'bold': True, 'color': 'accent1'}],
+                align='r', name='HeaderChapter',
+            ))
     elif preset_key == 'top-stripe':
-        # 顶边双色彩带 + 精简大标题
-        nodes.append(rect_sp(0, 0, sw * 0.72, sh * 0.016, a1_fill, 'rect', 'HeaderTopStripe1'))
-        nodes.append(rect_sp(sw * 0.72, 0, sw * 0.28, sh * 0.016, a2_fill, 'rect', 'HeaderTopStripe2'))
-        nodes.append(text_sp(sw * 0.04, sh * 0.034, sw * 0.06, sh * 0.075, num_esc, 24, True, 'accent1', 'l', 'HeaderNum'))
-        nodes.append(text_sp(sw * 0.095, sh * 0.034, sw * 0.66, sh * 0.075, t_esc, 24, True, 'dk1'))
+        # 顶边双色彩带 (12% of 13.5% = 1.62%) + 编号大标题 (22%~100% of 13.5%)
+        stripe_h = sh * 0.135 * 0.12
+        row_y = sh * 0.135 * 0.22
+        row_h = sh * 0.135 * 0.78
+        nodes.append(rect_sp(0, 0, sw * 0.72, stripe_h, a1_fill, 'rect', 'HeaderTopStripe1'))
+        nodes.append(rect_sp(sw * 0.72, 0, sw * 0.28, stripe_h, a2_fill, 'rect', 'HeaderTopStripe2'))
+        nodes.append(rich_text_sp(
+            sw * 0.036, row_y, sw * 0.68, row_h,
+            [
+                {'text': f'{num_esc}  ', 'sz': 22.6, 'bold': True, 'color': 'accent1'},
+                {'text': t_esc, 'sz': 22.6, 'bold': True, 'color': 'dk1'},
+            ],
+            align='l', name='HeaderTitle',
+        ))
         if ch_esc:
-            nodes.append(text_sp(sw * 0.76, sh * 0.044, sw * 0.20, sh * 0.055, ch_esc, 11, False, 'accent4', 'r', 'HeaderChapter'))
+            nodes.append(rich_text_sp(
+                sw * 0.724, row_y, sw * 0.24, row_h,
+                [{'text': ch_esc, 'sz': 10.6, 'bold': False, 'color': 'accent4'}],
+                align='r', name='HeaderChapter',
+            ))
     elif preset_key == 'thin-divider':
-        # 底边渐细分割线极简页眉
-        nodes.append(text_sp(sw * 0.04, sh * 0.026, sw * 0.70, sh * 0.078, t_esc, 24, True, 'dk1'))
-        nodes.append(rect_sp(sw * 0.04, sh * 0.114, sw * 0.14, sh * 0.009, a1_fill, 'rect', 'HeaderUnderlineAccent'))
-        nodes.append(rect_sp(sw * 0.18, sh * 0.117, sw * 0.78, sh * 0.003, soft_line, 'rect', 'HeaderUnderlineRest'))
+        # 底边渐细分割线极简页眉 (height 13.2%, padding 0 3.8%)
+        nodes.append(rich_text_sp(
+            sw * 0.038, sh * 0.022, sw * 0.68, sh * 0.070,
+            [{'text': t_esc, 'sz': 22.6, 'bold': True, 'color': 'dk1'}],
+            align='l', name='HeaderTitle',
+        ))
         if ch_esc:
-            nodes.append(text_sp(sw * 0.74, sh * 0.04, sw * 0.22, sh * 0.055, ch_esc, 11, False, 'accent1', 'r', 'HeaderChapter'))
+            nodes.append(rich_text_sp(
+                sw * 0.722, sh * 0.028, sw * 0.24, sh * 0.056,
+                [{'text': ch_esc, 'sz': 10.6, 'bold': True, 'color': 'accent1'}],
+                align='r', name='HeaderChapter',
+            ))
+        line_w_total = sw * 0.924
+        accent_w = line_w_total * 0.14
+        nodes.append(rect_sp(sw * 0.038, sh * 0.104, accent_w, sh * 0.008, a1_fill, 'roundRect', 'HeaderUnderlineAccent', adj=25000))
+        nodes.append(rect_sp(sw * 0.038 + accent_w, sh * 0.1064, line_w_total - accent_w, sh * 0.0032, fade_line, 'rect', 'HeaderUnderlineRest'))
     else:
-        # Default 'slant-ribbon': 斜切不规则几何色块 + 标题 + 辅色细线
-        nodes.append(rect_sp(0, sh * 0.02, sw * 0.44, sh * 0.095, a1_fill, 'parallelogram', 'HeaderSlantMain'))
-        nodes.append(rect_sp(sw * 0.445, sh * 0.02, sw * 0.035, sh * 0.095, a2_fill, 'parallelogram', 'HeaderSlantTail'))
-        nodes.append(rect_sp(sw * 0.04, sh * 0.128, sw * 0.92, sh * 0.004, soft_line, 'rect', 'HeaderSlantLine'))
-        nodes.append(text_sp(sw * 0.04, sh * 0.025, sw * 0.38, sh * 0.084, f'{num_esc}  {t_esc}', 21, True, 'lt1'))
+        # Default 'slant-ribbon': SVG viewBox 0 0 1000 140, height 14% => 1 unit = 0.001*sw / 0.001*sh
+        # Main: (0,18)-(468,18)-(432,116)-(0,116) — left edge flush vertical at x=0, right edge slants cleanly!
+        nodes.append(poly_sp(0, sh * 0.018, sw * 0.468, sh * 0.098, 468, 98, [(0, 0), (468, 0), (432, 98), (0, 98)], a1_fill, 'HeaderSlantMain'))
+        # Tail: (476,18)-(516,18)-(480,116)-(440,116) — parallel 8-unit gap & identical slant angle!
+        nodes.append(poly_sp(sw * 0.440, sh * 0.018, sw * 0.076, sh * 0.098, 76, 98, [(36, 0), (76, 0), (40, 98), (0, 98)], a2_fill, 'HeaderSlantTail'))
+        # Bottom fine rule: x=36, y=130, w=928, h=4, opacity=0.22
+        nodes.append(rect_sp(sw * 0.036, sh * 0.130, sw * 0.928, sh * 0.004, soft_line, 'rect', 'HeaderSlantLine'))
+        # Title: left 3.4%, top 14% of 14% (1.96%), width 39%, height 68% of 14% (9.52%)
+        nodes.append(rich_text_sp(
+            sw * 0.034, sh * 0.0196, sw * 0.39, sh * 0.0952,
+            [
+                {'text': f'{num_esc}  ', 'sz': 19.7, 'bold': True, 'color': 'lt1', 'alpha': 85000},
+                {'text': t_esc, 'sz': 19.7, 'bold': True, 'color': 'lt1'},
+            ],
+            align='l', name='HeaderTitle',
+        ))
         if ch_esc:
-            nodes.append(text_sp(sw * 0.72, sh * 0.04, sw * 0.24, sh * 0.055, ch_esc, 11, False, 'accent4', 'r', 'HeaderChapter'))
+            # Chapter: right 3.6%, top 34% of 14% (4.76%)
+            nodes.append(rich_text_sp(
+                sw * 0.684, sh * 0.038, sw * 0.28, sh * 0.044,
+                [{'text': ch_esc, 'sz': 10.6, 'bold': False, 'color': 'accent4'}],
+                align='r', name='HeaderChapter',
+            ))
     return nodes
 
 
-def _apply_slide_chrome_to_xml(s_root, r_root, chrome_spec, parts, alloc_asset_seq, ensure_default_ext, pack_zips, import_dep_part):
+def _hex_to_rgb_tuple(h, fallback=(255, 255, 255)):
+    s = str(h or '').strip().lstrip('#')
+    if len(s) == 6:
+        try:
+            return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16))
+        except ValueError:
+            pass
+    return fallback
+
+
+def _render_chrome_bg_image(bg_spec, colors):
+    """Render 1:1 CSS-exact slide background PNG/JPEG for corner-glow, tech-grid, and custom images."""
+    c = {**DEFAULT_THEME_COLORS, **(colors or {})}
+    bg_rgb = _hex_to_rgb_tuple(c.get('lt1'), (255, 255, 255))
+    a1_rgb = _hex_to_rgb_tuple(c.get('accent1'), (37, 99, 235))
+    a2_rgb = _hex_to_rgb_tuple(c.get('accent2'), (14, 165, 233))
+
+    try:
+        from PIL import Image
+        import numpy as np
+    except Exception:
+        return None, 'png'
+
+    if bg_spec.get('imageBytes'):
+        try:
+            with Image.open(io.BytesIO(bg_spec['imageBytes'])) as im_src:
+                im = im_src.convert('RGB')
+            iw, ih = im.size
+            # Center-crop to exact 16:9 (CSS object-fit: cover)
+            target_ar = 16.0 / 9.0
+            cur_ar = iw / float(max(1, ih))
+            if cur_ar > target_ar * 1.005:
+                new_w = max(1, int(round(ih * target_ar)))
+                left = (iw - new_w) // 2
+                im = im.crop((left, 0, left + new_w, ih))
+            elif cur_ar < target_ar * 0.995:
+                new_h = max(1, int(round(iw / target_ar)))
+                top = (ih - new_h) // 2
+                im = im.crop((0, top, iw, top + new_h))
+            out_w = min(1920, max(960, im.size[0]))
+            out_h = max(540, int(round(out_w * 9.0 / 16.0)))
+            if im.size != (out_w, out_h):
+                im = im.resize((out_w, out_h), Image.Resampling.LANCZOS)
+            arr = np.asarray(im, dtype=np.float32)
+            bg_arr = np.array(bg_rgb, dtype=np.float32).reshape(1, 1, 3)
+            opacity = max(0.0, min(1.0, float(bg_spec.get('opacity') if bg_spec.get('opacity') is not None else 1.0)))
+            if opacity < 0.999:
+                arr = bg_arr * (1.0 - opacity) + arr * opacity
+            if bg_spec.get('tintWithAccent'):
+                # W3C CSS mix-blend-mode: color at 42% opacity (SetLum(primary, Lum(backdrop)))
+                lum = (0.30 * arr[:, :, 0] + 0.59 * arr[:, :, 1] + 0.11 * arr[:, :, 2]) / 255.0
+                pr = np.array(a1_rgb, dtype=np.float32) / 255.0
+                pr_lum = 0.30 * pr[0] + 0.59 * pr[1] + 0.11 * pr[2]
+                d = lum[:, :, None] - pr_lum
+                tinted = pr.reshape(1, 1, 3) + d
+                # ClipColor per W3C Compositing spec
+                c_min = np.min(tinted, axis=2, keepdims=True)
+                c_max = np.max(tinted, axis=2, keepdims=True)
+                l3 = lum[:, :, None]
+                low_mask = c_min < 0.0
+                denom_lo = np.maximum(1e-5, l3 - c_min)
+                tinted = np.where(low_mask, l3 + ((tinted - l3) * l3) / denom_lo, tinted)
+                high_mask = c_max > 1.0
+                denom_hi = np.maximum(1e-5, c_max - l3)
+                tinted = np.where(high_mask, l3 + ((tinted - l3) * (1.0 - l3)) / denom_hi, tinted)
+                tinted_255 = np.clip(tinted, 0.0, 1.0) * 255.0
+                arr = arr * 0.58 + tinted_255 * 0.42
+            veil = max(0.0, min(0.95, float(bg_spec.get('veilOpacity') or 0.0)))
+            if veil > 0.005:
+                arr = arr * (1.0 - veil) + bg_arr * veil
+            out_im = Image.fromarray(np.clip(np.rint(arr), 0, 255).astype(np.uint8), mode='RGB')
+            buf = io.BytesIO()
+            out_im.save(buf, format='JPEG', quality=90, optimize=True)
+            return buf.getvalue(), 'jpg'
+        except Exception:
+            return None, 'png'
+
+    pk = bg_spec.get('presetKey') or ''
+    if pk == 'corner-glow':
+        # Exact CSS:
+        # radial-gradient(circle at 92% 94%, color-mix(primary 16%, transparent) 0%, transparent 44%),
+        # radial-gradient(circle at 6% 12%, color-mix(secondary 10%, transparent) 0%, transparent 36%), bg
+        w, h = 1280, 720
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        out = np.empty((h, w, 3), dtype=np.float32)
+        out[:, :, 0] = bg_rgb[0]
+        out[:, :, 1] = bg_rgb[1]
+        out[:, :, 2] = bg_rgb[2]
+
+        # Layer 2 (top-left secondary glow, farthest-corner circle)
+        cx2, cy2 = 0.06 * w, 0.12 * h
+        R2 = max(
+            math.hypot(cx2, cy2),
+            math.hypot(w - cx2, cy2),
+            math.hypot(cx2, h - cy2),
+            math.hypot(w - cx2, h - cy2),
+        )
+        r2 = max(1.0, 0.36 * R2)
+        d2 = np.hypot(xx - cx2, yy - cy2)
+        a2 = np.clip(1.0 - d2 / r2, 0.0, 1.0) * 0.10
+        a2_3 = a2[:, :, None]
+        out = out * (1.0 - a2_3) + np.array(a2_rgb, dtype=np.float32).reshape(1, 1, 3) * a2_3
+
+        # Layer 1 (bottom-right primary glow, farthest-corner circle)
+        cx1, cy1 = 0.92 * w, 0.94 * h
+        R1 = max(
+            math.hypot(cx1, cy1),
+            math.hypot(w - cx1, cy1),
+            math.hypot(cx1, h - cy1),
+            math.hypot(w - cx1, h - cy1),
+        )
+        r1 = max(1.0, 0.44 * R1)
+        d1 = np.hypot(xx - cx1, yy - cy1)
+        a1 = np.clip(1.0 - d1 / r1, 0.0, 1.0) * 0.16
+        a1_3 = a1[:, :, None]
+        out = out * (1.0 - a1_3) + np.array(a1_rgb, dtype=np.float32).reshape(1, 1, 3) * a1_3
+
+        out_im = Image.fromarray(np.clip(np.rint(out), 0, 255).astype(np.uint8), mode='RGB')
+        buf = io.BytesIO()
+        out_im.save(buf, format='PNG', optimize=True)
+        return buf.getvalue(), 'png'
+
+    if pk == 'tech-grid':
+        # Exact CSS: radial-gradient(color-mix(primary 16%, transparent) 1px, transparent 1px), size 2.2cqw x 2.2cqw
+        w, h = 1920, 1080
+        pitch = 0.022 * w  # 42.24px
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        dx = np.mod(xx, pitch) - (pitch * 0.5)
+        dy = np.mod(yy, pitch) - (pitch * 0.5)
+        dist = np.hypot(dx, dy)
+        # 1px radius at 960px stage => 2.0px radius at 1920px HiDPI, soft anti-aliased edge
+        dot_mask = np.clip((2.4 - dist) / 0.9, 0.0, 1.0) * 0.16
+        m3 = dot_mask[:, :, None]
+        bg_arr = np.array(bg_rgb, dtype=np.float32).reshape(1, 1, 3)
+        a1_arr = np.array(a1_rgb, dtype=np.float32).reshape(1, 1, 3)
+        out = bg_arr * (1.0 - m3) + a1_arr * m3
+        out_im = Image.fromarray(np.clip(np.rint(out), 0, 255).astype(np.uint8), mode='RGB')
+        buf = io.BytesIO()
+        out_im.save(buf, format='PNG', optimize=True)
+        return buf.getvalue(), 'png'
+
+    return None, 'png'
+
+
+def _set_slide_bg_picture(s_root, r_root, media_part):
+    """Apply a true OOXML slide background <p:bg><p:bgPr><a:blipFill> referencing media_part."""
+    c_sld = s_root.find('./p:cSld', NS)
+    if c_sld is None:
+        return
+    rid = _next_slide_rid(r_root)
+    ET.SubElement(r_root, f'{REL_NS}Relationship', {
+        'Id': rid, 'Type': REL_TYPE_IMAGE, 'Target': posixpath.relpath(media_part, 'ppt/slides'),
+    })
+    old_bg = c_sld.find('./p:bg', NS)
+    if old_bg is not None:
+        c_sld.remove(old_bg)
+    bg_el = _xml_el(f'''
+    <p:bg xmlns:p="{NS['p']}" xmlns:a="{NS['a']}" xmlns:r="{NS['r']}">
+      <p:bgPr>
+        <a:blipFill dpi="0" rotWithShape="1">
+          <a:blip r:embed="{rid}"/>
+          <a:stretch><a:fillRect/></a:stretch>
+        </a:blipFill>
+        <a:effectLst/>
+      </p:bgPr>
+    </p:bg>''')
+    c_sld.insert(0, bg_el)
+
+
+def _apply_slide_chrome_to_xml(s_root, r_root, chrome_spec, parts, alloc_asset_seq, ensure_default_ext, pack_zips, import_dep_part, colors=None, bg_media_cache=None):
     """Apply 3-zone slide chrome (background + top header bar) directly onto a slide XML + rels tree."""
     if not chrome_spec or not chrome_spec.get('apply'):
         return
@@ -3884,8 +5203,8 @@ def _apply_slide_chrome_to_xml(s_root, r_root, chrome_spec, parts, alloc_asset_s
     if chrome_spec.get('stripOriginalChrome'):
         _strip_original_chrome_from_slide(s_root, sw, sh)
 
-    # Auto-align content zone vertically to sit snugly below 0%~14% top header (eliminates giant gap & prevents overlap!)
-    if (chrome_spec.get('header') or {}).get('presetKey') or (chrome_spec.get('header') or {}).get('customPptxKey'):
+    # Auto-align content zone vertically to sit snugly below 0%~14% top header (legacy cloned slides only; smart slides already honor exact body_y..body_bottom!)
+    if not chrome_spec.get('skipReflow') and ((chrome_spec.get('header') or {}).get('presetKey') or (chrome_spec.get('header') or {}).get('customPptxKey')):
         _reflow_body_vertical_emu(sp_tree, sw, sh, target_top=0.165, target_bot=0.935)
 
     next_id_box = [_max_shape_id(s_root) + 1]
@@ -3900,77 +5219,51 @@ def _apply_slide_chrome_to_xml(s_root, r_root, chrome_spec, parts, alloc_asset_s
         if ch.tag in (f'{P_NS}nvGrpSpPr', f'{P_NS}grpSpPr'):
             bg_insert_idx = idx + 1
 
-    # Layer 1: Background Zone
+    # Layer 1: Background Zone (true <p:bg> picture for CSS-exact corner-glow / tech-grid / custom cover+tint+veil, shared across slides!)
     bg = chrome_spec.get('background') or {}
-    if bg.get('imageBytes'):
-        ext = 'jpg' if str(bg.get('ext', 'png')).lower() in ('jpg', 'jpeg') else 'png'
-        seq = alloc_asset_seq()
-        dst_img = f'ppt/media/bg_c{seq}.{ext}'
-        parts[dst_img] = bg['imageBytes']
-        ensure_default_ext(dst_img, {'png': 'image/png', 'jpg': 'image/jpeg'})
-        rid = _next_slide_rid(r_root)
-        ET.SubElement(r_root, f'{REL_NS}Relationship', {
-            'Id': rid, 'Type': REL_TYPE_IMAGE, 'Target': posixpath.relpath(dst_img, 'ppt/slides'),
-        })
-        pic_id = alloc_id()
-        pic_el = _xml_el(f'''
-        <p:pic xmlns:p="{NS['p']}" xmlns:a="{NS['a']}" xmlns:r="{NS['r']}">
-          <p:nvPicPr>
-            <p:cNvPr id="{pic_id}" name="ChromeBackground"/>
-            <p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr>
-            <p:nvPr/>
-          </p:nvPicPr>
-          <p:blipFill>
-            <a:blip r:embed="{rid}"/>
-            <a:stretch><a:fillRect/></a:stretch>
-          </p:blipFill>
-          <p:spPr>
-            <a:xfrm><a:off x="0" y="0"/><a:ext cx="{sw}" cy="{sh}"/></a:xfrm>
-            <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
-          </p:spPr>
-        </p:pic>''')
-        sp_tree.insert(bg_insert_idx, pic_el)
-        bg_insert_idx += 1
+    bg_pk = bg.get('presetKey') or ''
+    if bg.get('imageBytes') or bg_pk in ('corner-glow', 'tech-grid'):
+        c = {**DEFAULT_THEME_COLORS, **(colors or {})}
+        if bg.get('imageBytes'):
+            import hashlib
+            img_digest = hashlib.sha256(bg['imageBytes']).hexdigest()[:16]
+            cache_key = ('img', img_digest, round(float(bg.get('opacity') if bg.get('opacity') is not None else 1.0), 3), round(float(bg.get('veilOpacity') or 0.0), 3), bool(bg.get('tintWithAccent')), c.get('lt1'), c.get('accent1'))
+        else:
+            cache_key = (bg_pk, c.get('lt1'), c.get('accent1'), c.get('accent2'))
 
-        veil = float(bg.get('veilOpacity') or 0)
-        if veil > 0.02:
-            veil_alpha = max(2000, min(95000, int(veil * 100000)))
-            v_id = alloc_id()
-            veil_el = _xml_el(f'''
-            <p:sp xmlns:p="{NS['p']}" xmlns:a="{NS['a']}">
-              <p:nvSpPr><p:cNvPr id="{v_id}" name="ChromeBackgroundVeil"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
-              <p:spPr>
-                <a:xfrm><a:off x="0" y="0"/><a:ext cx="{sw}" cy="{sh}"/></a:xfrm>
-                <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
-                <a:solidFill><a:srgbClr val="FFFFFF"><a:alpha val="{veil_alpha}"/></a:srgbClr></a:solidFill>
-                <a:ln><a:noFill/></a:ln>
-              </p:spPr>
-            </p:sp>''')
-            sp_tree.insert(bg_insert_idx, veil_el)
-            bg_insert_idx += 1
-    elif bg.get('presetKey') == 'corner-glow':
-        gid = alloc_id()
-        glow_el = _xml_el(f'''
-        <p:sp xmlns:p="{NS['p']}" xmlns:a="{NS['a']}">
-          <p:nvSpPr><p:cNvPr id="{gid}" name="ChromeCornerGlow"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
-          <p:spPr>
-            <a:xfrm><a:off x="{int(sw * 0.72)}" y="{int(sh * 0.68)}"/><a:ext cx="{int(sw * 0.34)}" cy="{int(sh * 0.42)}"/></a:xfrm>
-            <a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>
-            <a:solidFill><a:schemeClr val="accent1"><a:alpha val="8500"/></a:schemeClr></a:solidFill>
-            <a:ln><a:noFill/></a:ln>
-          </p:spPr>
-        </p:sp>''')
-        sp_tree.insert(bg_insert_idx, glow_el)
-        bg_insert_idx += 1
-    elif bg.get('presetKey') == 'footer-bar':
+        dst_img = bg_media_cache.get(cache_key) if isinstance(bg_media_cache, dict) else None
+        if not dst_img:
+            rendered_bytes, ext = _render_chrome_bg_image(bg, c)
+            if rendered_bytes:
+                seq = alloc_asset_seq()
+                dst_img = f'ppt/media/bg_c{seq}.{ext}'
+                parts[dst_img] = rendered_bytes
+                ensure_default_ext(dst_img, {'png': 'image/png', 'jpg': 'image/jpeg'})
+                if isinstance(bg_media_cache, dict):
+                    bg_media_cache[cache_key] = dst_img
+        if dst_img:
+            _set_slide_bg_picture(s_root, r_root, dst_img)
+        elif bg.get('imageBytes'):
+            # Fallback if Pillow unavailable: embed raw image directly in <p:bg>
+            ext = 'jpg' if str(bg.get('ext', 'png')).lower() in ('jpg', 'jpeg') else 'png'
+            seq = alloc_asset_seq()
+            dst_img = f'ppt/media/bg_c{seq}.{ext}'
+            parts[dst_img] = bg['imageBytes']
+            ensure_default_ext(dst_img, {'png': 'image/png', 'jpg': 'image/jpeg'})
+            _set_slide_bg_picture(s_root, r_root, dst_img)
+    elif bg_pk == 'footer-bar':
         fid = alloc_id()
+        fbar_grad = '''<a:gradFill><a:gsLst>
+          <a:gs pos="0"><a:schemeClr val="accent1"/></a:gs>
+          <a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs>
+        </a:gsLst><a:lin ang="0" scaled="1"/></a:gradFill>'''
         fbar_el = _xml_el(f'''
         <p:sp xmlns:p="{NS['p']}" xmlns:a="{NS['a']}">
           <p:nvSpPr><p:cNvPr id="{fid}" name="ChromeFooterBar"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
           <p:spPr>
-            <a:xfrm><a:off x="0" y="{int(sh * 0.965)}"/><a:ext cx="{sw}" cy="{int(sh * 0.035)}"/></a:xfrm>
+            <a:xfrm><a:off x="0" y="{int(round(sh * 0.968))}"/><a:ext cx="{sw}" cy="{int(round(sh * 0.032))}"/></a:xfrm>
             <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
-            <a:solidFill><a:schemeClr val="accent1"/></a:solidFill>
+            {fbar_grad}
             <a:ln><a:noFill/></a:ln>
           </p:spPr>
         </p:sp>''')

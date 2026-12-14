@@ -100,6 +100,15 @@
     --sidebar-accent-foreground: #ffffff;
     --sidebar-border: oklch(1 0 0 / 16%);
     --sidebar-ring: #29c6d6;
+    --surface-glass: color-mix(in srgb, var(--card) 86%, transparent);
+    --shadow-card: 0 1px 2px color-mix(in srgb, var(--foreground) 5%, transparent), 0 8px 24px -12px color-mix(in srgb, var(--primary) 14%, transparent);
+    --shadow-card-hover: 0 2px 6px color-mix(in srgb, var(--foreground) 6%, transparent), 0 12px 30px -12px color-mix(in srgb, var(--primary) 22%, transparent);
+    --shadow-active-glow: 0 0 0 1px color-mix(in srgb, var(--primary) 42%, transparent), 0 10px 26px -10px color-mix(in srgb, var(--primary) 26%, transparent);
+    --surface-highlight: inset 0 1px 0 color-mix(in srgb, var(--card) 92%, transparent);
+    --gradient-brand-btn: linear-gradient(135deg, var(--primary), var(--secondary));
+    --motion-fast: 160ms;
+    --motion-base: 200ms;
+    --ease-precision: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
@@ -149,6 +158,12 @@
     --sidebar-accent-foreground: var(--accent-foreground);
     --sidebar-border: var(--border);
     --sidebar-ring: var(--ring);
+    --surface-glass: color-mix(in srgb, var(--card) 82%, transparent);
+    --shadow-card: 0 1px 2px oklch(0% 0 0 / 35%), 0 10px 28px -14px oklch(0% 0 0 / 55%);
+    --shadow-card-hover: 0 2px 8px oklch(0% 0 0 / 45%), 0 14px 34px -14px oklch(0% 0 0 / 68%);
+    --shadow-active-glow: 0 0 0 1px color-mix(in srgb, var(--primary) 38%, transparent), 0 10px 28px -12px color-mix(in srgb, var(--status-info-fg) 22%, transparent);
+    --surface-highlight: inset 0 1px 0 oklch(100% 0 0 / 7%);
+    --gradient-brand-btn: var(--primary);
 }
 
 html:not(.dark) [data-slot="sidebar-inner"] {

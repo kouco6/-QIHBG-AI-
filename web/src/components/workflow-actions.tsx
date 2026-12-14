@@ -24,6 +24,9 @@ export function WorkflowActions({workflow:s,pid,owner,onChanged,showNA=false,ent
    if(Object.keys(localStorage).some(k=>k.startsWith(`qihbg:research:${owner}:${pid}:`)))throw Error('发现本机未确认的调研修改，请进入正文保存或核对恢复副本。')
    const p=await platformApi<{revision:number;nodes:{id:string;revision:number}[]}>(`/platform/v2/research/projects/${pid}`)
    data={projectRevision:p.revision,nodes:Object.fromEntries(p.nodes.map(n=>[n.id,n.revision]))}
+  }else if(s.engine==='planning_center'){
+   const p=await platformApi<{revision:number;sections:{id:string;revision:number}[]}>(`/platform/v2/planning-center/projects/${pid}`)
+   data={projectRevision:p.revision,sections:Object.fromEntries(p.sections.map(sec=>[sec.id,sec.revision]))}
   }else{
    const p=await platformApi<{revision:number;dimensions:Record<string,{revision:number}>}>(`/platform/v2/planning-projects/${pid}`)
    data={projectRevision:p.revision,dimensions:Object.fromEntries(Object.entries(p.dimensions).map(([id,d])=>[id,d.revision]))}
@@ -39,7 +42,7 @@ export function WorkflowActions({workflow:s,pid,owner,onChanged,showNA=false,ent
   {!s.unified&&<Button disabled={busy} size="sm" variant="ghost" onClick={()=>open(s.archived?'unarchive':'archive')}>{s.archived?'恢复归档':'归档'}</Button>}
   {showNA&&(s.state==='content'||s.unified&&['internal','final'].includes(s.state))&&!s.archived&&<Button disabled={busy} size="sm" variant="outline" onClick={()=>open('na')}>维度适用性</Button>}
   {error&&!action&&<span role="alert" className="text-destructive">{error}</span>}
-  </>}<Dialog open={!!action} onOpenChange={v=>{if(!busy&&!v)close()}}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>{action==='internal'||action==='final'?`进入${levelName(action)}`:({reopen:'重启项目',archive:'归档项目',unarchive:'恢复归档',na:'维度适用性'}[action]||'流程操作')}</DialogTitle><DialogDescription>{action==='internal'||action==='final'?(s.unified?'提交后进入评审，当前业务内容仍可编辑。企划评审采用正式应用内容或不适用原因。':'提交已保存的材料快照后，正文将只读。企划仅包含正式应用内容或不适用原因。'):'归档只影响列表展示；重启保留全部历史并升至下一大版本。'}</DialogDescription></DialogHeader>
+  </>}<Dialog open={!!action} onOpenChange={v=>{if(!busy&&!v)close()}}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>{action==='internal'||action==='final'?`进入${levelName(action)}`:({reopen:'重启项目',archive:'归档项目',unarchive:'恢复归档',na:'维度适用性'}[action]||'流程操作')}</DialogTitle><DialogDescription>{action==='internal'||action==='final'?(s.engine==='planning_center'?'提交后进入内部评审，当前企划稿仍可编辑；请确认工作台修改已保存或已指定外部终版文件。':s.unified?'提交后进入评审，当前业务内容仍可编辑。企划评审采用正式应用内容或不适用原因。':'提交已保存的材料快照后，正文将只读。企划仅包含正式应用内容或不适用原因。'):'归档只影响列表展示；重启保留全部历史并升至下一大版本。'}</DialogDescription></DialogHeader>
    {error&&<p role="alert" className="text-destructive">{error}</p>}
    {!info?<p role="status">正在读取流程…</p>:action==='internal'||action==='final'?<label className="flex items-start gap-3"><input type="checkbox" checked={ready} onChange={e=>setReady(e.target.checked)}/>我已确认材料保存成功并准备完成，提交当前服务器材料进入评审。</label>:action==='reopen'?<label>重启原因<Input value={reason} onChange={e=>setReason(e.target.value)}/></label>:action==='na'?<div className="grid gap-3">{dimensionNames.map((n,i)=>{const dim=`DIM-${String(i+1).padStart(2,'0')}`;return <label key={dim}>{dim} {n}<Input aria-label={dim+'不适用原因'} value={na[dim]||''} maxLength={2000} placeholder="适用维度留空；不适用请填写原因" onChange={e=>setNA(v=>({...v,[dim]:e.target.value}))}/></label>})}</div>:<p>确认{s.archived?'恢复':'归档'}当前项目？业务阶段及评审历史保留。</p>}
    <DialogFooter><Button variant="outline" disabled={busy} onClick={close}>取消</Button><Button disabled={busy||!info||(action==='internal'||action==='final')&&!ready||action==='reopen'&&!reason.trim()} onClick={()=>void run(async()=>{

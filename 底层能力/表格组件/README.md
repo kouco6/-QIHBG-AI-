@@ -17,7 +17,7 @@ const columns: DataColumn<RecordItem>[] = [
 />
 ```
 
-`rows` 由调用方提供，可先按业务规则筛选。`value` 开启升序 / 降序，`cell` 控制单元格；`hideable: false` 固定必需列。`filterKey` 变化后回到第一页，排序和列显示继续保留。默认每页 10 条，可选 20–50 条；当前页全选和部分选中使用共享 Checkbox。`selectionActions(selected, clear)` 可挂接业务操作，组件自身不请求业务接口。`minWidth` 默认 1000 像素，可按列数调整；宽表在容器内横向滚动。
+`rows` 由调用方提供，可先按业务规则筛选。`value` 开启升序 / 降序，`cell` 控制单元格；`hideable: false` 固定必需列。`filterKey` 变化后回到第一页，排序和列显示继续保留。默认每页 10 条，可选 20–50 条；当前页全选和部分选中使用共享 Checkbox。`selectionTarget` 可将已选数量、清除选择与业务操作统一挂载到页面顶部的指定容器；未传入时保留表格下方布局。`selectionActions(selected, clear)` 可挂接业务操作，组件自身不请求业务接口。可选 `selectionKey` 用于在业务筛选范围变化时清空勾选（切回原范围也不会恢复旧选择），分页与排序仍保留跨页勾选；默认不改变既有调用方行为。`minWidth` 默认 1000 像素，可按列数调整；宽表在容器内横向滚动。
 
 宿主需提供 React、React DOM、`radix-ui`、`lucide-react`、`cn`、`class-variance-authority`，以及共享 shadcn UI 主题和 Tailwind 扫描；当前 V2.0 宿主已具备这些依赖。Vite / TypeScript 使用 `@capability-table/*` 路径，`index.css` 扫描此文件。人员管理与「底层能力 → 表格组件」实际示例复用同一实现。
 
