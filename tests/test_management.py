@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 from xml.sax.saxutils import escape
@@ -235,7 +236,8 @@ class ManagementTest(unittest.TestCase):
         self.assertEqual(previous_period('monthly', '2026-01'), '2025-12')
         self.assertEqual(previous_period('monthly', '2026-12'), '2026-11')
         self.assertEqual(previous_period('weekly', '随意内容'), '')
-        content = '<h2>本周完成</h2><p>内容未变化</p>'
+        content = ('<h2>一、产品调研</h2><p>本周完成产品调研三项并输出竞品分析。</p>'
+                   '<h2>二、产品设计</h2><p>完成设计评审并同步研发跟进。</p>')
         previous = self.store.save('weekly', {
             'reporter': '王五', 'week': '2026-49周', 'title': '第49周工作汇报', 'content': content,
         }, ADMIN)
@@ -244,33 +246,93 @@ class ManagementTest(unittest.TestCase):
         }, ADMIN)
         item = next(row for row in self.store.listing('weekly') if row['week'] == '2026-50周')
         self.assertEqual(item['previousPeriod'], '2026-49周')
-        self.assertEqual(item['reminder'], '与上周内容相同')
+        self.assertEqual(item['reminderSections'], [
+            {'heading': '一、产品调研', 'percent': 100.0},
+            {'heading': '二、产品设计', 'percent': 100.0},
+        ])
+        self.assertEqual(item['reminder'],
+                         '与上周内容重合超过 50% 的二级标题：一、产品调研 100%、二、产品设计 100%')
         self.assertEqual(item['reminderRecord'], {
             'id': previous['id'], 'title': '第49周工作汇报', 'period': '2026-49周'})
         self.assertTrue(item['unchanged'])
         earlier = self.store.previous_report('weekly', '王五', '2026-50周')
         self.assertEqual(earlier['period'], '2026-49周')
         self.assertEqual(earlier['title'], '第49周工作汇报')
-        self.assertIn('内容未变化', earlier['content'])
+        self.assertIn('本周完成产品调研', earlier['content'])
         self.assertIsNone(self.store.previous_report('weekly', '王五', '2026-49周'))
         self.assertIsNone(self.store.previous_report('annual', '王五', '2026-50周'))
-        self.store.save('weekly', {
-            'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报',
-            'content': '<h2>本周完成</h2><p>内容已更新</p>',
+        partial = ('<h2>一、产品调研</h2><p>全部换新的调研结论与行动计划。</p>'
+                   '<h2>二、产品设计</h2><p>完成设计评审并同步研发跟进，补充两项优化。</p>')
+        updated = self.store.save('weekly', {
+            'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报', 'content': partial,
         }, ADMIN, current['id'], current['revision'])
         item = next(row for row in self.store.listing('weekly') if row['week'] == '2026-50周')
+        self.assertEqual([section['heading'] for section in item['reminderSections']], ['二、产品设计'])
+        self.assertGreater(item['reminderSections'][0]['percent'], 50)
+        self.assertIn('二、产品设计', item['reminder'])
+        self.assertTrue(item['unchanged'])
+        self.store.save('weekly', {
+            'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报',
+            'content': ('<h2>一、产品调研</h2><p>全新的客户走访安排。</p>'
+                        '<h2>二、产品设计</h2><p>重新调整交互稿与视觉稿。</p>'),
+        }, ADMIN, current['id'], updated['revision'])
+        item = next(row for row in self.store.listing('weekly') if row['week'] == '2026-50周')
         self.assertEqual(item['reminder'], '')
+        self.assertEqual(item['reminderSections'], [])
         self.assertFalse(item['unchanged'])
         self.assertIsNone(item['reminderRecord'])
         self.store.save('monthly', {
-            'reporter': '王五', 'month': '2026-11', 'title': '11月月报', 'content': '<p>相同</p>',
+            'reporter': '王五', 'month': '2026-11', 'title': '11月月报',
+            'content': '<h2>调研企划</h2><p>月度调研进展同步。</p>',
         }, ADMIN)
         self.store.save('monthly', {
-            'reporter': '王五', 'month': '2026-12', 'title': '12月月报', 'content': '<p>相同</p>',
+            'reporter': '王五', 'month': '2026-12', 'title': '12月月报',
+            'content': '<h2>调研企划</h2><p>月度调研进展同步。</p>',
         }, ADMIN)
         monthly = next(row for row in self.store.listing('monthly') if row['month'] == '2026-12')
         self.assertEqual(monthly['previousPeriod'], '2026-11')
-        self.assertEqual(monthly['reminder'], '与上月内容相同')
+        self.assertEqual(monthly['reminderSections'], [{'heading': '调研企划', 'percent': 100.0}])
+        self.assertEqual(monthly['reminder'], '与上月内容重合超过 50% 的二级标题：调研企划 100%')
+
+    def test_report_reminder_alerts_per_h2_over_fifty_percent(self):
+        self.store.save('weekly', {
+            'reporter': '赵六', 'week': '2026-49周', 'title': '第49周工作汇报',
+            'content': ('<h2>一、产品调研</h2><p>ABCDE12345</p>'
+                        '<h2>二、产品设计</h2><p>XXXXXYYYYY</p>'
+                        '<h2>三、其他</h2><p>旧内容</p>'),
+        }, ADMIN)
+        self.store.save('weekly', {
+            'reporter': '赵六', 'week': '2026-50周', 'title': '第50周工作汇报',
+            'content': ('<h2>一、产品调研</h2><p>ABCDE67890</p>'
+                        '<h2>二、产品设计</h2><p>XXXXXYZ123</p>'
+                        '<h2>四、新增</h2><p>旧内容</p>'),
+        }, ADMIN)
+        item = next(row for row in self.store.listing('weekly') if row['week'] == '2026-50周')
+        self.assertEqual(item['reminderSections'], [{'heading': '二、产品设计', 'percent': 60.0}])
+
+    def test_report_submitted_defaults_to_today(self):
+        created = self.store.save('weekly', {
+            'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报', 'content': '<p>正文</p>',
+        }, ADMIN)
+        item = next(row for row in self.store.listing('weekly') if row['week'] == '2026-50周')
+        self.assertEqual(item['submitted'], date.today().isoformat())
+        saved = self.store.save('weekly', {
+            'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报', 'content': '<p>正文</p>',
+            'submitted': '2026-01-02',
+        }, ADMIN, created['id'], created['revision'])
+        item = next(row for row in self.store.listing('weekly') if row['week'] == '2026-50周')
+        self.assertEqual(item['submitted'], '2026-01-02')
+        self.store.save('weekly', {
+            'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报', 'content': '<p>正文</p>',
+            'submitted': '',
+        }, ADMIN, created['id'], saved['revision'])
+        item = next(row for row in self.store.listing('weekly') if row['week'] == '2026-50周')
+        self.assertEqual(item['submitted'], date.today().isoformat())
+        csv_payload = '\ufeff汇报人,周次,周报正文,提交日期\n王五,2026-51周,导入正文,\n'.encode('utf-8')
+        result = self.store.import_document(csv_payload, '周报.csv', 'weekly', ADMIN)
+        self.assertEqual(result['added'], 1)
+        imported = next(row for row in self.store.listing('weekly') if row['week'] == '2026-51周')
+        self.assertEqual(imported['submitted'], date.today().isoformat())
 
     def test_docx_preview_imports_headings_lists_and_period(self):
         body = ('<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'

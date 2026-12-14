@@ -25,11 +25,20 @@ type Row = Record<string, string | number | boolean | undefined> & {
   id?: string; revision?: number; dirty?: boolean; remote?: boolean; updatedAt?: string; updatedBy?: string
   reminder?: string; previousPeriod?: string; unchanged?: boolean
   reminderRecord?: { id?: string; title?: string; period?: string } | null
+  reminderSections?: { heading: string; percent: number }[]
+}
+function percentText(value: number) {
+  return `${Number.isInteger(value) ? value : value.toFixed(1)}%`
 }
 function reminderText(row: Row) {
   const matched = row.reminderRecord
-  if (!row.reminder || !matched?.period) return row.reminder || ""
-  return `与 ${matched.period}${matched.title ? `「${matched.title}」` : ""} 内容相同`
+  const sections = row.reminderSections || []
+  if (sections.length) {
+    const detail = sections.map(section => `${section.heading} ${percentText(section.percent)}`).join("、")
+    const against = matched?.period ? `与 ${matched.period}${matched.title ? `「${matched.title}」` : ""} 相比` : "与上期相比"
+    return `${against}，以下二级标题内容重合超过 50%：${detail}`
+  }
+  return row.reminder || ""
 }
 type SyncResult = {
   at: string; direction: string; ok: boolean
@@ -72,17 +81,17 @@ const meta: Record<ManagementDataset, { title: string; description: string; icon
   },
   weekly: {
     title: "周报管理", icon: FileSpreadsheet,
-    description: "按可维护的企划设计BG周报模板在线编辑，支持模板设置、Word/PDF 批量导入、Word/PNG 导出、多人提交自动合并与上周未更新提醒。",
+    description: "按可维护的企划设计BG周报模板在线编辑，支持模板设置、Word/PDF 批量导入、Word/PNG 导出、多人提交自动合并与按二级标题内容重合提醒。",
     columns: ["title", "reporter", "week", "reminder", "period", "submitted"],
   },
   monthly: {
     title: "月报管理", icon: CalendarClock,
-    description: "按可维护的企划设计BG月报模板在线编辑，支持模板设置、Word/PDF 批量导入、Word/PNG 导出、多人提交自动合并与上月未更新提醒。",
+    description: "按可维护的企划设计BG月报模板在线编辑，支持模板设置、Word/PDF 批量导入、Word/PNG 导出、多人提交自动合并与按二级标题内容重合提醒。",
     columns: ["title", "reporter", "month", "reminder", "submitted"],
   },
   others: {
     title: "其他管理", icon: ClipboardList,
-    description: "复用周报功能的通用汇报台账，支持模板设置、Word/PDF 批量导入、Word/PNG 导出、多人提交自动合并与上周未更新提醒。",
+    description: "复用周报功能的通用汇报台账，支持模板设置、Word/PDF 批量导入、Word/PNG 导出、多人提交自动合并与按二级标题内容重合提醒。",
     columns: ["title", "reporter", "week", "reminder", "period", "submitted"],
   },
 }
@@ -561,7 +570,7 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
     title: labels[key] || key,
     hideable: key !== primary,
     value: row => String(row[key] ?? ""),
-    className: key === "reminder" ? "whitespace-nowrap" : ["done", "summary", "note", "plan", "changes"].includes(key) ? "min-w-64 max-w-96 whitespace-normal" : undefined,
+    className: key === "reminder" ? "min-w-32 max-w-72 whitespace-normal" : ["done", "summary", "note", "plan", "changes"].includes(key) ? "min-w-64 max-w-96 whitespace-normal" : undefined,
     cell: row => {
       const value = row[key]
       if (key === primary) {
@@ -569,16 +578,18 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
         return <span className="flex items-center gap-2">
           <button type="button" className={`capability-record-name text-left ${row.reminder ? "text-destructive!" : ""}`}
             onClick={() => openForm(row)}>{label}</button>
-          {row.reminder && <Badge variant="destructive" title={reminderText(row)}>未更新</Badge>}
+          {row.reminder && <Badge variant="destructive" title={reminderText(row)}>内容重合</Badge>}
         </span>
       }
       if (key === "reminder") {
+        const sections = row.reminderSections || []
+        if (sections.length) return <div className="flex flex-wrap gap-1" title={reminderText(row)}>
+          {sections.map((section, index) => <Badge key={`${section.heading}-${index}`} variant="destructive"
+            className="whitespace-nowrap">{section.heading} {percentText(section.percent)}</Badge>)}
+        </div>
         if (!value) return <span className="text-muted-foreground">—</span>
-        const matched = row.reminderRecord
         return <span title={reminderText(row)}>
-          <Badge variant="destructive" className="whitespace-nowrap">
-            {matched?.period ? `与 ${matched.period} 相同` : String(value)}
-          </Badge>
+          <Badge variant="destructive" className="whitespace-nowrap">{String(value)}</Badge>
         </span>
       }
       if (key === "status" || key === "priority") return value ? <Badge variant="outline">{String(value)}</Badge> : <span className="text-muted-foreground">/</span>

@@ -105,6 +105,7 @@ MAX_IMPORT = 5000
 DOCUMENT_SUFFIXES = ('.xlsx', '.csv')
 REPORT_DATASETS = ('weekly', 'monthly', 'others')
 REPORT_PERIOD_KEY = {'weekly': 'week', 'monthly': 'month', 'others': 'week'}
+REPORT_OVERLAP_THRESHOLD = 0.5
 DEFAULT_REPORT_TEMPLATES = {
     'weekly': """
 <h2>产品调研企划</h2>
@@ -255,9 +256,10 @@ def with_computed(dataset, item, previous='', previous_at='', previous_item=None
         }
     if dataset in REPORT_DATASETS:
         period = report_period(dataset, item)
-        reminder = report_reminder(dataset, item, previous_item)
+        reminder_sections = report_reminder_sections(dataset, item, previous_item)
+        reminder = report_reminder_text(dataset, reminder_sections)
         matched = None
-        if reminder and isinstance(previous_item, dict):
+        if reminder_sections and isinstance(previous_item, dict):
             matched = {
                 'id': str(previous_item.get('id') or ''),
                 'title': str(previous_item.get('title') or ''),
@@ -267,7 +269,8 @@ def with_computed(dataset, item, previous='', previous_at='', previous_item=None
             'previousPeriod': previous_period(dataset, period),
             'reminder': reminder,
             'reminderRecord': matched,
-            'unchanged': bool(reminder),
+            'unchanged': bool(reminder_sections),
+            'reminderSections': reminder_sections,
         }
     return item
 
@@ -470,14 +473,66 @@ def _normalized_report_text(value):
     return re.sub(r'\s+', '', report_text(report_html(value)))
 
 
-def report_reminder(dataset, item, previous_item):
+def _report_h2_sections(value):
+    sections = []
+    current = None
+    for block in report_blocks(report_html(value)):
+        if re.match(r'<h2\b', block, re.I):
+            heading = re.sub(r'\s+', '', report_text(block))
+            current = {'heading': heading, 'blocks': []}
+            sections.append(current)
+        elif current is not None:
+            current['blocks'].append(block)
+    result = []
+    for section in sections:
+        if not section['heading']:
+            continue
+        result.append({
+            'heading': section['heading'],
+            'text': _normalized_report_text(''.join(section['blocks'])),
+        })
+    return result
+
+
+def _section_overlap_ratio(current, previous):
+    if not current or not previous:
+        return 0.0
+    matcher = difflib.SequenceMatcher(None, current, previous, autojunk=False)
+    matched = sum(block.size for block in matcher.get_matching_blocks())
+    return matched / len(current)
+
+
+def report_reminder_sections(dataset, item, previous_item):
     if dataset not in REPORT_DATASETS or not isinstance(previous_item, dict):
+        return []
+    previous = {}
+    for section in _report_h2_sections(previous_item.get('content')):
+        key = section['heading'].casefold()
+        previous[key] = previous.get(key, '') + section['text']
+    alerts = []
+    for section in _report_h2_sections(item.get('content')):
+        ratio = _section_overlap_ratio(section['text'], previous.get(section['heading'].casefold(), ''))
+        if ratio > REPORT_OVERLAP_THRESHOLD:
+            alerts.append({'heading': section['heading'], 'percent': round(ratio * 100, 1)})
+    return alerts
+
+
+def report_reminder_text(dataset, sections):
+    if not sections:
         return ''
-    current = _normalized_report_text(item.get('content'))
-    previous = _normalized_report_text(previous_item.get('content'))
-    if not current or current != previous:
-        return ''
-    return '与上月内容相同' if dataset == 'monthly' else '与上周内容相同'
+    prefix = '与上月' if dataset == 'monthly' else '与上周'
+    parts = []
+    for section in sections:
+        percent = section['percent']
+        shown = str(int(percent)) if float(percent).is_integer() else str(percent)
+        parts.append(f"{section['heading']} {shown}%")
+    return prefix + '内容重合超过 50% 的二级标题：' + '、'.join(parts)
+
+
+def ensure_submitted(dataset, item):
+    if dataset in REPORT_DATASETS and not item.get('submitted'):
+        item['submitted'] = date.today().isoformat()
+    return item
 
 
 def report_diff(base, incoming):
@@ -982,6 +1037,8 @@ class Management:
     def save(self, dataset, raw, account, record_id=None, revision=None):
         spec_for(dataset)
         item = validate(dataset, raw)
+        if not record_id:
+            item = ensure_submitted(dataset, item)
         stamp = now()
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -1002,6 +1059,7 @@ class Management:
                         raise ManagementError(merge_conflict_message(conflicts), 409)
                     item = validate(dataset, merged_item)
                     merged = True
+                item = ensure_submitted(dataset, item)
                 sig = signature(dataset, item)
                 duplicate = db.execute('SELECT id FROM management_record WHERE dataset=? AND signature=? '
                                        'AND deleted=0 AND id<>?', (dataset, sig, record_id)).fetchone()
@@ -1075,7 +1133,7 @@ class Management:
             for row_number, raw in rows:
                 locator = name[:120] + ' 第 ' + str(row_number) + ' 行'
                 try:
-                    item = validate(dataset, raw)
+                    item = ensure_submitted(dataset, validate(dataset, raw))
                     sig = signature(dataset, item)
                     if db.execute('SELECT 1 FROM management_record WHERE dataset=? AND signature=? AND deleted=0',
                                   (dataset, sig)).fetchone():

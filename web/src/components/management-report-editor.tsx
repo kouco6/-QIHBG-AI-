@@ -163,7 +163,7 @@ export function ManagementReportEditor({ initialValue, template, title, label, p
       </>}
     </div>
     {previous?.period && <div className="report-unchanged-note" role="note">
-      标色段落与 {previous.period}{previous.title ? `「${previous.title}」` : ""} 内容相同，请按需更新。
+      标色段落与 {previous.period}{previous.title ? `「${previous.title}」` : ""} 内容重合超过 50%，请按需更新。
     </div>}
     <div className="report-editor-scroll">
       <article className="report-page report-editor-paper">

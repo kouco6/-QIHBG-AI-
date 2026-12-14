@@ -123,14 +123,15 @@ function weekRange(value: Date) {
 
 export function reportDefaults(dataset: ReportDataset, today = new Date(),
   template = REPORT_TEMPLATES[dataset]) {
+  const submitted = dateText(today)
   if (dataset === "monthly") {
     const month = `${today.getFullYear()}-${pad(today.getMonth() + 1)}`
-    return { month, title: `企划设计BG-${month}月份简报`, content: template }
+    return { month, title: `企划设计BG-${month}月份简报`, content: template, submitted }
   }
   const { year, week } = isoWeek(today)
   const label = `${year}-${week}周`
   const title = dataset === "others" ? `${label}其他工作汇报-企划设计BG` : `${label}工作汇报-企划设计BG`
-  return { week: label, period: weekRange(today), title, content: template }
+  return { week: label, period: weekRange(today), title, content: template, submitted }
 }
 
 export function reportTitle(dataset: ReportDataset, row: Record<string, unknown>) {
