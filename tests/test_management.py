@@ -1,19 +1,20 @@
-"""Management center store, document import, permissions and DingTalk sync."""
+"""Management center store, document import and permissions."""
 import csv
 import io
 import json
 import sqlite3
+import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 from xml.sax.saxutils import escape
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 import management
 from identity import Identity
-from management import Management, ManagementError, validate
+from management import Management, ManagementError, previous_period, validate
 
 ADMIN = {'id': 'admin', 'name': '管理员', 'role': 'admin'}
 
@@ -227,6 +228,49 @@ class ManagementTest(unittest.TestCase):
         self.assertEqual(conflict.exception.status, 409)
         self.assertIn('自动合并时检测到同一位置被多人修改', str(conflict.exception))
         self.assertIn('完成 A 的内容', self.store.listing('weekly')[0]['content'])
+
+    def test_report_reminder_compares_previous_period(self):
+        self.assertEqual(previous_period('weekly', '2026-01周'), '2025-52周')
+        self.assertEqual(previous_period('weekly', '2026-50周'), '2026-49周')
+        self.assertEqual(previous_period('monthly', '2026-01'), '2025-12')
+        self.assertEqual(previous_period('monthly', '2026-12'), '2026-11')
+        self.assertEqual(previous_period('weekly', '随意内容'), '')
+        content = '<h2>本周完成</h2><p>内容未变化</p>'
+        previous = self.store.save('weekly', {
+            'reporter': '王五', 'week': '2026-49周', 'title': '第49周工作汇报', 'content': content,
+        }, ADMIN)
+        current = self.store.save('weekly', {
+            'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报', 'content': content,
+        }, ADMIN)
+        item = next(row for row in self.store.listing('weekly') if row['week'] == '2026-50周')
+        self.assertEqual(item['previousPeriod'], '2026-49周')
+        self.assertEqual(item['reminder'], '与上周内容相同')
+        self.assertEqual(item['reminderRecord'], {
+            'id': previous['id'], 'title': '第49周工作汇报', 'period': '2026-49周'})
+        self.assertTrue(item['unchanged'])
+        earlier = self.store.previous_report('weekly', '王五', '2026-50周')
+        self.assertEqual(earlier['period'], '2026-49周')
+        self.assertEqual(earlier['title'], '第49周工作汇报')
+        self.assertIn('内容未变化', earlier['content'])
+        self.assertIsNone(self.store.previous_report('weekly', '王五', '2026-49周'))
+        self.assertIsNone(self.store.previous_report('annual', '王五', '2026-50周'))
+        self.store.save('weekly', {
+            'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报',
+            'content': '<h2>本周完成</h2><p>内容已更新</p>',
+        }, ADMIN, current['id'], current['revision'])
+        item = next(row for row in self.store.listing('weekly') if row['week'] == '2026-50周')
+        self.assertEqual(item['reminder'], '')
+        self.assertFalse(item['unchanged'])
+        self.assertIsNone(item['reminderRecord'])
+        self.store.save('monthly', {
+            'reporter': '王五', 'month': '2026-11', 'title': '11月月报', 'content': '<p>相同</p>',
+        }, ADMIN)
+        self.store.save('monthly', {
+            'reporter': '王五', 'month': '2026-12', 'title': '12月月报', 'content': '<p>相同</p>',
+        }, ADMIN)
+        monthly = next(row for row in self.store.listing('monthly') if row['month'] == '2026-12')
+        self.assertEqual(monthly['previousPeriod'], '2026-11')
+        self.assertEqual(monthly['reminder'], '与上月内容相同')
 
     def test_docx_preview_imports_headings_lists_and_period(self):
         body = ('<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'

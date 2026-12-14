@@ -1,16 +1,71 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
+import { Extension } from "@tiptap/core"
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
+import type { Node as PMNode } from "@tiptap/pm/model"
+import { Plugin, PluginKey } from "@tiptap/pm/state"
+import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import StarterKit from "@tiptap/starter-kit"
 import TextAlign from "@tiptap/extension-text-align"
 import { AlignCenter, AlignLeft, Bold, FileDown, Heading2, Heading3, Image, Italic, LayoutTemplate, List, ListOrdered, Redo2, Underline, Undo2 } from "lucide-react"
 import { REPORT_PAGE_CSS } from "@/lib/management-report"
 import { exportReportDocx, exportReportPng } from "@/lib/management-report-export"
 
+type PreviousReport = { content: string; period: string; title?: string }
+
+function normalizedText(value: string) {
+  return value.replace(/\s+/g, "")
+}
+
+function unchangedDecorations(doc: PMNode, previous: string) {
+  if (!previous) return DecorationSet.empty
+  const parsed = new DOMParser().parseFromString(previous, "text/html")
+  const texts = new Set<string>()
+  parsed.querySelectorAll("p, li").forEach(node => {
+    const text = normalizedText(node.textContent || "")
+    if (text) texts.add(text)
+  })
+  if (!texts.size) return DecorationSet.empty
+  const decorations: Decoration[] = []
+  doc.descendants((node, pos) => {
+    if (node.type.name !== "paragraph") return
+    const text = normalizedText(node.textContent)
+    if (text && texts.has(text)) decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: "report-unchanged" }))
+  })
+  return DecorationSet.create(doc, decorations)
+}
+
+const unchangedKey = new PluginKey<DecorationSet>("reportUnchanged")
+
+const UnchangedHighlight = Extension.create<{ previous: string }>({
+  name: "reportUnchanged",
+  addOptions() { return { previous: "" } },
+  addProseMirrorPlugins() {
+    const extension = this
+    const build = (doc: PMNode) => unchangedDecorations(doc, extension.options.previous)
+    return [new Plugin<DecorationSet>({
+      key: unchangedKey,
+      state: {
+        init: (_, state) => build(state.doc),
+        apply: (tr, old, _oldState, newState) => {
+          const previous = tr.getMeta(unchangedKey)
+          if (typeof previous === "string") {
+            extension.options.previous = previous
+            return build(newState.doc)
+          }
+          return tr.docChanged ? build(newState.doc) : old
+        },
+      },
+      props: { decorations: state => unchangedKey.getState(state) ?? DecorationSet.empty },
+    })]
+  },
+})
+
 type Props = {
   initialValue: string
   template: string
   title: string
   label: string
+  previous?: PreviousReport | null
   disabled?: boolean
   showTemplateAction?: boolean
   showExport?: boolean
@@ -18,19 +73,25 @@ type Props = {
   onError: (message: string) => void
 }
 
-export function ManagementReportEditor({ initialValue, template, title, label, disabled,
+export function ManagementReportEditor({ initialValue, template, title, label, previous, disabled,
   showTemplateAction = true, showExport = true, onChange, onError }: Props) {
   const [exporting, setExporting] = useState<"docx" | "png" | "">("")
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3] } }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
+      UnchangedHighlight,
     ],
     content: initialValue,
     editable: !disabled,
     editorProps: { attributes: { class: "tiptap", "aria-label": label } },
     onUpdate: ({ editor: current }) => onChange(current.getHTML()),
   })
+  const previousContent = previous?.content || ""
+  useEffect(() => {
+    if (!editor) return
+    editor.view.dispatch(editor.state.tr.setMeta(unchangedKey, previousContent))
+  }, [editor, previousContent])
   const active = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -101,6 +162,9 @@ export function ManagementReportEditor({ initialValue, template, title, label, d
         </button>
       </>}
     </div>
+    {previous?.period && <div className="report-unchanged-note" role="note">
+      标色段落与 {previous.period}{previous.title ? `「${previous.title}」` : ""} 内容相同，请按需更新。
+    </div>}
     <div className="report-editor-scroll">
       <article className="report-page report-editor-paper">
         <h1>{title || "未命名汇报"}</h1>

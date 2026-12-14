@@ -29,16 +29,19 @@ def _fields(h, cookie, dataset):
 
 
 def handle(h, parsed, account, cookie):
-    if not account:
-        return h._error(401, '请登录平台。')
-    if account['role'] != 'admin' or account['must_change_password']:
-        return h._error(403, '管理中心仅向完成密码修改的管理员开放。')
     store = h.server.management
     suffix = parsed.path[len(PREFIX):]
     read = h.command in ('GET', 'HEAD')
     query = parse_qs(parsed.query)
+    if not account:
+        return h._error(401, '请登录平台。')
+    if account['role'] != 'admin' or account['must_change_password']:
+        return h._error(403, '管理中心仅向完成密码修改的管理员开放。')
     dataset = _dataset(query)
     try:
+        if suffix == '/report-previous' and read:
+            return h._json(200, {'previous': store.previous_report(
+                dataset, query.get('reporter', [''])[0], query.get('period', [''])[0])})
         if suffix in ('', '/') and read:
             return h._json(200, {
                 'dataset': dataset, 'label': DATASETS[dataset]['label'],

@@ -69,6 +69,9 @@
 .report-action:disabled { opacity:.5; }
 .report-editor-scroll { max-height:62svh; overflow:auto; padding:18px; }
 .report-editor-paper { box-shadow:0 8px 24px rgba(0,0,0,.09); }
+.report-unchanged-note { display:flex; align-items:center; gap:8px; padding:7px 12px; border-bottom:1px solid var(--border); background:color-mix(in oklab, var(--destructive) 6%, var(--popover)); color:var(--muted-foreground); font-size:13px; }
+.report-unchanged-note::before { content:""; flex:none; width:12px; height:12px; border-radius:3px; background:color-mix(in oklab, var(--destructive) 18%, transparent); box-shadow:inset 3px 0 0 var(--destructive); }
+.report-editor-paper .ProseMirror p.report-unchanged { border-radius:2px; background:color-mix(in oklab, var(--destructive) 9%, transparent); box-shadow:inset 3px 0 0 var(--destructive); }
 @media(max-width:767px) {
   .report-editor-scroll { padding:10px; }
   .report-editor-paper { padding:32px 20px !important; }

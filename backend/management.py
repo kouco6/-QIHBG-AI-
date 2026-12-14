@@ -104,6 +104,7 @@ DATASETS = {
 MAX_IMPORT = 5000
 DOCUMENT_SUFFIXES = ('.xlsx', '.csv')
 REPORT_DATASETS = ('weekly', 'monthly', 'others')
+REPORT_PERIOD_KEY = {'weekly': 'week', 'monthly': 'month', 'others': 'week'}
 DEFAULT_REPORT_TEMPLATES = {
     'weekly': """
 <h2>产品调研企划</h2>
@@ -245,12 +246,28 @@ def change_analysis(previous, current):
     return '；'.join(parts) if parts else '本次未修改'
 
 
-def with_computed(dataset, item, previous='', previous_at=''):
+def with_computed(dataset, item, previous='', previous_at='', previous_item=None):
     if dataset == 'annual':
         item = item | {
             'ratio': completion(item.get('metric'), item.get('completed')),
             'previousAt': previous_at,
             'changes': change_analysis(previous, item),
+        }
+    if dataset in REPORT_DATASETS:
+        period = report_period(dataset, item)
+        reminder = report_reminder(dataset, item, previous_item)
+        matched = None
+        if reminder and isinstance(previous_item, dict):
+            matched = {
+                'id': str(previous_item.get('id') or ''),
+                'title': str(previous_item.get('title') or ''),
+                'period': report_period(dataset, previous_item),
+            }
+        item = item | {
+            'previousPeriod': previous_period(dataset, period),
+            'reminder': reminder,
+            'reminderRecord': matched,
+            'unchanged': bool(reminder),
         }
     return item
 
@@ -411,6 +428,72 @@ def report_text(value):
 def report_blocks(value):
     """Split sanitized report HTML into top-level editable blocks."""
     return [match.group(0) for match in REPORT_BLOCK.finditer(value or '')]
+
+
+def report_period(dataset, item):
+    key = REPORT_PERIOD_KEY.get(dataset)
+    return str((item or {}).get(key, '') or '').strip() if key else ''
+
+
+def _week_start(label):
+    match = re.search(r'(?:(\d{4})\D{0,3})?(\d{1,2})\s*周', label or '')
+    if not match:
+        return None
+    year = int(match.group(1) or date.today().isocalendar().year)
+    try:
+        return date.fromisocalendar(year, int(match.group(2)), 1)
+    except ValueError:
+        return None
+
+
+def previous_period(dataset, period):
+    if dataset not in REPORT_DATASETS or not period:
+        return ''
+    if dataset == 'monthly':
+        match = re.fullmatch(r'\s*(\d{4})\D{0,3}(\d{1,2})\D{0,3}\s*', period)
+        if not match:
+            return ''
+        year, month = int(match.group(1)), int(match.group(2))
+        if not 1 <= month <= 12:
+            return ''
+        year, month = (year - 1, 12) if month == 1 else (year, month - 1)
+        return '%04d-%02d' % (year, month)
+    start = _week_start(period)
+    if not start:
+        return ''
+    previous = start - timedelta(days=7)
+    year, week, _ = previous.isocalendar()
+    return '%04d-%02d周' % (year, week)
+
+
+def _normalized_report_text(value):
+    return re.sub(r'\s+', '', report_text(report_html(value)))
+
+
+def report_reminder(dataset, item, previous_item):
+    if dataset not in REPORT_DATASETS or not isinstance(previous_item, dict):
+        return ''
+    current = _normalized_report_text(item.get('content'))
+    previous = _normalized_report_text(previous_item.get('content'))
+    if not current or current != previous:
+        return ''
+    return '与上月内容相同' if dataset == 'monthly' else '与上周内容相同'
+
+
+def report_diff(base, incoming):
+    base_blocks = report_blocks(report_html(base))
+    incoming_blocks = report_blocks(report_html(incoming))
+    matcher = difflib.SequenceMatcher(None, base_blocks, incoming_blocks, autojunk=False)
+    changes = []
+    for tag, first, second, start, end in matcher.get_opcodes():
+        if tag == 'equal':
+            continue
+        changes.append({
+            'type': tag,
+            'before': report_text(''.join(base_blocks[first:second]))[:800],
+            'after': report_text(''.join(incoming_blocks[start:end]))[:800],
+        })
+    return changes
 
 
 def _diff_hunks(base, side):
@@ -706,7 +789,10 @@ class Management:
         if not isinstance(stored, dict):
             stored = {}
         merged = defaults | stored
-        merged['dingtalk'] = defaults['dingtalk'] | (stored.get('dingtalk') if isinstance(stored.get('dingtalk'), dict) else {})
+        stored_dingtalk = stored.get('dingtalk') if isinstance(stored.get('dingtalk'), dict) else {}
+        stored_dingtalk = {key: value for key, value in stored_dingtalk.items()
+                           if key not in ('oauthRedirect', 'docs', 'docsOperatorId')}
+        merged['dingtalk'] = defaults['dingtalk'] | stored_dingtalk
         merged['dingtalk']['tables'] = defaults['dingtalk']['tables'] | (
             merged['dingtalk'].get('tables') if isinstance(merged['dingtalk'].get('tables'), dict) else {})
         merged['dingtalk']['tables'] = {name: merged['dingtalk']['tables'].get(name) or '' for name in DATASETS}
@@ -728,6 +814,10 @@ class Management:
             'lastSync': config.get('lastSync') or {}, 'lastError': config.get('lastError') or '',
             'configured': bool(dingtalk['appKey'] and dingtalk['appSecret'] and dingtalk['baseId']),
         }
+
+    def app_credentials(self):
+        dingtalk = self._config()['dingtalk']
+        return dingtalk['appKey'], dingtalk['appSecret']
 
     def update_source(self, raw):
         if not isinstance(raw, dict):
@@ -835,8 +925,46 @@ class Management:
         with self.db() as db:
             rows = db.execute('SELECT * FROM management_record WHERE dataset=? AND deleted=0 '
                               'ORDER BY updated_at DESC, rowid DESC', (dataset,)).fetchall()
-        return [with_computed(dataset, {**blank, **self._record(row)}, row['previous'], row['previous_at'])
-                for row in rows]
+        records = [{**blank, **self._record(row)} for row in rows]
+        previous_lookup = {}
+        if dataset in REPORT_DATASETS:
+            for record in records:
+                key = (str(record.get('reporter', '')).strip().casefold(),
+                       report_period(dataset, record))
+                previous_lookup[key] = record
+        result = []
+        for row, record in zip(rows, records):
+            previous_item = None
+            if dataset in REPORT_DATASETS:
+                previous_item = previous_lookup.get((str(record.get('reporter', '')).strip().casefold(),
+                                                     previous_period(dataset, report_period(dataset, record))))
+            result.append(with_computed(dataset, record, row['previous'], row['previous_at'], previous_item))
+        return result
+
+    def previous_report(self, dataset, reporter, period):
+        if dataset not in REPORT_DATASETS:
+            return None
+        reporter = str(reporter or '').strip()
+        period = str(period or '').strip()
+        if not reporter or not period:
+            return None
+        previous = previous_period(dataset, period)
+        item = self._find_report(dataset, reporter, previous)
+        if not item:
+            return None
+        return {'title': str(item['data'].get('title') or ''), 'period': previous,
+                'content': item['content']}
+
+    def _find_report(self, dataset, reporter, period):
+        key = REPORT_PERIOD_KEY[dataset]
+        sig = signature(dataset, {'reporter': reporter, key: period})
+        with self.db() as db:
+            row = db.execute('SELECT * FROM management_record WHERE dataset=? AND signature=? '
+                             'AND deleted=0', (dataset, sig)).fetchone()
+        if not row:
+            return None
+        data = json.loads(row['data'])
+        return {'row': row, 'data': data, 'content': str(data.get('content') or '')}
 
     @staticmethod
     def _snapshot(db, record_id, revision):

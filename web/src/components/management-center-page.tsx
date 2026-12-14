@@ -18,10 +18,18 @@ import { ManagementReportEditor } from "./management-report-editor"
 import "./planning-pages.css"
 
 const API = "/platform/v2/management"
+const AUTOSAVE_DELAY = 2000
 export type ManagementDataset = "annual" | "tasks" | "weekly" | "monthly" | "others"
 type Field = { key: string; label: string; kind: "text" | "textarea" | "date" | "number" | "select" | "user" | "percent" | "richtext"; required?: boolean; max?: number; multiple?: boolean; options?: string[]; computed?: boolean }
 type Row = Record<string, string | number | boolean | undefined> & {
   id?: string; revision?: number; dirty?: boolean; remote?: boolean; updatedAt?: string; updatedBy?: string
+  reminder?: string; previousPeriod?: string; unchanged?: boolean
+  reminderRecord?: { id?: string; title?: string; period?: string } | null
+}
+function reminderText(row: Row) {
+  const matched = row.reminderRecord
+  if (!row.reminder || !matched?.period) return row.reminder || ""
+  return `与 ${matched.period}${matched.title ? `「${matched.title}」` : ""} 内容相同`
 }
 type SyncResult = {
   at: string; direction: string; ok: boolean
@@ -36,6 +44,7 @@ type Source = {
 type Payload = { dataset: ManagementDataset; label: string; fields: Field[]; items: Row[]; source: Source }
 type ImportResult = { added: number; skipped: number; failed: number; errors: { row: string; message: string }[] }
 type DocxPreview = { title: string; content: string; week?: string; month?: string }
+type PreviousReport = { content: string; period: string; title?: string }
 type BatchDocItem = { name: string; title: string; cycle: string; content: string; error?: string }
 type SaveResult = { id: string; revision: number; merged?: boolean }
 type Settings = {
@@ -63,18 +72,18 @@ const meta: Record<ManagementDataset, { title: string; description: string; icon
   },
   weekly: {
     title: "周报管理", icon: FileSpreadsheet,
-    description: "按可维护的企划设计BG周报模板在线编辑，支持模板设置、Word/PDF 批量导入、Word/PNG 导出与多人提交自动合并。",
-    columns: ["title", "reporter", "week", "period", "submitted"],
+    description: "按可维护的企划设计BG周报模板在线编辑，支持模板设置、Word/PDF 批量导入、Word/PNG 导出、多人提交自动合并与上周未更新提醒。",
+    columns: ["title", "reporter", "week", "reminder", "period", "submitted"],
   },
   monthly: {
     title: "月报管理", icon: CalendarClock,
-    description: "按可维护的企划设计BG月报模板在线编辑，支持模板设置、Word/PDF 批量导入、Word/PNG 导出与多人提交自动合并。",
-    columns: ["title", "reporter", "month", "submitted"],
+    description: "按可维护的企划设计BG月报模板在线编辑，支持模板设置、Word/PDF 批量导入、Word/PNG 导出、多人提交自动合并与上月未更新提醒。",
+    columns: ["title", "reporter", "month", "reminder", "submitted"],
   },
   others: {
     title: "其他管理", icon: ClipboardList,
-    description: "复用周报功能的通用汇报台账，支持模板设置、Word/PDF 批量导入、Word/PNG 导出与多人提交自动合并。",
-    columns: ["title", "reporter", "week", "period", "submitted"],
+    description: "复用周报功能的通用汇报台账，支持模板设置、Word/PDF 批量导入、Word/PNG 导出、多人提交自动合并与上周未更新提醒。",
+    columns: ["title", "reporter", "week", "reminder", "period", "submitted"],
   },
 }
 const message = (error: unknown) => error instanceof Error ? error.message : "操作失败，请重试。"
@@ -156,8 +165,19 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
   const [templateEditor, setTemplateEditor] = useState<{ dataset: ReportDataset; content: string } | null>(null)
   const [templateVersion, setTemplateVersion] = useState(0)
   const [templateError, setTemplateError] = useState("")
+  const [previousReport, setPreviousReport] = useState<PreviousReport | null>(null)
+  const [closing, setClosing] = useState(false)
+  const [autosave, setAutosave] = useState<{ state: "idle" | "saving" | "saved" | "error"; at?: number; message?: string }>({ state: "idle" })
+  const previousSequence = useRef(0)
   const file = useRef<HTMLInputElement>(null)
   const sequence = useRef(0)
+  const savedRef = useRef(""), formRef = useRef<Record<string, string | number> | null>(null)
+  const editingRef = useRef<Row | null>(null), savingRef = useRef(false), pendingRef = useRef(false)
+  const revisionRef = useRef<number | undefined>(undefined)
+  const timerRef = useRef<number | undefined>(undefined), closeAfterSaveRef = useRef(false), savedOnceRef = useRef(false)
+
+  useEffect(() => { formRef.current = form }, [form])
+  useEffect(() => { editingRef.current = editing }, [editing])
 
   const dataset = meta[page]
   const fields = payload?.fields || []
@@ -189,9 +209,14 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
     }
   }, [page])
 
-  useEffect(() => { setQuery(""); setStatus("all"); setYear(THIS_YEAR); void load(); loadTemplates() }, [load, loadTemplates])
+  useEffect(() => {
+    setQuery(""); setStatus("all"); setYear(THIS_YEAR); void load(); loadTemplates()
+  }, [load, loadTemplates, page])
 
-  const labels = useMemo(() => Object.fromEntries(fields.map(field => [field.key, field.label])), [fields])
+  const labels = useMemo<Record<string, string>>(() => ({
+    ...Object.fromEntries(fields.map(field => [field.key, field.label])),
+    ...(isReport ? { reminder: "提醒" } : {}),
+  }), [fields, isReport])
   const items = payload?.items || []
   const dirty = items.filter(item => item.dirty).length
   const years = useMemo(() => {
@@ -222,22 +247,127 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
     if (!row && isReport) Object.assign(next, reportDefaults(reportKind, new Date(), templates?.[reportKind]?.content))
     if (!row && page === "annual") next.year = year === "all" ? THIS_YEAR : year
     if (!row && prefill) Object.assign(next, prefill)
+    clearTimer()
+    pendingRef.current = false
+    closeAfterSaveRef.current = false
+    savedOnceRef.current = false
+    revisionRef.current = row?.revision
+    savedRef.current = JSON.stringify(next)
+    setAutosave({ state: "idle" })
+    setClosing(false)
     setForm(next)
+    setPreviousReport(null)
+    const token = ++previousSequence.current
+    if (row && isReport) {
+      const period = String(row[page === "monthly" ? "month" : "week"] ?? "")
+      const reporter = String(row.reporter ?? "")
+      if (period && reporter) {
+        void platformApi<{ previous: PreviousReport | null }>(
+          `${API}/report-previous?dataset=${page}&reporter=${encodeURIComponent(reporter)}&period=${encodeURIComponent(period)}`)
+          .then(result => { if (token === previousSequence.current) setPreviousReport(result.previous) })
+          .catch(() => { if (token === previousSequence.current) setPreviousReport(null) })
+      }
+    }
   }
 
-  async function save(event: FormEvent) {
-    event.preventDefault()
-    if (!form || busy) return
-    setBusy(true); setFormError("")
+  function clearTimer() {
+    if (timerRef.current !== undefined) { window.clearTimeout(timerRef.current); timerRef.current = undefined }
+  }
+
+  function closeForm() {
+    clearTimer()
+    pendingRef.current = false
+    closeAfterSaveRef.current = false
+    setClosing(false)
+    setAutosave({ state: "idle" })
+    setForm(null)
+    setEditing(null)
+    if (savedOnceRef.current) { savedOnceRef.current = false; void load() }
+  }
+
+  function requestClose() {
+    if (busy) return
+    if (savingRef.current) { closeAfterSaveRef.current = true; return }
+    if (form && JSON.stringify(form) !== savedRef.current) { clearTimer(); setClosing(true); return }
+    closeForm()
+  }
+
+  async function autosaveNow() {
+    const currentForm = formRef.current, current = editingRef.current
+    if (!currentForm || !current?.id || JSON.stringify(currentForm) === savedRef.current) return
+    if (savingRef.current) { pendingRef.current = true; return }
+    savingRef.current = true
+    const payload = JSON.stringify(currentForm)
+    setAutosave({ state: "saving" })
     try {
-      const body = editing?.id ? { ...form, dataset: page, revision: editing.revision } : { ...form, dataset: page }
-      const result = editing?.id
-        ? await post<SaveResult>(`/records/${editing.id}?dataset=${page}`, body)
-        : await post<SaveResult>(`/records?dataset=${page}`, body)
-      setForm(null); setEditing(null)
-      setNotice(result.merged ? "已自动合并其他协作者的修改并保存。" : "记录已保存。")
-      await load()
-    } catch (reason) { setFormError(message(reason)) } finally { setBusy(false) }
+      const result = await post<SaveResult>(`/records/${current.id}?dataset=${page}`,
+        { ...currentForm, dataset: page, revision: revisionRef.current })
+      savedRef.current = payload
+      savedOnceRef.current = true
+      revisionRef.current = result.revision
+      setAutosave({ state: "saved", at: Date.now() })
+    } catch (reason) {
+      setAutosave({ state: "error", message: message(reason) })
+    } finally {
+      savingRef.current = false
+      if (closeAfterSaveRef.current) {
+        closeAfterSaveRef.current = false
+        pendingRef.current = false
+        const latest = formRef.current
+        if (latest && JSON.stringify(latest) === savedRef.current) closeForm()
+        else setClosing(true)
+      } else if (pendingRef.current) {
+        pendingRef.current = false
+        autosaveRef.current()
+      }
+    }
+  }
+
+  const autosaveRef = useRef<() => void>(() => undefined)
+  autosaveRef.current = () => { void autosaveNow() }
+
+  function scheduleAutosave() {
+    clearTimer()
+    timerRef.current = window.setTimeout(() => { timerRef.current = undefined; autosaveRef.current() }, AUTOSAVE_DELAY)
+  }
+
+  useEffect(() => {
+    if (!form || !editing?.id || JSON.stringify(form) === savedRef.current) return
+    scheduleAutosave()
+    return clearTimer
+  }, [form, editing?.id])
+
+  async function submitForm(close: boolean): Promise<boolean> {
+    if (!form || busy || savingRef.current) return false
+    setClosing(false)
+    setBusy(true); setFormError("")
+    const creating = !editing?.id
+    try {
+      const body = creating ? { ...form, dataset: page } : { ...form, dataset: page, revision: revisionRef.current }
+      const result = creating
+        ? await post<SaveResult>(`/records?dataset=${page}`, body)
+        : await post<SaveResult>(`/records/${editing!.id}?dataset=${page}`, body)
+      savedRef.current = JSON.stringify(form)
+      savedOnceRef.current = true
+      revisionRef.current = result.revision
+      if (creating && isReport && !close) {
+        setEditing({ ...form, id: result.id })
+        setAutosave({ state: "saved", at: Date.now() })
+        setNotice("记录已创建，之后的修改会自动保存。")
+      } else {
+        setNotice(result.merged ? "已自动合并其他协作者的修改并保存。" : "记录已保存。")
+        closeForm()
+      }
+      return true
+    } catch (reason) {
+      setFormError(message(reason))
+      return false
+    } finally { setBusy(false) }
+  }
+
+  function save(event: FormEvent) {
+    event.preventDefault()
+    void submitForm(false)
   }
 
   async function removeRow() {
@@ -431,12 +561,25 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
     title: labels[key] || key,
     hideable: key !== primary,
     value: row => String(row[key] ?? ""),
-    className: ["done", "summary", "note", "plan", "changes"].includes(key) ? "min-w-64 max-w-96 whitespace-normal" : undefined,
+    className: key === "reminder" ? "whitespace-nowrap" : ["done", "summary", "note", "plan", "changes"].includes(key) ? "min-w-64 max-w-96 whitespace-normal" : undefined,
     cell: row => {
       const value = row[key]
       if (key === primary) {
         const label = isReport ? reportTitle(reportKind, row) : String(value ?? "") || "未命名"
-        return <button type="button" className="capability-record-name text-left" onClick={() => openForm(row)}>{label}</button>
+        return <span className="flex items-center gap-2">
+          <button type="button" className={`capability-record-name text-left ${row.reminder ? "text-destructive!" : ""}`}
+            onClick={() => openForm(row)}>{label}</button>
+          {row.reminder && <Badge variant="destructive" title={reminderText(row)}>未更新</Badge>}
+        </span>
+      }
+      if (key === "reminder") {
+        if (!value) return <span className="text-muted-foreground">—</span>
+        const matched = row.reminderRecord
+        return <span title={reminderText(row)}>
+          <Badge variant="destructive" className="whitespace-nowrap">
+            {matched?.period ? `与 ${matched.period} 相同` : String(value)}
+          </Badge>
+        </span>
       }
       if (key === "status" || key === "priority") return value ? <Badge variant="outline">{String(value)}</Badge> : <span className="text-muted-foreground">/</span>
       if (key === "progress" || key === "ratio") return value === "" || value === undefined ? <span className="text-muted-foreground">/</span> : <span>{String(value)}%</span>
@@ -456,6 +599,16 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
   })
 
   const hasStatus = fields.some(field => field.key === "status")
+  const autosaving = autosave.state === "saving"
+  const formDirty = form ? JSON.stringify(form) !== savedRef.current : false
+  const autosaveLine = !form ? ""
+    : autosave.state === "error" ? `自动保存失败：${autosave.message || "请重试"}`
+    : autosave.state === "saving" && editing?.id ? "正在自动保存…"
+    : !editing?.id ? (formDirty ? "尚未保存，关闭时会提示保存。" : "")
+    : formDirty ? "有未保存的修改，停顿约 2 秒后自动保存。"
+    : autosave.state === "saved" && autosave.at ? `已自动保存 ${new Date(autosave.at).toLocaleTimeString("zh-CN", { hour12: false })}`
+    : ""
+  const autosaveTone = autosave.state === "error" ? "text-destructive" : "text-muted-foreground"
   return <section className="planning-page capability-page" aria-labelledby="management-title">
     <PageHeader
       titleId="management-title"
@@ -509,24 +662,29 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
         </div>
       </PageToolbar>
       <DataTable variant="library" selectable={false} rows={filtered} columns={columns} rowId={row => String(row.id)}
-        rowLabel={row => isReport ? reportTitle(reportKind, row) : String(row[primary] ?? "")} loading={loading}
+        rowLabel={row => isReport ? reportTitle(reportKind, row) : String(row[primary] ?? "")}
+        rowClassName={row => row.reminder ? "bg-destructive/5" : undefined}
+        loading={loading}
         filterKey={JSON.stringify([page, query, status])} label={`${dataset.title}列表`}
         empty={loading ? "正在加载…" : page === "annual" && year !== "all"
           ? `${year}年暂无记录，可新增记录或切换年份查看。`
           : "暂无记录，可新增、导入文档或从钉钉同步。"} minWidth={page === "annual" ? 1320 : 1080} />
     </div>
 
-    <Dialog open={!!form} onOpenChange={open => { if (!open && !busy) { setForm(null); setEditing(null) } }}>
+    <Dialog open={!!form} onOpenChange={open => { if (!open) requestClose() }}>
       <DialogContent className={`planning-edit-dialog ${isReport ? "sm:max-w-6xl" : "sm:max-w-3xl"}`} showCloseButton={!busy}
         onInteractOutside={event => event.preventDefault()}
-        onEscapeKeyDown={event => { event.preventDefault(); if (!busy) { setForm(null); setEditing(null) } }}>
+        onEscapeKeyDown={event => { event.preventDefault(); requestClose() }}>
         <DialogHeader>
           <DialogTitle>{editing ? "编辑" : "新增"}{isReport ? reportLabel : `${dataset.title}记录`}</DialogTitle>
           <DialogDescription>{isReport
-            ? "正文按当前模板在线编辑，可在页头“模板设置”维护模板；支持导出 Word 或 PNG 长图，保存后写入平台数据。"
-            : "保存后立即写入平台数据；接入钉钉后可手动或自动同步回多维表。"}</DialogDescription>
+            ? "正文按当前模板在线编辑，编辑已有记录时修改会自动保存；关闭时如有未保存内容会提示保存。支持导出 Word 或 PNG 长图。"
+            : "编辑已有记录时修改会自动保存；关闭时如有未保存内容会提示保存。接入钉钉后可手动或自动同步回多维表。"}</DialogDescription>
         </DialogHeader>
         {form && <form onSubmit={save} className="flex min-h-0 flex-1 flex-col">
+          {isReport && editing?.reminder && <p role="alert" className="mx-6 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            {reminderText(editing)}，请确认本期内容是否需要更新。
+          </p>}
           <div className="planning-form-scroll">
             <fieldset disabled={busy} className="planning-form-fields">
               <div className={`grid gap-4 ${isReport ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
@@ -564,6 +722,7 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
                   template={templateContent}
                   title={String(form.title ?? "")}
                   label={field.label}
+                  previous={previousReport}
                   disabled={busy}
                   onChange={html => setForm(current => current ? { ...current, [field.key]: html } : current)}
                   onError={setFormError} />
@@ -572,12 +731,27 @@ export function ManagementCenterPage({ page }: { page: ManagementDataset }) {
           </div>
           <div className="planning-form-footer">
             {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+            {!formError && autosaveLine && <p className={`text-xs ${autosaveTone}`} aria-live="polite">{autosaveLine}</p>}
             <DialogFooter>
-              <Button type="button" variant="outline" disabled={busy} onClick={() => { setForm(null); setEditing(null) }}>取消</Button>
-              <Button type="submit" disabled={busy}>{busy ? "保存中…" : "保存"}</Button>
+              <Button type="button" variant="outline" disabled={busy || autosaving} onClick={requestClose}>取消</Button>
+              <Button type="submit" disabled={busy || autosaving}>{busy ? "保存中…" : editing?.id ? "保存并关闭" : "保存"}</Button>
             </DialogFooter>
           </div>
         </form>}
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={closing} onOpenChange={open => { if (!open) setClosing(false) }}>
+      <DialogContent className="sm:max-w-md" showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>有未保存的修改</DialogTitle>
+          <DialogDescription>关闭前是否保存本次修改？保存失败时会保留在当前窗口并提示原因。</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={() => { setClosing(false); scheduleAutosave() }}>继续编辑</Button>
+          <Button type="button" variant="outline" onClick={closeForm}>不保存关闭</Button>
+          <Button type="button" disabled={busy} onClick={() => void submitForm(true)}>{busy ? "保存中…" : "保存并关闭"}</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
 
