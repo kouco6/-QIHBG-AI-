@@ -56,5 +56,8 @@
     "scope": "isolated synthetic accounts; hub/local route loading; admin gates; light/dark overflow"
   },
   "deployment": "source-only; no production data or service restart",
-  "publication": "pending push and remote verification"
+  "publication": "pushed and independently verified from fresh GitHub clone",
+  "sourceUploadCommit": "e267328f924beb9e410a34e439a116b35d039f89",
+  "verifiedFileCount": 2173,
+  "remoteTreeMatchesSourceArchive": true
 }
