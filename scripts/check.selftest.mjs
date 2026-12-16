@@ -13,6 +13,7 @@ const node = process.execPath;
 const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3.12");
 const synthetic = ["fake", "test", "value"].join("-");
 const gates = {
+  source: [python, "-B", "scripts/check_source.py"],
   guard: [node, "scripts/check_baselines.mjs"],
   secrets: [python, "-B", "scripts/check_secrets.py"],
   tokens: [node, "scripts/audit_ui_tokens.mjs", "--changed", "web/src"],
@@ -121,6 +122,57 @@ try {
       mutate(data);
       return JSON.stringify(data);
     }, () => verify(label, "guard", tighten ? 0 : 1, tighten ? "可以把标签移到当前提交" : rejection));
+  }
+  // Mutate tracked files only in the disposable checkout. An untracked probe is out of scope.
+  const css = "web/src/App.css";
+  const mobile = "web/src/hooks/use-mobile.ts";
+  const appPath = "web/src/App.tsx";
+  const config = "services/ai-gateway/src/config.mjs";
+  temporarily(css, s => ".probe { padding: 137px; }\n" + s,
+    () => verify("新增固定间距", "source", 1, css + ":1", "padding: 137px",
+      "请使用共享间距规范；确有必要须用户批准后由用户本人更新基线"));
+  temporarily(css, s => s.replace("padding: 5px 10px", "padding: 0 10px"),
+    () => verify("减少固定间距", "source", 0, "spacing 减少 1"));
+  temporarily(appPath, s => s + '\nconst probe = <div className="gap-[3rem]" style={{marginLeft:"137px"}}/>;\n',
+    () => verify("未登记文件间距为零", "source", 1, appPath, "gap-[3rem]", "marginLeft: 137px"));
+  temporarily("services/ai-gateway/public/layout.css", s => s + "\n.probe { padding: 137px; }\n",
+    () => verify("网关样式不计间距", "source", 0));
+
+  const duplicateBlock = Array.from({ length: 8 }, (_, n) =>
+    "probe" + n + " = Math.max(probe" + n + ", 99) + 1;").join("\n");
+  temporarily(appPath, s => s + "\n" + duplicateBlock, () =>
+    temporarily(mobile, s => s + "\n" + duplicateBlock.replaceAll(" = ", "  = /* probe */ "),
+      () => verify("新增跨文件重复", "source", 1, appPath + ":", mobile + ":", "↔", "[重复代码]")));
+  temporarily(mobile, s => s.replaceAll("MOBILE_BREAKPOINT", "PROBE_BREAKPOINT").replaceAll("React", "ProbeReact"),
+    () => verify("减少重复片段", "source", 0, "duplicates 减少 2"));
+  temporarily(appPath, s => s + "\n" + duplicateBlock + "\n" + duplicateBlock,
+    () => verify("同文件重复计一次", "source", 1, appPath + ":", "↔", "[重复代码]"));
+
+  temporarily(appPath, s => 'const probe = "https://example.invalid/path";\n' + s,
+    () => verify("新增固定网址", "source", 1, appPath + ":1", "[写死地址] 网址"));
+  temporarily(config, s => s.replace(/https:\/\/ark\.cn-beijing\.volces\.com\/api\/v3/, "/api/relative"),
+    () => verify("减少固定网址", "source", 0, "addresses 减少 1"));
+  temporarily(appPath, s => s + '\nconst probe = { host: "probe.example.invalid", port: 54321 };',
+    () => verify("主机和端口", "source", 1, "[写死地址] 主机", "[写死地址] 端口"));
+  temporarily(appPath, s => s + '\nconst probe = ["/api/probe", "/platform/probe"]; // https://example.invalid\n',
+    () => verify("相对路径与注释放行", "source", 0));
+
+  for (const [key, label, path] of [["spacing", "间距", css], ["duplicates", "重复", mobile], ["addresses", "地址", config]]) {
+    changeBudget("调高" + label + "基线", "source-counts", data => data[key][path]++);
+    changeBudget("删除" + label + "条目", "source-counts", data => { delete data[key][path]; });
+    changeBudget("删除" + label + "基线", "source-counts", data => { delete data[key]; });
+  }
+  changeBudget("增加关闭字段", "source-counts", data => { data.enabled = false; });
+  changeBudget("负数上限", "source-counts", data => { data.addresses[config] = -1; });
+  changeBudget("小数上限", "source-counts", data => { data.duplicates[mobile] = 0.5; });
+  changeBudget("收紧间距上限", "source-counts", data => data.spacing[css]--, true);
+  const sourcePath = join(cwd, sourceFile);
+  const savedCounts = readFileSync(sourcePath);
+  try {
+    rmSync(sourcePath);
+    verify("删除三类共用基线", "guard", 1, sourceFile, rejection);
+  } finally {
+    writeFileSync(sourcePath, savedCounts);
   }
   const login = "web/src/components/login-page.tsx";
   const notice = "须用户批准后由用户本人更新基线";
