@@ -14,8 +14,8 @@
  *   node scripts/audit_ui_tokens.mjs --all  (web/src/components only)
  *   node scripts/audit_ui_tokens.mjs --changed web/src  (also compare governance/baseline)
  *
- * Escape hatch (only for verified non-theme assets):
- *   Add `// audit-token-ignore: <reason>` or `/* audit-token-ignore: <reason> *\/` on the same line.
+ * Existing non-theme exceptions are capped per file. New allowances require owner approval.
+ *   Existing syntax: `// audit-token-ignore: <reason>` or `/* audit-token-ignore: <reason> *\/` on the same line.
  */
 
 import { execFileSync } from "node:child_process";
@@ -142,8 +142,9 @@ function stripNonCodeForLine(line, ext) {
 function auditFile(absPath, source) {
   const rel = toRelPosix(absPath);
   const exempt = isExempt(rel);
+  const ignoreLines = [];
   if (exempt && !rel.startsWith("web/src/")) {
-    return { file: rel, exempt: true, errors: [] };
+    return { file: rel, exempt: true, errors: [], ignoreLines };
   }
 
   const ext = path.extname(absPath).toLowerCase();
@@ -156,7 +157,9 @@ function auditFile(absPath, source) {
     const rawLine = lines[i];
     const lineNo = i + 1;
 
-    if (/(?:\/\/|\/\*)\s*audit-token-ignore:\s*[^\s*]/.test(rawLine)) {
+    const markers = rawLine.match(/(?:\/\/|\/\*)\s*audit-token-ignore:\s*[^\s*]/g);
+    if (markers) {
+      for (const _ of markers) ignoreLines.push(lineNo);
       continue;
     }
 
@@ -243,7 +246,7 @@ function auditFile(absPath, source) {
     }
   }
 
-  return { file: rel, exempt, errors };
+  return { file: rel, exempt, errors, ignoreLines };
 }
 
 const BASE = "governance/baseline";
@@ -278,7 +281,20 @@ function compare(results, targets, strict) {
   const regressions = [];
   const reduced = [];
   const budgets = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "baselines/ui-exempt-counts.json"), "utf8"));
-  for (const { file, errors, exempt } of results) {
+  const limits = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "baselines/ui-ignore-counts.json"), "utf8"));
+  let ignored = 0;
+  let allowance = 0;
+  for (const { file, errors, exempt, ignoreLines } of results) {
+    // Per-file ceilings imply the sum ceiling, even for scans of a single directory.
+    const cap = limits[file] ?? 0;
+    if (!Number.isSafeInteger(cap) || cap < 0) throw Error(file + " 行内忽略上限无效");
+    ignored += ignoreLines.length;
+    allowance += cap;
+    if (ignoreLines.length < cap) reduced.push({ file, rule: "inline-ignore", match: "", count: cap - ignoreLines.length });
+    for (const line of ignoreLines.slice(cap)) regressions.push({
+      file, line, rule: "inline-ignore", match: "audit-token-ignore",
+      hint: "行内忽略 " + ignoreLines.length + " > " + cap + "，请移除新增忽略。须用户批准后由用户本人更新基线",
+    });
     if (exempt) {
       // The protected files have a total budget, not a per-value budget.
       const limit = budgets[file] ?? 0;
@@ -317,7 +333,7 @@ function compare(results, targets, strict) {
       if (count > 0) reduced.push({ file, rule: JSON.parse(id)[0], match: JSON.parse(id)[1], count });
     }
   }
-  return { regressions, reduced, checked };
+  return { regressions, reduced, checked, ignored, allowance };
 }
 
 function main() {
@@ -356,14 +372,14 @@ function main() {
   const exemptCount = results.filter((r) => r.exempt).length;
   const exemptTotal = results.reduce((n, r) => n + (r.exempt ? r.errors.length : 0), 0);
 
-  const { regressions, reduced, checked } = compare(results, targets, strict);
+  const { regressions, reduced, checked, ignored, allowance } = compare(results, targets, strict);
   if (jsonOutput) {
     console.log(
       JSON.stringify(
         {
           scannedFiles: results.length,
           exemptFiles: exemptCount,
-          totalErrors, exemptTotal, regressions, reduced, checked,
+          totalErrors, exemptTotal, regressions, reduced, checked, ignored, allowance,
           results: results.filter((r) => r.errors.length > 0),
         },
         null,
@@ -375,10 +391,10 @@ function main() {
       console.error(err.file + ":" + err.line, "[" + err.rule + "]", err.match, err.hint);
     }
     for (const r of reduced) {
-      console.log(r.file, r.rule, r.match, "减少", r.count, "项，可收紧", r.rule === "exempt-total" ? "ui-exempt-counts.json" : "ui-tokens.json");
+      console.log(r.file, r.rule, r.match, "减少", r.count, "项，可收紧", r.rule === "inline-ignore" ? "ui-ignore-counts.json" : r.rule === "exempt-total" ? "ui-exempt-counts.json" : "ui-tokens.json");
     }
     console.log("扫描", results.length, "按总数豁免", exemptCount, "计", exemptTotal, "严格核对", checked,
-      "存量及新增", totalErrors, "新增违规", regressions.length);
+      "行内忽略", ignored + "/" + allowance, "存量及新增", totalErrors, "新增违规", regressions.length);
   }
   process.exitCode = regressions.length ? 1 : 0;
 }
