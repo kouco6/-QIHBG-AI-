@@ -18,6 +18,7 @@ const gates = {
   tokens: [node, "scripts/audit_ui_tokens.mjs", "--changed", "web/src"],
   native: [node, "scripts/check_native.mjs"],
   docs: [node, "scripts/check_docs.mjs"],
+  refs: [node, "scripts/check_doc_refs.mjs"],
   python: [python, "-B", "scripts/check_python.py"],
 };
 const rows = [];
@@ -53,15 +54,17 @@ try {
     execFileSync("git", ["branch", "governance/baseline", "origin/governance/baseline"], { cwd });
   }
   for (const entry of ["check.mjs", "check.selftest.mjs", "check_baselines.mjs", "check_secrets.py",
-      "audit_ui_tokens.mjs", "check_native.mjs", "check_docs.mjs", "check_python.py"]) {
+      "audit_ui_tokens.mjs", "check_native.mjs", "check_docs.mjs", "check_doc_refs.mjs", "check_python.py"]) {
     cpSync(join(root, "scripts", entry), join(cwd, "scripts", entry));
   }
-  // Parser only. No npm install, no link to the working node_modules or runtime data.
+  // Parsers only. No npm install, no link to the working node_modules or runtime data.
   const require = createRequire(join(root, "web/package.json"));
   const parser = resolve(require.resolve("@babel/parser"), "../..");
   const modules = join(cwd, "web/node_modules/@babel");
   mkdirSync(modules, { recursive: true });
   cpSync(parser, join(modules, "parser"), { recursive: true });
+
+  cpSync(join(root, "web/node_modules/marked"), join(cwd, "web/node_modules/marked"), { recursive: true });
 
   const clean = phase => {
     for (const gate of Object.keys(gates)) verify(phase + " " + gate, gate, 0);
@@ -81,6 +84,30 @@ try {
       writeFileSync(target, previous);
     }
   }
+  // Only mutate the existing README in the disposable checkout.
+  function docCase(label, content, expected, ...markers) {
+    temporarily("README.md", s => content + "\n\n" + s,
+      () => verify(label, "refs", expected, ...markers));
+  }
+  docCase("拟议路径也须存在", "将来使用 `scripts/missing-ref.mjs:12–20`", 1, "README.md:1", "scripts/missing-ref.mjs");
+  docCase("链接行号不能掩盖缺件", "[入口](scripts/missing-link.py#L12-L20)", 1, "README.md:1", "scripts/missing-link.py");
+  docCase("通配符必须命中文件", "`scripts/nothing-here-*.mjs`", 1, "scripts/nothing-here-*.mjs");
+  docCase("目录不算文件", "`web/src/comp*nents`", 1, "web/src/comp*nents");
+  docCase("通配符命中", "`scripts/check*.mjs` 和 [测试](tests/test_*.py)", 0);
+  docCase("占位符", "`scripts/<名称>.py`、`scripts/{name}.mjs`、`docs/…/x.md`、`scripts/.../run.py`", 0);
+  docCase("忽略的运行产物", "`web/dist/not-built.js` 和 [报告](artifacts/unbuilt/report.json)", 0);
+  docCase("占位符不掩盖其他路径", "`scripts/<名称>.py` 和 `scripts/absent.py`", 1, "scripts/absent.py");
+  docCase("现有行号引用", "`scripts/check.mjs:12–20` 和 [入口](scripts/run.py#L12-L20)", 0);
+  docCase("Node 命令入口", "`node --test scripts/no-entry.mjs`", 1, "入口脚本", "scripts/no-entry.mjs");
+  docCase("Python 命令入口", "```sh\npython3.12 -B scripts/no-entry.py\n```", 1, "README.md:2", "scripts/no-entry.py");
+  docCase("npm 任务不存在", "`npm --prefix web run no-task`", 1, "web/package.json", "no-task");
+  docCase("npm 项目不存在", "`npm --prefix absent-project run lint`", 1, "absent-project/package.json");
+  temporarily("web/package.json", s => {
+    const pkg = JSON.parse(s);
+    pkg.scripts.probe = "node scripts/no-implementation.mjs";
+    return JSON.stringify(pkg);
+  }, () => docCase("npm 入口不存在", "`npm --prefix web run probe`", 1, "web/scripts/no-implementation.mjs"));
+
   const rejection = "基线只能收紧，不能放宽。放宽属于规则变更，必须由用户本人批准。";
   const limits = "scripts/baselines/limits.json";
   function changeBudget(label, name, mutate, tighten = false) {
