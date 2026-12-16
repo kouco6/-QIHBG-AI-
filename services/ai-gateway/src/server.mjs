@@ -32,6 +32,9 @@ import { CodexResearch } from "./workbench/codex-research.mjs";
 import { ExecutorError } from "./workbench/research-executors.mjs";
 import { WorkBuddyError } from "./workbench/workbuddy-client.mjs";
 
+// Consume the bootstrap input before CLI probes or any other child processes.
+let initialPassword = process.env.WORKBUDDY_INITIAL_ADMIN_PASSWORD;
+delete process.env.WORKBUDDY_INITIAL_ADMIN_PASSWORD;
 const config = loadConfig();
 bindResearchService(config);
 applyProxyPolicy(config.codexUseSystemProxy);
@@ -106,10 +109,10 @@ const flowStore = new FlowStore({ file: join(dirname(config.stateFile), "flows.j
 const accountsService = new AccountsService({ stateDir: dirname(config.stateFile) });
 accountsService.boot();
 const platformManaged = process.env.WORKBUDDY_PLATFORM_MANAGED === "1";
-const bootstrapAdmin = platformManaged ? null : accountsService.ensureAdmin();
-if (bootstrapAdmin) {
-  console.log(`[accounts] 首次启动已创建管理员账号 admin（初始密码 admin123，请尽快在「账号管理」里修改）`);
+if (!platformManaged && accountsService.ensureAdmin(initialPassword)) {
+  console.log("[accounts] 管理员已创建，首次改密前不可登录。");
 }
+initialPassword = undefined;
 /**
  * 平台集成身份桥：portal 反代时持网关主 Token，并带上 X-Integration-Account/Name/Admin
  * （平台登录名 / 显示名 / 是否管理员）。这里把它映射成同名网关账号（缺则建），

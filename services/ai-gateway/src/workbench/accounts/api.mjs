@@ -99,17 +99,30 @@ export function createAccountsApi({ service, authorized, integration, platformMa
 
   const handle = async (req, res, path, url) => {
     const method = req.method || "GET";
-    if (platformManaged && ["/api/auth/login", "/api/auth/logout"].includes(path))
+    if (platformManaged && ["/api/auth/login", "/api/auth/logout", "/api/auth/change-password"].includes(path))
       return fail(res, 409, "请使用平台统一登录与退出");
     if (platformManaged && (path === "/api/auth/accounts" && method !== "GET" ||
         /^\/api\/auth\/accounts\/[\w-]+$/.test(path) && method === "PUT"))
       return fail(res, 403, "账号由平台人员管理统一维护");
+
+    if (path === "/api/auth/change-password" && method === "POST") {
+      try {
+        const body = JSON.parse((await readRaw(req)).toString("utf8"));
+        if (!service.changeInitialPassword(body.username, body.password, body.newPassword))
+          return fail(res, 401, "临时凭据无效");
+        return json(res, 200, { ok: true });
+      } catch {
+        return fail(res, 400, "请提供有效的临时凭据和不同的 16–128 位新密码");
+      }
+    }
 
     if (path === "/api/auth/login" && method === "POST") {
       let body = {};
       try { body = JSON.parse((await readRaw(req)).toString("utf8") || "{}"); } catch { /* 空体 */ }
       const account = service.verifyLogin(body.username, body.password);
       if (!account) return fail(res, 401, "用户名或密码错误");
+      if (account.mustChangePassword)
+        return json(res, 403, { code: "PASSWORD_CHANGE_REQUIRED", error: "请先修改初始密码" });
       const token = service.createSession(account.id);
       return json(res, 200, { account }, cookieHeader(token, 30 * 24 * 3600));
     }

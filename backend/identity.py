@@ -1,8 +1,4 @@
-"""Platform accounts, label-derived grants and revocable browser sessions.
-
-The fixed operator is a development fixture, created once and forced to change
-its initial password. Restarting never restores its password or privileges.
-"""
+"""Platform accounts, label-derived grants and revocable browser sessions."""
 import hashlib
 import json
 import re
@@ -17,11 +13,6 @@ MODULES = ("bg", "capabilities", "ai")
 TAGS = {"体验": ("ai", "capabilities"), "企划": ("bg", "ai", "capabilities"),
         "产品": ("ai", "capabilities"), "UI": ("ai", "capabilities"),
         "展会": ("bg", "ai", "capabilities")}
-FIXED_LOGIN = DEFAULT_LOGIN = "bg"
-FIXED_NAME = DEFAULT_NAME = "BG"
-FIXED_PASSWORD = "123"  # Development fixture only; blocked from modules until changed.
-DEFAULT_SALT = secrets.token_hex(16)
-DEFAULT_HASH = None
 SESSION_AGE = 8 * 60 * 60
 REMEMBER_AGE = 7 * 24 * 60 * 60
 
@@ -167,12 +158,6 @@ class Identity:
                        (account, login, name, salt, password_hash, experience))
             self._grants(db, account, 'admin', [])
             db.execute('UPDATE account SET created_at=? WHERE id=?', (int(time.time()), account))
-
-    def ensure_fixed_operator(self, experience=None):
-        # Only bootstrap an empty fixture; never resurrect/reset an existing user.
-        salt = secrets.token_hex(16)
-        self.bootstrap(FIXED_LOGIN, FIXED_NAME, salt,
-                       self.password_hash(FIXED_PASSWORD, salt), experience)
 
     def _current_row(self, db, token):
         if not isinstance(token, str) or not token or len(token) > 64:

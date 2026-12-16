@@ -320,9 +320,8 @@ export function loadConfig(env = process.env) {
   return {
     root: ROOT,
     configPath,
-    // 内网部署默认监听全部网卡：同事的浏览器和执行器都要能连上这台机器。
-    // 只在本机试用时，把 host 改回 127.0.0.1（或设置页里切「只本机」）即可。
-    host: env.WORKBUDDY_HOST?.trim() || fileConfig.host || "0.0.0.0",
+    // 远程访问必须由运维显式开启。
+    host: env.WORKBUDDY_HOST?.trim() || fileConfig.host?.trim() || "127.0.0.1",
     port: int(env.WORKBUDDY_PORT ?? fileConfig.port, 4317, 1, 65535),
     token,
     tokenSource,

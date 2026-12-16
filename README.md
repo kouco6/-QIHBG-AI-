@@ -31,6 +31,31 @@ python3.12 scripts/run.py --port 8780
 
 ## 验证和源码交付
 
+### 每次改动的最小检查
+
+在已安装依赖、仅含源码与合成数据的独立副本中逐条运行。每条都要记录退出码。扫描发现疑似凭据时只显示路径和行号并返回 1，读取失败返回 2。不要把命中的内容粘贴到报告。UI 令牌与 Python 全量回归的已知差异见[进度与交接](进度&规则.md)。
+
+```sh
+python3.12 -B scripts/check_secrets.py
+npm --prefix web run lint
+npm --prefix web run build
+node scripts/audit_ui_tokens.mjs web/src
+node --test services/ai-gateway/test/*.test.mjs
+node --test tests/*.test.mjs
+python3.12 -B -m unittest discover -s tests -p 'test_*.py' -k SourcePublicationTests -k test_work_overview.OverviewTests -k test_research_transfer_does_not_create_planning
+```
+
+### 独立 Node 网关首次启用
+
+V2 启动器继续统一管理账号和调度，以下流程仅适用于单独启动网关。独立网关默认绑定 `127.0.0.1:4317`。远程部署应先配置防火墙及 TLS，再通过 `WORKBUDDY_HOST` 或配置文件的 `host` 显式选择监听地址。网关主凭据仍需独立配置。
+
+1. 空账号库首次启动时创建 `admin`。默认生成随机临时口令，写入账号库同目录的 `secrets.bootstrap`，默认位置为 `services/ai-gateway/state/secrets.bootstrap`。文件独占创建，POSIX 权限为 `0600`，Windows 请预先限制状态目录 ACL。禁止上传、打包、在终端回显或记录请求正文。
+2. 也可通过部署系统仅在首次启动注入 `WORKBUDDY_INITIAL_ADMIN_PASSWORD`，使用密码管理器生成 16–128 位随机值。此时不创建临时口令文件。空值会导致初始化失败。初始化后移除部署系统中的该变量。
+3. 首次登录会返回 403 和 `PASSWORD_CHANGE_REQUIRED`。通过受信任的本机客户端或 TLS 向 `POST /api/auth/change-password` 提交 JSON 字段 `username`、`password`（临时口令）及 `newPassword`（不同的 16–128 位新口令）。成功后临时口令失效，自动移除交付文件。若删除失败，按告警手动移除。再通过 `POST /api/auth/login` 登录。
+4. 旧账号库的口令不会被重置。升级现有独立实例时，管理员应通过已有账号管理 API 主动轮换旧凭据并检查执行器绑定。空库若残留交付文件，先核对数据库路径及备份，程序不会覆盖旧文件。
+
+### 完整验证
+
 ```sh
 python3.12 -m unittest discover -s tests
 npm --prefix services/ai-gateway test

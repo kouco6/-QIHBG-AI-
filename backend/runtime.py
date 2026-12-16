@@ -22,7 +22,7 @@ class Settings:
         self.runtime.mkdir(exist_ok=True)
         source = ROOT / 'services/ai-gateway'
         fingerprint = hashlib.sha256()
-        ignored = {'node_modules','__pycache__'}
+        ignored = {'node_modules','__pycache__','secrets.bootstrap'}
         for path in sorted(source.rglob('*')):
             if path.is_file() and not ignored.intersection(path.relative_to(source).parts):
                 fingerprint.update(str(path.relative_to(source)).encode());fingerprint.update(path.read_bytes())
@@ -30,7 +30,7 @@ class Settings:
         if not (self.ai_source / '.complete').is_file():
             with tempfile.TemporaryDirectory(prefix='building-',dir=self.runtime) as temporary:
                 stage = Path(temporary) / 'ai-gateway'
-                shutil.copytree(source,stage,ignore=shutil.ignore_patterns('node_modules','__pycache__','*.log'))
+                shutil.copytree(source,stage,ignore=shutil.ignore_patterns(*ignored,'*.log'))
                 ai(stage)
                 (stage / '.complete').write_text(fingerprint.hexdigest())
                 try:stage.rename(self.ai_source)
