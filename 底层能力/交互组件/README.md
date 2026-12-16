@@ -14,7 +14,7 @@
 
 ## 状态语义
 
-[status-catalog.ts](src/ui/status-catalog.ts)是唯一展示目录。按 `domain + value` 查找，新增状态先登记含义、来源和适用范围。保留原 157 项语义，现有 168 项、34 个业务域和 9 种色调，包含历史兼容、演示和模板内容。目录不驱动业务流转或权限。未知值保留原文并使用中性色。在 `#capabilities/status` 检查预览。
+[status-catalog.ts](src/ui/status-catalog.ts)是唯一展示目录。按 `domain + value` 查找，新增状态先登记含义、来源和适用范围。保留全部既有语义，状态、业务域与色调以 `底层能力/交互组件/src/ui/status-catalog.ts` 为准，包含历史兼容、演示和模板内容。目录不驱动业务流转或权限。未知值保留原文并使用中性色。在 `#capabilities/status` 检查预览。
 
 - [StatusBadge、StatusDot](src/ui/status-badge.tsx)分别展示徽标和色点。可传动态说明，实际天数等由调用方计算。保存反馈按需加 `role="status"`。[native-status](src/ui/native-status.tsx)输出转义标记，保留控制器复用 `nativeStatusMap`。
 - [ReviewStatusBadge](src/ui/review-status-badge.tsx)区分阶段和结论。内审紫罗兰、终审深紫仅用于阶段徽标、色点、图标和当前步骤。普通正文、标题、筛选、按钮和时间轴叙述沿用通用色。通过绿、不通过红，暂停与失败红。颜色由[主题](../../web/src/index.css)及[状态样式](src/ui/status.css)维护。

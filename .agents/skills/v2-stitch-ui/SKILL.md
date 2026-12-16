@@ -41,7 +41,7 @@ description: >-
    - 云端主项目与页面台账：`.stitch/metadata.json`（单一主项目 `QIHBG-Platform-V2`，唯一云端 Design System 资产）；
    - 页面命名规范：一律以平台路由路径作为 Stitch Screen Title（如 `/login`、`/planning/overview`、`/ai/worksite`、`/ext-crm/list`）。
 2. **强锁定边界 vs 允许自由区**：
-   - **必须锁定**：`web/src/App.tsx` 顶栏 + `web/src/components/app-sidebar.tsx` 侧栏外框、`web/src/index.css` 语义令牌与离线 `Noto Sans SC` 字体、亮/暗双主题（`.dark`）、157 项业务状态色与评审阶段色（内审紫罗兰 `#7c3aed`、终审深紫 `#4c1d95`）。
+   - **必须锁定**：`web/src/App.tsx` 顶栏 + `web/src/components/app-sidebar.tsx` 侧栏外框、`web/src/index.css` 语义令牌与离线 `Noto Sans SC` 字体、亮/暗双主题（`.dark`）、业务状态色（以 `底层能力/交互组件/src/ui/status-catalog.ts` 为准）与评审阶段色（内审紫罗兰 `#7c3aed`、终审深紫 `#4c1d95`）。
    - **允许自由直出**：页面内部卡片、布局栅格、局部表格、徽标、表单与弹窗允许由 Stitch 直接转换为独立 React 组件与局部布局样式，不强制回填 `@capability-ui/*`。
 3. **重交互内核保护（严禁拆毁重写）**：
    - **企划中心（`/planning/center`）**：外壳/项目库/顶部栏/内容填写表单/弹窗可翻新，严禁破坏 `SmartBoxCanvas` 16:9 弹性渲染画布与 `.pptx` 1:1 导出协议；
@@ -64,7 +64,7 @@ description: >-
    ```bash
    node scripts/audit_ui_tokens.mjs <本次修改或新增的文件路径...>
    ```
-   要求 `违规总计: 0`。
+   要求新增违规为零。存量由 `scripts/baselines/` 登记，只许减少。最终以 `node scripts/check.mjs` 为准。
 2. **门禁 2 · 前端构建与 Lint**：
    ```bash
    npm --prefix web run build

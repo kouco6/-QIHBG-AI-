@@ -33,17 +33,7 @@ python3.12 scripts/run.py --port 8780
 
 ### 每次改动的最小检查
 
-在已安装依赖、仅含源码与合成数据的独立副本中逐条运行。每条都要记录退出码。扫描发现疑似凭据时只显示路径和行号并返回 1，读取失败返回 2。不要把命中的内容粘贴到报告。UI 令牌与 Python 全量回归的已知差异见[进度与交接](进度&规则.md)。
-
-```sh
-python3.12 -B scripts/check_secrets.py
-npm --prefix web run lint
-npm --prefix web run build
-node scripts/audit_ui_tokens.mjs web/src
-node --test services/ai-gateway/test/*.test.mjs
-node --test tests/*.test.mjs
-python3.12 -B -m unittest discover -s tests -p 'test_*.py' -k SourcePublicationTests -k test_work_overview.OverviewTests -k test_research_transfer_does_not_create_planning
-```
+在已装依赖、只使用合成数据的独立工作树中运行 `node scripts/check.mjs`。默认检查基线、凭据、Lint、构建、令牌、原生控件、文档、Node 专项和 Python 冒烟。查看汇总并记录退出码。凭据命中只记录路径和行号，不复制命中内容（扫描器命中返回 1，读取失败返回 2）。
 
 ### 独立 Node 网关首次启用
 
@@ -56,14 +46,8 @@ V2 启动器继续统一管理账号和调度，以下流程仅适用于单独�
 
 ### 完整验证
 
-```sh
-python3.12 -m unittest discover -s tests
-npm --prefix services/ai-gateway test
-python3.12 scripts/research_compliance.py
-```
+运行 `node scripts/check.mjs --full` 追加全量 Python 回归。已知失败见 [基线名单](scripts/baselines/python-known-failures.txt)，名单外失败须处理。HTTP 单测需允许本机监听。上游合规另用 `python3.12 scripts/research_compliance.py` 校验。浏览器专项使用隔离账号和数据，入口在 [tests](tests/)。
 
-已知测试差异见[进度与交接](进度&规则.md)。HTTP 单测需允许本机监听。浏览器专项使用隔离账号和数据，入口在 [tests](tests/)。
-
-[完整构建](scripts/build.py) 在缺少 Vite 时安装依赖，安装绘图资源、更新许可清单、构建前端并生成 `release/research-corresponding-source.zip`。切换锁文件后先运行 `npm --prefix web ci --ignore-scripts`。仅打包源码可运行 `python3.12 scripts/package_source.py --output release/v2-source.zip`，会同步更新根目录的 `SOURCE-MANIFEST.json` 并在包旁生成 SHA256。
+[完整构建](scripts/build.py) 在缺少 Vite 时安装依赖，安装绘图资源、更新许可清单、构建前端并生成 `release/research-corresponding-source.zip`。切换锁文件后先运行 `npm --prefix web ci --ignore-scripts`。仅打包源码可运行 `python3.12 scripts/package_source.py --output release/v2-source.zip`，会同步更新根目录的 `SOURCE-MANIFEST.json` 并在包旁生成 SHA256。该清单记录制包时的文件快照，不随工作树实时更新，也不锁定日常编辑。
 
 [打包规则](scripts/package_source.py)排除运行数据、私有配置、依赖、构建及本机工件，保留展会导入模板、字体、上游锁和许可证。交付分支为 `kouco6/-QIHBG-AI-` 的 `v2.0`。打包、推送与服务部署分别记录。
