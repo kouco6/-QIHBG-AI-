@@ -56,9 +56,15 @@ try {
   }
   for (const entry of ["check.mjs", "check.selftest.mjs", "check_baselines.mjs", "check_secrets.py",
       "check_source.py", "check_source_tokens.mjs", "check_addresses.py", "check_duplicates.py", "check_spacing.py",
-      "audit_ui_tokens.mjs", "check_native.mjs", "check_docs.mjs", "check_doc_refs.mjs", "check_python.py"]) {
+      "audit_ui_tokens.mjs", "check_native.mjs", "check_docs.mjs", "check_doc_refs.mjs", "check_generated_docs.mjs", "check_python.py"]) {
     cpSync(join(root, "scripts", entry), join(cwd, "scripts", entry));
   }
+  const generated = "scripts/check_generated_docs.mjs";
+  const components = "docs/COMPONENTS.md";
+  const index = "docs/INDEX.md";
+  for (const doc of [components, index]) cpSync(join(root, doc), join(cwd, doc));
+  // The trusted tag may predate the generator. Only stage files inside this disposable clone.
+  execFileSync("git", ["add", "--", generated, components, index], { cwd });
   const sourceFile = "scripts/baselines/source-counts.json";
   cpSync(join(root, sourceFile), join(cwd, sourceFile));
   const ignoreFile = "scripts/baselines/ui-ignore-counts.json";
@@ -90,6 +96,36 @@ try {
       writeFileSync(target, previous);
     }
   }
+  // Build fixtures against the tag's business sources, which may lag the working tree.
+  // The default gate independently compares the real working files without writing.
+  gates.generated = [node, generated];
+  gates.regenerate = [node, generated, "--write"];
+  verify("在可信源码副本生成索引", "regenerate", 0, "生成完成");
+  verify("干净索引", "generated", 0, "同步通过", "冻结 7");
+  for (const doc of [components, index]) {
+    temporarily(doc, s => s + "额外内容\n",
+      () => verify("手改 " + doc, "generated", 1, doc + ":", "内容不一致", "--write"));
+    temporarily(doc, s => s + "\n[无效入口](../scripts/missing-generated-ref.mjs)\n",
+      () => verify("引用检查覆盖 " + doc, "refs", 1, doc + ":", "missing-generated-ref.mjs"));
+  }
+  temporarily(index, s => s.replaceAll("\n", "\r\n"),
+    () => verify("换行变化也须拦截", "generated", 1, index + ":1", "--write"));
+  temporarily(index, s => s, () => {
+    rmSync(join(cwd, index));
+    verify("缺少索引", "generated", 1, index, "缺失", "--write");
+  });
+  const probe = "\nexport function GeneratedDocsProbe() {}\n";
+  temporarily("web/src/hooks/use-mobile.ts", s => s + probe, () =>
+    verify("前端导出变化", "generated", 1, index, "--write"));
+  temporarily("底层能力/交互组件/src/ui/button.tsx", s => s + probe, () => {
+    verify("共享组件导出变化及兼容层转出", "generated", 1, components, index, "--write");
+    verify("重新生成两个索引", "regenerate", 0, "生成完成");
+    verify("重新生成后同步", "generated", 0, "同步通过");
+    verify("重新生成后引用有效", "refs", 0, "失效 0");
+  });
+  verify("还原源码后恢复索引", "regenerate", 0, "生成完成");
+  delete gates.regenerate;
+
   // Only mutate the existing README in the disposable checkout.
   function docCase(label, content, expected, ...markers) {
     temporarily("README.md", s => content + "\n\n" + s,
