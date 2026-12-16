@@ -11,8 +11,10 @@
   ],
   "files": [
     "backend/assets/pinyin/SOURCE.md",
+    "docs/COMPONENTS.md",
     "docs/Codex-1比1弹性版式数据包制作指令.md",
     "docs/GPT单页版式数据包制作指令.md",
+    "docs/INDEX.md",
     "docs/docmost/维护与独立部署.md",
     "docs/任务与数据管控.md",
     "docs/企划中心定位与重塑方案-20261209.md",
