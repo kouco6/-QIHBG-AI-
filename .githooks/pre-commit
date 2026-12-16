@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+missing() {
+  echo '请先安装依赖（Node.js、npm、Python 3.12 和 npm --prefix web ci --ignore-scripts）' >&2
+  exit 1
+}
+command -v node >/dev/null 2>&1 || missing
+command -v npm >/dev/null 2>&1 || missing
+command -v "${PYTHON:-python3.12}" >/dev/null 2>&1 || missing
+for tool in tsc vite oxlint; do
+  test -x "web/node_modules/.bin/$tool" || missing
+done
+node -e 'require.resolve("@babel/parser", { paths: ["./web"] })' >/dev/null 2>&1 || missing
+
+# A clean working copy represents the index. Never let an unstaged fix hide a staged failure.
+if git diff --quiet --no-ext-diff --; then
+  exec node scripts/check.mjs
+fi
+root=$(pwd -P)
+git_dir=$(git rev-parse --absolute-git-dir)
+index=$(git rev-parse --path-format=absolute --git-path index)
+snapshot=$(mktemp -d "${TMPDIR:-/tmp}/qihbg-index.XXXXXXXX")
+trap 'rm -rf "$snapshot"' EXIT
+trap 'exit 1' INT TERM HUP
+git checkout-index --all --prefix="$snapshot/"
+test -d "$snapshot/web" && test ! -L "$snapshot/web" || exit 1
+test ! -e "$snapshot/web/node_modules" && test ! -L "$snapshot/web/node_modules" || exit 1
+ln -s "$root/web/node_modules" "$snapshot/web/node_modules"
+(
+  cd "$snapshot"
+  export GIT_DIR="$git_dir" GIT_WORK_TREE="$snapshot" GIT_INDEX_FILE="$index" GIT_OPTIONAL_LOCKS=0
+  node scripts/check.mjs
+)
