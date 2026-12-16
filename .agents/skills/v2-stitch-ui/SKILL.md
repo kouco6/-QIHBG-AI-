@@ -8,13 +8,13 @@ description: >-
 
 # V2.0 前端开发的 Stitch 工作流程
 
-使用本技能选择与任务对应的 Stitch 技能和 MCP 工具。根据 `.stitch/metadata.json` 确认云端主项目和页面台账，使用 `.stitch/DESIGN.md` 与 `web/src/index.css` 对齐设计规范与主题令牌，先评审设计稿，React 落地后再做工程验收。
+使用本技能选择与任务对应的 Stitch 技能和 MCP 工具。只按屏幕名查询 `.stitch/metadata.json` 所需条目，不通读，使用 `.stitch/DESIGN.md` 与 `web/src/index.css` 对齐设计规范与主题令牌，先评审设计稿，React 落地后再做工程验收。
 
 ---
 
 ## 前端开发任务与 Stitch 技能组合表
 
-接到前端开发或视觉变更任务时，先读取 `.stitch/metadata.json` 与 `.stitch/DESIGN.md`。按任务类型查表，用 1–2 句话说明适用的开发流程、拟使用的技能和 MCP 工具，再按表中步骤执行。表中列出六类开发任务及演示视频这一项附加交付。
+完成 `AGENTS.md` 必读层后，前端任务读 `web/README.md` 和本文。出稿查 `.stitch/DESIGN.md`，交互和多页任务按需查 `.stitch/UPGRADE-PATTERNS.md` 和 `.stitch/SITE.md`。按任务类型查表，用 1–2 句话说明适用的开发流程、拟使用的技能和 MCP 工具，再按表中步骤执行。表中列出六类开发任务及演示视频这一项附加交付。
 
 | 用户需求 | 任务类型 | 技能与 MCP 工具的执行顺序 | 执行要求 |
 | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ description: >-
    - 页面命名规范：一律以平台路由路径作为 Stitch Screen Title（如 `/login`、`/planning/overview`、`/ai/worksite`、`/ext-crm/list`）。
 2. **强锁定边界 vs 允许自由区**：
    - **必须锁定**：`web/src/App.tsx` 顶栏 + `web/src/components/app-sidebar.tsx` 侧栏外框、`web/src/index.css` 语义令牌与离线 `Noto Sans SC` 字体、亮/暗双主题（`.dark`）、业务状态色（以 `底层能力/交互组件/src/ui/status-catalog.ts` 为准）与评审阶段色（内审紫罗兰 `#7c3aed`、终审深紫 `#4c1d95`）。
-   - **允许自由直出**：页面内部卡片、布局栅格、局部表格、徽标、表单与弹窗允许由 Stitch 直接转换为独立 React 组件与局部布局样式，不强制回填 `@capability-ui/*`。
+   - **允许自由直出**：Stitch 可直接生成页面内部 React 组合和局部布局。业务页中的卡片、表格、徽标、表单与弹窗只组合共享组件，不重复实现基础控件。
 3. **重交互内核保护（严禁拆毁重写）**：
    - **企划中心（`/planning/center`）**：外壳/项目库/顶部栏/内容填写表单/弹窗可翻新，严禁破坏 `SmartBoxCanvas` 16:9 弹性渲染画布与 `.pptx` 1:1 导出协议；
    - **调研中心（`/planning/research`）**：列表/目录侧栏/顶部栏/历史抽屉可翻新，严禁破坏 Docmost/Tiptap 富文本正文与 Draw.io 绘图内核；
