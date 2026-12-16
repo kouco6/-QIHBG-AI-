@@ -1,6 +1,6 @@
 {
   "format": "qihbg-v2-independent-source-v1",
-  "date": "2026-12-14",
+  "date": "2026-12-15",
   "scope": "Independent V2 frontend, capabilities, necessary backend, task service and V2 baseline; no original platform shell or unrelated modules",
   "files": [
     {
@@ -20,38 +20,33 @@
     },
     {
       "path": ".stitch/DESIGN.md",
-      "size": 19073,
-      "sha256": "5b78e5c0615836068b731d3b8d8181d35e3933fecc6b0f359bfb2043bb0a10fe"
+      "size": 17322,
+      "sha256": "90f8399b9f66af7628d4c06e0ca65efa53b7ba0962600a9da85ffdb8f31a4610"
     },
     {
       "path": ".stitch/SITE.md",
-      "size": 11279,
-      "sha256": "011b885a2c450e80edb4d930ac5882476c4f2947b8cf4b199903a5437b4adb57"
+      "size": 2257,
+      "sha256": "1decf7789dfa37bc3288cdb4ba7355d716438c28856aabf458740a5626d1fa27"
     },
     {
       "path": ".stitch/UPGRADE-PATTERNS.md",
-      "size": 12057,
-      "sha256": "6f343a17102c070fa5d5f95647e17424464d08d45e609e55ef9b0d0478acb929"
+      "size": 5000,
+      "sha256": "f05452a48bf8e93b8d2a70cdcaa0b67bcb95ed1d065d11b07ee827eb836a080d"
     },
     {
       "path": ".stitch/metadata.json",
-      "size": 40420,
-      "sha256": "76ac9bef8b76bcffab815099daa0b7419a6aeba075a4f53eb31246a2dae77976"
+      "size": 40349,
+      "sha256": "6972de8960055a70851910fd076481e69a82ba5ba8a8cb060ec9f1d04ae79e7d"
     },
     {
       "path": "AGENTS.md",
-      "size": 3123,
-      "sha256": "6da07399b1fdeae6fdc822ec94a90e867377c817127821f9efbec185afa7ed08"
-    },
-    {
-      "path": "GPT单页版式数据包制作指令.md",
-      "size": 12363,
-      "sha256": "f9c63f68accee3ad5918fab7948b8168b88517d2960021ea30efe44a4cf6f6ab"
+      "size": 3253,
+      "sha256": "c78a0857c5b2123f750b1136b8e9d0dc882ab92b2d577eb98ac498ee210ae32e"
     },
     {
       "path": "README.md",
-      "size": 21453,
-      "sha256": "6985476bc04b580cd2100a5f331d4911b493f5c2ffbc8040fb099c6f3a04d9b1"
+      "size": 3720,
+      "sha256": "1d50450d265d957a231e8d8a4c713e845e2d6acbfdc44c43204df8b48eef538b"
     },
     {
       "path": "backend/account_initials.py",
@@ -95,8 +90,8 @@
     },
     {
       "path": "backend/data_control.py",
-      "size": 65337,
-      "sha256": "2c49dcc73ffde7f8619ed6ab9c1bc4a56fb407d0234c4401ffe7c92bbd5be2cd"
+      "size": 73897,
+      "sha256": "7b552c37151a3bf1a7ca39b9c0e7c9962d9b66cc722b3a326f20c5d38034d92c"
     },
     {
       "path": "backend/data_control_context.py",
@@ -170,8 +165,8 @@
     },
     {
       "path": "backend/planning_center_http.py",
-      "size": 18461,
-      "sha256": "c076813d215ecede1df4f516820271f69ce7f34d823bd1b564baa48d47582bcc"
+      "size": 18436,
+      "sha256": "2c9c826d3387c3caece0dabe7c4679c262447f0d567b0ffcf0792a4a212ef3fe"
     },
     {
       "path": "backend/planning_center_template.py",
@@ -599,24 +594,14 @@
       "sha256": "717c3e0a475e36a9223ba6a572a09255d733ce1b4d70b4039e658fbded25927c"
     },
     {
-      "path": "docs/Antigravity-企划中心UI调整指令-20261209.md",
-      "size": 10041,
-      "sha256": "e7e8cf8cc84f74b41b4a659ba041f290504f17924521fae6f0af558c26aa239b"
-    },
-    {
       "path": "docs/Codex-1比1弹性版式数据包制作指令.md",
-      "size": 20540,
-      "sha256": "e965c4862da7b49bc48d1ab4dbb8b465def28a5357a9519a68f7201425750324"
+      "size": 4049,
+      "sha256": "84b1ba41c3a7922149619f8cb716c2f7f79d0208b8506cc7dfd938e5e1a0d8e5"
     },
     {
       "path": "docs/GPT单页版式数据包制作指令.md",
-      "size": 14114,
-      "sha256": "22f5a3884d48fd5e1ce28258f8761f1bd3db5c2d034fa4531ed59a5db08e5ef3"
-    },
-    {
-      "path": "docs/GitHub同步验收-20261123.json",
-      "size": 2105,
-      "sha256": "865f713a0de6796220ebc5de1152f180ff1fe989e2de2063cd2b16edc3b511c5"
+      "size": 3549,
+      "sha256": "aded48b21993834053da0a9fd745d635d624a6b064dbdf1cc30617a22e05ec28"
     },
     {
       "path": "docs/GitHub源码交付验收-20261214.json",
@@ -5189,39 +5174,14 @@
       "sha256": "297e6031bb59c4d17fe055237b6693ec861bfe594eacf5b1e31aac961e3509a3"
     },
     {
-      "path": "docs/docmost/validation-20261121.json",
-      "size": 4635,
-      "sha256": "a278000cb3bcc9a9233b865397a084ac04c92b6e244b15d0edc1117e409078c3"
-    },
-    {
-      "path": "docs/docmost/validation-20261123.json",
-      "size": 1971,
-      "sha256": "b9e4469d8324a83493cc593484f5aefdd7804daee49adc1947ad8d62c284d103"
-    },
-    {
-      "path": "docs/docmost/validation-filters-20261123.json",
-      "size": 1512,
-      "sha256": "13402a8d726ae0519b78337fe6245b10ad996b36c3a22f36e7285d1ecefbc4c7"
-    },
-    {
       "path": "docs/docmost/vendor-manifest.json",
       "size": 123306,
       "sha256": "15946206e834653b4c272c89bf1d4c6da14c332b55fa3417e021c1812337d136"
     },
     {
-      "path": "docs/docmost/原生集成验收-20261121.md",
-      "size": 16044,
-      "sha256": "27d30963915c78d38e6170bf4bd2bc9bc4bc611580dab9053b8d18c74b21e13a"
-    },
-    {
-      "path": "docs/docmost/实施记录-20261120.md",
-      "size": 8691,
-      "sha256": "1f072b4658180021d34280adba3f4f7ce79502c0fac9a5179a1cb153ad49c098"
-    },
-    {
       "path": "docs/docmost/维护与独立部署.md",
-      "size": 3592,
-      "sha256": "facbbf5b44bff062d23d86e100ca7d5e64e7387d8c6975ae054ba79f4cc79b42"
+      "size": 4238,
+      "sha256": "5fc51eb8f3361a7d51b4346aad0199cccc671baabb86b157bf76c0ba7c97283e"
     },
     {
       "path": "docs/templates/industry-research-v1.2.template.json",
@@ -5229,579 +5189,29 @@
       "sha256": "f9f74e8bf80ce6ac35317a7d1b269608c772a32a784b155c3cdcf9afe17448b6"
     },
     {
-      "path": "docs/ui-previews/planning-center-studio-prototype.html",
-      "size": 110949,
-      "sha256": "fdea94edada20c0bfccf5dc53b48d9bf6c7729faacfb2588102f40cb8fbd6ec1"
-    },
-    {
-      "path": "docs/ui-previews/planning-pptx-poc/index.html",
-      "size": 57221,
-      "sha256": "b1c9d3619e71f6f280fcfc76b8722d1b122a642af1351cee23a7794a288b9bf1"
-    },
-    {
-      "path": "docs/ui-previews/planning-pptx-poc/jszip.min.js",
-      "size": 97781,
-      "sha256": "7f839b2d4688b845c105ebf5d2f9803075f91ea0fe72bdaac176c3a04dd3d2c1"
-    },
-    {
-      "path": "docs/ui-previews/planning-pptx-poc/poc-engine.js",
-      "size": 58514,
-      "sha256": "9f70545899e866895467b569c920503c60b26818211fb982ec6442dd31aacd81"
-    },
-    {
-      "path": "docs/ui-previews/planning-pptx-poc/pptx-extractor.js",
-      "size": 12260,
-      "sha256": "0d906557a532c6c5d6c574bd48c564943c2566b246bf08eb36a5eacdf7b844e4"
-    },
-    {
-      "path": "docs/ui-previews/planning-pptx-poc/pptxgen.bundle.js",
-      "size": 460889,
-      "sha256": "4fb9eac5cfefb213e2d8743c2b7151025f31bfb3f834c73c12062916daa0f3f8"
-    },
-    {
-      "path": "docs/ui-previews/planning-pptx-poc/style-packs/pack-renda-gov/manifest.json",
-      "size": 903,
-      "sha256": "1bfcd37a74cdad2d435f34e85277f98d1110edcd63d002d1991d2292e53a84df"
-    },
-    {
-      "path": "docs/ui-previews/planning-pptx-poc/style-packs/pack-renda-gov/theme/theme.json",
-      "size": 496,
-      "sha256": "4dd31fdaf6de3bcd1b786e0f355df967509c8aa55446c3233b3dbbe6951d9d72"
-    },
-    {
-      "path": "docs/ui-previews/planning-pptx-poc/style-packs/pack-renda-gov/theme/theme1.xml",
-      "size": 4054,
-      "sha256": "97cc3c38353af0291049132bd99c54eb625c9c4117da28ef39fa946bc7bb07ba"
-    },
-    {
-      "path": "docs/ui-previews/planning-pptx-poc/style-packs/pack-voice-tech/manifest.json",
-      "size": 889,
-      "sha256": "df176283647e4c63623b769c2451ccfa4518ab7f56088ac92b257a42b7cd537a"
-    },
-    {
-      "path": "docs/ui-previews/planning-pptx-poc/style-packs/pack-voice-tech/theme/theme.json",
-      "size": 507,
-      "sha256": "29b2dd7fc2a32d4c2ed2534ad952f82a48256f98960a65bb318d1e58a8c71136"
-    },
-    {
-      "path": "docs/ui-previews/planning-pptx-poc/style-packs/pack-voice-tech/theme/theme1.xml",
-      "size": 3770,
-      "sha256": "8bfddf94f2283c6222154fc8d68fd0b2723499f21efd7496fd42e672b256ed08"
-    },
-    {
-      "path": "docs/ui-previews/research-detail-preview.html",
-      "size": 42084,
-      "sha256": "a65aa15f3633ed5d6db537aecdc89e86039436fb7bb1eae33d9945462a768cf9"
-    },
-    {
-      "path": "docs/ui-previews/research-detail-v2-dual-view-preview.html",
-      "size": 121595,
-      "sha256": "9c6bfe64ba4f18f016a524bf1f8fbf31e83d5b4136721964151f22ba57bdd08b"
-    },
-    {
-      "path": "docs/ui-previews/research-history-wps-preview.html",
-      "size": 27685,
-      "sha256": "f35b7ee97b518b2f7085c840f1f5af53099f8eb8edb1fc89ff860129a6b9147f"
-    },
-    {
-      "path": "docs/ui-previews/research-status-actions-catalog.html",
-      "size": 9238,
-      "sha256": "8c3b5bf5d99a5fa7a3e4984eca15a709c299ce40c16b2e4b4e8c5613ae78ba25"
-    },
-    {
-      "path": "docs/ui-previews/review-card-preview.html",
-      "size": 6736,
-      "sha256": "3ed49eb1cc89b099a4a443f410d11e339c95e47d7628a380382efd40128ae680"
-    },
-    {
-      "path": "docs/ui-previews/review-stage-color-proposal.html",
-      "size": 8941,
-      "sha256": "c88ebdde9b581fd0ce16e86e013da8af8b7281545dd90ed694ad9e6de58284d1"
-    },
-    {
-      "path": "docs/ui-previews/task-detail-preview.html",
-      "size": 26856,
-      "sha256": "385c517dc7f5c67f81935f5c311964d5218e342cd8d561231f456833c99007ee"
-    },
-    {
-      "path": "docs/个人业务清理验收-20261124.json",
-      "size": 2661,
-      "sha256": "3584428be2606aabd31338ae6fb0da708afd1736a9488a581308a0fae4165623"
-    },
-    {
-      "path": "docs/产品全流程与进度监控设计-20261123.md",
-      "size": 16396,
-      "sha256": "bef9424f1c5bdaee70906807cd043af3faf4377aa6735e3da35b2ebab8373e80"
-    },
-    {
-      "path": "docs/人员管理UI与原型评审-20261211.md",
-      "size": 8828,
-      "sha256": "13172048408a69ac2866b7126cbfe17115c5bfca0bbae4d7ce31398c15a9f46a"
-    },
-    {
-      "path": "docs/人员管理生命周期与钉钉交互实施方案-20261211.md",
-      "size": 34270,
-      "sha256": "b728587aaa8617872f1513c6c1c9251135823a597c569c673c47c2298974f280"
-    },
-    {
-      "path": "docs/人员管理生命周期实施与验收-20261212.md",
-      "size": 8141,
-      "sha256": "f29a77f384d3078e452f13ab98985f2f8db0df607df3a04ff618dc5ab64a9c11"
-    },
-    {
-      "path": "docs/人员组织架构与钉钉同步验收-20261211.md",
-      "size": 6191,
-      "sha256": "7a15ac27915fe4e07576252efbe130c2063836f382664f99c4675d9fdbecebe1"
-    },
-    {
-      "path": "docs/人员组织架构与钉钉资料同步方案-20261211.md",
-      "size": 8382,
-      "sha256": "63f11318b76c88ecd0585074c733b59b906afa66e562495e4cde16f23be1645c"
-    },
-    {
-      "path": "docs/任务执行样式合规检查-20261119.md",
-      "size": 10935,
-      "sha256": "3b03619219c3378d2c50885753a7d2e64a98d5613db42033dcf7777cb532920d"
-    },
-    {
-      "path": "docs/任务详情侧栏重构验收-20261124.json",
-      "size": 3044,
-      "sha256": "3b26e57c91f9adf34193329724b8d042201315cb4247ece537ddd01f2aeeffcb"
-    },
-    {
-      "path": "docs/任务详情重构本机核对-20261124.json",
-      "size": 364,
-      "sha256": "e481bd4d0dd32fdd930ac2f99c804fc2aee7d0674d5be03fefac246bb698bc95"
-    },
-    {
-      "path": "docs/任务详情面板优化验收-20261124.json",
-      "size": 2950,
-      "sha256": "10f8087a8681d8110bddb378deeacfa5e011451dbcf96d15a6e556590f9db525"
-    },
-    {
-      "path": "docs/任务进度Chronicle对齐验收-20261123.json",
-      "size": 3827,
-      "sha256": "fee69d532377cd660ee5ffbe53f857d15f72c5dee020dc65f3e14a0af3a01a1f"
-    },
-    {
-      "path": "docs/任务进度优化部署-20261123.json",
-      "size": 722,
-      "sha256": "c5b554730cb3e18c169ecdf1bc2c8d2614f1d289c383758a4ebb9fd2db757002"
-    },
-    {
-      "path": "docs/任务进度优化验收-20261123.json",
-      "size": 3528,
-      "sha256": "d8b5dd7df8bef1b462bef875b784f51bf8dbb66e9d2bb797badb033b81b68757"
-    },
-    {
-      "path": "docs/任务进度验收-20261123.json",
-      "size": 928,
-      "sha256": "606a00831245d9f7bdc7e530ae0ab2e87ef85f06c56cbaf382df1d63e80ffab7"
-    },
-    {
-      "path": "docs/企划中心-WPS-PPT内容区差异-20261207.md",
-      "size": 24388,
-      "sha256": "68df0f2b4295a018a221371d08db9fe531a0fefa662bf9dfc1b4dd3378c50e17"
-    },
-    {
-      "path": "docs/企划中心与任务进度评审打通实施方案-20261211.md",
-      "size": 22752,
-      "sha256": "ed65b756d42aeaad8b3e63d65f4b40e380b0251a499db02103913be3d2e89300"
+      "path": "docs/任务与数据管控.md",
+      "size": 6601,
+      "sha256": "3ddb1f1ec52cf6c7f547e982776f58c5fc258d2c6cc58280e68d23455201136c"
     },
     {
       "path": "docs/企划中心定位与重塑方案-20261209.md",
-      "size": 15711,
-      "sha256": "1b414d7eb1d5546d5393202c7ee494ba2dcac41838b427edf2404458cdf0993f"
-    },
-    {
-      "path": "docs/企划内容与画布元素关联-20261209.md",
-      "size": 5277,
-      "sha256": "fb7a3f1d01884cf28c28701095a215b12ec30fc8cde8135f0f6f35f23d2e4dcf"
-    },
-    {
-      "path": "docs/企划窗口与卡片交互整改-20261121.md",
-      "size": 2498,
-      "sha256": "2be990031e9927b06ab6d6923db32dad6182a0dc81d75251723231c94d1c0efd"
-    },
-    {
-      "path": "docs/企划项目列表样式生效核对-20261124.json",
-      "size": 3452,
-      "sha256": "51dc364530382613a2dfbea7c33346f3b642accba8eded8c9f174b3bf595819a"
-    },
-    {
-      "path": "docs/企划项目列表样式验收-20261124.json",
-      "size": 1668,
-      "sha256": "aa2ec244070554837e39011dcde76cdddfc412c8ccfa2ad31b1e9ca15f4e1088"
-    },
-    {
-      "path": "docs/企划项目实施验收-20261120.md",
-      "size": 9548,
-      "sha256": "c360828b7d563a4a50910312ff5af91a6e93fb8a272cd8612581b6351a1e1996"
-    },
-    {
-      "path": "docs/企划项目现状梳理-20261120.md",
-      "size": 28328,
-      "sha256": "5260877883b458d4519aaa323b15bf481719fa46aaf29db849c4f61ed63ab972"
-    },
-    {
-      "path": "docs/企划项目界面整改分支交接-20261120.md",
-      "size": 5508,
-      "sha256": "8f5a806aaebb965465bad0d1eff3ea8c3edece854a928a9f14cdc9f3031f2a39"
-    },
-    {
-      "path": "docs/企划首页统一生效核对-20261124.json",
-      "size": 4816,
-      "sha256": "3843edc5352068b504dd18a7c7f13281696901fcd51d2a3497ba82b26d0f89f8"
-    },
-    {
-      "path": "docs/企划首页统一验收-20261124.json",
-      "size": 16091,
-      "sha256": "f32cc82db21160cec85bacd43b9cb3f30317d1c88e0c2d118672717b124f061f"
-    },
-    {
-      "path": "docs/列表分隔与评审字号生效核对-20261125.json",
-      "size": 4816,
-      "sha256": "9dabf6677df1f3fcb926c256cfdd7850a7dde589ea78727419aeb05930124af6"
-    },
-    {
-      "path": "docs/列表分隔与评审字号验收-20261125.json",
-      "size": 3196,
-      "sha256": "f20c02e8bb20f90fb99590867778b100b98fa117a2069180125089c5cb1116bd"
-    },
-    {
-      "path": "docs/协作与资源库组件整改-20261120.md",
-      "size": 5568,
-      "sha256": "a0a01e56f8b21ff5121cd4473f010158e33d1bad33b29b7aa0fab13d23bd5ccf"
-    },
-    {
-      "path": "docs/展会一体式面板验收-20261127.md",
-      "size": 2479,
-      "sha256": "5fa0b826120a0aaade5e25189b55b9a56193f505aa1f66f3a076c321ad2950f2"
-    },
-    {
-      "path": "docs/展会与数据看板迁移-20261119.md",
-      "size": 6087,
-      "sha256": "402d36d4a10751f1660ea67c12753d0ac84e9ff672a4852090adbde106eaef74"
-    },
-    {
-      "path": "docs/展会删除重载验证-20261203.json",
-      "size": 456,
-      "sha256": "2edd96267b71dfc50e36cab05596aa7f81e5111315af40b3018ede5c96fbea5e"
-    },
-    {
-      "path": "docs/展会删除验收-20261203.md",
-      "size": 3844,
-      "sha256": "e7434e0ebdef8ec3785fffd71d0a65771bf834ad89b2410dcf7fc62f7d6ef397"
-    },
-    {
-      "path": "docs/展会导入修复验收-20261126.json",
-      "size": 1788,
-      "sha256": "53489d719352d2c32422146916458a03df9b4307d323da8dd1316234a3d27d0d"
-    },
-    {
-      "path": "docs/展会导入修复验收-20261126.md",
-      "size": 5533,
-      "sha256": "acd2cfa59963d89c855cc9304e322f272e3988d5e22b5caf918f3e88de51ff94"
-    },
-    {
-      "path": "docs/展会界面优化验收-20261126.md",
-      "size": 2492,
-      "sha256": "b3477a1701d837aee530cf99ef3d6c7a2ddd14788cc704d22234b431db81ba61"
+      "size": 5986,
+      "sha256": "ba2290e29a9f5fe36c51529a7994f0bb54eac5b852c1975b563d619e9689ece1"
     },
     {
       "path": "docs/工程边界.md",
-      "size": 12904,
-      "sha256": "4dc02ad4cf3c4c9d76405f04f45913548d424f21d91c2d3fff1431fb3204103b"
-    },
-    {
-      "path": "docs/平台状态目录-20261124.json",
-      "size": 47930,
-      "sha256": "6b7e422cfa66524ef382dd782d5129deaffa885b8439b9314ea71babbbe48ef6"
-    },
-    {
-      "path": "docs/执行器统计设置组件整改-20261120.md",
-      "size": 6180,
-      "sha256": "ad99b34a96b2c554e4e16e1618e27e9f2669acd36927cf9d0fcd3c2a0d193814"
-    },
-    {
-      "path": "docs/数据总览验收-20261127.md",
-      "size": 6443,
-      "sha256": "3866522f305f611fe8a532d19d19c44b2a074b666c4c1008f0c6b8971a0ce092"
-    },
-    {
-      "path": "docs/数据管控后端接口契约与缺口清单-20261214.md",
-      "size": 7116,
-      "sha256": "c6be6f6bfe81cf9573d87d97a921cf166b024372a62a3c17b3d21f572ab3a3ed"
-    },
-    {
-      "path": "docs/数据管控模块-Antigravity前端开发指令-20261212.md",
-      "size": 26984,
-      "sha256": "0f42d2824e0b78f7caa9af312c3515cb7c3762c4e16167a1da4da2ad89eb78bc"
-    },
-    {
-      "path": "docs/数据管控模块后端全面实施方案-20261214.md",
-      "size": 16166,
-      "sha256": "9a99d8133acacecbda12c5f4e9a234eea234a9c2b3d56bdc2616f25437ca5af7"
-    },
-    {
-      "path": "docs/暂停任务日期验收-20261124.json",
-      "size": 1337,
-      "sha256": "e3b689c7c44bd4a97c95a3aa370dabdedd3841b746322cc6ff9d4215e064d7c2"
-    },
-    {
-      "path": "docs/模块首页样式排查-20261124.json",
-      "size": 16653,
-      "sha256": "364880644445a407db11ee5ecbb4b5508e097b4c0d71c85a8c072b70d3bb1f5b"
-    },
-    {
-      "path": "docs/状态栏本机核对-20261124.json",
-      "size": 453,
-      "sha256": "8c0f9b7a2452faeed1f49e0706a813e6e656dfbb0eb21d077d0a12cc7ab27729"
-    },
-    {
-      "path": "docs/状态栏验收-20261124.json",
-      "size": 2945,
-      "sha256": "34c467ab06ebde2a93a0e751d968990a90de6e87f9e33be3821ce131cbef039d"
-    },
-    {
-      "path": "docs/移除企划项目与企划目录模版方案-20261211.md",
-      "size": 14942,
-      "sha256": "a47885b00356dec4e1556283d8776cd15f3bc4963d7231d7b9176f670cce27f5"
-    },
-    {
-      "path": "docs/章节原位新增与评审历史验收-20261124.json",
-      "size": 2696,
-      "sha256": "05eba1d7654dbfde8812ae5c40cb06a438820cfafca918e34ce51582b5e13bf9"
-    },
-    {
-      "path": "docs/行业调研模板生效核对-20261124.json",
-      "size": 3520,
-      "sha256": "7bf9aa26f79d41f0e43f40e8a5359940cb7f8823134d8bde8e787bbd32e1fec1"
+      "size": 7436,
+      "sha256": "60dcb81130b47292d4b438949d591fccd176bd332069d71826f3f0d06fe8ccf9"
     },
     {
       "path": "docs/行业调研模板目录-V1.2.md",
-      "size": 2440,
-      "sha256": "6bc1a842732f6433577ef0c2ac1cec90efc4703116f99272dd977b6b3efb2d78"
-    },
-    {
-      "path": "docs/行业调研模板验收-20261124.json",
-      "size": 2188,
-      "sha256": "b54a0dd0aeda3fd0d4c230d77381ebb1210aeeae7828c8928aaa17f130f5cd9f"
-    },
-    {
-      "path": "docs/评审取消整改填写与分页核对-20261125.json",
-      "size": 2404,
-      "sha256": "5ddd526cbeca5c086a11223b1d920007d15950c173c02c783571748086a94943"
-    },
-    {
-      "path": "docs/评审取消整改填写生效核对-20261125.json",
-      "size": 4816,
-      "sha256": "4d37c15b8d300938b7a0ccf6959ab07f0b5ba260eb19efa7ed4884709e818212"
-    },
-    {
-      "path": "docs/评审图标与单选生效核对-20261125.json",
-      "size": 4816,
-      "sha256": "76dfa2c027ec3a274148c18955f82b40759d2992b6460bfacf6df5f42b6e2b5f"
-    },
-    {
-      "path": "docs/评审图标与单选验收-20261125.json",
-      "size": 746,
-      "sha256": "fe042f7c90ded6ef0fdc339fbc6dae218bebd6473ed168ab79dae45c12d4f833"
-    },
-    {
-      "path": "docs/评审密度与级别分类生效核对-20261125.json",
-      "size": 4816,
-      "sha256": "1b2091669e3e7d5e2c19f04f092702ed0e97bab548a8d7a00a7d35b29c0d94de"
-    },
-    {
-      "path": "docs/评审密度与级别分类验收-20261125.json",
-      "size": 1440,
-      "sha256": "1d47a311c465a79ff23b24ad988e8ec7d89ebca345d438da4b7d790b8f41939e"
-    },
-    {
-      "path": "docs/评审布局验收-20261123.json",
-      "size": 2036,
-      "sha256": "fc0cafc02bc427e813c2e8a20f39fc920a034e358505a0a9bc5c4fa1ceac6f4e"
-    },
-    {
-      "path": "docs/评审最新进度与大版本生效核对-20261125.json",
-      "size": 4816,
-      "sha256": "34e59f5dcbbdcb1d369566a8d7ec6aa4b4c12b2430b2cb99c18a7ad1d3dcb355"
-    },
-    {
-      "path": "docs/评审最新进度与大版本验收-20261125.json",
-      "size": 1919,
-      "sha256": "935cebd45d93a70c29f7623b981fda2921f4c373e1467f9776869a953910f874"
-    },
-    {
-      "path": "docs/评审空间与分类生效核对-20261125.json",
-      "size": 4816,
-      "sha256": "f1d458938d1859c85c8e5a0e4d00ec43098a8f68bbebf0e4d94b9563b21f6a6a"
-    },
-    {
-      "path": "docs/评审空间与分类验收-20261125.json",
-      "size": 1520,
-      "sha256": "e064f2c7749eb96c8d98ed79397880ec8fbea9804fcebbe2c27024a908705105"
-    },
-    {
-      "path": "docs/评审纪要精简生效核对-20261125.json",
-      "size": 4816,
-      "sha256": "efbf5a0016e1a98b0e71b76ba5e1c7e2369ce2e12a06cd79570bceb5bb4f8924"
-    },
-    {
-      "path": "docs/评审纪要精简验收-20261125.json",
-      "size": 2218,
-      "sha256": "eb7dc441e7ae53efab76d850a243e15671d94e8bdafcf6f5e832dcc7183b5647"
-    },
-    {
-      "path": "docs/评审编辑验收-20261123.json",
-      "size": 2845,
-      "sha256": "e19b543041740acff082cf07988e25195eb395255cd2b600e63878cefd7b8044"
-    },
-    {
-      "path": "docs/评审详情徽标同步生效核对-20261125.json",
-      "size": 4816,
-      "sha256": "a4e3ebe77af9310446d045dbea233cfd52dfdc16ef22e6594f67315e4cc9fe2d"
-    },
-    {
-      "path": "docs/评审详情徽标同步验收-20261125.json",
-      "size": 739,
-      "sha256": "aaefbb07343b640c26562bd8586693584de51f0ddb6e609dee2fb8436c32235c"
-    },
-    {
-      "path": "docs/评审进度与卡片生效核对-20261125.json",
-      "size": 4816,
-      "sha256": "ff8d93924dfdd1dc9aa740cd7e9a1365aec6b2881f961a42202ed85745387ccb"
-    },
-    {
-      "path": "docs/评审进度与卡片验收-20261125.json",
-      "size": 2303,
-      "sha256": "64a627f82600761f5f54736d0a13abbcdd68689eba7cd78130baec0fad2ee614"
-    },
-    {
-      "path": "docs/评审阶段统一配色生效核对-20261125.json",
-      "size": 4816,
-      "sha256": "1fcb340dc8805502cf86d345d9da3d28d96ed0cdb98cc384a7ca434f5add15e4"
-    },
-    {
-      "path": "docs/评审阶段统一配色验收-20261125.json",
-      "size": 1916,
-      "sha256": "9a06619367328744a7091eb76ffa095e074cdd4f63671723c194c48411518907"
-    },
-    {
-      "path": "docs/评审阶段配色建议-20261125.md",
-      "size": 2948,
-      "sha256": "e9bf05c4a2d27dd153d77ade26da914dec9a5b8b9bd602d66813362a651905d5"
-    },
-    {
-      "path": "docs/评审阶段颜色收敛生效核对-20261125.json",
-      "size": 4816,
-      "sha256": "f20daf5415a1a6eeb64a2757dcbcf0bb08fb976b3f9c89b040ce80dccd257b94"
-    },
-    {
-      "path": "docs/评审阶段颜色收敛验收-20261125.json",
-      "size": 825,
-      "sha256": "80cb0bbfc353b62b80573da1b5f259e810aab3bc3a2b293d17db2d47193af276"
-    },
-    {
-      "path": "docs/评审项目验收-20261123.json",
-      "size": 2228,
-      "sha256": "1dd790bbfa95f7d2ed172fff0cc7b3842e740d5f317466140e5dba154ab0f2f3"
-    },
-    {
-      "path": "docs/调研与企划统一业务规范-V1.0-20261123.md",
-      "size": 44610,
-      "sha256": "9cacd4225f66a484164afef658db04e6debf65ced0307cca7d0e8986e70d2266"
-    },
-    {
-      "path": "docs/调研内容同框验收-20261124.json",
-      "size": 1882,
-      "sha256": "bbb273c2ec0a5457d57ed5e5bdbbbe82820da37d293c8e307219e3f6ca21b88f"
-    },
-    {
-      "path": "docs/调研列表样式验收-20261124.json",
-      "size": 974,
-      "sha256": "e3d32fced0a65ee4213a161bcbff6672130fef1b942f8ee6cf96feccb2894f75"
-    },
-    {
-      "path": "docs/调研完整目录生效核对-20261124.json",
-      "size": 2365,
-      "sha256": "4232513a0632a2a62c431ab388a7fad8718d24cbe6491863b07d306ad514a7d7"
-    },
-    {
-      "path": "docs/调研完整目录验收-20261124.json",
-      "size": 1942,
-      "sha256": "a5841164b9d4751d4220fd659aaa37c12184281f4fd7b3815b70381994a99dd8"
-    },
-    {
-      "path": "docs/调研章节原位新增本机核对-20261124.json",
-      "size": 1556,
-      "sha256": "9fd76c5ffb3928663f501e431463c8e94fa1d103b5b5d3327064b8bc7edda30b"
-    },
-    {
-      "path": "docs/调研管理列表重构与版本管理开发规则-V1.0-20261124.md",
-      "size": 7860,
-      "sha256": "21f458a38535ad0e2f6c4d9705d49e2d201a69e1daf62b773692581475b61822"
-    },
-    {
-      "path": "docs/调研管理嵌套列表验收-20261124.json",
-      "size": 4670,
-      "sha256": "ea2d7675d628b868a7afdc1b0eca7979f2e64afc0146480ee5b58530237d4861"
-    },
-    {
-      "path": "docs/调研管理运行资源核对-20261124.json",
-      "size": 574,
-      "sha256": "b543c6d2c6fe38b4c64e98d4fbe7e75d30fe0a3328929cac658b3643179dbfa2"
-    },
-    {
-      "path": "docs/调研管理部署核对-20261124.json",
-      "size": 254,
-      "sha256": "e27e1f1b9890fb55a50a9f966b89fd65b1afd2479879d0b3663d5f260799385d"
-    },
-    {
-      "path": "docs/调研要求原生编辑生效核对-20261124.json",
-      "size": 1534,
-      "sha256": "126ca38c53d41e283248badcb2d16fbe2570e15885ef8b046f9c2c85674a5068"
-    },
-    {
-      "path": "docs/调研要求原生编辑验收-20261124.json",
-      "size": 2288,
-      "sha256": "1582515286dfc54b46c3c0bf4d6f88833ff2ee43fa5516600782a6fa93859896"
-    },
-    {
-      "path": "docs/调研详情优化验收-20261124.json",
-      "size": 4850,
-      "sha256": "1bde22d0f410dd2c37acb1def65019150b67ba10f4fa8f5964dc2d7062cf2954"
-    },
-    {
-      "path": "docs/调研详情本机资源核对-20261124.json",
-      "size": 1556,
-      "sha256": "c4b005aefcf44998aa93bbe707387804870547437909a830afe3651350d4adcb"
-    },
-    {
-      "path": "docs/调研进度与历史草稿验收-20261124.json",
-      "size": 3080,
-      "sha256": "c60aa6ffc62ff49fd2b1a26bec09110235c2fc5571ff8f9240ddf8799a0553ab"
-    },
-    {
-      "path": "docs/调研进度与归档操作验收-20261125.json",
-      "size": 1223,
-      "sha256": "77db03333c4b323fa4bb9de981b86a06392b06dfeb8fbaf939953e2e10a143db"
-    },
-    {
-      "path": "docs/调研进度与草稿本机核对-20261124.json",
-      "size": 1556,
-      "sha256": "ddffa78200574c25a594f470eb10bd62f42a071208092f45e0564229d120e190"
+      "size": 2769,
+      "sha256": "70d4ef72e421d0f1c0380ab37c4c4610b6deaec8155f0da404d3ebfe3978bb85"
     },
     {
       "path": "docs/钉钉登录接入-20261211.md",
-      "size": 7106,
-      "sha256": "586c1139c9a6bb2695c5ca26b2d13ca6c8c86076c60d97362c1ba3ebb6687af9"
-    },
-    {
-      "path": "docs/验收记录.md",
-      "size": 7089,
-      "sha256": "015906fd885a42e9c848879941e5174df688cbb3c75b9e5199992138732b740b"
+      "size": 3629,
+      "sha256": "dcbbc5b21abd030b6f855fb938e55ca0b1b16bcefb829a178781fc16654644fc"
     },
     {
       "path": "scripts/audit_ui_tokens.mjs",
@@ -5990,83 +5400,83 @@
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/SKILL.md",
-      "size": 5188,
-      "sha256": "6bedb07d9a6aea9b7ecf1691f61ed5d2498888f0df6c1cfa7448818a50ac943b"
+      "size": 5346,
+      "sha256": "0b5d3c10af20bf6ed2e930e8160e672a6447542e794936d76b9cbcd9bf650d0c"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/manifest.json",
-      "size": 6048,
-      "sha256": "bf79994b9e2a4d6a3772987b65d00994b95099d261292f08cd236e6a24945d5c"
+      "size": 6078,
+      "sha256": "95905f276369e68e0b64fd0b58dd05661f2d898388cb72324c116751a69ec203"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/c2c-entry.md",
-      "size": 1184,
-      "sha256": "379ee9877c6088862d9fc0fabca1fafeeba6a48952185892a2ac2638dbbdf48e"
+      "size": 1267,
+      "sha256": "2fe1eba9e855dc34a15b96498d1c3a88f207a88b9a9f3796c2421e982b036528"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/contract.md",
-      "size": 5815,
-      "sha256": "217c3312f25331f8280eeb4ae2509c6d9952d24a6755787b99ef5981e6ad576a"
+      "size": 5796,
+      "sha256": "e044f116ed75318fe51f51cacd9a3897e7d6535e824b11df624303f049a95e5b"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/dim01.md",
       "size": 1590,
-      "sha256": "3cd23295b852c34fc5bc698676cff96f2cc9be283d5269e6508fc2fb9a0f6958"
+      "sha256": "eb509cd2c5540b538978f2b5b794bcb4a0cb87ddb94c406185953e40f2f8370c"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/dim02.md",
       "size": 1525,
-      "sha256": "67e26ae5dffefc072e63726b04c63c878327462ba7703cf84046467c93416452"
+      "sha256": "85c880e1e84b84c7c83b18eb5e857f5d5f712b5680240ced8b6bd1a5544b302f"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/dim03.md",
-      "size": 1803,
-      "sha256": "4b67a511639e1e415c098bb07e50558a964bcd28d266bc47f5aa2c17b10d3aed"
+      "size": 1831,
+      "sha256": "66f1db5afccc129908c8b56f7e98bc0e9a817010238f8001193f1d466e14f093"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/dim04.md",
       "size": 1532,
-      "sha256": "9a69622c1dd0c806549aceebcc4a3be3b4f71227b36c562a841fbb829b952dac"
+      "sha256": "4cfb19a18839140f510e7bb6b5ff2968a7b07b343de062fcf547967ba5d0e2d7"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/dim05.md",
       "size": 1469,
-      "sha256": "52c997f78d8bdb96795a45359980f0cd109e0304a8f5e535a768f4deb257da87"
+      "sha256": "7e12b21cbc9cd1ce9d0c9901759eeec63f38a7dc725d6ae568cce1807570b8b4"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/dim06.md",
       "size": 1498,
-      "sha256": "f94fbfae31a87a4cd48596ba84f8353dfd175a91d9dd87411abb98df3cea856b"
+      "sha256": "62706cbcf8e839d0ec203021d2ba8a343240d9dd658967d910d31ce20023ad03"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/dim07.md",
       "size": 1449,
-      "sha256": "5f9a8f6cc5d8944ea08794d82b7b82ccf5da356f4c7906148b5ac836637a5ef7"
+      "sha256": "35924b0a2e8310814eb37449c00fb396fedf445bb12d06f17e8a93db5158a6a5"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/dim08.md",
       "size": 1533,
-      "sha256": "bb3a976cfcb61d0cdda251ed6b05c0b7f85c89d595827ccfca66d9eb0d72c0bd"
+      "sha256": "92ead734e7076539f5d4d8567d15a1a04f0feb0a6d16f3122388ef7a0af2d8a1"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/dim09.md",
       "size": 1448,
-      "sha256": "564e705aca7a278f8a5be8abfa1527e3ad2c30a1c0b056de5efa6e2be065071f"
+      "sha256": "0003e83169e00d7fb65f8c3ab9ed7e0130057a552338f91bac04ed295a736dbd"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/dim10.md",
       "size": 1437,
-      "sha256": "90740f29a207eea5302c365258f830c882fe43e8e7e36692179d68706ec39b25"
+      "sha256": "d68d82f6b0d2e74dfb37bf3626b088e97c0421e260c1828b7ced18d53f9f1e0e"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/dim11.md",
       "size": 1477,
-      "sha256": "c1f485def74f7771be7c87bf03a9cd89eceb3b1cc187c427af581bbd02fc4a8b"
+      "sha256": "096f5ce075272947f9fa10bb8b9530abc5d7cdb71f434be6134701094ad6d41b"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/dim12.md",
       "size": 1903,
-      "sha256": "e5ada2d069df19ee501b369802cccf49e3612ff89559c905d19af76cb9b4e4d4"
+      "sha256": "75f42704eb332d95668ef5c3b151c5a9c4b92d33e3b0d789fa4b64af58913e20"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/frontend-fields/dim01.json",
@@ -6130,8 +5540,8 @@
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/references/frontend-output.md",
-      "size": 10286,
-      "sha256": "bcac658b6728c30c3df9340cab83cded6bf780c68f0ac7a98d32437e8e12100a"
+      "size": 8920,
+      "sha256": "d30c566ebeb6c1a564be161621055ea0df61eecd6bfe60d994b61f58a034e300"
     },
     {
       "path": "services/ai-gateway/research-skills/c2c-dimension-research/scripts/check_frontend_output.py",
@@ -6879,6 +6289,11 @@
       "sha256": "180481ac162ae955d8cb67c5e4abb4feac463656e31c10b27632cdfe50657873"
     },
     {
+      "path": "tests/ux-polish-20261214.browser.mjs",
+      "size": 16114,
+      "sha256": "6c3471758e894d43d775ab3b6279bafd4b6f16ff9dd5f943392928bf1f1426d5"
+    },
+    {
       "path": "tests/work-overview.browser.cjs",
       "size": 9473,
       "sha256": "600547637f897b15c8dd90fe4774aa37617609721a29bf0d408638d544b7b17a"
@@ -6915,8 +6330,8 @@
     },
     {
       "path": "web/README.md",
-      "size": 1278,
-      "sha256": "fa8aac78b8be1993010b57f41000a243ecba006f6731513fe4ec91e788bf2517"
+      "size": 2494,
+      "sha256": "38bc9e8638eaa437422f1001e014c69cb4784c9464635ba44e61fe4400fc442c"
     },
     {
       "path": "web/components.json",
@@ -6990,8 +6405,8 @@
     },
     {
       "path": "web/src/App.tsx",
-      "size": 15724,
-      "sha256": "6203025b29e6f2680d0b74f95cd9103386c4aaf5dd736b47b5b0ea1fc4fcf09f"
+      "size": 15814,
+      "sha256": "c558d060982f0bcae246cbfa403e9acefc2cbbe8def00464aa6d9f31f0e0178d"
     },
     {
       "path": "web/src/assets/hero.png",
@@ -7045,18 +6460,18 @@
     },
     {
       "path": "web/src/components/data-control/admin-operation-dialogs.tsx",
-      "size": 19408,
-      "sha256": "5b2b57be3792a4d0ea865162579dc2d23f9fcb22c1f033651d95d15b6a497fc9"
+      "size": 20138,
+      "sha256": "d9b1baca4ad8db98328fefbf5cef487f6d5fa818a39ca5b4504088c998dad55d"
     },
     {
       "path": "web/src/components/data-control/data-control-page.tsx",
-      "size": 19557,
-      "sha256": "2d908eb7b716950a10b937d878d81824e3bd7a504ee6cc6eb9b6222bae6276bd"
+      "size": 18090,
+      "sha256": "942570730d275ef6e4042221873c1a5a51aabca5105b78847f6839bed405e856"
     },
     {
       "path": "web/src/components/data-control/data-control-status.tsx",
-      "size": 6156,
-      "sha256": "15313345667a92f18f598a6e2602f2bdf13628a69f9c4e792940981c263b28f9"
+      "size": 8460,
+      "sha256": "440281abce253d47554634637e5317aefc90cdc38cd6d029d0228d2dcd7f3f64"
     },
     {
       "path": "web/src/components/data-control/data-control.css",
@@ -7065,53 +6480,53 @@
     },
     {
       "path": "web/src/components/data-control/events-and-executions.tsx",
-      "size": 8933,
-      "sha256": "ab68d6c0ca3f3c67dc1f7c02c21fbd406ab8060e2dcf94b8f59118b33b89e729"
+      "size": 8504,
+      "sha256": "289b8ba6ed884304a70ad0404a847860feb302c545ff6aeaba24f254491e91b5"
     },
     {
       "path": "web/src/components/data-control/execution-detail-drawer.tsx",
-      "size": 7524,
-      "sha256": "919d67b2a16ca4f13b812948683932be7a9259d4e290d60f7f80f74fdf6284ba"
+      "size": 7561,
+      "sha256": "b413ac8392c31747bd5a93ffde39274e371a9ecadbc408e9b26d890edd13a58f"
     },
     {
       "path": "web/src/components/data-control/output-detail-drawer.tsx",
-      "size": 13641,
-      "sha256": "07b026cc62ac121d1284a57c0791619c497497ac98576da057f4ee09ee74781c"
+      "size": 14069,
+      "sha256": "4cf6445333929dd9e29c4922903a0f94d1f4aa1c193910c37d370e370249e9b0"
     },
     {
       "path": "web/src/components/data-control/output-list.tsx",
-      "size": 11128,
-      "sha256": "5a9fba6c5c9785aa1d74eccec206bc63c61d0515659928dd669cd32bfc3982d0"
+      "size": 11076,
+      "sha256": "0509f65bff0773533836ca4927a5704de04128a8be415718e63c60a780a31339"
     },
     {
       "path": "web/src/components/data-control/people-workload-list.tsx",
-      "size": 15030,
-      "sha256": "0ad49550aafe82bf17249a62be35a4dbfc7d0648e8b298bdc8b6a4411ff0d14e"
+      "size": 14991,
+      "sha256": "f8d9d34033e2d77e91f85121fcf6a23bb5fb0caea95d8a0f04511bc2b104eb42"
     },
     {
       "path": "web/src/components/data-control/review-correction-modal.tsx",
-      "size": 12391,
-      "sha256": "fb024ea63b836cafe2c9793a6ab48575768c2766888b057a4345331b631113f3"
+      "size": 12768,
+      "sha256": "591929f30281b1a729b4228d5480f605f75982cbbb05bdebb352c9482aa2877c"
     },
     {
       "path": "web/src/components/data-control/review-list.tsx",
-      "size": 10258,
-      "sha256": "abe3d6e4a7b976db436093824453aef8e2c4984e925ddcb8e4e93574566b7268"
+      "size": 10206,
+      "sha256": "49d9ac969b2ac0e1196a654133573a77f762f4f65c89435381118eaf0c138c44"
     },
     {
       "path": "web/src/components/data-control/task-detail-drawer.tsx",
-      "size": 21069,
-      "sha256": "8f2ee0ca95a5999ac81f75ef88b78e5fd7f7a67b37f25c19a6dec7117c95f970"
+      "size": 21673,
+      "sha256": "5a4714bcc8b5abde95a9dddea376fb64c1b0827f305ac66f3cef5f87a4a7caa9"
     },
     {
       "path": "web/src/components/data-control/task-list.tsx",
-      "size": 20211,
-      "sha256": "ac4277ddac64b838d06e23ff966ed6b18ce6064f3398ba10fd6b887f54d84e21"
+      "size": 20091,
+      "sha256": "79638870958acc1e466b2435102456ce9cc256b0258b5302be70ad398946c3aa"
     },
     {
       "path": "web/src/components/data-control/trash-list.tsx",
-      "size": 8531,
-      "sha256": "2b4d251b32c63e4b69a5127b936004eed604f5ad9f9010aaec45ef21e87f5243"
+      "size": 8206,
+      "sha256": "0dfe5ecccc8d8e79de902a5eab77e52c330e8318a50d0fce78a3dddde5ae9aa4"
     },
     {
       "path": "web/src/components/dingtalk-login.tsx",
@@ -7120,8 +6535,8 @@
     },
     {
       "path": "web/src/components/exhibitions-page.tsx",
-      "size": 33356,
-      "sha256": "8cf3a86c00e1be05b1ede50e5634b88a07a6e7b998dbdc5836c7b0c03f4286e6"
+      "size": 34028,
+      "sha256": "056bbf97a1b56202c4022fa0692ce83b7be9655f14de942f335edb5d9300928e"
     },
     {
       "path": "web/src/components/hub-page.tsx",
@@ -7160,8 +6575,8 @@
     },
     {
       "path": "web/src/components/personnel-forms.tsx",
-      "size": 4245,
-      "sha256": "c177d58f72632f72302c509b0f3a2cfbe6a25658ed29c203e4c2ae4a3aeba889"
+      "size": 4432,
+      "sha256": "dbb3fad55e8ec8a6e9478c02b722315317de3cf71fe6a4652d9cd46ffe678aa5"
     },
     {
       "path": "web/src/components/personnel-operation.tsx",
@@ -7180,8 +6595,8 @@
     },
     {
       "path": "web/src/components/personnel-profile.tsx",
-      "size": 7736,
-      "sha256": "9e614c701d966d39614600ecba64f0490124f225595e7fbe541a7a01e72959fe"
+      "size": 7859,
+      "sha256": "440107d46134aa2f2bc6b02389e28e1dac2a36fc272b74ee9b7ca6b82cbf4de6"
     },
     {
       "path": "web/src/components/personnel-status.tsx",
@@ -7245,8 +6660,8 @@
     },
     {
       "path": "web/src/components/planning-center-library.tsx",
-      "size": 19634,
-      "sha256": "c0ca276b11c4aa9e47139cd98bdaa131451d3b349c86240998909b7f0de96f9e"
+      "size": 20039,
+      "sha256": "cfd9ccf33b8098a880e1145758fd13a05a3227fbdfcd917303c1381d8118ef3d"
     },
     {
       "path": "web/src/components/planning-center-packs.tsx",
@@ -7325,18 +6740,18 @@
     },
     {
       "path": "web/src/components/planning-directory-template-detail.tsx",
-      "size": 70135,
-      "sha256": "dbd5b10d53f60d4943dee3769f91e143474bca0476a41cf57acfbb6ae986452a"
+      "size": 70798,
+      "sha256": "9cb819dde6b89b244408fa2d17c022222e9943c62346d2a3ded2b605449ecd76"
     },
     {
       "path": "web/src/components/planning-directory-templates-list.tsx",
-      "size": 29334,
-      "sha256": "7b8ece6392113384a630b05707d5f041a56ff25e29eec90c615f142763829a82"
+      "size": 29490,
+      "sha256": "aedec2f95a46ecd40f4f3e863c15524ad81e622baf40a02e589e3e10cdba65cb"
     },
     {
       "path": "web/src/components/planning-output.tsx",
-      "size": 15545,
-      "sha256": "b8a03431b32098f99e87359d19b1430adfce99c9ebe13fdf062448a9a3304fa7"
+      "size": 15772,
+      "sha256": "71705aaac0406544089a3916dfb5b512a3a50396c2cbb94fca1e8e809ee8c0f7"
     },
     {
       "path": "web/src/components/planning-pages.css",
@@ -7395,8 +6810,8 @@
     },
     {
       "path": "web/src/components/research-output.tsx",
-      "size": 5654,
-      "sha256": "ddf66a4f2ebe126374da7d8339f35a3b3b6f8f157f3ebc628703350097480eb4"
+      "size": 5853,
+      "sha256": "35cc5d9f788b023d460d0035738b66cc5782c958bc618ae589b5887a1ca5fd5f"
     },
     {
       "path": "web/src/components/research-page.css",
@@ -7420,8 +6835,8 @@
     },
     {
       "path": "web/src/components/research-template-detail.tsx",
-      "size": 42562,
-      "sha256": "d41a23000a36c2749cbcd78a0911a838bb046390b5aa0000c17b63b53548ae32"
+      "size": 42708,
+      "sha256": "fdd500f531f78b19ec6bec268e16128a50c623ace3aefdde4e4feaea4bf38dd7"
     },
     {
       "path": "web/src/components/research-template-featured.tsx",
@@ -7430,8 +6845,8 @@
     },
     {
       "path": "web/src/components/research-templates-list.tsx",
-      "size": 27852,
-      "sha256": "c4c003d79690bdd817987e0bfcc99dab51cc52d0d7232cb3d56b37d7e5504219"
+      "size": 28008,
+      "sha256": "ca5400e6aa1b39538b17ab32480beb0e25f474d53f90cb862d24993fadee7014"
     },
     {
       "path": "web/src/components/reviews-page.css",
@@ -7440,8 +6855,8 @@
     },
     {
       "path": "web/src/components/reviews-page.tsx",
-      "size": 27964,
-      "sha256": "be0cd6c3a9186524da4c23ded1369398f4854e287dfe07182126c41a32cd8766"
+      "size": 28491,
+      "sha256": "fe61e2800b368f750d41680b1c2b7de2df0800557976543b8313c188c4392bd1"
     },
     {
       "path": "web/src/components/search-command.tsx",
@@ -7470,13 +6885,13 @@
     },
     {
       "path": "web/src/components/task-progress-page.tsx",
-      "size": 39568,
-      "sha256": "f5df70a455e07557b5bab7cef0d8c8a41759ddd4a57b6f7fa27321d2763f0ccd"
+      "size": 40144,
+      "sha256": "82e4c1688531bcc15f3e86eb0dea09f6a4507050ed0128094bfe20d7d6e630dd"
     },
     {
       "path": "web/src/components/task-requests.tsx",
-      "size": 9106,
-      "sha256": "37e0a7f4d697359667b5830b6f7d3578de019fddc37fdb117dd6ed8ad0734ba6"
+      "size": 9665,
+      "sha256": "27c2dd9653296c1b52855965f428e517d47cb22b5f60373515f0dceca5509aeb"
     },
     {
       "path": "web/src/components/task-review-artifact.tsx",
@@ -7595,8 +7010,8 @@
     },
     {
       "path": "web/src/components/workflow-actions.tsx",
-      "size": 8362,
-      "sha256": "2c8f1ba8d8b22fbada02913b0fec58d789a98be3b5305335fa7c4b27ecdbe2ec"
+      "size": 8850,
+      "sha256": "3bf744645bb779a09a12d1eda7643019cd2d93002cf7ce57239d75c63d847b81"
     },
     {
       "path": "web/src/components/workflow-plan.tsx",
@@ -7615,8 +7030,8 @@
     },
     {
       "path": "web/src/hooks/use-data-control.ts",
-      "size": 33953,
-      "sha256": "2dc00c02851d678725121fec17cf0e72813a2c525bdc733edcb52e85a654a56d"
+      "size": 34378,
+      "sha256": "f794654a78e68f4b79b0d643db985f1bbae40599d10aeedd19cd3af18582c01c"
     },
     {
       "path": "web/src/hooks/use-dingtalk-login.ts",
@@ -7635,8 +7050,8 @@
     },
     {
       "path": "web/src/hooks/use-personnel.ts",
-      "size": 12124,
-      "sha256": "19fdd2d69184d5d996dc0de0644658de40ebe128ba14898160dad30d0b1f2f0a"
+      "size": 12209,
+      "sha256": "a6f69bc2eaa058de462856283a9d18e2ba4d87c640536960540a4ebd33c86869"
     },
     {
       "path": "web/src/index.css",
@@ -7660,13 +7075,18 @@
     },
     {
       "path": "web/src/lib/data-control-types.ts",
-      "size": 12350,
-      "sha256": "610133838ea0da5616e8dfbc0d9e5dec1a3df2f75bd9b7ff1e24e326c71b43f0"
+      "size": 12887,
+      "sha256": "d0a1f010ac8cebb8d834db8272b7f268fec89fee50236f958d25ad6553a57e33"
     },
     {
       "path": "web/src/lib/data-control-workbench.ts",
       "size": 2768,
       "sha256": "a91df453b0cf642bf5a93db460b26a9a6fed9a032b8d28f399d403657927c980"
+    },
+    {
+      "path": "web/src/lib/format-time.ts",
+      "size": 2684,
+      "sha256": "a5f33078a515b71c25c6682be026171482ddf42f0688b9c09b35857288f4242f"
     },
     {
       "path": "web/src/lib/planning-center-divider.ts",
@@ -7799,141 +7219,6 @@
       "sha256": "2ae4e4d9e21403e3d9fdcd629d244da24780b2ed48c721186e03dfa308aee529"
     },
     {
-      "path": "windows-github-代码更新.md",
-      "size": 8520,
-      "sha256": "26b51517ab038f9289020db28e15c55d2d5a685ae278c5cdca642d5cddf00948"
-    },
-    {
-      "path": "产品企划中心/00-总目录.md",
-      "size": 2724,
-      "sha256": "6592ef8d5fb104b16e4416c3f2c745cecd45a356e044c1a9a3d85971f49f0d87"
-    },
-    {
-      "path": "产品企划中心/01-公共外壳.md",
-      "size": 3280,
-      "sha256": "74ebf24de64ae408090b461264394625687ebe8032b1595ca5e0114e532bcf3b"
-    },
-    {
-      "path": "产品企划中心/02-调研项目.md",
-      "size": 16799,
-      "sha256": "2863c228b85e56a420c7b1abc59c436080f8ecc8c057cb8f2a07c0b7c5a3296b"
-    },
-    {
-      "path": "产品企划中心/03-企划项目.md",
-      "size": 2410,
-      "sha256": "543fc630a2031bce99ef4dbe8b8b280d2629db1e7e492e64f0a74d428d7a0437"
-    },
-    {
-      "path": "产品企划中心/04-新建项目.md",
-      "size": 2022,
-      "sha256": "ec4b8c07e139d2fb9c766b0dd5a1751414c41c180a578b82eb14ca30eb3408cd"
-    },
-    {
-      "path": "产品企划中心/05-项目概览.md",
-      "size": 5221,
-      "sha256": "12609cf6956e1cd15e7416a92e0baa2b74e96c98e8a906ba7f3b4d6290bb04b7"
-    },
-    {
-      "path": "产品企划中心/06-评审项目.md",
-      "size": 2077,
-      "sha256": "29ef20d6e3f8e481c6ecdff8c7f8cd5eed133e3a3213b0f05c7a7936f5b68201"
-    },
-    {
-      "path": "产品企划中心/07-企划进度.md",
-      "size": 411,
-      "sha256": "7b913a25d41657350b968cdd99fa2636e9572ebf29edb0d02f6160d240691e97"
-    },
-    {
-      "path": "产品企划中心/08-展会情况.md",
-      "size": 4467,
-      "sha256": "b4e17788f6e119da8d5f38587afb023e072195f333d188b484e2aa0edeeb60ef"
-    },
-    {
-      "path": "产品企划中心/09-模版管理.md",
-      "size": 3098,
-      "sha256": "27ba5a577fa63ac72a9dd4e43ee9a437d495c017b694a25282c3137229456058"
-    },
-    {
-      "path": "产品企划中心/10-数据看板.md",
-      "size": 1435,
-      "sha256": "26348ae95aa934ba1eaa5fda7b4a1bba3668454e4f3e7be63a9d3d5974a5e6b5"
-    },
-    {
-      "path": "产品企划中心/11-产出管理.md",
-      "size": 1359,
-      "sha256": "00e4b0176aebdf803a0428024091ae74dc2efd8977c9e21ef382c2b756747b72"
-    },
-    {
-      "path": "产品企划中心/12-企划报告.md",
-      "size": 1008,
-      "sha256": "fba446ea7014e15aa86c1c5ef606432cc29c685df199b4c21166e2ef3a05fe0c"
-    },
-    {
-      "path": "产品企划中心/13-维度工作区外壳.md",
-      "size": 7469,
-      "sha256": "b97258e116f55beac75b428c2a2c2061e30ee94134b7c020ac49e49f52213982"
-    },
-    {
-      "path": "产品企划中心/14-DIM-01-产品线齐全.md",
-      "size": 2714,
-      "sha256": "a14f5bf1ff291ec85df3e14fcbc93cd2d17061b215568d953a3fc97e2bb278c8"
-    },
-    {
-      "path": "产品企划中心/15-DIM-02-行业应用场景.md",
-      "size": 2185,
-      "sha256": "9f1ee53d680ed75350c2271965f8d8c95122bd577a6cb2f2303e48c895535c16"
-    },
-    {
-      "path": "产品企划中心/16-DIM-03-证书资质全.md",
-      "size": 904,
-      "sha256": "be8c2feebc59485ae0b47ace33e186286a09c3fd386d1bd15d355607dff23f12"
-    },
-    {
-      "path": "产品企划中心/17-DIM-04-技术先进.md",
-      "size": 1553,
-      "sha256": "0f1161f2bed90d150862a2ab084954abbc304e94a083cf08b0db96c14c1946af"
-    },
-    {
-      "path": "产品企划中心/18-DIM-05-功能强.md",
-      "size": 1409,
-      "sha256": "2dbcb1b7eb175bfface288cc00aa743256913dd2b3086f27f43a61660adb798e"
-    },
-    {
-      "path": "产品企划中心/19-DIM-06-性能稳.md",
-      "size": 2075,
-      "sha256": "eb7ecbf2ad9f7e4da2d630f942ea3c4576198ea6122165bbcea0f6b06706c627"
-    },
-    {
-      "path": "产品企划中心/20-DIM-07-AI智慧力.md",
-      "size": 768,
-      "sha256": "0b414e87fe669c47d5a2e93572dc5a3b4a1bdc09fb3f9703407e5057708200e6"
-    },
-    {
-      "path": "产品企划中心/21-DIM-08-成本优势.md",
-      "size": 1162,
-      "sha256": "01d9b27c21bef4cf51108a3e852dea6376dfa8dca333e5d4ba23bd53cd4f2ccf"
-    },
-    {
-      "path": "产品企划中心/22-DIM-09-控标能力强.md",
-      "size": 1397,
-      "sha256": "b2b4d6a990eb638ba85f2edf916ce70ea62375b68b688b2c6bb00ad5a9c18592"
-    },
-    {
-      "path": "产品企划中心/23-DIM-10-应标能力强.md",
-      "size": 2137,
-      "sha256": "72441a87204440f34d06e18975326adda3e65b4fe12ca030fbf8088ba0fb1280"
-    },
-    {
-      "path": "产品企划中心/24-DIM-11-外观高档大气.md",
-      "size": 2071,
-      "sha256": "9f009ace81aa2ee754ee6a185eaa229d659ff1afdb13233f017775c4987d56b6"
-    },
-    {
-      "path": "产品企划中心/25-DIM-12-体验感好.md",
-      "size": 2018,
-      "sha256": "606fa0463d60f48b9622d7b8cbd51b4d3a31c0af95cd3a25347879b7366be711"
-    },
-    {
       "path": "启动V2.0.bat",
       "size": 106,
       "sha256": "2ae249ef723e089ddc37ee441ddbc1c32be26ca57de37aed2cc86bac596c0fba"
@@ -7960,8 +7245,8 @@
     },
     {
       "path": "底层能力/交互组件/README.md",
-      "size": 9781,
-      "sha256": "2a3339908b95fbff49e19cd5bdcff1070b7305dffca6c05b0a8e28e05bd41272"
+      "size": 4746,
+      "sha256": "e155baedcc45be3472a95fb4aeaa076617b9df2ea19f07dd08c16858f5352c95"
     },
     {
       "path": "底层能力/交互组件/package.json",
@@ -8114,6 +7399,16 @@
       "sha256": "dbbc329d50c6bb985c61dfd65ccc91eea63ac56027fa9f5393a6c055c3381725"
     },
     {
+      "path": "底层能力/交互组件/src/ui/action-toast.css",
+      "size": 3046,
+      "sha256": "f87c50d21fa10a4d2898f85bb11177dfaf589d0470f3abbec673fbb7853d6296"
+    },
+    {
+      "path": "底层能力/交互组件/src/ui/action-toast.tsx",
+      "size": 5905,
+      "sha256": "419bc1a3ecd3a004b7d605967d76a2432ca33fd940bfab4db501dcd59e6275d3"
+    },
+    {
       "path": "底层能力/交互组件/src/ui/avatar.tsx",
       "size": 3088,
       "sha256": "036b8f39d9f42962a9eedd097103c90450d58a50ea55c693896c4cea4b5953a4"
@@ -8140,8 +7435,8 @@
     },
     {
       "path": "底层能力/交互组件/src/ui/catalog.ts",
-      "size": 3165,
-      "sha256": "639de4c70f03d2388a38ed31715673dd66aa82983f46c4d8297c243b7a84f818"
+      "size": 3332,
+      "sha256": "d50dbc5eff04b4c3cf50f3b76fc861cdc4dc1b8a03b42f3c8ce8d27f362c8179"
     },
     {
       "path": "底层能力/交互组件/src/ui/chart.tsx",
@@ -8220,8 +7515,8 @@
     },
     {
       "path": "底层能力/交互组件/src/ui/loading-indicator.tsx",
-      "size": 2487,
-      "sha256": "43e860c5682fe01237b474c7ff0486ef4dae3b5547ebb4be7b51b75c379edd12"
+      "size": 2914,
+      "sha256": "3459dbfa007d2b8d7cd85eaeda86fdb5cf132d7424589dc2d21abf3c90bdc3ca"
     },
     {
       "path": "底层能力/交互组件/src/ui/month-agenda-calendar.css",
@@ -10785,8 +10080,8 @@
     },
     {
       "path": "底层能力/表格组件/README.md",
-      "size": 2706,
-      "sha256": "b76ca7ac141f1d3e26322cbecc3c2e0fe323f3fb6649628ace0f790050986b16"
+      "size": 2905,
+      "sha256": "7af26df73eda34ae919c452ebe8e2cf0bcefb0cdf268ef9711eadc99ce94f98b"
     },
     {
       "path": "底层能力/表格组件/index.html",
@@ -10860,8 +10155,8 @@
     },
     {
       "path": "进度&规则.md",
-      "size": 595278,
-      "sha256": "921fd7065606db3a116a8574ff224c4952821707be5781ead9f1c1a438b69f25"
+      "size": 4348,
+      "sha256": "619bfc19dcb02b2298adaeece42de66adddc0b68ddabced86f7a3af298763ce3"
     }
   ]
 }

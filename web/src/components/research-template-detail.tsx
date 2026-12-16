@@ -6,6 +6,7 @@ import { Notifications } from '@mantine/notifications'
 import { I18nextProvider } from 'react-i18next'
 import type { JSONContent } from '@tiptap/core'
 import { Button } from '@capability-ui/button'
+import { actionToast } from '@capability-ui/action-toast'
 import { Input } from '@capability-ui/input'
 import { Textarea } from '@capability-ui/textarea'
 import { StatusDot } from '@capability-ui/status-badge'
@@ -170,7 +171,7 @@ function Body({ id, mode, initialVersionId = '', canManage, registerGuard, onBac
   const run = async (task: () => Promise<unknown>, done?: string) => {
     if (busy) return
     setBusy(true); setError(''); setNotice('')
-    try { await task(); if (done) setNotice(done) } catch (reason) { setError(reason instanceof Error ? reason.message : '操作失败') } finally { setBusy(false) }
+    try { await task(); if (done) { setNotice(done); actionToast.success(done) } } catch (reason) { const msg = reason instanceof Error ? reason.message : '操作失败'; setError(msg); actionToast.error('操作失败', msg) } finally { setBusy(false) }
   }
 
   // Structural edits operate on the local draft, then use the same autosave path.

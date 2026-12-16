@@ -3,6 +3,7 @@ import { openManagementWorkbench } from "@/lib/data-control-workbench"
 import { ArrowRightLeft, ExternalLink, MoreHorizontal, Trash2 } from "lucide-react"
 import { Button } from "@capability-ui/button"
 import { Checkbox } from "@capability-ui/checkbox"
+import { BusyLabel } from "@capability-ui/loading-indicator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@capability-ui/sheet"
 import {
   DropdownMenu,
@@ -18,8 +19,11 @@ import type {
   DataControlReviewRecord,
   DataControlTaskRecord,
 } from "@/lib/data-control-types"
+import { formatDateTime, formatDateTimeFull } from "@/lib/format-time"
 import {
   ACCOUNT_STATUS_LABELS,
+  ContentOverviewCard,
+  DateTimeText,
   OUTPUT_FORMAT_LABELS,
   OutputValidityDot,
   ReviewLevelDot,
@@ -263,16 +267,20 @@ export function TaskDetailDrawer({
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">创建时间</dt>
-                  <dd className="mt-1 text-muted-foreground dc-tabular">{task.createdAt || "未记录"}</dd>
+                  <dd className="mt-1">
+                    <DateTimeText value={task.createdAt} />
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">更新时间</dt>
-                  <dd className="mt-1 text-muted-foreground dc-tabular">{task.updatedAt || "未记录"}</dd>
+                  <dd className="mt-1">
+                    <DateTimeText value={task.updatedAt} />
+                  </dd>
                 </div>
               </dl>
-              <div className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
-                <strong className="text-foreground">内容摘要：</strong>
-                {task.bodyExcerpt}
+              <div className="mt-4 border-t pt-3 space-y-2">
+                <strong className="block text-xs font-medium text-foreground">内容摘要</strong>
+                <ContentOverviewCard overview={task.contentOverview} fallbackText={task.bodyExcerpt} />
               </div>
             </div>
           )}
@@ -290,12 +298,12 @@ export function TaskDetailDrawer({
                           {ver.isCurrent ? "当前版本" : ver.adminRevised ? "旧版本（管理员改过）" : "旧版本"}
                         </span>
                       </div>
-                      <span className="text-xs text-muted-foreground dc-tabular">
-                        {ver.updatedAt} · {ver.updatedBy}
+                      <span className="text-xs text-muted-foreground dc-tabular" title={formatDateTimeFull(ver.updatedAt)}>
+                        {formatDateTime(ver.updatedAt)} · {ver.updatedBy}
                       </span>
                     </div>
 
-                    <p className="text-sm text-muted-foreground">{ver.contentSummary}</p>
+                    <ContentOverviewCard overview={ver.contentOverview} fallbackText={ver.contentSummary} compact />
 
                     {ver.beforeLines && ver.afterLines && !isEditing && (
                       <div className="space-y-2">
@@ -307,7 +315,7 @@ export function TaskDetailDrawer({
                         />
                         {ver.adminRevisionReason && (
                           <p className="text-xs text-muted-foreground">
-                            修改原因：{ver.adminRevisionReason}（{ver.adminRevisedBy} · {ver.adminRevisedAt}）
+                            修改原因：{ver.adminRevisionReason}（{ver.adminRevisedBy} · {formatDateTime(ver.adminRevisedAt)}）
                           </p>
                         )}
                       </div>
@@ -352,7 +360,9 @@ export function TaskDetailDrawer({
                             取消
                           </Button>
                           <Button size="sm" disabled={c.loading} onClick={saveVersionEdit}>
-                            保存修改
+                            <BusyLabel busy={c.loading} busyText="正在保存…">
+                              保存修改
+                            </BusyLabel>
                           </Button>
                         </div>
                       </div>
@@ -419,7 +429,8 @@ export function TaskDetailDrawer({
                         {out.partition === "formal" && <OutputValidityDot validity={out.validity} />}
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {OUTPUT_FORMAT_LABELS[out.format]} · 更新于 {out.updatedAt || "未记录"} · 被 {out.references.length} 个任务引用
+                        {OUTPUT_FORMAT_LABELS[out.format]} · 更新于{" "}
+                        <DateTimeText value={out.updatedAt} className="dc-tabular" /> · 被 {out.references.length} 个任务引用
                       </p>
                     </div>
                     <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onOpenOutput(out)}>
@@ -440,8 +451,8 @@ export function TaskDetailDrawer({
                   <div key={evt.id} className="dc-card-muted text-xs leading-relaxed">
                     <div className="flex items-center justify-between gap-2">
                       <strong className="text-foreground">{evt.actionLabel}</strong>
-                      <span className="text-muted-foreground dc-tabular">
-                        {evt.actorName} · {evt.occurredAt}
+                      <span className="text-muted-foreground dc-tabular" title={formatDateTimeFull(evt.occurredAt)}>
+                        {evt.actorName} · {formatDateTime(evt.occurredAt)}
                       </span>
                     </div>
                     <p className="mt-1 text-muted-foreground">原因：{evt.reason}</p>

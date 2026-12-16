@@ -2,6 +2,8 @@ import { StatusBadge } from "@capability-ui/status-badge"
 import { useCallback, useEffect, useState } from "react"
 import { RefreshCw, ShieldCheck } from "lucide-react"
 import { Button } from "@capability-ui/button"
+import { BusyLabel } from "@capability-ui/loading-indicator"
+import { actionToast } from "@capability-ui/action-toast"
 import { Input } from "@capability-ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@capability-ui/dialog"
 import { DataTable, type DataColumn } from "@capability-table/data-table"
@@ -209,17 +211,25 @@ function TaskRequests() {
               onClick={() => {
                 if (!selected) return
                 setBusy(true)
+                const isApproved = selected.decision === "approved"
+                const taskName = selected.row.name
                 void reviewPost("/requests/" + selected.row.id, { decision: selected.decision, note })
                   .then(async () => {
                     setSelected(null)
                     await refresh()
                     setError("")
+                    actionToast.success(isApproved ? "已批准重新开启" : "已驳回重新开启", taskName)
                   })
-                  .catch(e => setError(e.message))
+                  .catch(e => {
+                    setError(e.message)
+                    actionToast.error("审核处理失败", e.message)
+                  })
                   .finally(() => setBusy(false))
               }}
             >
-              确认
+              <BusyLabel busy={busy} busyText="正在提交…">
+                确认
+              </BusyLabel>
             </Button>
           </DialogFooter>
         </DialogContent>

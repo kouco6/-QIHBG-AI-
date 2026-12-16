@@ -17,7 +17,7 @@
 同时返回契约规定的完整 Markdown、通用研究 JSON 和独立前端字段 JSON；保持真实未知，不发布或覆盖既有版本。
 
 
-## 当前前端字段交付（必需）
+## 旧十二维字段契约（必需）
 
 使用当前format=v5，逐行覆盖category/product/function/functional/design/test/competitor/experience八列，保留id、widths、merges及可选rowHeights。测试方法与结果、竞品标称与实测、研发目标与现状分开。
 

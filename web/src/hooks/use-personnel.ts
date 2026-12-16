@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react'
+import {actionToast} from '@capability-ui/action-toast'
 import {platformApi,PlatformApiError,type PlatformAccount,type PersonnelDirectory} from '@/lib/platform-api'
 import {describe,inPersonnelView,type PersonnelView,type PersonForm} from '@/data/personnel'
 import type {PersonnelPageProps} from '@/components/personnel-page'
@@ -29,7 +30,7 @@ export function usePersonnel({account,refreshAccount,registerGuard}:PersonnelPag
  useEffect(()=>{const fn=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',fn);return()=>window.removeEventListener('beforeunload',fn)},[dirty])
  const finishGuard=(ok:boolean)=>{const resolve=guardResolver.current;guardResolver.current=null;setGuardOpen(false);resolve?.(ok)}
  const discard=()=>{setEdit(null);setForm(null);setResetting(null);setPassword('');setConfirmPassword('');setFormError('')}
- const afterWrite=async(message:string)=>{setNotice(message);setError('');await load();await refreshRef.current()}
+ const afterWrite=async(message:string)=>{setNotice(message);setError('');actionToast.success(message);await load();await refreshRef.current()}
  const selectProfile=async(p:PlatformAccount|null,selectedTab='info')=>{if(!await confirmLeave())return;discard();setProfileId(p?.id||null);setTab(selectedTab)}
  const changeTab=async(next:string)=>{if(!await confirmLeave())return;setEdit(null);setFormError('');setTab(next)}
  const beginEdit=(p:PlatformAccount,kind:'name'|'permissions')=>{setProfileId(p.id);setTab(kind==='permissions'?'permissions':'info');setEdit({person:p,kind,name:p.name,role:p.role,tags:[...p.tags]});setFormError('')}

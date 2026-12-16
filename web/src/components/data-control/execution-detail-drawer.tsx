@@ -3,7 +3,7 @@ import { Button } from "@capability-ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@capability-ui/sheet"
 import type { DataControlController } from "@/hooks/use-data-control"
 import type { DataControlExecutionRecord, DataControlPurgeCarrierItem } from "@/lib/data-control-types"
-import { ExecutionStatusDot } from "./data-control-status"
+import { DateTimeText, ExecutionStatusDot } from "./data-control-status"
 
 export interface ExecutionDetailDrawerProps {
   readonly execution: DataControlExecutionRecord | null
@@ -43,7 +43,7 @@ export function ExecutionDetailDrawer({ execution, controller: c, onClose }: Exe
         <SheetHeader className="dc-drawer-header">
           <SheetTitle className="text-base font-semibold">{title}</SheetTitle>
           <SheetDescription className="text-xs text-muted-foreground">
-            {execution.title} · 操作人：{execution.actorName} · {execution.startedAt}
+            {execution.title} · 操作人：{execution.actorName} · <DateTimeText value={execution.startedAt} />
           </SheetDescription>
         </SheetHeader>
 

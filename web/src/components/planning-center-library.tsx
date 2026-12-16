@@ -4,6 +4,8 @@ import { PageSearch } from '@capability-ui/page-search'
 import { ProjectLibraryPanel } from '@capability-ui/project-library'
 import { NestedTable, type NestedTableProps } from '@capability-table/data-table'
 import { Button } from '@capability-ui/button'
+import { BusyLabel } from '@capability-ui/loading-indicator'
+import { actionToast } from '@capability-ui/action-toast'
 import { Select } from '@capability-ui/select'
 import { Badge } from '@capability-ui/badge'
 import { StatusBadge, StatusDot } from '@capability-ui/status-badge'
@@ -502,8 +504,11 @@ export function PlanningCenterLibrary({
                   revision: filingRevision,
                 })
                   .then(async () => {
+                    const wasArchived = filing.library_archived
+                    const title = filing.name
                     await onChanged()
                     setFiling(null)
+                    actionToast.success(wasArchived ? '已取消归档' : '已归档至收纳列表', title)
                   })
                   .catch(e => {
                     setFilingRevision(null)
@@ -512,7 +517,9 @@ export function PlanningCenterLibrary({
                   .finally(() => setFilingBusy(false))
               }}
             >
-              {filingBusy ? '正在保存…' : filing?.library_archived ? '确认取消归档' : '确认归档'}
+              <BusyLabel busy={filingBusy} busyText="正在保存…">
+                {filing?.library_archived ? '确认取消归档' : '确认归档'}
+              </BusyLabel>
             </Button>
           </DialogFooter>
         </DialogContent>

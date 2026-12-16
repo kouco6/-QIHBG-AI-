@@ -17,7 +17,7 @@
 同时返回契约规定的完整 Markdown、通用研究 JSON 和独立前端字段 JSON；保持真实未知，不发布或覆盖既有版本。
 
 
-## 当前前端字段交付（必需）
+## 旧十二维字段契约（必需）
 
 交付每个products的id/index/name/model/kind/imageUrl/svg和四项fields的label/value（设计定位、设计风格、应用环境、核心设计语言）；真实图片及描述对应同型号。示意svg只作为结构资源。
 

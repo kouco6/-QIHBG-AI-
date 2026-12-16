@@ -145,8 +145,9 @@ The brand's signature authority comes from its **Deep Midnight-to-Cobalt-to-Viol
 * **Info Cobalt (`#1d4ed8`)** — Research in progress, informational milestones (`--status-info-fg`).
 * **Progress Teal (`#0e7490`)** — Active execution, syncing, in-flight work (`--status-progress-fg`).
 * **Success Emerald (`#15803d`)** — Approved, published, completed, verified (`--status-success-fg`).
-* **Warning Amber (`#9a5800`)** — Approaching deadline (within 2 days), unsaved draft, caution (`--status-warning-fg`).
-* **Danger Crimson (`#b91c1c`)** — Rejected, overdue, paused-days alert, destructive actions (`--status-danger-fg`, `--destructive`).
+* **Warning Amber (`#9a5800`)** — Approaching deadline as reported by the business controller, unsaved draft, caution (`--status-warning-fg`).
+* **Danger Crimson (`#b91c1c`)** — Rejected, overdue, paused-days alert, destructive actions (`--status-danger-fg`). Destructive controls use the separate `--destructive` token.
+* **General Review** uses `--status-review-fg`. Keep generic review states separate from stage markers and outcomes.
 * **Internal Review Violet (`#7c3aed` text / `#f3edff` fill / `#d5c3fc` border)** — Locked exclusively to Internal Review stage badges, stage dots, stage icons, and current workflow step markers (`--review-internal-*`).
 * **Final Review Deep Purple (`#4c1d95` text / `#e9dff8` fill / `#b39bd7` border)** — Locked exclusively to Final Review stage badges, stage dots, stage icons, and current workflow step markers (`--review-final-*`).
   * *Constraint:* Stage colors are confined to status badges, dots, stage icons, and active step markers. Card body copy, section titles, filters, and standard buttons remain neutral. Complete outcome phrases (e.g., "内部评审通过") are never split into multi-color spans.
@@ -225,24 +226,9 @@ The brand's signature authority comes from its **Deep Midnight-to-Cobalt-to-Viol
 
 ## 6. Design System Notes for Stitch Generation
 
-### Language to Use
-Describe interfaces as: *"a crisp, luminous Chinese enterprise SaaS workspace floating on a cool Periwinkle Mist (`#edf2ff`) canvas with Pure White (`#ffffff`) hairline-bordered cards (`#d5def5`), Deep Midnight Navy (`#111d49`) typography in Noto Sans SC, and Electric Cobalt (`#2c76f5`) primary accents. Clean, executive, calm, high-clarity information hierarchy—never cluttered, never heavy dark drop shadows."*
+### Applying the design system
 
-### Color References
-* Canvas: Periwinkle Mist (`#edf2ff`)
-* Card Surface: Pure White (`#ffffff`) with `1px` Cool Cornflower border (`#d5def5`)
-* Muted Surface / Table Header: Soft Ice Wash (`#e4ebff`)
-* Primary Text: Midnight Navy (`#111d49`)
-* Secondary Text: Slate Periwinkle (`#5c6b8a`)
-* Primary CTA: Electric Cobalt (`#2c76f5`)
-* Secondary Accent: Royal Iris (`#8156f5`)
-* Highlight Accent: Luminous Cyan (`#29c6d6`) / Glacier Aqua (`#e5f8fb`)
-* Sidebar Rail (when shown): Deep Navy-to-Cobalt-to-Violet vertical gradient (`#111d49` → `#2c76f5` → `#8156f5`)
-* Review Stages: Internal Review Violet (`#7c3aed` on `#f3edff`), Final Review Deep Purple (`#4c1d95` on `#e9dff8`)
-
-### Component Prompts
-* **Standard Management Page:** *"Design the main content workspace on a `#edf2ff` Periwinkle Mist canvas using Noto Sans SC. Top header features a `40×40px` white rounded icon tile with an Electric Cobalt (`#2c76f5`) icon, a `24px` Semi-Bold Midnight Navy (`#111d49`) page title, muted `#5c6b8a` subtitle, and right-aligned Cobalt primary action button. Below sits a single unified `#ffffff` rounded (`12px`) card with `1px` `#d5def5` border containing an integrated filter toolbar (`32px` search input, filter dropdowns, right-aligned tabular count), a clean data table with soft `#e4ebff` tinted header and `6px`-rounded pastel semantic status badges, and a compact pagination footer."*
-* **Analytics / Overview Dashboard:** *"Create a calm executive overview on `#edf2ff` with a top date-range & comparison toolbar in a white `12px`-rounded hairline card, followed by a 4-column KPI summary row with bold tabular numbers in `#111d49` and subtle cobalt/violet/cyan trend accents, and below it two balanced `#ffffff` chart and drill-down cards using Electric Cobalt (`#2c76f5`), Royal Iris (`#8156f5`), and Luminous Cyan (`#29c6d6`) data series."*
+Use the bound project design system for new screens. Describe the Chinese business workflow, hierarchy, content density and key states. Keep token values and font declarations in the design system instead of repeating them in generation prompts. See [page patterns](UPGRADE-PATTERNS.md) and [handoff checks](../web/README.md).
 
 ### Incremental Iteration & V2.0 Conversion Constraints
 * **Shell Separation:** When generating or restyling inner business screens for V2.0, focus visual richness inside the main content canvas—the platform's gradient sidebar and sticky topbar are locked shell chrome.

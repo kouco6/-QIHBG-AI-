@@ -17,7 +17,7 @@
 同时返回契约规定的完整 Markdown、通用研究 JSON 和独立前端字段 JSON；保持真实未知，不发布或覆盖既有版本。
 
 
-## 当前前端字段交付（必需）
+## 旧十二维字段契约（必需）
 
 覆盖format=v1.1及rows八列name/source/maturity/leading/barrier/value/company/industry、aiInitial/companyTouched；完整交付analysis的类别/来源/摘要/边界和每点title/summary/performance/benchmark/difference/reason/value/supplement/evidence；evidence的publisher/title/url/where/excerpt/support/note也逐项覆盖。
 

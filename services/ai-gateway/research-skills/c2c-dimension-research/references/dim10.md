@@ -17,7 +17,7 @@
 同时返回契约规定的完整 Markdown、通用研究 JSON 和独立前端字段 JSON；保持真实未知，不发布或覆盖既有版本。
 
 
-## 当前前端字段交付（必需）
+## 旧十二维字段契约（必需）
 
 完整交付original每条id/b/cat/t/req/s和topics每项id/cat/name，支持整合与原文两种视图。s无未知选项，证据不足用null与pending记录并说明平台待适配，禁止填none或full凑值。
 

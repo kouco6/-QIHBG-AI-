@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { actionToast } from "@capability-ui/action-toast"
 import { platformApi, PlatformApiError, type PlatformAccount } from "@/lib/platform-api"
 import {
   buildDemoSnapshot,
@@ -353,7 +354,9 @@ export function useDataControl({ account, refreshAccount }: UseDataControlOption
           t.owner.name.toLowerCase().includes(q)
         const fullMatch =
           fullText &&
-          (t.bodyExcerpt.toLowerCase().includes(q) || t.minutesExcerpt.toLowerCase().includes(q))
+          (t.bodyExcerpt.toLowerCase().includes(q) ||
+            (t.searchableText?.toLowerCase().includes(q) ?? false) ||
+            t.minutesExcerpt.toLowerCase().includes(q))
         if (!baseMatch && !fullMatch) return false
       }
       return true
@@ -393,7 +396,9 @@ export function useDataControl({ account, refreshAccount }: UseDataControlOption
           o.id.toLowerCase().includes(q) ||
           o.taskTitle.toLowerCase().includes(q) ||
           o.owner.name.toLowerCase().includes(q)
-        const fullMatch = fullText && o.previewSummary.toLowerCase().includes(q)
+        const fullMatch =
+          fullText &&
+          (o.previewSummary.toLowerCase().includes(q) || (o.searchableText?.toLowerCase().includes(q) ?? false))
         if (!baseMatch && !fullMatch) return false
       }
       return true
@@ -527,6 +532,8 @@ export function useDataControl({ account, refreshAccount }: UseDataControlOption
       })
       realRequestIds.current.delete(key)
       setNotice(result.message)
+      if (result.ok) actionToast.success(result.message || "操作已完成")
+      else actionToast.error(result.message || "操作未完成")
       await load("real")
       return result
     } catch (reason) {
@@ -535,6 +542,7 @@ export function useDataControl({ account, refreshAccount }: UseDataControlOption
       }
       const message = reason instanceof Error ? reason.message : "未能确认执行结果，请在执行记录核对原请求。"
       setNotice(message)
+      actionToast.error(message)
       return { ok: false, message }
     }
   }, [load, refreshAccount])
@@ -755,7 +763,8 @@ export function useDataControl({ account, refreshAccount }: UseDataControlOption
       a.download = `${title}-${mode === "demo" ? "隔离演示" : "真实导出"}.csv`
       a.click()
       URL.revokeObjectURL(url)
-      setNotice(`已按当前筛选与显示列导出表格（共 ${rows.length} 条${mode === "demo" ? "，隔离演示合成数据" : ""}）。`)
+      setNotice(`已按当前筛选与显示列导出表格（共 ${rows.length} 条）。`)
+      actionToast.success("表格已导出", `共导出 ${rows.length} 条记录`)
     },
     [mode, account.name]
   )

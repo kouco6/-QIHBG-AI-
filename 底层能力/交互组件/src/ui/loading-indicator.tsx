@@ -39,3 +39,15 @@ export function LoadingIndicator({ status = 'running', label = '请稍候…', d
     </span>
   )
 }
+
+export interface BusyLabelProps {
+  readonly busy: boolean
+  readonly busyText?: string
+  readonly children: React.ReactNode
+}
+
+/** Inline button content that switches cleanly into a compact StatusMark spinner while busy. */
+export function BusyLabel({ busy, busyText = '处理中…', children }: BusyLabelProps) {
+  if (!busy) return <>{children}</>
+  return <LoadingIndicator compact announce={false} label={busyText} />
+}

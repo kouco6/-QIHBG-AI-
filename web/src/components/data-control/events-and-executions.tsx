@@ -5,7 +5,7 @@ import { Input } from "@capability-ui/input"
 import { DataTable, type DataColumn } from "@capability-table/data-table"
 import type { DataControlController } from "@/hooks/use-data-control"
 import type { DataControlAuditEvent, DataControlExecutionRecord } from "@/lib/data-control-types"
-import { ExecutionStatusDot } from "./data-control-status"
+import { DateTimeText, ExecutionStatusDot } from "./data-control-status"
 
 export interface DataControlEventsListProps {
   readonly controller: DataControlController
@@ -74,11 +74,7 @@ export function DataControlEventsList({ controller: c }: DataControlEventsListPr
 
       <div className="flex flex-col gap-2.5 p-4">
         {rows.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
-            {c.mode === "real"
-              ? "真实服务模式下数据管控操作记录接口尚未接通。可切换「隔离演示」查看示例。"
-              : "暂无符合条件的操作记录。"}
-          </p>
+          <p className="py-10 text-center text-sm text-muted-foreground">暂无符合条件的操作记录。</p>
         ) : (
           rows.map((evt: DataControlAuditEvent) => (
             <details key={evt.id} className="dc-card-block p-0">
@@ -91,7 +87,7 @@ export function DataControlEventsList({ controller: c }: DataControlEventsListPr
                 </div>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground dc-tabular">
                   <span>操作人：{evt.actorName}</span>
-                  <span>{evt.occurredAt}</span>
+                  <DateTimeText value={evt.occurredAt} />
                   <span
                     className={`dc-dot ${
                       evt.result === "success" ? "is-success" : evt.result === "partial" ? "is-warning" : "is-danger"
@@ -173,7 +169,7 @@ export function DataControlExecutionsList({
         id: "startedAt",
         title: "开始时间",
         value: (r) => r.startedAt,
-        cell: (r) => <span className="dc-tabular whitespace-nowrap text-muted-foreground">{r.startedAt}</span>,
+        cell: (r) => <DateTimeText value={r.startedAt} />,
       },
       {
         id: "actions",
@@ -225,11 +221,7 @@ export function DataControlExecutionsList({
           loading={c.loading}
           selectable={false}
           minWidth={760}
-          empty={
-            c.mode === "real"
-              ? "真实服务模式下执行记录接口尚未接通。可点击右上角「隔离演示」查看彻底删除与批量执行详情。"
-              : "暂无执行记录。"
-          }
+          empty="暂无执行记录。"
         />
       </div>
     </div>

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, FileText, Lock, Presentation, Upload } from 'lucide-react'
 import { Button } from '@capability-ui/button'
+import { BusyLabel } from '@capability-ui/loading-indicator'
+import { actionToast } from '@capability-ui/action-toast'
 import { Select } from '@capability-ui/select'
 import { platformApi } from '@/lib/platform-api'
 import { REVIEW_API, reviewPost } from '@/lib/reviews'
@@ -143,6 +145,7 @@ export function PlanningOutput({
     })
     await refresh()
     await onChanged()
+    actionToast.success('企划输出已保存')
   }
 
   const handleUploadFile = async (file: File) => {
@@ -239,7 +242,9 @@ export function PlanningOutput({
             }
             onClick={() => void run(() => saveArtifact(mode === 'document' ? 'document' : `export:${exportId}`))}
           >
-            {busy ? '正在保存…' : '保存企划输出'}
+            <BusyLabel busy={busy} busyText="正在保存…">
+              保存企划输出
+            </BusyLabel>
           </Button>
         ) : null}
         {error ? (

@@ -2,7 +2,7 @@
 
 ## 任务快照
 
-Codex 建立不可覆盖的任务文件，至少包含：taskId、batchId、projectId、dimensionId、revision、parentRevision（首版为 null）、skillVersion、技能文件 SHA-256、product、market、scenario、purpose、exclusions、inputRefs、可公开研究的问题、前置结果引用、用户修订意见、fieldContractRef、fieldContractSha256、当前前端字段定义/必要快照引用及验收条件。已有项目输入足够时直接建立任务执行，不额外等待启动确认；缺口如实记录，逐维交付人工审核。模型读取的内部材料须已经授权向 ChatGPT 提供；不要把整仓库或真实凭证当作任务材料。
+Codex 建立不可覆盖的任务文件，至少包含：taskId、batchId、projectId、dimensionId、revision、parentRevision（首版为 null）、skillVersion、技能文件 SHA-256、product、market、scenario、purpose、exclusions、inputRefs、可公开研究的问题、前置结果引用、用户修订意见、fieldContractRef、fieldContractSha256、对应版本的十二维字段定义/必要快照引用及验收条件。本草案仅描述已确认任务的资料要求。缺口如实记录，逐维交付人工审核。模型读取的内部材料须已经授权向 ChatGPT 提供；不要把整仓库或真实凭证当作任务材料。
 
 本项目已确认的首版范围：PAGA 公共广播与报警系统；主市场沙特阿拉伯；主场景陆上油气设施；其他中东市场、海上及常规工业为比较范围；用途是产品立项与研发规划。本机内部试用，完整十二维，人工审核与修订后导出离线 HTML。主市场与主场景是用户选定范围，不是经调研证明的最佳商业选择。
 
@@ -39,6 +39,6 @@ Codex 建立不可覆盖的任务文件，至少包含：taskId、batchId、proj
 
 ## 保存、审核与修订
 
-Codex 收集完整原始回复、Markdown、研究JSON、前端字段JSON、覆盖检查报告和所用技能/输入/字段契约摘要，记录实际执行通道为 chatgpt-web-c2c，验证任务标识与证据引用。网页实际检索能力必须现场确认；不能伪造其他执行器的原生调用证明、签名或成功标志。当前平台的 DIM-03 原生研究接口另有校验，本契约未自动接通它。
+Codex 收集完整原始回复、Markdown、研究JSON、前端字段JSON、覆盖检查报告和所用技能/输入/字段契约摘要，记录实际执行通道为 chatgpt-web-c2c，验证任务标识与证据引用。网页实际检索能力必须现场确认；不能伪造其他执行器的原生调用证明、签名或成功标志。DIM-03 原生执行器另有技能摘要校验，本契约不自动接入该执行器。
 
 人工反馈形成新 revision，指定 parentRevision，保留修改前后的原始成果；仅对受影响结论与证据重研，注明变化理由。失败任务可重试，但重试有新的 attempt 标识，不能重复导入覆盖历史。业务审核与导出状态单独记录，HTML 必须来自审核确认的同一修订。全维汇总消除或显式列出跨维矛盾，不借汇总隐藏未完成维度。

@@ -2,10 +2,11 @@ import { useEffect, useState } from "react"
 import { ChevronLeft, ChevronRight, Download, ExternalLink, Upload } from "lucide-react"
 import { Button } from "@capability-ui/button"
 import { Checkbox } from "@capability-ui/checkbox"
+import { BusyLabel } from "@capability-ui/loading-indicator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@capability-ui/sheet"
 import type { DataControlController } from "@/hooks/use-data-control"
 import type { DataControlOutputRecord } from "@/lib/data-control-types"
-import { OUTPUT_FORMAT_LABELS, OutputValidityDot } from "./data-control-status"
+import { ContentOverviewCard, DateTimeText, OUTPUT_FORMAT_LABELS, OutputValidityDot } from "./data-control-status"
 import { ArtifactContent } from "../task-artifacts"
 
 export interface OutputDetailDrawerProps {
@@ -34,6 +35,7 @@ export function OutputDetailDrawer({
   const [fileName, setFileName] = useState("")
   const [note, setNote] = useState("")
   const [resubmitReview, setResubmitReview] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -51,6 +53,7 @@ export function OutputDetailDrawer({
   const currentSlide = slides[slideIdx] ?? null
 
   const submitReplace = async () => {
+    if (submitting) return
     if (!fileName.trim()) {
       setError("请选择或填写要替换的文件名。")
       return
@@ -59,21 +62,27 @@ export function OutputDetailDrawer({
       setError("请填写修改说明。")
       return
     }
-    const res = await c.commitOutputReplace({
-      file,
-      outputId: output.id,
-      fileName: fileName.trim(),
-      note: note.trim(),
-      resubmitReview,
-    })
-    if (!res.ok) {
-      setError(res.message)
-      return
-    }
-    setReplaceOpen(false)
-    setFileName("")
-    setNote("")
+    setSubmitting(true)
     setError("")
+    try {
+      const res = await c.commitOutputReplace({
+        file,
+        outputId: output.id,
+        fileName: fileName.trim(),
+        note: note.trim(),
+        resubmitReview,
+      })
+      if (!res.ok) {
+        setError(res.message)
+        return
+      }
+      setReplaceOpen(false)
+      setFileName("")
+      setNote("")
+      setError("")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -157,11 +166,13 @@ export function OutputDetailDrawer({
                 </p>
               )}
               <div className="flex justify-end gap-2">
-                <Button size="sm" variant="outline" onClick={() => setReplaceOpen(false)}>
+                <Button size="sm" variant="outline" disabled={submitting} onClick={() => setReplaceOpen(false)}>
                   取消
                 </Button>
-                <Button size="sm" disabled={c.loading} onClick={submitReplace}>
-                  确认替换
+                <Button size="sm" disabled={submitting || c.loading} onClick={submitReplace}>
+                  <BusyLabel busy={submitting} busyText="正在上传替换…">
+                    确认替换
+                  </BusyLabel>
                 </Button>
               </div>
             </section>
@@ -232,7 +243,7 @@ export function OutputDetailDrawer({
           ) : (
             <section className="dc-card-block flex flex-col gap-3">
               <strong className="text-sm font-medium">内容预览</strong>
-              <p className="text-xs leading-relaxed text-muted-foreground">{output.previewSummary}</p>
+              <ContentOverviewCard overview={output.contentOverview} fallbackText={output.previewSummary} />
               {output.researchSections?.map((sec) => (
                 <div key={sec.heading} className="dc-card-muted">
                   <h4 className="text-xs font-semibold text-foreground">{sec.heading}</h4>
@@ -258,7 +269,7 @@ export function OutputDetailDrawer({
                         <span className="dc-kind-tag is-planning">第 {rev.revisionNumber} 版</span>
                         <span>{rev.note}</span>
                       </div>
-                      <span className="text-muted-foreground dc-tabular">{rev.createdAt}</span>
+                      <DateTimeText value={rev.createdAt} />
                     </div>
                   ))
                 )}

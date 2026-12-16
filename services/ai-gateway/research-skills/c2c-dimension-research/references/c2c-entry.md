@@ -1,8 +1,9 @@
 ## Workflow: dimension research（项目维度调研扩展）
 
+This is a draft for legacy field contracts. It does not enable V2 project writes.
 When the user asks ChatGPT to conduct product dimension research through this
 skill, check the current workspace for
-`modules/ai-gateway/research-skills/c2c-dimension-research/SKILL.md`.
+`services/ai-gateway/research-skills/c2c-dimension-research/SKILL.md`.
 If present, read that entrypoint and follow its linked research contract and
 the requested dimension rules. This is a project-scoped extension: do not apply
 PAGA defaults to unrelated workspaces. If absent, locate the project's actual

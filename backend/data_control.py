@@ -36,14 +36,193 @@ def parse(value):
     return json.loads(value) if isinstance(value, str) else value
 
 
-def text(value):
-    if isinstance(value, str):
-        return re.sub('<[^>]+>', ' ', value)
-    if isinstance(value, list):
-        return ' '.join(text(v) for v in value)
-    if isinstance(value, dict):
-        return ' '.join(text(v) for k,v in value.items() if k not in ('payload','data','pptxBase64','media','assets','src','url'))
+_HEX_ID_RE = re.compile(r'^[a-f0-9]{16,64}$', re.I)
+_ISO_TS_RE = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}')
+_SKIP_KEYS = {
+    'id', 'project', 'project_id', 'projectId', 'parent', 'parent_id', 'parentId',
+    'position', 'revision', 'deleted', 'created', 'updated', 'createdAt', 'updatedAt',
+    'payload', 'data', 'pptxBase64', 'media', 'assets', 'src', 'url', 'imageUrl',
+    'type', 'kind', 'attrs', 'marks', 'code', 'layoutId', 'layoutType', 'pageEngine',
+    'editorMode', 'v4SlideRef', 'guidance', 'defaultLayoutId', 'preset', 'templateId',
+    'template_id', 'template_version', 'templateVersion', 'themePackId', 'chromeSpec',
+    'icon', 'color', 'style', 'hash', 'owner', 'actor', 'planning_project_id', 'output',
+    'outputMode', 'linkedPublication', 'externalFile', 'file', 'scope', 'mime', 'sizeBytes',
+}
+
+
+def _clean_line(s):
+    s = re.sub(r'<[^>]+>', ' ', s or '')
+    s = re.sub(r'\s+', ' ', s).strip()
+    return s
+
+
+def _prose_text(node):
+    """Extract only human-written text from TipTap/ProseMirror JSON, skipping unfilled template tables."""
+    if node is None:
+        return ''
+    if isinstance(node, str):
+        return _clean_line(node)
+    if isinstance(node, list):
+        return ' '.join(p for p in (_prose_text(item) for item in node) if p)
+    if not isinstance(node, dict):
+        return ''
+    ntype = node.get('type')
+    if ntype == 'callout':
+        attrs = node.get('attrs') if isinstance(node.get('attrs'), dict) else {}
+        if attrs.get('researchInstructions') is True:
+            snap = _clean_line(str(attrs.get('instructionSnapshot') or ''))
+            inner = ' '.join(p for p in (_prose_text(child) for child in (node.get('content') or [])) if p)
+            if not inner or (snap and inner == snap) or inner.startswith('填写要求'):
+                return ''
+            return inner
+    if ntype == 'text':
+        return _clean_line(node.get('text') or '')
+    if ntype == 'table':
+        rows = node.get('content') or []
+        filled_rows = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            cells = row.get('content') or []
+            cell_texts = [_prose_text(c) for c in cells if isinstance(c, dict) and c.get('type') == 'tableCell']
+            if any(cell_texts):
+                all_texts = [_prose_text(c) for c in cells if isinstance(c, dict)]
+                line = ' | '.join(t for t in all_texts if t)
+                if line:
+                    filled_rows.append(line)
+        return '；'.join(filled_rows)
+    if 'content' in node and isinstance(node['content'], list):
+        parts = [_prose_text(child) for child in node['content']]
+        return ' '.join(p for p in parts if p)
     return ''
+
+
+def _planning_value_text(value):
+    if isinstance(value, str):
+        s = _clean_line(value)
+        if not s or _HEX_ID_RE.match(s) or _ISO_TS_RE.match(s) or s.startswith(('http://', 'https://', 'data:', '/platform/')):
+            return ''
+        return s
+    if isinstance(value, list):
+        return ' '.join(p for p in (_planning_value_text(v) for v in value) if p)
+    if isinstance(value, dict):
+        parts = []
+        for k, v in value.items():
+            if k in _SKIP_KEYS:
+                continue
+            p = _planning_value_text(v)
+            if p:
+                parts.append(p)
+        return ' '.join(parts)
+    return ''
+
+
+def _truncate(text_val, limit=120):
+    s = _clean_line(text_val)
+    return s if len(s) <= limit else s[:limit - 1].rstrip() + '…'
+
+
+def summarize_content(raw, kind='research'):
+    """Build clean structured overview + concise summaryText + clean full-text searchText."""
+    if isinstance(raw, dict):
+        ext = raw.get('externalFile')
+        if isinstance(ext, dict) and ext.get('filename'):
+            fname = str(ext['filename'])
+            return {
+                'overview': {'unit': '文件', 'totalCount': 1, 'filledCount': 1,
+                             'items': [{'title': fname, 'excerpt': '外部终版文件'}]},
+                'summaryText': f'外部终版文件：{fname}',
+                'searchText': fname,
+            }
+        if raw.get('file') and not raw.get('nodes') and not raw.get('slides') and not raw.get('sections'):
+            fname = str(raw.get('filename') or raw.get('name') or '外部文件')
+            return {
+                'overview': {'unit': '文件', 'totalCount': 1, 'filledCount': 1,
+                             'items': [{'title': fname, 'excerpt': '外部上传文件'}]},
+                'summaryText': f'外部上传文件：{fname}',
+                'searchText': fname,
+            }
+        if isinstance(raw.get('nodes'), list):
+            nodes = raw['nodes']
+            total = len(nodes)
+            filled_items = []
+            search_parts = []
+            if raw.get('name'):
+                search_parts.append(str(raw['name']))
+            for n in nodes:
+                if not isinstance(n, dict):
+                    continue
+                title = _clean_line(str(n.get('title') or ''))
+                if title:
+                    search_parts.append(title)
+                body = _prose_text(n.get('content'))
+                if body:
+                    search_parts.append(body)
+                    filled_items.append({'title': title or '未命名章节', 'excerpt': _truncate(body, 110)})
+            filled = len(filled_items)
+            if filled:
+                preview = '；'.join(f"{it['title']}：{_truncate(it['excerpt'], 48)}" for it in filled_items[:3])
+                summary = f'共 {total} 章，已填 {filled} 章 · {preview}'
+            else:
+                summary = f'共 {total} 章，暂无已填写正文。' if total else '暂无章节内容。'
+            return {
+                'overview': {'unit': '章', 'totalCount': total, 'filledCount': filled, 'items': filled_items[:5]},
+                'summaryText': summary,
+                'searchText': ' '.join(search_parts),
+            }
+        pages = raw.get('slides') if isinstance(raw.get('slides'), list) else raw.get('sections') if isinstance(raw.get('sections'), list) else None
+        if pages is not None:
+            active_pages = [p for p in pages if isinstance(p, dict) and p.get('enabled', True) is not False]
+            total = len(active_pages)
+            filled_items = []
+            search_parts = []
+            if raw.get('name'):
+                search_parts.append(str(raw['name']))
+            for p in active_pages:
+                title = _clean_line(str(p.get('title') or p.get('chapter') or ''))
+                if title:
+                    search_parts.append(title)
+                clone = {k: v for k, v in p.items() if k not in ('title', 'chapter', 'enabled')}
+                body = _planning_value_text(clone)
+                if body:
+                    search_parts.append(body)
+                    filled_items.append({'title': title or '未命名页面', 'excerpt': _truncate(body, 110)})
+            filled = len(filled_items)
+            if filled:
+                preview = '；'.join(f"{it['title']}：{_truncate(it['excerpt'], 48)}" for it in filled_items[:3])
+                summary = f'共 {total} 页，已填 {filled} 页 · {preview}'
+            else:
+                summary = f'共 {total} 页，暂无已填写正文。' if total else '暂无页面内容。'
+            return {
+                'overview': {'unit': '页', 'totalCount': total, 'filledCount': filled, 'items': filled_items[:5]},
+                'summaryText': summary,
+                'searchText': ' '.join(search_parts),
+            }
+    plain = _planning_value_text(raw)
+    if plain:
+        return {
+            'overview': {'unit': '项', 'totalCount': 1, 'filledCount': 1,
+                         'items': [{'title': '正文摘要', 'excerpt': _truncate(plain, 140)}]},
+            'summaryText': _truncate(plain, 180),
+            'searchText': plain,
+        }
+    return {
+        'overview': {'unit': '章' if kind == 'research' else '页', 'totalCount': 0, 'filledCount': 0, 'items': []},
+        'summaryText': '暂无已填写正文。',
+        'searchText': '',
+    }
+
+
+def minutes_text(value):
+    m = parse(value)
+    if isinstance(m, dict):
+        parts = [_clean_line(str(m.get(k) or '')) for k in ('body', 'attendees', 'date')]
+        return ' '.join(p for p in parts if p)
+    return _planning_value_text(m)
+
+
+def text(value):
+    return summarize_content(value)['summaryText']
 
 
 def future(hours):
@@ -160,9 +339,11 @@ class DataControl:
         overdue = max(0,(today-date.fromisoformat(due)).days) if due and stage not in ('paused','archived','completed') and not trash else 0
         snapshots = []
         for r in db.execute('SELECT * FROM wf_business_versions WHERE project=? ORDER BY major DESC,minor DESC',(pid,)):
-            snapshots.append({'id':f"{pid}:{r['major']}.{r['minor']}",'businessVersion':f"V{r['major']}.{r['minor']}",'taskRound':r['round'],'isCurrent':False,'updatedAt':r['created'],'updatedBy':'历史未记录','adminRevised':False,'contentSummary':text(parse(r['content']))})
+            ver_info = summarize_content(parse(r['content']), s['kind'])
+            snapshots.append({'id':f"{pid}:{r['major']}.{r['minor']}",'businessVersion':f"V{r['major']}.{r['minor']}",'taskRound':r['round'],'isCurrent':False,'updatedAt':r['created'],'updatedBy':'历史未记录','adminRevised':False,'contentSummary':ver_info['summaryText'],'contentOverview':ver_info['overview']})
         raw = self.content(db,s)
-        snapshots.insert(0,{'id':pid+':current','businessVersion':f"V{s['major']}.{s['minor']}",'taskRound':s.get('round',1),'isCurrent':True,'updatedAt':p['updated'],'updatedBy':'未记录','adminRevised':False,'contentSummary':text(raw)})
+        cur_info = summarize_content(raw, s['kind'])
+        snapshots.insert(0,{'id':pid+':current','businessVersion':f"V{s['major']}.{s['minor']}",'taskRound':s.get('round',1),'isCurrent':True,'updatedAt':p['updated'],'updatedBy':'未记录','adminRevised':False,'contentSummary':cur_info['summaryText'],'contentOverview':cur_info['overview']})
         meta = db.execute('SELECT * FROM dc_meta WHERE project=?',(pid,)).fetchone()
         def name(aid): return accounts.get(aid,{}).get('name','未记录')
         actions = list(ACTIONS[:])
@@ -193,8 +374,8 @@ class DataControl:
         return {'id':pid,'title':flow['name'] if flow else p['name'],'kind':s['kind'],'category':flow['type'] if flow else 'single','unlinked':not bool(s.get('unified')),'unlinkedSourceLabel':'独立资料' if not s.get('unified') else None,'owner':owner,
                 'creatorName':name(meta['creator']) if meta else '未记录','creatorStatus':'active' if meta and meta['creator'] in accounts else 'unknown','originalOwnerName':name(meta['original_owner']) if meta else '未记录','originalOwnerStatus':'active' if meta and meta['original_owner'] in accounts else 'unknown','lastActorName':name(last[0]) if last else '未记录',
                 'stage':stage,'businessVersion':f"V{s['major']}.{s['minor']}",'taskRound':s.get('round',1),'concurrencyRevision':self.revision(db,pid),'planDate':due,'overdueDays':overdue,'createdAt':p['created'],'updatedAt':p['updated'],
-                'linkedResearchTitle':text(parse(pin['snapshot']).get('name','')) if pin else None,'linkedResearchId':pin['publication'] if pin else None,'outputCount':counts,'hasFormalOutput':bool(counts),'hasPostReviewEdit':bool(db.execute("SELECT 1 FROM wf_reviews WHERE project=? AND status='submitted' AND submitted<?",(pid,p['updated'])).fetchone()),
-                'bodyExcerpt':text(raw),'minutesExcerpt':' '.join(text(parse(r[0])) for r in db.execute('SELECT minutes FROM wf_reviews WHERE project=? AND minutes IS NOT NULL',(pid,))), 'versions':snapshots,'allowedActions':actions,'disabledReasons':disabled}
+                'linkedResearchTitle':_clean_line(str(parse(pin['snapshot']).get('name',''))) if pin else None,'linkedResearchId':pin['publication'] if pin else None,'outputCount':counts,'hasFormalOutput':bool(counts),'hasPostReviewEdit':bool(db.execute("SELECT 1 FROM wf_reviews WHERE project=? AND status='submitted' AND submitted<?",(pid,p['updated'])).fetchone()),
+                'bodyExcerpt':cur_info['summaryText'],'contentOverview':cur_info['overview'],'searchableText':cur_info['searchText'],'minutesExcerpt':' '.join(p_txt for p_txt in (minutes_text(r[0]) for r in db.execute('SELECT minutes FROM wf_reviews WHERE project=? AND minutes IS NOT NULL',(pid,))) if p_txt), 'versions':snapshots,'allowedActions':actions,'disabledReasons':disabled}
 
     def review_record(self, db, r, tasks, accounts):
         t = tasks[r['project']]
@@ -233,7 +414,8 @@ class DataControl:
                 if f:external={'id':f['id'],'filename':f['filename'],'mime':f['mime'],'sizeBytes':len(f['payload'])}
             fmt=Path(external.get('filename','')).suffix.lstrip('.') or ('platform_research' if t['kind']=='research' else 'platform_planning')
             if fmt not in ('platform_research','platform_planning','pptx','pdf','docx','zip'):fmt='other'
-            result.append({'id':p['id'],'name':t['title'],'partition':'formal','kind':t['kind'],'taskId':t['id'],'taskTitle':t['title'],'owner':t['owner'],'format':fmt,'fileSizeLabel':str(external.get('sizeBytes','')),'businessVersion':f"V{p['major']}.{p['minor']}",'outputRevision':revision['number'],'concurrencyRevision':t['concurrencyRevision'],'validity':'invalidated' if state and state[0] else 'latest' if latest==p['id'] else 'historical','adminRevisedUnreviewed':not bool(revision['reviewed']),'publishedAt':p['created'],'updatedAt':revision['created'],'linkedReviewId':p['review'],'previewSummary':text(raw),'revisionHistory':[{'revisionNumber':r['number'],'createdAt':r['created'],'actorName':accounts.get(r['actor'],{}).get('name','未记录'),'adminRevised':not bool(r['reviewed']),'reviewed':bool(r['reviewed']),'linkedReviewId':p['review'],'note':r['note']} for r in db.execute('SELECT * FROM dc_output_revisions WHERE publication=? ORDER BY number DESC',(p['id'],))],'references':refs,'snapshot':raw,'downloadUrl':PREFIX+'/outputs/'+p['id']+'/download'})
+            out_info = summarize_content(raw, t['kind'])
+            result.append({'id':p['id'],'name':t['title'],'partition':'formal','kind':t['kind'],'taskId':t['id'],'taskTitle':t['title'],'owner':t['owner'],'format':fmt,'fileSizeLabel':str(external.get('sizeBytes','')),'businessVersion':f"V{p['major']}.{p['minor']}",'outputRevision':revision['number'],'concurrencyRevision':t['concurrencyRevision'],'validity':'invalidated' if state and state[0] else 'latest' if latest==p['id'] else 'historical','adminRevisedUnreviewed':not bool(revision['reviewed']),'publishedAt':p['created'],'updatedAt':revision['created'],'linkedReviewId':p['review'],'previewSummary':out_info['summaryText'],'contentOverview':out_info['overview'],'searchableText':out_info['searchText'],'revisionHistory':[{'revisionNumber':r['number'],'createdAt':r['created'],'actorName':accounts.get(r['actor'],{}).get('name','未记录'),'adminRevised':not bool(r['reviewed']),'reviewed':bool(r['reviewed']),'linkedReviewId':p['review'],'note':r['note']} for r in db.execute('SELECT * FROM dc_output_revisions WHERE publication=? ORDER BY number DESC',(p['id'],))],'references':refs,'snapshot':raw,'downloadUrl':PREFIX+'/outputs/'+p['id']+'/download'})
         for r in db.execute('SELECT * FROM pc_exports ORDER BY created DESC'):
             t=tasks.get(r['project_id'])
             if not t: continue
@@ -265,7 +447,7 @@ class DataControl:
             legacy_ids={r[0] for r in db.execute("SELECT s.project FROM wf_subjects s LEFT JOIN wf_tasks t ON t.project=s.project WHERE s.kind='planning' AND coalesce(t.engine,'')<>'planning_center'")}|{r[0] for r in db.execute('SELECT id FROM planning.projects')}
             legacy=len(legacy_ids)
             run=db.execute('SELECT status FROM dc_legacy_runs ORDER BY created DESC LIMIT 1').fetchone()
-            return {'mode':'real','loadedAt':stamp(),'owners':[self.owner(a) for a in accounts.values()],'tasks':list(tasks.values()),'reviews':reviews,'outputs':outputs,'trash':trash,'events':events,'executions':executions,'legacy12DimStatus':{'supported':True,'executed':bool(run and run[0]=='completed'),'count':legacy,'summary':f'待清理旧十二维资料 {legacy} 项' if legacy else '未发现待清理旧十二维资料','scopeNote':'独立一次性清理；当前企划中心资料不属于此范围。'},'capabilities':[], 'realNotice':'真实服务模式：使用当前平台管理员身份，所有业务操作记录实际操作者。'}
+            return {'mode':'real','loadedAt':stamp(),'owners':[self.owner(a) for a in accounts.values()],'tasks':list(tasks.values()),'reviews':reviews,'outputs':outputs,'trash':trash,'events':events,'executions':executions,'legacy12DimStatus':{'supported':True,'executed':bool(run and run[0]=='completed'),'count':legacy,'summary':f'待清理旧十二维资料 {legacy} 项' if legacy else '未发现待清理旧十二维资料','scopeNote':'独立一次性清理；当前企划中心资料不属于此范围。'},'capabilities':[], 'realNotice':''}
 
     def events(self,db,accounts):
         rows=[{'id':r['id'],'actorName':accounts.get(r['actor'],{}).get('name','未记录'),'targetId':r['project'],'targetLabel':(parse(r['before_content']).get('title') or parse(r['after_content']).get('title') or r['project']),'targetType':'task','action':r['action'],'actionLabel':ACTION_LABELS.get(r['action'],r['action']),'scopeLabel':'管理员受权操作','reason':r['reason'],'occurredAt':r['created'],'result':r['result'],'isMinimalPurgeReceipt':False,'beforeSummary':text(parse(r['before_content'])),'afterSummary':text(parse(r['after_content']))} for r in db.execute('SELECT * FROM dc_events ORDER BY created DESC,rowid DESC')]

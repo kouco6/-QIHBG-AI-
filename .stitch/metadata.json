@@ -77,7 +77,7 @@
           "backendImplementation": "21 DingTalk tests + 5 independent backend + 1 startup + 2 package rules passed",
           "localDataMigration": "2 random logins migrated; 6 coordinated DB backups; account IDs, permissions, sessions and business invariants preserved",
           "browser": "temporary accounts; 1440/1024/390 light+dark; real account operations synthetic only",
-          "evidence": "docs/人员组织架构与钉钉同步验收-20261211.md"
+          "currentGuide": "docs/钉钉登录接入-20261211.md"
         },
         "compactRevision": {
           "screenId": "7efc875d65e448e5bc28c1a6a503ca99",
@@ -118,8 +118,7 @@
         "prototype": "http://127.0.0.1:8876/index.html",
         "gallery": "http://127.0.0.1:8876/gallery.html",
         "demoBaseline": "A; approved by user to implement current scheme",
-        "businessRules": "docs/人员管理生命周期与钉钉交互实施方案-20261211.md",
-        "review": "docs/人员管理UI与原型评审-20261211.md",
+        "businessRules": "docs/钉钉登录接入-20261211.md",
         "validation": {
           "syntheticOnly": true,
           "productionAPIRequests": 0,
@@ -142,7 +141,6 @@
         },
         "selected": "A",
         "implementedAt": "2026-12-12T08:47:03+08:00",
-        "evidence": "docs/人员管理生命周期实施与验收-20261212.md",
         "implementationValidation": {
           "backendTests": 40,
           "lifecycleTests": 14,
@@ -297,11 +295,12 @@
       "label": "审核中心",
       "batch": "1A",
       "category": "existing",
-      "component": "web/src/components/approval-center.tsx",
+      "component": "web/src/components/task-requests.tsx",
       "protectedCore": null,
       "screenId": "8a7fbf5ba23b4076a44f75de6aa961f3",
       "screenInstanceId": null,
-      "status": "verified"
+      "status": "verified",
+      "demoComponent": "web/src/components/approval-center.tsx"
     },
     {
       "route": "/planning/overview",
@@ -424,7 +423,7 @@
         "state": "implemented-verified",
         "selectedVariant": "A",
         "userConfirmed": true,
-        "specDoc": "docs/移除企划项目与企划目录模版方案-20261211.md",
+        "specDoc": "docs/企划中心定位与重塑方案-20261209.md",
         "listBaselineScreenId": "13c56708aa79455c9cf56c331ee8eeae",
         "listScreenId": "135807e3e0a8484181d3819c1dbbabcf",
         "draftBaselineScreenId": "e90d50affea0456eb50aa7deaed358db",
@@ -595,18 +594,18 @@
       "status": "verified",
       "elementLinkedContentReview": {
         "date": "2026-12-09",
-        "state": "awaiting-user-review",
+        "state": "superseded",
         "baselineScreenId": "9625fd6aa31d4c36b059626f85e73bd2",
         "variantScreenIds": {
           "A": "db9202f993f546acb0fdcbb008d19d5e",
           "B": "d9b5554cc53641e3b4a00458b04f0b44"
         },
-        "report": "docs/企划内容与画布元素关联-20261209.md",
+        "report": "docs/企划中心定位与重塑方案-20261209.md",
         "screenshots": {
           "A": "artifacts/stitch-tmp/element-linked-content-20261209/option-A.png",
           "B": "artifacts/stitch-tmp/element-linked-content-20261209/option-B.png"
         },
-        "scope": "内容填写按实际画布元素及语义分组关联；整组删除/恢复覆盖文字、矢量图及容器；尚未实施 React 修复。",
+        "scope": "整组删卡方案已被固定版式基线取代，仅保留设计稿来源。",
         "refinedScreenIds": {
           "A": "2b3b75f7aaf547b093737d31e2f36749",
           "B": "16742d65728d4b948959a44e5c7298ac"
@@ -709,7 +708,7 @@
         "state": "implemented-verified",
         "userConfirmed": true,
         "selectedLibraryVariant": "A_unifiedNestedTable",
-        "specDoc": "docs/企划中心与任务进度评审打通实施方案-20261211.md",
+        "specDoc": "docs/任务与数据管控.md",
         "libraryBaselineScreenId": "135807e3e0a8484181d3819c1dbbabcf",
         "libraryVariantScreenIds": {
           "A_unifiedNestedTable": "36a348d31e1a453faa1d5cc1986da747",
@@ -832,11 +831,11 @@
       "protectedCore": "Locked platform shell (App.tsx + app-sidebar.tsx); reuse 16:9 PlanningSlideViewer & Docmost/Tiptap viewers without altering owner-scoped APIs",
       "screenId": "a1cde40ee9a74aba935eb3dc3607f8a0",
       "screenInstanceId": null,
-      "status": "frontend-demo-verified",
+      "status": "backend-integrated-validation-partial",
       "designReview20261212": {
         "date": "2026-12-12",
-        "state": "awaiting-user-review",
-        "specDoc": "docs/数据管控模块-Antigravity前端开发指令-20261212.md",
+        "state": "historical-first-round",
+        "specDoc": "docs/任务与数据管控.md",
         "baselineScreenId": "2a184f5d9abb49eda5eb33f67125f41a",
         "variantScreenIds": {
           "A_singleColumnCompact": "39be6f3a352a416e943d4168a2f57f65",
@@ -864,7 +863,7 @@
       },
       "designReviewV2_20261214": {
         "date": "2026-12-14",
-        "state": "awaiting-user-review",
+        "state": "historical-revision",
         "reason": "Revised via /grill-me Q1-Q7: 3-mode top switcher (全局任务管理 / 人员任务管理 / 全局成果管理), external 回收站 & 操作管理 (dropdown without count), split 全部任务/调研任务/企划任务/评审任务 tabs with consistent core columns, and 3 visual layout candidates (P1/P2/P3) for 人员任务管理 with 5 minimalist metrics.",
         "globalTasksScreenId": "a1cde40ee9a74aba935eb3dc3607f8a0",
         "globalOutputsScreenId": "0a22f26a8d1a48798ed844566a27fd6a",
@@ -957,10 +956,12 @@
             "accounts",
             "directory"
           ],
-          "realBackendPending": "docs/数据管控后端接口契约与缺口清单-20261214.md"
+          "scope": "历史前端演示验收，后续服务接入状态见 implementationDoc。"
         }
-      }
+      },
+      "implementationDoc": "docs/任务与数据管控.md"
     }
   ],
-  "lastSyncTime": "2026-12-14T10:05:00+08:00"
+  "lastSyncTime": "2026-12-14T10:05:00+08:00",
+  "recordScope": "屏幕状态及日期子项记录当时的设计与专项验证。运行入口和当前服务范围见 docs/工程边界.md。"
 }

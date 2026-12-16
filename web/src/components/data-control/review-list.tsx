@@ -23,6 +23,7 @@ import type {
 import {
   ACCOUNT_STATUS_LABELS,
   BusinessKindTag,
+  DateTimeText,
   REVIEW_DISPOSITION_LABELS,
   REVIEW_STATUS_LABELS,
   ReviewLevelDot,
@@ -147,7 +148,7 @@ export function DataControlReviewList({
         id: "submittedAt",
         title: "提交时间",
         value: (r) => r.submittedAt || "",
-        cell: (r) => <span className="dc-tabular whitespace-nowrap text-muted-foreground">{r.submittedAt || "未记录"}</span>,
+        cell: (r) => <DateTimeText value={r.submittedAt} />,
       },
       {
         id: "actions",

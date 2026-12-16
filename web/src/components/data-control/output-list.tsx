@@ -17,6 +17,7 @@ import type { DataControlAccountStatus, DataControlOutputRecord } from "@/lib/da
 import {
   ACCOUNT_STATUS_LABELS,
   BusinessKindTag,
+  DateTimeText,
   OUTPUT_FORMAT_LABELS,
   OUTPUT_VALIDITY_LABELS,
   OutputValidityDot,
@@ -130,7 +131,7 @@ export function DataControlOutputList({
         id: "updatedAt",
         title: "更新时间",
         value: (o) => o.updatedAt || "",
-        cell: (o) => <span className="dc-tabular whitespace-nowrap text-muted-foreground">{o.updatedAt || "未记录"}</span>,
+        cell: (o) => <DateTimeText value={o.updatedAt} />,
       },
       {
         id: "actions",

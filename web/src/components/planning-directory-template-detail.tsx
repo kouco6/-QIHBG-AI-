@@ -26,6 +26,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { Button } from '@capability-ui/button'
+import { actionToast } from '@capability-ui/action-toast'
 import { Input } from '@capability-ui/input'
 import { Textarea } from '@capability-ui/textarea'
 import { Select } from '@capability-ui/select'
@@ -483,10 +484,14 @@ export function PlanningDirectoryTemplateDetail({
       setDetail(updated)
       if (updated.draft) setDraftSections(updated.draft.sections)
       setDirty(false)
-      setNotice('草稿已保存（不会影响当前已生效版本与已有企划项目）。')
+      const msg = '草稿已保存（不会影响当前已生效版本与已有企划项目）。'
+      setNotice(msg)
+      actionToast.success('草稿已保存', '不会影响当前已生效版本与已有企划项目')
       return updated
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '保存草稿失败')
+      const msg = reason instanceof Error ? reason.message : '保存草稿失败'
+      setError(msg)
+      actionToast.error('保存草稿失败', msg)
       return null
     } finally {
       setBusy(false)
@@ -525,16 +530,18 @@ export function PlanningDirectoryTemplateDetail({
       setDetail(published)
       setDirty(false)
       setPublishOpen(false)
-      setNotice(
-        pubApplyNow
-          ? `已发布新版本 V${pubVersion.trim()} 并立即设为当前生效版。`
-          : `已发布新版本 V${pubVersion.trim()}（尚未生效），如需对外生效可在版本记录或列表中设为当前生效。`,
-      )
+      const pubMsg = pubApplyNow
+        ? `已发布新版本 V${pubVersion.trim()} 并立即设为当前生效版。`
+        : `已发布新版本 V${pubVersion.trim()}（尚未生效），如需对外生效可在版本记录或列表中设为当前生效。`
+      setNotice(pubMsg)
+      actionToast.success(pubApplyNow ? `V${pubVersion.trim()} 已发布并生效` : `V${pubVersion.trim()} 已发布`)
       onMode('view')
       setPreviewVersionId(pubApplyNow ? (published.activeVersionId || published.versions[0]?.id || '') : (published.versions[0]?.id || published.activeVersionId || ''))
       setPubApplyNow(false)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '发布新版本失败')
+      const msg = reason instanceof Error ? reason.message : '发布新版本失败'
+      setError(msg)
+      actionToast.error('发布新版本失败', msg)
     } finally {
       setBusy(false)
     }
@@ -554,9 +561,13 @@ export function PlanningDirectoryTemplateDetail({
       setDetail(updated)
       setPreviewVersionId(applyTarget.id)
       setApplyTarget(null)
-      setNotice(`已将 V${applyTarget.version} 应用为当前生效版本，后续新建企划将沿用该版本目录。`)
+      const msg = `已将 V${applyTarget.version} 应用为当前生效版本，后续新建企划将沿用该版本目录。`
+      setNotice(msg)
+      actionToast.success(`已启用 V${applyTarget.version}`, '后续新建企划将沿用该版本目录')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '应用版本失败')
+      const msg = reason instanceof Error ? reason.message : '应用版本失败'
+      setError(msg)
+      actionToast.error('应用版本失败', msg)
     } finally {
       setBusy(false)
     }

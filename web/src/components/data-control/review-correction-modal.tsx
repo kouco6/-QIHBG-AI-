@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@capability-ui/dialog"
-import { LoadingIndicator } from "@capability-ui/loading-indicator"
+import { BusyLabel, LoadingIndicator } from "@capability-ui/loading-indicator"
 import type { DataControlController } from "@/hooks/use-data-control"
 import type {
   DataControlPreflightResult,
@@ -39,6 +39,7 @@ export function ReviewCorrectionModal({ review, controller: c, onClose }: Review
   const [reason, setReason] = useState("")
   const [preflight, setPreflight] = useState<DataControlPreflightResult | null>(null)
   const [preparing, setPreparing] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
   const reqSeq = useRef(0)
   const abortRef = useRef<AbortController | null>(null)
@@ -108,31 +109,38 @@ export function ReviewCorrectionModal({ review, controller: c, onClose }: Review
     : REVIEW_STATUS_LABELS[review.status]
 
   const handleSubmit = async () => {
+    if (submitting) return
     if (c.mode === "real" && (!reviewDate || !attendees.trim())) { setError("请填写真实评审日期和参会人员。"); return }
     if (!reason.trim()) {
       setError("请填写修改原因。")
       return
     }
-    const res = await c.commitReviewCorrection({
-      reviewId: review.id,
-      scope,
-      newStatus,
-      newDisposition: newStatus === "pending" ? null : newDisposition,
-      contentChoice,
-      minutesText,
-      reviewDate: c.mode === "real" ? reviewDate : undefined,
-      attendees: c.mode === "real" ? attendees.trim() : undefined,
-      reason: reason.trim(),
-    })
-    if (!res.ok) {
-      setError(res.message)
-      return
+    setSubmitting(true)
+    setError("")
+    try {
+      const res = await c.commitReviewCorrection({
+        reviewId: review.id,
+        scope,
+        newStatus,
+        newDisposition: newStatus === "pending" ? null : newDisposition,
+        contentChoice,
+        minutesText,
+        reviewDate: c.mode === "real" ? reviewDate : undefined,
+        attendees: c.mode === "real" ? attendees.trim() : undefined,
+        reason: reason.trim(),
+      })
+      if (!res.ok) {
+        setError(res.message)
+        return
+      }
+      onClose()
+    } finally {
+      setSubmitting(false)
     }
-    onClose()
   }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
+    <Dialog open onOpenChange={(open) => { if (!open && !submitting) onClose() }}>
       <DialogContent className="dc-modal">
         <DialogHeader>
           <DialogTitle>修改评审结论</DialogTitle>
@@ -295,14 +303,16 @@ export function ReviewCorrectionModal({ review, controller: c, onClose }: Review
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" disabled={submitting} onClick={onClose}>
             取消
           </Button>
           <Button
-            disabled={preparing || !preflight || !preflight.supported}
+            disabled={preparing || submitting || !preflight || !preflight.supported}
             onClick={handleSubmit}
           >
-            确认修改
+            <BusyLabel busy={submitting} busyText="正在提交修改…">
+              确认修改
+            </BusyLabel>
           </Button>
         </DialogFooter>
       </DialogContent>

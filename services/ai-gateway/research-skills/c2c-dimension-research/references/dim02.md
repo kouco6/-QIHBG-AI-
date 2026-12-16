@@ -17,7 +17,7 @@
 同时返回契约规定的完整 Markdown、通用研究 JSON 和独立前端字段 JSON；保持真实未知，不发布或覆盖既有版本。
 
 
-## 当前前端字段交付（必需）
+## 旧十二维字段契约（必需）
 
 覆盖enabled、largeName、largeImage，systems及devices（名称/状态/图片），scenes的名称/拓扑，以及features、needs、pains的name/description和goals的text；图像缺失逐项登记，不能用旧macroTitle/hotspots结构替代。
 

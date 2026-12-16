@@ -101,6 +101,18 @@ export interface DataControlOwnerRef {
   readonly qualifiedKinds: readonly DataControlBusinessKind[]
 }
 
+export interface DataControlContentOverviewItem {
+  readonly title: string
+  readonly excerpt: string
+}
+
+export interface DataControlContentOverview {
+  readonly unit: string
+  readonly totalCount: number
+  readonly filledCount: number
+  readonly items: readonly DataControlContentOverviewItem[]
+}
+
 export interface DataControlTaskVersionSnapshot {
   readonly id: string
   readonly businessVersion: string
@@ -113,6 +125,7 @@ export interface DataControlTaskVersionSnapshot {
   readonly adminRevisedAt?: string
   readonly adminRevisionReason?: string
   readonly contentSummary: string
+  readonly contentOverview?: DataControlContentOverview
   readonly beforeLines?: readonly string[]
   readonly afterLines?: readonly string[]
 }
@@ -144,6 +157,8 @@ export interface DataControlTaskRecord {
   readonly hasFormalOutput: boolean
   readonly hasPostReviewEdit: boolean
   readonly bodyExcerpt: string
+  readonly contentOverview?: DataControlContentOverview
+  readonly searchableText?: string
   readonly minutesExcerpt: string
   readonly versions: readonly DataControlTaskVersionSnapshot[]
   readonly allowedActions: readonly DataControlActionType[]
@@ -233,6 +248,8 @@ export interface DataControlOutputRecord {
   readonly updatedAt: string | null
   readonly linkedReviewId: string | null
   readonly previewSummary: string
+  readonly contentOverview?: DataControlContentOverview
+  readonly searchableText?: string
   readonly slides?: readonly DataControlSlidePreview[]
   readonly researchSections?: readonly { readonly heading: string; readonly body: string }[]
   readonly revisionHistory: readonly DataControlOutputRevisionEntry[]

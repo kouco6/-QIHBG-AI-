@@ -17,7 +17,7 @@
 同时返回契约规定的完整 Markdown、通用研究 JSON 和独立前端字段 JSON；保持真实未知，不发布或覆盖既有版本。
 
 
-## 当前前端字段交付（必需）
+## 旧十二维字段契约（必需）
 
 覆盖subject、scope及三产品槽位定义、architecture、inventory各模块与功能、每产品六项状态说明、highlight_features全部字段、comparisons、stats及display_policy。只读模块名、产品标签、条目关联和统计值也在交付清单中，不限于可编辑patch。
 

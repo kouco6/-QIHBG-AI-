@@ -195,7 +195,7 @@ def handle(h, parsed, cookie):
             dynamic_presets = [
                 {
                     'id': item['id'],
-                    'name': f"{item['name']} V{item['activeVersion']}" + ('（默认）' if item['isDefault'] else ''),
+                    'name': f"{item['name']}" + ('（默认）' if item['isDefault'] else ''),
                     'description': item['description'] or f"共 {item['chapterCount']} 章 · 默认纳入 {item['enabledCount']}/{item['sectionCount']} 页",
                     'version': item['activeVersion'],
                     'isDefault': item['isDefault'],

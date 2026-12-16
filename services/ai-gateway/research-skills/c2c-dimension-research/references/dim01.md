@@ -17,7 +17,7 @@
 同时返回契约规定的完整 Markdown、通用研究 JSON 和独立前端字段 JSON；保持真实未知，不发布或覆盖既有版本。
 
 
-## 当前前端字段交付（必需）
+## 旧十二维字段契约（必需）
 
 交付version=1的rows（id/name/note）、cols（id/name/base）、fields（id/name）、cards（title/values/status及图片）、groups及products（id/name/project及图片）。按当前fields逐卡覆盖所有values，缺口不能只在报告摘要中说明。
 

@@ -17,6 +17,7 @@ import {
   ACCOUNT_STATUS_LABELS,
   AccountStatusDot,
   BusinessKindTag,
+  DateTimeText,
   ReviewLevelDot,
   ReviewStatusDot,
   TaskStageDot,
@@ -202,8 +203,8 @@ export function PeopleWorkloadList({
                         <span>{task.planDate || "未记录"}</span>
                         {task.overdueDays > 0 && <span className="dc-overdue-text ml-2">逾期 {task.overdueDays} 天</span>}
                       </TableCell>
-                      <TableCell className="dc-tabular whitespace-nowrap text-muted-foreground">
-                        {task.updatedAt || "未记录"}
+                      <TableCell>
+                        <DateTimeText value={task.updatedAt} />
                       </TableCell>
                       <TableCell>
                         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => onOpenTask(task)}>

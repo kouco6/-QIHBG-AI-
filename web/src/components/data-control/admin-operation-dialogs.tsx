@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@capability-ui/dialog"
 import { Input } from "@capability-ui/input"
-import { LoadingIndicator } from "@capability-ui/loading-indicator"
+import { BusyLabel, LoadingIndicator } from "@capability-ui/loading-indicator"
 import type { DataControlController } from "@/hooks/use-data-control"
 import type {
   DataControlActionType,
@@ -32,6 +32,7 @@ export function CreateTaskDialog({ open, controller: c, onClose }: CreateTaskDia
   const [category, setCategory] = useState<DataControlCategory>("single")
   const [ownerId, setOwnerId] = useState("")
   const [planDate, setPlanDate] = useState("")
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
 
   const eligibleOwners = (c.snapshot?.owners ?? []).filter(
@@ -49,6 +50,7 @@ export function CreateTaskDialog({ open, controller: c, onClose }: CreateTaskDia
   }, [open, kind])
 
   const submit = async () => {
+    if (submitting) return
     if (!title.trim()) {
       setError("请填写任务名称。")
       return
@@ -57,22 +59,28 @@ export function CreateTaskDialog({ open, controller: c, onClose }: CreateTaskDia
       setError("请选择正常在职且具备对应业务资格的负责人。")
       return
     }
-    const res = await c.commitTaskCreate({
-      title: title.trim(),
-      kind,
-      category,
-      ownerId,
-      planDate,
-    })
-    if (!res.ok) {
-      setError(res.message)
-      return
+    setSubmitting(true)
+    setError("")
+    try {
+      const res = await c.commitTaskCreate({
+        title: title.trim(),
+        kind,
+        category,
+        ownerId,
+        planDate,
+      })
+      if (!res.ok) {
+        setError(res.message)
+        return
+      }
+      onClose()
+    } finally {
+      setSubmitting(false)
     }
-    onClose()
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) onClose() }}>
+    <Dialog open={open} onOpenChange={(v) => { if (!v && !submitting) onClose() }}>
       <DialogContent className="dc-modal">
         <DialogHeader>
           <DialogTitle>代新建任务</DialogTitle>
@@ -153,11 +161,13 @@ export function CreateTaskDialog({ open, controller: c, onClose }: CreateTaskDia
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" disabled={submitting} onClick={onClose}>
             取消
           </Button>
-          <Button disabled={c.loading} onClick={submit}>
-            确认创建
+          <Button disabled={submitting || c.loading} onClick={submit}>
+            <BusyLabel busy={submitting} busyText="正在创建…">
+              确认创建
+            </BusyLabel>
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -204,6 +214,7 @@ export function AdminOperationDialog({
   const [planDate, setPlanDate] = useState("")
   const [reason, setReason] = useState("")
   const [preparing, setPreparing] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [preflight, setPreflight] = useState<DataControlPreflightResult | null>(null)
   const [completedExec, setCompletedExec] = useState<DataControlExecutionRecord | null>(null)
   const [error, setError] = useState("")
@@ -270,33 +281,39 @@ export function AdminOperationDialog({
   const eligibleCount = preflight ? preflight.targets.filter((t) => t.eligible).length : 0
 
   const handleConfirm = async () => {
-    if (!preflight || !preflight.supported) return
+    if (submitting || !preflight || !preflight.supported) return
     if (reasonRequired && !reason.trim()) {
       setError("请填写操作原因。")
       return
     }
-    const res = await c.commitOperation({
-      requestId: requestIdRef.current,
-      action: request.action,
-      preflight,
-      reason: reason.trim(),
-      recipientId: request.action === "transfer" ? recipientId : undefined,
-      category: request.action === "change_category" ? category : undefined,
-      planDate: request.action === "change_plan_date" ? planDate : undefined,
-    })
-    if (!res.ok) {
-      setError(res.message)
-      return
-    }
-    if (res.execution) {
-      setCompletedExec(res.execution)
-    } else {
-      onClose()
+    setSubmitting(true)
+    setError("")
+    try {
+      const res = await c.commitOperation({
+        requestId: requestIdRef.current,
+        action: request.action,
+        preflight,
+        reason: reason.trim(),
+        recipientId: request.action === "transfer" ? recipientId : undefined,
+        category: request.action === "change_category" ? category : undefined,
+        planDate: request.action === "change_plan_date" ? planDate : undefined,
+      })
+      if (!res.ok) {
+        setError(res.message)
+        return
+      }
+      if (res.execution) {
+        setCompletedExec(res.execution)
+      } else {
+        onClose()
+      }
+    } finally {
+      setSubmitting(false)
     }
   }
 
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
+    <Dialog open onOpenChange={(v) => { if (!v && !submitting) onClose() }}>
       <DialogContent className="dc-modal">
         <DialogHeader>
           <DialogTitle>{completedExec ? "处理结果" : title}</DialogTitle>
@@ -451,19 +468,21 @@ export function AdminOperationDialog({
             </>
           ) : (
             <>
-              <Button variant="outline" onClick={onClose}>
+              <Button variant="outline" disabled={submitting} onClick={onClose}>
                 取消
               </Button>
               <Button
                 variant={isDanger ? "destructive" : "default"}
-                disabled={preparing || !preflight || !preflight.supported || eligibleCount === 0}
+                disabled={preparing || submitting || !preflight || !preflight.supported || eligibleCount === 0}
                 onClick={handleConfirm}
               >
-                {request.action === "purge_now"
-                  ? "确认立即彻删"
-                  : request.action === "move_to_trash"
-                    ? "确认移入回收站"
-                    : "确认执行"}
+                <BusyLabel busy={submitting} busyText="正在执行…">
+                  {request.action === "purge_now"
+                    ? "确认立即彻删"
+                    : request.action === "move_to_trash"
+                      ? "确认移入回收站"
+                      : "确认执行"}
+                </BusyLabel>
               </Button>
             </>
           )}

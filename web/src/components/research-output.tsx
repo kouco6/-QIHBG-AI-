@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@capability-ui/button'
+import { BusyLabel } from '@capability-ui/loading-indicator'
+import { actionToast } from '@capability-ui/action-toast'
 import { Select } from '@capability-ui/select'
 import { Sheet,SheetContent,SheetHeader,SheetTitle,SheetDescription } from '@capability-ui/sheet'
 import { platformApi } from '@/lib/platform-api'
@@ -20,7 +22,7 @@ export function ResearchOutput({pid,onChanged,compact=false}:{pid:string;onChang
     {mode==='external'&&<div className="flex flex-wrap items-center gap-2"><Select label="外部文档文件" disabled={!writable||busy} value={file||'none'} onValueChange={value=>setFile(value==='none'?'':value)} options={[{value:'none',label:'请选择上传文件'},...(task?.files||[]).map(f=>({value:f.id,label:f.filename}))]}/><Button variant="outline" disabled={!writable||busy} onClick={()=>input.current?.click()}>上传文件</Button><input ref={input} type="file" hidden onChange={event=>{const selected=event.target.files?.[0];event.target.value='';if(selected)void run(async()=>{const project=await platformApi<{nodes:{id:string}[]}>(`/platform/v2/research/projects/${pid}`);if(!project.nodes.length)throw Error('请先在调研目录创建一个节点，用于保存上传文件。');const response=await fetch(`/platform/v2/research/nodes/${project.nodes[0].id}/files`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':selected.type||'application/octet-stream','X-Filename':encodeURIComponent(selected.name)},body:selected});const result=await response.json();if(!response.ok)throw Error(result.message||'上传失败');setFile(result.id);await save(result.id)})}}/></div>}
     <p className="text-sm" role="status">当前调研输出：{current}</p>
     {task&&!writable&&<p className="text-sm text-muted-foreground">当前阶段的输出对象已锁定。</p>}
-    {writable&&<Button className="justify-self-start" disabled={busy||mode==='external'&&!file||mode==='document'&&task?.task?.artifact==='document'||mode==='external'&&file===task?.task?.artifact} onClick={()=>void run(async()=>{await save(mode==='document'?'document':file);setOpened(false)})}>{busy?'正在保存…':'保存调研输出'}</Button>}
+    {writable&&<Button className="justify-self-start" disabled={busy||mode==='external'&&!file||mode==='document'&&task?.task?.artifact==='document'||mode==='external'&&file===task?.task?.artifact} onClick={()=>void run(async()=>{await save(mode==='document'?'document':file);setOpened(false);actionToast.success('调研输出已保存')})}><BusyLabel busy={busy} busyText="正在保存…">保存调研输出</BusyLabel></Button>}
     {error&&<p role="alert" className="text-destructive">{error}</p>}
   </>
   if(!compact)return <section className="grid gap-3 rounded-lg border p-4" aria-label="调研输出"><h3 className="font-semibold">调研输出</h3><p className="text-sm text-muted-foreground">默认平台调研。进入最终评审后不能更换输出对象，通过时固化发布当时有效的内容。</p>{configuration}</section>

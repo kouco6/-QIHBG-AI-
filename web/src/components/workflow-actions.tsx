@@ -2,6 +2,8 @@ import {StatusBadge} from '@capability-ui/status-badge'
 import { WorkflowPlan } from './workflow-plan'
 import { useEffect, useState } from 'react'
 import { Button } from '@capability-ui/button'
+import { BusyLabel, LoadingIndicator } from '@capability-ui/loading-indicator'
+import { actionToast } from '@capability-ui/action-toast'
 import { Input } from '@capability-ui/input'
 import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogFooter } from '@capability-ui/dialog'
 import { platformApi } from '@/lib/platform-api'
@@ -44,17 +46,18 @@ export function WorkflowActions({workflow:s,pid,owner,onChanged,showNA=false,ent
   {error&&!action&&<span role="alert" className="text-destructive">{error}</span>}
   </>}<Dialog open={!!action} onOpenChange={v=>{if(!busy&&!v)close()}}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>{action==='internal'||action==='final'?`进入${levelName(action)}`:({reopen:'重启项目',archive:'归档项目',unarchive:'恢复归档',na:'维度适用性'}[action]||'流程操作')}</DialogTitle><DialogDescription>{action==='internal'||action==='final'?(s.engine==='planning_center'?'提交后进入内部评审，当前企划稿仍可编辑；请确认工作台修改已保存或已指定外部终版文件。':s.unified?'提交后进入评审，当前业务内容仍可编辑。企划评审采用正式应用内容或不适用原因。':'提交已保存的材料快照后，正文将只读。企划仅包含正式应用内容或不适用原因。'):'归档只影响列表展示；重启保留全部历史并升至下一大版本。'}</DialogDescription></DialogHeader>
    {error&&<p role="alert" className="text-destructive">{error}</p>}
-   {!info?<p role="status">正在读取流程…</p>:action==='internal'||action==='final'?<label className="flex items-start gap-3"><input type="checkbox" checked={ready} onChange={e=>setReady(e.target.checked)}/>我已确认材料保存成功并准备完成，提交当前服务器材料进入评审。</label>:action==='reopen'?<label>重启原因<Input value={reason} onChange={e=>setReason(e.target.value)}/></label>:action==='na'?<div className="grid gap-3">{dimensionNames.map((n,i)=>{const dim=`DIM-${String(i+1).padStart(2,'0')}`;return <label key={dim}>{dim} {n}<Input aria-label={dim+'不适用原因'} value={na[dim]||''} maxLength={2000} placeholder="适用维度留空；不适用请填写原因" onChange={e=>setNA(v=>({...v,[dim]:e.target.value}))}/></label>})}</div>:<p>确认{s.archived?'恢复':'归档'}当前项目？业务阶段及评审历史保留。</p>}
+   {!info?<div className="py-4"><LoadingIndicator label="正在读取流程状态…"/></div>:action==='internal'||action==='final'?<label className="flex items-start gap-3"><input type="checkbox" checked={ready} onChange={e=>setReady(e.target.checked)}/>我已确认材料保存成功并准备完成，提交当前服务器材料进入评审。</label>:action==='reopen'?<label>重启原因<Input value={reason} onChange={e=>setReason(e.target.value)}/></label>:action==='na'?<div className="grid gap-3">{dimensionNames.map((n,i)=>{const dim=`DIM-${String(i+1).padStart(2,'0')}`;return <label key={dim}>{dim} {n}<Input aria-label={dim+'不适用原因'} value={na[dim]||''} maxLength={2000} placeholder="适用维度留空；不适用请填写原因" onChange={e=>setNA(v=>({...v,[dim]:e.target.value}))}/></label>})}</div>:<p>确认{s.archived?'恢复':'归档'}当前项目？业务阶段及评审历史保留。</p>}
    <DialogFooter><Button variant="outline" disabled={busy} onClick={close}>取消</Button><Button disabled={busy||!info||(action==='internal'||action==='final')&&!ready||action==='reopen'&&!reason.trim()} onClick={()=>void run(async()=>{
-    if(action==='internal'||action==='final')return submit()
+    if(action==='internal'||action==='final'){await submit();actionToast.success(`已提交${levelName(action)}`);return}
     if(!info)return
     if(action==='na'){
      let next=info
      // Each update is revision checked; preserve progress if a later one conflicts.
      for(const dim of new Set([...Object.keys(info.na),...Object.keys(na)]))if((na[dim]||'')!==(next.na[dim]||'')){next=await reviewPost<WorkflowInfo>(`/subjects/${pid}/manage`,{action:'na',dim,reason:na[dim]||'',revision:next.revision});setInfo(next)}
-    }else await reviewPost(`/subjects/${pid}/manage`,{action,reason,revision:info.revision})
+     actionToast.success('维度适用性已更新')
+    }else{await reviewPost(`/subjects/${pid}/manage`,{action,reason,revision:info.revision});actionToast.success(({reopen:'项目已重启',archive:'项目已归档',unarchive:'已恢复归档'} as Record<string,string>)[action]||'操作已完成')}
     setAction('');await onChanged()
-   })}>{busy?'正在处理…':action==='internal'||action==='final'?'确认提交评审':'确认'}</Button></DialogFooter>
+   })}><BusyLabel busy={busy} busyText="正在提交…">{action==='internal'||action==='final'?'确认提交评审':'确认'}</BusyLabel></Button></DialogFooter>
   </DialogContent></Dialog>
  </div>
 }

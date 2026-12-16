@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { DataTable, type DataColumn } from "@capability-table/data-table"
 import type { DataControlController } from "@/hooks/use-data-control"
 import type { DataControlActionType, DataControlExecutionRecord, DataControlTrashRecord } from "@/lib/data-control-types"
-import { BusinessKindTag } from "./data-control-status"
+import { BusinessKindTag, DateTimeText } from "./data-control-status"
 
 export interface DataControlTrashListProps {
   readonly controller: DataControlController
@@ -58,16 +58,17 @@ export function DataControlTrashList({
         id: "deletedAt",
         title: "删除时间",
         value: (r) => r.deletedAt,
-        cell: (r) => <span className="dc-tabular whitespace-nowrap text-muted-foreground">{r.deletedAt}</span>,
+        cell: (r) => <DateTimeText value={r.deletedAt} />,
       },
       {
         id: "purgeAt",
         title: "自动彻删时间",
         value: (r) => r.purgeAt,
         cell: (r) => (
-          <span className="dc-tabular whitespace-nowrap" title="精确按移入后 168 小时计算（上海时间），自动清理由服务端执行">
-            {r.purgeAt}
-          </span>
+          <DateTimeText
+            value={r.purgeAt}
+            className="dc-tabular whitespace-nowrap"
+          />
         ),
       },
       {
@@ -165,11 +166,7 @@ export function DataControlTrashList({
           label="回收站列表"
           loading={c.loading}
           minWidth={780}
-          empty={
-            c.mode === "real"
-              ? "真实服务模式下回收站接口尚未接通。可点击右上角「隔离演示」体验回收、恢复与彻底删除进度。"
-              : "回收站为空。"
-          }
+          empty="回收站为空。"
           selectionActions={(selected) => (
             <>
               <Button

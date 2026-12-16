@@ -4,13 +4,12 @@ import {
   ChevronDown,
   Download,
   History,
-  Info,
   Plus,
-  RotateCcw,
   Trash2,
   X,
 } from "lucide-react"
 import { Button } from "@capability-ui/button"
+import { LoadingIndicator } from "@capability-ui/loading-indicator"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@capability-ui/dropdown-menu"
 import type { PlatformAccount } from "@/lib/platform-api"
+import { formatDateTime } from "@/lib/format-time"
 import type { LeaveGuard } from "@/components/templates-page"
 import { getTaskTab, getTopMode, useDataControl } from "@/hooks/use-data-control"
 import type {
@@ -45,7 +45,6 @@ import { OutputDetailDrawer } from "./output-detail-drawer"
 import { ExecutionDetailDrawer } from "./execution-detail-drawer"
 import {
   AdminOperationDialog,
-  CapabilityGapDialog,
   CreateTaskDialog,
 } from "./admin-operation-dialogs"
 import "./data-control.css"
@@ -64,7 +63,6 @@ export function DataControlPage({ account, refreshAccount }: DataControlPageProp
   const [selectedOutputId, setSelectedOutputId] = useState<string | null>(null)
   const [selectedExecutionId, setSelectedExecutionId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
-  const [gapsOpen, setGapsOpen] = useState(false)
   const [operationRequest, setOperationRequest] = useState<{
     action: DataControlActionType
     targetIds: readonly string[]
@@ -178,7 +176,7 @@ export function DataControlPage({ account, refreshAccount }: DataControlPageProp
           o.owner.name,
           OUTPUT_FORMAT_LABELS[o.format],
           o.businessVersion,
-          o.updatedAt || "未记录",
+          formatDateTime(o.updatedAt),
         ])
       )
       return
@@ -207,7 +205,7 @@ export function DataControlPage({ account, refreshAccount }: DataControlPageProp
         STAGE_LABELS[t.stage],
         t.businessVersion,
         t.planDate ? (t.overdueDays > 0 ? `${t.planDate}（逾期 ${t.overdueDays} 天）` : t.planDate) : "未记录",
-        t.updatedAt || "未记录",
+        formatDateTime(t.updatedAt),
       ])
     )
   }
@@ -265,29 +263,6 @@ export function DataControlPage({ account, refreshAccount }: DataControlPageProp
               全局成果管理
             </button>
           </div>
-
-          <div className={`dc-env-pill ${c.mode === "demo" ? "is-demo" : ""}`}>
-            <span className="dc-env-dot" aria-hidden="true" />
-            <span>{c.mode === "demo" ? "隔离演示模式（合成数据）" : "真实服务模式"}</span>
-            <button
-              type="button"
-              className="ml-1 font-medium text-primary hover:underline"
-              onClick={() => c.switchMode(c.mode === "real" ? "demo" : "real")}
-            >
-              {c.mode === "real" ? "切换隔离演示" : "切回真实模式"}
-            </button>
-            {c.mode === "demo" && (
-              <button
-                type="button"
-                className="ml-1 inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground"
-                title="重置隔离演示数据"
-                onClick={c.resetDemo}
-              >
-                <RotateCcw className="size-3" />
-                重置
-              </button>
-            )}
-          </div>
         </div>
 
         <div className="dc-header-actions">
@@ -339,22 +314,6 @@ export function DataControlPage({ account, refreshAccount }: DataControlPageProp
         </div>
       </header>
 
-      {/* Honest real-mode notice vs isolated demo notice */}
-      {c.mode === "real" && c.snapshot?.realNotice && (
-        <div className="dc-banner" role="status">
-          <Info className="mt-0.5 size-4 shrink-0 text-primary" />
-          <p className="flex-1 text-xs leading-relaxed">{c.snapshot.realNotice}</p>
-          <div className="flex shrink-0 items-center gap-2">
-            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setGapsOpen(true)}>
-              查看接口清单
-            </Button>
-            <Button size="sm" className="h-7 text-xs" onClick={() => c.switchMode("demo")}>
-              进入隔离演示
-            </Button>
-          </div>
-        </div>
-      )}
-
       {c.error && (
         <div role="alert" className="dc-banner is-danger">
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
@@ -381,7 +340,15 @@ export function DataControlPage({ account, refreshAccount }: DataControlPageProp
 
       {/* Main unified workspace card */}
       <div className="dc-workspace">
-        {topMode === "tasks" && (
+        {c.loading && !c.snapshot && (
+          <div className="flex items-center justify-center py-16">
+            <LoadingIndicator
+              label="正在加载数据管控工作台…"
+              description="正在汇总全局任务、评审记录、成果与人员负荷"
+            />
+          </div>
+        )}
+        {(!c.loading || !!c.snapshot) && topMode === "tasks" && (
           <>
             <div className="dc-subbar">
               <nav className="dc-tabs" aria-label="全局任务视图">
@@ -519,12 +486,6 @@ export function DataControlPage({ account, refreshAccount }: DataControlPageProp
         controller={c}
         onClose={() => setOperationRequest(null)}
         onOpenExecution={handleOpenExecution}
-      />
-
-      <CapabilityGapDialog
-        open={gapsOpen}
-        controller={c}
-        onClose={() => setGapsOpen(false)}
       />
     </section>
   )

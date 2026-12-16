@@ -17,7 +17,7 @@
 同时返回契约规定的完整 Markdown、通用研究 JSON 和独立前端字段 JSON；保持真实未知，不发布或覆盖既有版本。
 
 
-## 当前前端字段交付（必需）
+## 旧十二维字段契约（必需）
 
 完整交付topics的id/cat/title、甲乙丙clauses原文编号/正文/状态、mine/myStatus及可选opp；points的id/topic/type/title/grade/gradeStyle/claim/contrast/require/why/proof/proofStr/arch/risk全部覆盖。
 

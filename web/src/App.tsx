@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { ActionToastHost } from "@capability-ui/action-toast"
 import { managementWorkbench, closeManagementWorkbench } from "@/lib/data-control-workbench"
 import { syncBusinessDraftCleanup } from "@/lib/data-control-client"
 
@@ -194,6 +195,7 @@ export default function App() {
           </main>
         </SidebarInset>
         <PlatformOpenSource />
+        <ActionToastHost />
       </SidebarProvider>
     </TooltipProvider>
   )

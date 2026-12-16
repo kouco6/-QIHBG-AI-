@@ -1,7 +1,9 @@
 import { StatusDot } from "@capability-ui/status-badge"
+import { formatDateTime, formatDateTimeFull } from "@/lib/format-time"
 import type {
   DataControlAccountStatus,
   DataControlBusinessKind,
+  DataControlContentOverview,
   DataControlExecutionStatus,
   DataControlOutputFormat,
   DataControlOutputValidity,
@@ -201,5 +203,59 @@ export function BusinessKindTag({ kind, unlinked }: BusinessKindTagProps) {
     <span className={`dc-kind-tag ${kind === "research" ? "is-research" : "is-planning"}`}>
       {kind === "research" ? "调研" : "企划"}
     </span>
+  )
+}
+
+export interface DateTimeTextProps {
+  readonly value?: string | number | null
+  readonly fallback?: string
+  readonly className?: string
+}
+
+export function DateTimeText({ value, fallback = "未记录", className = "dc-tabular whitespace-nowrap text-muted-foreground" }: DateTimeTextProps) {
+  const full = formatDateTimeFull(value)
+  return (
+    <span className={className} title={full || undefined}>
+      {formatDateTime(value, fallback)}
+    </span>
+  )
+}
+
+export interface ContentOverviewCardProps {
+  readonly overview?: DataControlContentOverview
+  readonly fallbackText?: string
+  readonly compact?: boolean
+}
+
+export function ContentOverviewCard({ overview, fallbackText, compact = false }: ContentOverviewCardProps) {
+  const items = overview?.items ?? []
+  const hasStats = Boolean(overview && overview.totalCount > 0)
+  return (
+    <div className={compact ? "space-y-2" : "rounded-lg border bg-muted/30 p-3 space-y-2.5"}>
+      {hasStats && overview && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 font-medium text-foreground dc-tabular">
+            共 {overview.totalCount} {overview.unit}
+          </span>
+          <span className="text-muted-foreground dc-tabular">
+            {overview.filledCount > 0 ? `已填写 ${overview.filledCount} ${overview.unit}` : "暂无已填写正文"}
+          </span>
+        </div>
+      )}
+      {items.length > 0 ? (
+        <ul className="space-y-1.5">
+          {items.slice(0, compact ? 3 : 5).map((item, idx) => (
+            <li key={`${item.title}-${idx}`} className="rounded-md border border-border/60 bg-card px-2.5 py-2 text-xs">
+              <strong className="block font-medium text-foreground">{item.title}</strong>
+              <p className="mt-0.5 line-clamp-2 leading-relaxed text-muted-foreground">{item.excerpt}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {hasStats ? "当前仅有空白目录模板，尚未填写正文内容。" : fallbackText || "暂无已填写正文。"}
+        </p>
+      )}
+    </div>
   )
 }

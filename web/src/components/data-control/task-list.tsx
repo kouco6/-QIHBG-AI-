@@ -23,6 +23,7 @@ import {
   ACCOUNT_STATUS_LABELS,
   AccountStatusDot,
   BusinessKindTag,
+  DateTimeText,
   STAGE_LABELS,
   TaskStageDot,
 } from "./data-control-status"
@@ -169,13 +170,13 @@ export function DataControlTaskList({
         id: "createdAt",
         title: "创建时间",
         value: (row) => row.createdAt || "",
-        cell: (row) => <span className="dc-tabular whitespace-nowrap text-muted-foreground">{row.createdAt || "未记录"}</span>,
+        cell: (row) => <DateTimeText value={row.createdAt} />,
       },
       {
         id: "updatedAt",
         title: "更新时间",
         value: (row) => row.updatedAt || "",
-        cell: (row) => <span className="dc-tabular whitespace-nowrap text-muted-foreground">{row.updatedAt || "未记录"}</span>,
+        cell: (row) => <DateTimeText value={row.updatedAt} />,
       },
       {
         id: "actions",

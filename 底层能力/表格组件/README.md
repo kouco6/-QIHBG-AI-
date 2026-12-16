@@ -1,30 +1,33 @@
-# 平台表格能力
+# 共享表格
 
-既有内核源码继续用于复杂表格、合并、导入导出和 Univer 挂载。标准管理列表使用共享 `src/data-table.tsx`，不改变原表格内核或业务数据协议。
+标准管理列表从 [@capability-table/data-table](src/data-table.tsx) 导入。调用方负责查询、筛选范围、权限和业务写入。组件负责呈现、排序、分页与选择。
 
 ```tsx
-import { Input } from "@capability-ui/input"
 import { DataTable, type DataColumn } from "@capability-table/data-table"
 
-type RecordItem = { id: string; name: string }
-const columns: DataColumn<RecordItem>[] = [
+type Row = { id: string; name: string }
+const columns: DataColumn<Row>[] = [
   { id: "name", title: "名称", hideable: false, value: row => row.name, cell: row => row.name },
 ]
 
-<DataTable rows={records} columns={columns} rowId={row => row.id}
-  rowLabel={row => row.name} label="记录列表" filterKey={searchText}
-  toolbar={<Input value={searchText} onChange={event => setSearchText(event.target.value)} />}
-/>
+export function Records({ rows, query }: { rows: Row[]; query: string }) {
+  return <DataTable rows={rows.filter(row => row.name.includes(query))}
+    columns={columns} rowId={row => row.id} rowLabel={row => row.name}
+    label="记录列表" filterKey={query} selectionKey={query} />
+}
 ```
 
-`rows` 由调用方提供，可先按业务规则筛选。`value` 开启升序 / 降序，`cell` 控制单元格；`hideable: false` 固定必需列。`filterKey` 变化后回到第一页，排序和列显示继续保留。默认每页 10 条，可选 20–50 条；当前页全选和部分选中使用共享 Checkbox。`selectionTarget` 可将已选数量、清除选择与业务操作统一挂载到页面顶部的指定容器；未传入时保留表格下方布局。`selectionActions(selected, clear)` 可挂接业务操作，组件自身不请求业务接口。可选 `selectionKey` 用于在业务筛选范围变化时清空勾选（切回原范围也不会恢复旧选择），分页与排序仍保留跨页勾选；默认不改变既有调用方行为。`minWidth` 默认 1000 像素，可按列数调整；宽表在容器内横向滚动。
+| 需求 | 参数与行为 |
+| --- | --- |
+| 标识与列 | `rowId` 用稳定业务 ID。`cell` 渲染，`value` 提供排序值，`hideable: false` 固定必需列。`defaultHiddenColumns` 设置初始隐藏列。 |
+| 分页与筛选 | 默认 10 条，支持 10、20、30、40、50。`filterKey` 变化回第一页，保留排序和列显示。传入行集由调用方筛选。 |
+| 跨页操作 | 表头全选限当前页。翻页与排序保留勾选，`selectionKey` 改变清空勾选，切回不会恢复。`selectable={false}` 禁用选择，`selectionActions(selected, clear)` 接业务动作。 |
+| 工具和反馈 | `toolbar` 放搜索与筛选，`controlsTarget`、`selectionTarget` 指定列控件和批量栏挂载点。用 `loading`、`empty` 区分加载、失败和无数据。 |
+| 宽窄屏 | 默认 `minWidth` 为 1000，宽表在容器内横向滚动。可用 `renderCompactRow` 自定义窄屏行，`onViewStateChange` 获取视图 ID 与列状态。 |
 
-宿主需提供 React、React DOM、`radix-ui`、`lucide-react`、`cn`、`class-variance-authority`，以及共享 shadcn UI 主题和 Tailwind 扫描；当前 V2.0 宿主已具备这些依赖。Vite / TypeScript 使用 `@capability-table/*` 路径，`index.css` 扫描此文件。人员管理与「底层能力 → 表格组件」实际示例复用同一实现。
+## 特殊场景
 
-## 原生控制器接入
-
-`@capability-table/native-data-table` 的 `renderNativeDataTable` 让保留的控制器提供行、列、原生单元格节点与回调，实际分页、排序、选择、显示列与横向滚动仍由同一个 DataTable 实现。产出库已接入；文件预览、下载、复制路径、来源任务的处理仍归业务控制器。
-
-执行统计已接入同一原生DataTable桥接，人员、数量、Tokens及累计时长保留业务聚合口径；支持`empty`文案，调用方可用空行集显示读取失败或无数据状态，恢复时继续使用原React root。
-
-宽表空态提示使用独立换行容器，避免窄屏时文案随表格最小宽度居中到视口之外。
+- 同一入口导出 [NestedTable](../交互组件/src/ui/nested-table.tsx)，接收 Ant Design 的 `TableProps` 和必填 `label`，随宿主浅暗主题切换。参考[调研项目库](../../web/src/components/research-project-library.tsx)与[企划项目库](../../web/src/components/planning-center-library.tsx)。当前版本放父行，历史子表不重复当前版。展开与打开详情分开，保留单项展开、版本倒序、只读历史及返回时的列表状态。
+- [renderNativeDataTable](src/native-data-table.tsx)供调度控制器传入原生节点和回调，复用 DataTable。业务保留统计口径、预览、下载和来源跳转。
+- 复杂表格继续用[内核](src/kernel.js)、[协议](src/contract.js)和[导入导出](src/io.js)。PPT 表格走[画布表格](../交互组件/src/ui/ppt-canvas-table.tsx)，调研正文走[原生编辑器](../交互组件/src/ui/research/native-editor.tsx)。保留合并、业务计算、保存和导出协议。
+- 宿主别名、主题、Tailwind 扫描和验收见[前端开发](../../web/README.md)。新增通用交互遵循[共享组件规范](../交互组件/README.md)。

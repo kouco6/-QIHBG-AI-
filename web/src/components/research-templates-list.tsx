@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, CircleAlert, Copy, Download, FileUp, MoreHor
 import { PageSearch } from '@capability-ui/page-search'
 import { StatusDot } from '@capability-ui/status-badge'
 import { Button } from '@capability-ui/button'
+import { actionToast } from '@capability-ui/action-toast'
 import { Input } from '@capability-ui/input'
 import { Textarea } from '@capability-ui/textarea'
 import { Select } from '@capability-ui/select'
@@ -115,9 +116,11 @@ export function ResearchTemplatesList({
     try {
       await task()
       await refresh()
-      if (done) setNotice(done)
+      if (done) { setNotice(done); actionToast.success(done) }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '操作失败')
+      const msg = reason instanceof Error ? reason.message : '操作失败'
+      setError(msg)
+      actionToast.error('操作失败', msg)
     } finally {
       setBusy(false)
     }
