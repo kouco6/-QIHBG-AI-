@@ -49,6 +49,7 @@ function tokens(rows) {
   return out;
 }
 
+const sourceCounts = dir + "/source-counts.json";
 const ignores = dir + "/ui-ignore-counts.json";
 
 // Independent of the token scanner: weakening its skip accounting must not grant more skips.
@@ -88,6 +89,23 @@ function checkIgnores(ref, registered) {
   }
 }
 
+function checkSourceCounts(ref, registered, text) {
+  // Bootstrap from trusted blobs only. After review, the tag's JSON becomes authoritative.
+  const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3.12");
+  const trusted = registered ? git("show", ref + ":" + sourceCounts)
+    : execFileSync(python, ["-B", "scripts/check_source.py", "--trusted-counts"],
+      { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  const before = JSON.parse(trusted);
+  const now = JSON.parse(text);
+  const keys = ["spacing", "duplicates", "addresses"];
+  if (!now || Object.keys(now).length !== keys.length) throw Error(sourceCounts);
+  for (const key of keys) {
+    if (!Object.hasOwn(before, key) || !Object.hasOwn(now, key)) throw Error(key);
+    // A retired file must retain a zero entry. Never trade one file for another.
+    compare(before[key], now[key], sourceCounts + "/" + key, true);
+  }
+}
+
 function audit() {
   let ref;
   try {
@@ -108,6 +126,8 @@ function audit() {
   const expected = original.filter(file => file.startsWith(dir + "/"));
   const folder = resolve(root, dir);
   if (!lstatSync(folder).isDirectory() || !expected.length) throw Error("基线目录异常");
+  const sourceRegistered = expected.includes(sourceCounts);
+  if (!sourceRegistered) expected.push(sourceCounts);
   const registered = expected.includes(ignores);
   if (!registered) expected.push(ignores);
   for (const name of readdirSync(folder)) {
@@ -117,6 +137,10 @@ function audit() {
     try {
       const path = resolve(root, file);
       if (!lstatSync(path).isFile()) throw Error();
+      if (file === sourceCounts) {
+        checkSourceCounts(ref, sourceRegistered, readFileSync(path, "utf8"));
+        continue;
+      }
       if (file === ignores) {
         checkIgnores(ref, registered);
         continue;

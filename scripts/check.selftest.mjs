@@ -54,9 +54,12 @@ try {
     execFileSync("git", ["branch", "governance/baseline", "origin/governance/baseline"], { cwd });
   }
   for (const entry of ["check.mjs", "check.selftest.mjs", "check_baselines.mjs", "check_secrets.py",
+      "check_source.py", "check_source_tokens.mjs", "check_addresses.py", "check_duplicates.py", "check_spacing.py",
       "audit_ui_tokens.mjs", "check_native.mjs", "check_docs.mjs", "check_doc_refs.mjs", "check_python.py"]) {
     cpSync(join(root, "scripts", entry), join(cwd, "scripts", entry));
   }
+  const sourceFile = "scripts/baselines/source-counts.json";
+  cpSync(join(root, sourceFile), join(cwd, sourceFile));
   const ignoreFile = "scripts/baselines/ui-ignore-counts.json";
   cpSync(join(root, ignoreFile), join(cwd, ignoreFile));
   // Parsers only. No npm install, no link to the working node_modules or runtime data.
