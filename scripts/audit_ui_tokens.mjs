@@ -6,16 +6,19 @@
  *  1. Hardcoded hex / rgb() / rgba() / hsl() colors (breaks light/dark theme unification)
  *  2. Hardcoded light-only Tailwind palette utilities (bg-white, bg-slate-*, text-gray-*, border-zinc-*, etc.)
  *  3. Hardcoded external font-family declarations that override V2.0 Noto Sans SC
+ *  4. Tailwind arbitrary values and properties (not variants)
  *
  * Usage:
  *   node scripts/audit_ui_tokens.mjs <path1> [path2 ...]
  *   node scripts/audit_ui_tokens.mjs --json <path1>
- *   node scripts/audit_ui_tokens.mjs --all
+ *   node scripts/audit_ui_tokens.mjs --all  (web/src/components only)
+ *   node scripts/audit_ui_tokens.mjs --changed web/src  (also compare governance/baseline)
  *
  * Escape hatch (only for verified non-theme assets):
  *   Add `// audit-token-ignore: <reason>` or `/* audit-token-ignore: <reason> *\/` on the same line.
  */
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -43,7 +46,9 @@ const FORBIDDEN_TW_CLASS_RE =
 
 // Hardcoded CSS/inline color literals
 const HEX_COLOR_RE = /#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g;
-const FUNC_COLOR_RE = /\b(?:rgba?|hsla?)\s*\(\s*\d/gi;
+const FUNC_COLOR_RE = /\b(?:rgba?|hsla?)\s*\(\s*\d[^)]*\)/gi;
+// Match utility values and arbitrary CSS properties, excluding variants like data-[state=open]:.
+const ARBITRARY_RE = /(?<![\w-])(?:-?[a-z][\w-]*-\[[^\s\]]+\]|\[-{0,2}[a-z][\w-]*:[^\s\]]+\])(?!(?:\/[\w-]+)?:)/gi;
 
 // Unauthorized font-family overrides in CSS or inline style
 const FONT_FAMILY_CSS_RE = /font-family\s*:\s*([^;}{]+)/gi;
@@ -134,14 +139,15 @@ function stripNonCodeForLine(line, ext) {
   return cleaned;
 }
 
-function auditFile(absPath) {
+function auditFile(absPath, source) {
   const rel = toRelPosix(absPath);
-  if (isExempt(rel)) {
+  const exempt = isExempt(rel);
+  if (exempt && !rel.startsWith("web/src/")) {
     return { file: rel, exempt: true, errors: [] };
   }
 
   const ext = path.extname(absPath).toLowerCase();
-  const content = fs.readFileSync(absPath, "utf8");
+  const content = source ?? fs.readFileSync(absPath, "utf8");
   const lines = content.split(/\r?\n/);
   const errors = [];
   let inBlockComment = false;
@@ -150,7 +156,7 @@ function auditFile(absPath) {
     const rawLine = lines[i];
     const lineNo = i + 1;
 
-    if (rawLine.includes("audit-token-ignore")) {
+    if (/(?:\/\/|\/\*)\s*audit-token-ignore:\s*[^\s*]/.test(rawLine)) {
       continue;
     }
 
@@ -183,6 +189,15 @@ function auditFile(absPath) {
           rule: "no-hardcoded-tailwind-color",
           match: token,
           hint: "请替换为 index.css 语义类（bg-background / bg-card / bg-muted / text-foreground / text-muted-foreground / border-border / bg-primary / var(--status-*)）以同时兼容亮/暗主题",
+        });
+      }
+    }
+
+    if (ext !== ".css" || code.includes("@apply")) {
+      for (const m of code.matchAll(ARBITRARY_RE)) {
+        errors.push({
+          line: lineNo, rule: "no-tailwind-arbitrary-value", match: m[0],
+          hint: "改用 Tailwind 标准刻度（如 w-32、text-sm）或 web/src/index.css 语义类（如 text-foreground）。",
         });
       }
     }
@@ -228,20 +243,96 @@ function auditFile(absPath) {
     }
   }
 
-  return { file: rel, exempt: false, errors };
+  return { file: rel, exempt, errors };
+}
+
+const BASE = "governance/baseline";
+const baselinePath = path.join(import.meta.dirname, "baselines/ui-tokens.json");
+const key = ({ rule, match }) => JSON.stringify([rule, match]);
+
+function counts(errors) {
+  const map = new Map();
+  for (const error of errors) map.set(key(error), (map.get(key(error)) ?? 0) + 1);
+  return map;
+}
+
+function changedFiles() {
+  const git = (...args) => execFileSync("git", args, {
+    cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
+  }).split("\0").filter(Boolean);
+  const tracked = git("diff", "--no-renames", "--name-only", "-z", BASE, "--");
+  const untracked = git("ls-files", "--others", "--exclude-standard", "-z");
+  const added = git("diff", "--no-renames", "--diff-filter=A", "--name-only", "-z", BASE, "--");
+  return { changed: new Set([...tracked, ...untracked]), fresh: new Set([...added, ...untracked]) };
+}
+
+function compare(results, targets, strict) {
+  const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
+  const byFile = new Map();
+  for (const entry of baseline) {
+    if (!byFile.has(entry.file)) byFile.set(entry.file, new Map());
+    byFile.get(entry.file).set(key(entry), entry.count);
+  }
+  const changes = strict && changedFiles();
+  let checked = 0;
+  const regressions = [];
+  const reduced = [];
+  const budgets = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "baselines/ui-exempt-counts.json"), "utf8"));
+  for (const { file, errors, exempt } of results) {
+    if (exempt) {
+      // The protected files have a total budget, not a per-value budget.
+      const limit = budgets[file] ?? 0;
+      if (errors.length < limit) reduced.push({ file, rule: "exempt-total", match: "", count: limit - errors.length });
+      for (const error of errors.slice(limit)) regressions.push({
+        file, ...error, hint: "豁免文件总数 " + errors.length + " > " + limit + "。" + error.hint,
+      });
+      continue;
+    }
+    const remaining = byFile.get(file) ?? new Map();
+    let original;
+    if (changes && changes.changed.has(file)) {
+      checked++;
+      // Even an edited JSON allowance cannot raise a changed file's original budget.
+      if (remaining.size && errors.length) {
+        const source = changes.fresh.has(file) ? "" : execFileSync("git", ["show", BASE + ":" + file],
+          { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+        original = counts(auditFile(path.join(REPO_ROOT, file), source).errors);
+      }
+    }
+    for (const error of errors) {
+      const id = key(error);
+      const left = remaining.get(id) ?? 0;
+      if (left) remaining.set(id, left - 1);
+      const limit = original?.get(id) ?? 0;
+      if (original && limit) original.set(id, limit - 1);
+      if (!left || (original && !limit)) regressions.push({ file, ...error });
+    }
+  }
+  for (const [file, entries] of byFile) {
+    if (!targets.some(input => {
+      const rel = path.relative(path.resolve(REPO_ROOT, input), path.resolve(REPO_ROOT, file));
+      return !rel.startsWith("..") && !path.isAbsolute(rel);
+    })) continue;
+    for (const [id, count] of entries) {
+      if (count > 0) reduced.push({ file, rule: JSON.parse(id)[0], match: JSON.parse(id)[1], count });
+    }
+  }
+  return { regressions, reduced, checked };
 }
 
 function main() {
   const args = process.argv.slice(2);
   let jsonOutput = false;
   let scanAll = false;
+  let strict = false;
   const targets = [];
 
   for (const arg of args) {
     if (arg === "--json") jsonOutput = true;
+    else if (arg === "--changed") strict = true;
     else if (arg === "--all") scanAll = true;
     else if (arg === "-h" || arg === "--help") {
-      console.log("Usage: node scripts/audit_ui_tokens.mjs [--json] [--all | <file-or-dir> ...]");
+      console.log("Usage: node scripts/audit_ui_tokens.mjs [--json] [--changed] [--all | <file-or-dir> ...]");
       process.exit(0);
     } else {
       targets.push(arg);
@@ -260,17 +351,19 @@ function main() {
   const files = collectFiles(targets);
   if (process.exitCode === 2) process.exit(2);
 
-  const results = files.map(auditFile);
+  const results = files.map(file => auditFile(file));
   const totalErrors = results.reduce((sum, r) => sum + r.errors.length, 0);
   const exemptCount = results.filter((r) => r.exempt).length;
+  const exemptTotal = results.reduce((n, r) => n + (r.exempt ? r.errors.length : 0), 0);
 
+  const { regressions, reduced, checked } = compare(results, targets, strict);
   if (jsonOutput) {
     console.log(
       JSON.stringify(
         {
           scannedFiles: results.length,
           exemptFiles: exemptCount,
-          totalErrors,
+          totalErrors, exemptTotal, regressions, reduced, checked,
           results: results.filter((r) => r.errors.length > 0),
         },
         null,
@@ -278,20 +371,16 @@ function main() {
       )
     );
   } else {
-    for (const r of results) {
-      if (r.errors.length === 0) continue;
-      console.log(`\n✖ ${r.file} (${r.errors.length} 项违规)`);
-      for (const err of r.errors) {
-        console.log(`  L${err.line} [${err.rule}] ${err.match}`);
-        console.log(`       ↳ ${err.hint}`);
-      }
+    for (const err of regressions) {
+      console.error(err.file + ":" + err.line, "[" + err.rule + "]", err.match, err.hint);
     }
-    console.log(
-      `\n[audit_ui_tokens] 已扫描 ${results.length} 个文件（豁免内核 ${exemptCount} 个），违规总计: ${totalErrors}`
-    );
+    for (const r of reduced) {
+      console.log(r.file, r.rule, r.match, "减少", r.count, "项，可收紧", r.rule === "exempt-total" ? "ui-exempt-counts.json" : "ui-tokens.json");
+    }
+    console.log("扫描", results.length, "按总数豁免", exemptCount, "计", exemptTotal, "严格核对", checked,
+      "存量及新增", totalErrors, "新增违规", regressions.length);
   }
-
-  process.exit(totalErrors > 0 ? 1 : 0);
+  process.exitCode = regressions.length ? 1 : 0;
 }
 
 main();

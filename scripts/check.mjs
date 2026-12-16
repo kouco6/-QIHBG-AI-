@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+// node scripts/check.mjs [--full]   (Node >=22.18, Python >=3.12, web dependencies installed)
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const root = resolve(import.meta.dirname, "..");
+const start = performance.now();
+const elapsed = since => ((performance.now() - since) / 1000).toFixed(2) + "s";
+const args = process.argv.slice(2);
+if (args.some(a => a !== "--full")) {
+  console.error("用法 node scripts/check.mjs [--full]");
+  process.exit(2);
+}
+
+const node = process.execPath;
+const windows = process.platform === "win32";
+const python = process.env.PYTHON || (windows ? "python" : "python3.12");
+let limits = {};
+try {
+  limits = JSON.parse(readFileSync(resolve(root, "scripts/baselines/limits.json"), "utf8"));
+} catch {
+  console.error("无法读取 scripts/baselines/limits.json，请恢复基线。");
+}
+const scopes = {
+  bits: "底层能力/交互组件/src/bits",
+  hooks: "底层能力/交互组件/src/hooks",
+  gatewaySrc: "services/ai-gateway/src",
+  gatewayPublic: "services/ai-gateway/public",
+};
+const npm = script => windows
+  ? ["cmd.exe", "/d", "/c", "npm", "--prefix", "web", "run", script]
+  : ["npm", "--prefix", "web", "run", script];
+const smoke = [python, "-B", "scripts/check_python.py"];
+const jobs = [
+  ["基线防篡改", [node, "scripts/check_baselines.mjs"]],
+  ["凭据扫描", [python, "-B", "scripts/check_secrets.py"], "移除对应位置的明文凭据，改用环境变量。"],
+  ["lint", npm("lint"), "按 oxlint 的文件、行号和 help 修复，错误须为 0，警告上限 " + limits.lint],
+  ...Object.entries(scopes).map(([name, path]) => [name, [node, "web/node_modules/oxlint/bin/oxlint",
+    "--no-ignore", "--config", "web/.oxlintrc.json", "--format=json", path]]),
+  ["tsc + build", npm("build"), "按编译器定位修正类型、导入或构建资源。"],
+  ["UI 令牌", [node, "scripts/audit_ui_tokens.mjs", "--changed", "web/src"]],
+  ["原生控件", [node, "scripts/check_native.mjs"]],
+  ["文档", [node, "scripts/check_docs.mjs"]],
+  ["Node 专项", [node, "--test", "--test-reporter=tap", "services/ai-gateway/test/*.test.mjs", "tests/*.test.mjs"],
+    "按失败用例的 location 和 stack 核对实现与断言。"],
+  ["Python 最小", smoke],
+];
+
+async function run([name, [program, ...argv], hint]) {
+  const since = performance.now();
+  const options = { cwd: root, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1" } };
+  const result = await promisify(execFile)(program, argv, options).catch(error => error);
+  let output = [result.stdout, result.stderr].filter(Boolean).join("\n").trim();
+  let ok = !(result instanceof Error);
+  let summary = output.split("\n").at(-1) || "";
+  const maxWarnings = limits[name];
+  if (Object.hasOwn(scopes, name)) {
+    try {
+      const { diagnostics, number_of_files: files } = JSON.parse(result.stdout);
+      const warnings = diagnostics.filter(item => item.severity === "warning").length;
+      const errors = diagnostics.length - warnings;
+      ok &&= files > 0 && errors === 0 && warnings <= maxWarnings;
+      summary = files + " 文件，错误 " + errors + "，警告 " + warnings + "/" + maxWarnings;
+      output = diagnostics.map(d => [d.filename + ":" + d.labels[0]?.span?.line, d.code, d.message, d.help].join(" ")).join("\n");
+    } catch {
+      ok = false;
+      summary = "oxlint 无有效结果，请先安装依赖";
+    }
+  } else if (name === "凭据扫描" && ok) {
+    summary = "无命中";
+  } else if (name === "lint") {
+    const match = output.match(/Found (\d+) warnings? and (\d+) errors?\./);
+    ok &&= !!match && +match[1] <= maxWarnings && +match[2] === 0;
+    summary = match ? `错误 ${match[2]}，警告 ${match[1]}/${maxWarnings}` : "未能读取 oxlint 统计";
+  } else if (name === "Node 专项") {
+    const count = output.match(/^# tests (\d+)/m)?.[1];
+    ok &&= Number(count) > 0;
+    summary = `测试 ${count ?? 0}，通过 ${output.match(/^# pass (\d+)/m)?.[1] ?? 0}`;
+  } else if (name === "tsc + build" && ok) {
+    summary = "tsc -b 和 vite build 完成";
+  }
+  if (!ok || (!Object.hasOwn(scopes, name) && !["lint", "tsc + build", "Node 专项"].includes(name))) {
+    console.log("\n[" + name + "]", output || result.message || summary || "无输出");
+    if (!ok && (result.code === "ENOENT" || /MODULE_NOT_FOUND|Cannot find (?:module|package)|ModuleNotFoundError|command not found/.test(output))) {
+      console.error("请先安装依赖");
+    }
+    if (!ok && hint) console.error(hint);
+    if (result instanceof Error && result.code !== 1) console.error(program, result.code, result.signal);
+  }
+  return { 检查: name, 结果: ok ? "通过" : "失败", 耗时: elapsed(since), 摘要: summary };
+}
+
+// Run independent gates concurrently. Avoid running two unittest suites on the same fixtures.
+const rows = await Promise.all(jobs.map(run));
+if (args.includes("--full")) rows.push(await run(["Python 全量", [...smoke, "--full"]]));
+console.table(rows);
+const failed = rows.filter(row => row.结果 === "失败");
+console.log(`总用时 ${elapsed(start)}，${rows.length - failed.length}/${rows.length} 项通过`);
+process.exitCode = failed.length ? 1 : 0;

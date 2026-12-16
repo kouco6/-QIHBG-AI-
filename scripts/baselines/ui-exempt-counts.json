@@ -1,0 +1,15 @@
+{
+  "web/src/index.css": 61,
+  "web/src/components/planning-center-chrome.tsx": 12,
+  "web/src/components/planning-center-layouts.tsx": 31,
+  "web/src/components/planning-center-smart-editor.tsx": 71,
+  "web/src/components/planning-center-wps-table.tsx": 9,
+  "web/src/lib/planning-center.ts": 0,
+  "web/src/lib/planning-center-divider.ts": 0,
+  "web/src/lib/planning-center-drafts.ts": 0,
+  "web/src/lib/planning-center-elements.ts": 0,
+  "web/src/lib/planning-center-layout-sync.ts": 0,
+  "web/src/lib/planning-center-v4-content.ts": 0,
+  "web/src/lib/planning-center-v4-matcher.ts": 0,
+  "web/src/lib/planning-center-wps-geometry.ts": 0
+}

@@ -1,0 +1,8 @@
+{
+  "checkAllow": 0,
+  "lint": 333,
+  "bits": 12,
+  "hooks": 1,
+  "gatewaySrc": 16,
+  "gatewayPublic": 38
+}
