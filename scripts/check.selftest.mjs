@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+// Run only the affected gates on a disposable local checkout. Never edit the caller's files.
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createRequire } from "node:module";
+
+const root = resolve(import.meta.dirname, "..");
+const temp = mkdtempSync(join(tmpdir(), "qihbg-selftest-"));
+const cwd = join(temp, "work");
+const node = process.execPath;
+const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3.12");
+const gates = {
+  tokens: [node, "scripts/audit_ui_tokens.mjs", "--changed", "web/src"],
+  native: [node, "scripts/check_native.mjs"],
+  docs: [node, "scripts/check_docs.mjs"],
+  python: [python, "-B", "scripts/check_python.py"],
+};
+const rows = [];
+function verify(label, gate, expected, ...markers) {
+  const [program, ...args] = gates[gate];
+  const result = spawnSync(program, args, { cwd, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+  const output = result.stdout + "\n" + result.stderr;
+  const ok = result.status === expected && markers.every(text => output.includes(text));
+  rows.push({ 场景: label, 预期: expected, 实际: result.status, 结果: ok ? "通过" : "失败" });
+  if (!ok) {
+    console.error(label, result.error?.message ?? output);
+    process.exitCode = 1;
+  }
+}
+
+function fixture(label, gate, file, content, marker, expected = 1) {
+  const target = join(cwd, file);
+  writeFileSync(target, content, { flag: "wx" });
+  try {
+    verify(label, gate, expected, marker, ...(gate === "python" || !expected ? [] : [file]));
+  } finally {
+    rmSync(target);
+  }
+}
+
+try {
+  execFileSync("git", ["clone", "--quiet", "--local", "--shared", "--single-branch", "--branch",
+    "governance/baseline", root, cwd]);
+  for (const entry of ["baselines", "audit_ui_tokens.mjs", "check_native.mjs", "check_docs.mjs", "check_python.py"]) {
+    cpSync(join(root, "scripts", entry), join(cwd, "scripts", entry), { recursive: true });
+  }
+  // Parser only. No npm install, no link to the working node_modules or runtime data.
+  const require = createRequire(join(root, "web/package.json"));
+  const parser = resolve(require.resolve("@babel/parser"), "../..");
+  const modules = join(cwd, "web/node_modules/@babel");
+  mkdirSync(modules, { recursive: true });
+  cpSync(parser, join(modules, "parser"), { recursive: true });
+
+  const clean = phase => {
+    for (const gate of Object.keys(gates)) verify(phase + " " + gate, gate, 0);
+  };
+  clean("干净");
+  const file = "web/src/components/check-selftest.tsx";
+  fixture("硬编码颜色", "tokens", file, 'const c = "#c0ffee";', "no-hardcoded-hex");
+  fixture("任意值", "tokens", file, 'const el = <div className="w-[137px]" />;', "no-tailwind-arbitrary-value");
+  fixture("原生按钮", "native", file, 'const el = <button />;', "native-button");
+  fixture("确认框", "native", file, 'window.confirm("test");', "native-confirm");
+  fixture("额外文档", "docs", "check-selftest.md", "test", "须经用户同意并登记到白名单");
+  fixture("过程文件", "docs", "docs/核对数据.tmp", "test", "新增临时或过程文件");
+  // Use a name in the smoke selection so the test exercises real discovery without running HTTP tests.
+  fixture("新增 Python 断言失败", "python", "tests/test_governance_probe.py",
+    "import unittest\nclass SourcePublicationTests(unittest.TestCase):\n    def test_new(self): self.fail('probe')\n",
+    "test_governance_probe.SourcePublicationTests.test_new [Python 新失败]");
+  fixture("有效单次放行", "native", file, "// check-allow: native-button 测试兼容\nconst el = <button />;", "注释放行 1", 0);
+  fixture("无原因例外", "native", file, "// check-allow: native-button\nconst el = <button />;", "有效类型和原因");
+  fixture("不能批量放行", "native", file, "// check-allow: native-button 测试兼容\nconst el = <><button /><button /></>;", "native-button");
+
+  const knownFile = join(cwd, "scripts/baselines/python-known-failures.txt");
+  const known = readFileSync(knownFile, "utf8");
+  try {
+    writeFileSync(knownFile, known + "\ntest_probe.SourcePublicationTests.test_recovered\n");
+    fixture("已知失败转通过", "python", "tests/test_probe.py",
+      "import unittest\nclass SourcePublicationTests(unittest.TestCase):\n    def test_recovered(self): pass\n",
+      "test_probe.SourcePublicationTests.test_recovered 已通过", 0);
+  } finally {
+    writeFileSync(knownFile, known);
+  }
+
+  const shell = join(cwd, "web/src/App.tsx");
+  const app = readFileSync(shell, "utf8");
+  try {
+    writeFileSync(shell, "const probe = <button />;\n" + app);
+    verify("存量文件新增按钮", "native", 1, "web/src/App.tsx:1", "native-button");
+  } finally {
+    writeFileSync(shell, app);
+  }
+
+  const originalFile = "web/src/components/JellyRadio.tsx";
+  const target = join(cwd, originalFile);
+  const original = readFileSync(target, "utf8");
+  const tokens = join(cwd, "scripts/baselines/ui-tokens.json");
+  const budget = readFileSync(tokens, "utf8");
+  try {
+    writeFileSync(target, "\n" + original);
+    verify("只移动行号", "tokens", 0);
+    writeFileSync(target, original + '\nconst duplicate = "#f5f5f5";');
+    verify("同值超额", "tokens", 1, originalFile, "no-hardcoded-hex");
+    const expanded = JSON.parse(budget);
+    expanded.find(row => row.file === originalFile && row.match === "#f5f5f5").count++;
+    writeFileSync(tokens, JSON.stringify(expanded));
+    verify("改动文件抬高配额", "tokens", 1, originalFile, "no-hardcoded-hex");
+  } finally {
+    writeFileSync(tokens, budget);
+    writeFileSync(target, original);
+  }
+  clean("恢复后");
+  console.table(rows);
+} finally {
+  rmSync(temp, { recursive: true, force: true });
+}
