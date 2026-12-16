@@ -1,0 +1,574 @@
+{
+  "web/src/App.tsx": {
+    "counts": {
+      "button": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/JellyRadio.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/ai-page.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/app-sidebar.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/approval-center.tsx": {
+    "counts": {
+      "button": 7,
+      "form": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/dashboard-page.tsx": {
+    "counts": {
+      "button": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/data-control/admin-operation-dialogs.tsx": {
+    "counts": {
+      "select": 5,
+      "textarea": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/data-control/data-control-page.tsx": {
+    "counts": {
+      "button": 7
+    },
+    "excluded": {}
+  },
+  "web/src/components/data-control/data-control-status.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/data-control/events-and-executions.tsx": {
+    "counts": {
+      "button": 2
+    },
+    "excluded": {}
+  },
+  "web/src/components/data-control/execution-detail-drawer.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/data-control/output-detail-drawer.tsx": {
+    "counts": {
+      "input": 2
+    },
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/data-control/output-list.tsx": {
+    "counts": {
+      "button": 5
+    },
+    "excluded": {}
+  },
+  "web/src/components/data-control/people-workload-list.tsx": {
+    "counts": {
+      "button": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/data-control/review-correction-modal.tsx": {
+    "counts": {
+      "input": 6,
+      "select": 2,
+      "textarea": 2
+    },
+    "excluded": {}
+  },
+  "web/src/components/data-control/review-list.tsx": {
+    "counts": {
+      "button": 2
+    },
+    "excluded": {}
+  },
+  "web/src/components/data-control/task-detail-drawer.tsx": {
+    "counts": {
+      "confirm": 1,
+      "button": 1,
+      "textarea": 1,
+      "input": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/data-control/task-list.tsx": {
+    "counts": {
+      "button": 7
+    },
+    "excluded": {}
+  },
+  "web/src/components/data-control/trash-list.tsx": {
+    "counts": {
+      "input": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/dingtalk-login.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/exhibitions-page.tsx": {
+    "counts": {
+      "button": 2,
+      "form": 1
+    },
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/hub-page.tsx": {
+    "counts": {
+      "select": 8,
+      "button": 2,
+      "form": 3,
+      "input": 1
+    },
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/login-page.tsx": {
+    "counts": {
+      "form": 1,
+      "input": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/overview.tsx": {
+    "counts": {
+      "table": 1,
+      "button": 3,
+      "textarea": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/personnel-actions.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/personnel-avatar.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/personnel-department-tree.tsx": {
+    "counts": {
+      "button": 2
+    },
+    "excluded": {}
+  },
+  "web/src/components/personnel-events.tsx": {
+    "counts": {
+      "select": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/personnel-forms.tsx": {
+    "counts": {
+      "form": 2,
+      "select": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/personnel-operation.tsx": {
+    "counts": {
+      "textarea": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/personnel-page.tsx": {
+    "counts": {
+      "button": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/personnel-profile.tsx": {
+    "counts": {
+      "button": 1,
+      "input": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/personnel-status.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/personnel-sync-feedback.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/planning-center-add-page-modal.tsx": {
+    "counts": {
+      "button": 6,
+      "select": 2
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-chrome.tsx": {
+    "counts": {
+      "confirm": 1,
+      "button": 1
+    },
+    "excluded": {
+      "file": 1,
+      "range": 2
+    }
+  },
+  "web/src/components/planning-center-content-preview.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/planning-center-element-controls.tsx": {
+    "counts": {
+      "button": 4
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-global-style-popover.tsx": {
+    "counts": {
+      "button": 5
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-gpt-modal.tsx": {
+    "counts": {
+      "button": 17,
+      "input": 1,
+      "textarea": 2
+    },
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/planning-center-history-drawer.tsx": {
+    "counts": {
+      "button": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-layout-compare-modal.tsx": {
+    "counts": {
+      "select": 1,
+      "button": 1,
+      "textarea": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-layout-picker.tsx": {
+    "counts": {
+      "button": 8,
+      "input": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-layouts.tsx": {
+    "counts": {
+      "confirm": 3,
+      "button": 12,
+      "select": 1
+    },
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/planning-center-library.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/planning-center-packs.tsx": {
+    "counts": {
+      "confirm": 1,
+      "button": 2,
+      "input": 1
+    },
+    "excluded": {
+      "file": 2,
+      "color": 6
+    }
+  },
+  "web/src/components/planning-center-page.tsx": {
+    "counts": {
+      "button": 4
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-runs-editor.tsx": {
+    "counts": {
+      "button": 3
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-section-tree-picker.tsx": {
+    "counts": {
+      "button": 2
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-side-panel.tsx": {
+    "counts": {
+      "button": 4
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-slide-dock.tsx": {
+    "counts": {
+      "button": 3
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-smart-editor.tsx": {
+    "counts": {
+      "button": 23,
+      "textarea": 2,
+      "select": 1
+    },
+    "excluded": {
+      "range": 1
+    }
+  },
+  "web/src/components/planning-center-table-modal.tsx": {
+    "counts": {
+      "textarea": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-v4-content-editor.tsx": {
+    "counts": {
+      "input": 9,
+      "button": 27,
+      "table": 1,
+      "select": 2,
+      "textarea": 3
+    },
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/planning-center-workspace.tsx": {
+    "counts": {
+      "confirm": 2,
+      "button": 32,
+      "input": 2,
+      "textarea": 9
+    },
+    "excluded": {
+      "file": 3
+    }
+  },
+  "web/src/components/planning-center-wps-overlay.tsx": {
+    "counts": {
+      "button": 16
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-wps-pane.tsx": {
+    "counts": {
+      "button": 34,
+      "select": 1,
+      "input": 7
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-wps-table.tsx": {
+    "counts": {
+      "table": 1,
+      "input": 1,
+      "button": 4,
+      "textarea": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-center-wps-toolbar.tsx": {
+    "counts": {
+      "button": 32,
+      "form": 1,
+      "input": 2
+    },
+    "excluded": {}
+  },
+  "web/src/components/planning-directory-template-detail.tsx": {
+    "counts": {
+      "button": 3,
+      "input": 4
+    },
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/planning-directory-templates-list.tsx": {
+    "counts": {},
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/planning-output.tsx": {
+    "counts": {
+      "button": 3
+    },
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/planning-slide-viewer.tsx": {
+    "counts": {
+      "button": 4
+    },
+    "excluded": {}
+  },
+  "web/src/components/platform-open-source.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/project-report.tsx": {
+    "counts": {
+      "table": 3
+    },
+    "excluded": {}
+  },
+  "web/src/components/research-detail-header.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/research-draft-history.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/research-history-detail.tsx": {
+    "counts": {
+      "button": 7
+    },
+    "excluded": {}
+  },
+  "web/src/components/research-history-workspace.tsx": {
+    "counts": {
+      "button": 13
+    },
+    "excluded": {}
+  },
+  "web/src/components/research-material.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/research-node-surface.tsx": {
+    "counts": {
+      "input": 2,
+      "button": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/research-output.tsx": {
+    "counts": {},
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/research-page.tsx": {
+    "counts": {
+      "form": 1,
+      "button": 7,
+      "input": 1
+    },
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/research-project-library.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/research-task-progress.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/research-template-detail.tsx": {
+    "counts": {
+      "button": 1,
+      "input": 1
+    },
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/research-template-featured.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/research-templates-list.tsx": {
+    "counts": {},
+    "excluded": {
+      "file": 1
+    }
+  },
+  "web/src/components/reviews-page.tsx": {
+    "counts": {
+      "form": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/search-command.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/stage-plan.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/task-artifacts.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/task-history.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/task-progress-page.tsx": {
+    "counts": {
+      "input": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/task-requests.tsx": {
+    "counts": {
+      "button": 2
+    },
+    "excluded": {}
+  },
+  "web/src/components/task-review-artifact.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/templates-page.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/theme-toggle.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/user-menu.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/components/workflow-actions.tsx": {
+    "counts": {
+      "input": 1
+    },
+    "excluded": {}
+  },
+  "web/src/components/workflow-plan.tsx": {
+    "counts": {},
+    "excluded": {}
+  },
+  "web/src/lib/planning-center-wps-geometry.ts": {
+    "counts": {},
+    "excluded": {}
+  }
+}
