@@ -35,6 +35,7 @@ const npm = script => windows
 const smoke = [python, "-B", "scripts/check_python.py"];
 const jobs = [
   ["基线防篡改", [node, "scripts/check_baselines.mjs"]],
+  ["间距/重复/地址", [python, "-B", "scripts/check_source.py"]],
   ["凭据扫描", [python, "-B", "scripts/check_secrets.py"], "移除对应位置的明文凭据，改用环境变量。"],
   ["lint", npm("lint"), "按 oxlint 的文件、行号和 help 修复，错误须为 0，警告上限 " + limits.lint],
   ...Object.entries(scopes).map(([name, path]) => [name, [node, "web/node_modules/oxlint/bin/oxlint",
