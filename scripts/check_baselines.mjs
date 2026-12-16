@@ -49,6 +49,45 @@ function tokens(rows) {
   return out;
 }
 
+const ignores = dir + "/ui-ignore-counts.json";
+
+// Independent of the token scanner: weakening its skip accounting must not grant more skips.
+function ignoreCounts(source) {
+  return source.split(/\r?\n/).reduce((n, line) =>
+    n + (line.match(/(?:\/\/|\/\*)\s*audit-token-ignore:\s*[^\s*]/g)?.length ?? 0), 0);
+}
+
+function checkIgnores(ref, registered) {
+  // The original trusted tag predates this file. Derive its ceilings from THAT tree only.
+  const before = registered ? JSON.parse(git("show", ref + ":" + ignores)) : {};
+  if (!registered) {
+    const paths = git("grep", "-zl", "-F", "audit-token-ignore:", ref, "--", "web/src").split("\0");
+    for (const path of paths.filter(Boolean)) {
+      const count = ignoreCounts(git("show", path));
+      if (count) before[path.slice(ref.length + 1)] = count;
+    }
+  }
+  const now = JSON.parse(readFileSync(resolve(root, ignores), "utf8"));
+  // Keep zero entries. No missing files, extra switches, non-integer or negative caps.
+  compare(before, now, ignores, true);
+  if (errors.length) return;
+  const paths = git("ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "web/src");
+  for (const file of paths.split("\0").filter(f => /\.(?:[jt]sx?|css)$/i.test(f))) {
+    let source;
+    try {
+      source = readFileSync(resolve(root, file), "utf8");
+    } catch (error) {
+      if (error.code === "ENOENT") continue; // deleted working file
+      throw error;
+    }
+    const count = ignoreCounts(source);
+    if (count > (now[file] ?? 0)) {
+      errors.push(file + " 行内忽略 " + count + " 超过 " + (now[file] ?? 0) +
+        "，请移除新增忽略。须用户批准后由用户本人更新基线");
+    }
+  }
+}
+
 function audit() {
   let ref;
   try {
@@ -69,6 +108,8 @@ function audit() {
   const expected = original.filter(file => file.startsWith(dir + "/"));
   const folder = resolve(root, dir);
   if (!lstatSync(folder).isDirectory() || !expected.length) throw Error("基线目录异常");
+  const registered = expected.includes(ignores);
+  if (!registered) expected.push(ignores);
   for (const name of readdirSync(folder)) {
     if (!expected.includes(dir + "/" + name)) errors.push("未登记基线 " + name);
   }
@@ -76,6 +117,10 @@ function audit() {
     try {
       const path = resolve(root, file);
       if (!lstatSync(path).isFile()) throw Error();
+      if (file === ignores) {
+        checkIgnores(ref, registered);
+        continue;
+      }
       const oldText = git("show", ref + ":" + file);
       const text = readFileSync(path, "utf8");
       if (text === oldText) continue;

@@ -57,6 +57,8 @@ try {
       "audit_ui_tokens.mjs", "check_native.mjs", "check_docs.mjs", "check_doc_refs.mjs", "check_python.py"]) {
     cpSync(join(root, "scripts", entry), join(cwd, "scripts", entry));
   }
+  const ignoreFile = "scripts/baselines/ui-ignore-counts.json";
+  cpSync(join(root, ignoreFile), join(cwd, ignoreFile));
   // Parsers only. No npm install, no link to the working node_modules or runtime data.
   const require = createRequire(join(root, "web/package.json"));
   const parser = resolve(require.resolve("@babel/parser"), "../..");

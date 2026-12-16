@@ -1,0 +1,11 @@
+{
+  "web/src/components/login-page.tsx": 2,
+  "web/src/components/planning-center-global-style-popover.tsx": 3,
+  "web/src/components/planning-center-workspace.tsx": 2,
+  "web/src/components/planning-center-wps-overlay.tsx": 13,
+  "web/src/components/planning-center-wps-pane.tsx": 21,
+  "web/src/components/planning-center-wps-toolbar.tsx": 12,
+  "web/src/components/planning-center.css": 4,
+  "web/src/components/planning-slide-viewer.tsx": 11,
+  "web/src/components/research-page.tsx": 1
+}
