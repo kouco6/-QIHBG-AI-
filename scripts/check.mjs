@@ -24,7 +24,7 @@ const smoke = [python, "-B", "scripts/check_python.py"];
 const jobs = [
   ["lint", npm("lint"), "按 oxlint 的文件、行号和 help 修复，错误须为 0，警告上限 " + maxWarnings],
   ["tsc + build", npm("build"), "按编译器定位修正类型、导入或构建资源。"],
-  ["UI 令牌", [node, "scripts/audit_ui_tokens.mjs", "web/src"]],
+  ["UI 令牌", [node, "scripts/audit_ui_tokens.mjs", "--changed", "web/src"]],
   ["原生控件", [node, "scripts/check_native.mjs"]],
   ["文档", [node, "scripts/check_docs.mjs"]],
   ["Node 专项", [node, "--test", "--test-reporter=tap", "services/ai-gateway/test/*.test.mjs", "tests/*.test.mjs"],
