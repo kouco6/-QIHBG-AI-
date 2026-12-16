@@ -43,6 +43,7 @@ const jobs = [
   ["UI 令牌", [node, "scripts/audit_ui_tokens.mjs", "--changed", "web/src"]],
   ["原生控件", [node, "scripts/check_native.mjs"]],
   ["文档", [node, "scripts/check_docs.mjs"]],
+  ["文档引用", [node, "scripts/check_doc_refs.mjs"]],
   ["Node 专项", [node, "--test", "--test-reporter=tap", "services/ai-gateway/test/*.test.mjs", "tests/*.test.mjs"],
     "按失败用例的 location 和 stack 核对实现与断言。"],
   ["Python 最小", smoke],
