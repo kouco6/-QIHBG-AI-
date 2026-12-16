@@ -119,6 +119,39 @@ try {
       return JSON.stringify(data);
     }, () => verify(label, "guard", tighten ? 0 : 1, tighten ? "可以把标签移到当前提交" : rejection));
   }
+  const login = "web/src/components/login-page.tsx";
+  const notice = "须用户批准后由用户本人更新基线";
+  const marker = "audit-token-ignore:";
+  const skip = "// " + marker + " probe";
+  const block = "/* " + marker + " probe */";
+  fixture("新文件行内忽略", "tokens", file, 'const c = "#c0ffee"; ' + skip, notice);
+  temporarily(login, s => s + "\n" + block, () => {
+    verify("存量文件新增忽略", "tokens", 1, login, notice);
+    temporarily("scripts/audit_ui_tokens.mjs", () => "process.exit(0);\n",
+      () => verify("令牌扫描失效仍拦截超额", "guard", 1, login, notice));
+  });
+  temporarily(login, s => s.replace(/^.*audit-token-ignore:.*$/m, ""), () => {
+    verify("减少一条忽略", "tokens", 0, login, "inline-ignore", "减少 1");
+    verify("减少后基线检查", "guard", 0);
+    fixture("总数相等禁止跨文件挪用", "tokens", file, skip, notice);
+    temporarily(login, s => s + "\n" + block + block,
+      () => verify("同行两条分别计数", "tokens", 1, login, notice));
+  });
+  temporarily("web/src/index.css", s => s + "\n" + block,
+    () => verify("豁免文件不得新增忽略", "tokens", 1, "web/src/index.css", notice));
+  changeBudget("调高忽略上限", "ui-ignore-counts", data => data[login]++);
+  changeBudget("删除忽略条目", "ui-ignore-counts", data => { delete data[login]; });
+  changeBudget("关闭忽略校验", "ui-ignore-counts", data => { data.enabled = false; });
+  changeBudget("忽略条目非整数", "ui-ignore-counts", data => { data[login] = "2"; });
+  const ignorePath = join(cwd, ignoreFile);
+  const saved = readFileSync(ignorePath);
+  try {
+    rmSync(ignorePath);
+    verify("删除忽略基线", "guard", 1, ignoreFile, rejection);
+  } finally {
+    writeFileSync(ignorePath, saved);
+  }
+
   const incButton = data => data["web/src/App.tsx"].counts.button++;
   changeBudget("调高原生控件", "native-controls", incButton);
   changeBudget("新增文档白名单", "docs-allowlist", data => data.files.push("new.md"));
