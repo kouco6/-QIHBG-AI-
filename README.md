@@ -22,6 +22,8 @@ python3.12 scripts/run.py --port 8780
 
 | 需要处理的事 | 入口 |
 | --- | --- |
+| 查共享组件、引用数与状态值 | [组件与状态目录](docs/COMPONENTS.md) |
+| 按目录查源码、导出与企划冻结文件 | [核心源码索引](docs/INDEX.md) |
 | 路由、API、存储、测试 | [工程边界与模块索引](docs/工程边界.md) |
 | 新建任务、提审、退回升版、正式成果、回收与管理操作 | [任务与数据管控](docs/任务与数据管控.md) |
 | 目录模板、换版、历史、内容导入和导出 | [企划中心规则与实现差距](docs/企划中心定位与重塑方案-20261209.md) |
@@ -35,7 +37,15 @@ python3.12 scripts/run.py --port 8780
 
 ### 每次改动的最小检查
 
-在已装依赖、只使用合成数据的独立工作树中运行 `node scripts/check.mjs`。默认检查基线、凭据、Lint、构建、令牌、原生控件、文档、Node 专项和 Python 冒烟。查看汇总并记录退出码。凭据命中只记录路径和行号，不复制命中内容（扫描器命中返回 1，读取失败返回 2）。
+在已装依赖、只使用合成数据的独立工作树中验证。新文件先用 `git add` 按路径纳入跟踪。源码索引或组件目录过期时运行 `node scripts/check_generated_docs.mjs --write`，核对并暂存生成结果，再运行最终检查 `node scripts/check.mjs`。
+
+默认检查基线、间距、重复代码、固定地址、凭据、Lint、构建、令牌、原生控件、文档白名单、文档引用、生成文档同步、Node 专项和 Python 冒烟。查看汇总并记录退出码。凭据命中只记录路径和行号，不复制命中内容（扫描器命中返回 1，读取失败返回 2）。
+
+### 提交钩子、可信标签与分支合并
+
+1. **按工作树启用提交钩子。** [提交前检查](.githooks/pre-commit) 通过 `extensions.worktreeConfig` 按工作树独立生效。主工作树（原目录）、新克隆或新工作树首次开发前，在该目录运行 `node scripts/install-hooks.mjs`，确认 `git config --get core.hooksPath` 输出 `.githooks`。
+2. **保存与恢复可信标签。** `governance-baselines-20261216` 锁定基线和检查脚本的存档点，仅由项目负责人审阅差异后移动。本地标签不会随普通提交自动跨机同步。换机、重新克隆或清理前，记录 `git rev-parse governance-baselines-20261216^{commit}` 输出的提交哈希，或用 `git bundle` 备份。标签缺失时由负责人核对哈希后恢复。
+3. **合并前后检查。** 源分支与目标工作树的 `git status --short` 均须无输出。合并前在源分支跑通 `node scripts/check.mjs --full` 和 `node scripts/check.selftest.mjs`。合并后立即在目标工作树运行 `node scripts/install-hooks.mjs`，核对钩子路径和可信标签指向，再运行 `node scripts/check.mjs`。未经负责人明确要求禁止 `git push`。
 
 ### 独立 Node 网关首次启用
 
