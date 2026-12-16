@@ -1,5 +1,6 @@
 """Greedy disjoint pairs, ordered by token count then stable path and offset."""
 from collections import defaultdict
+from heapq import heapify, heappop, heappush
 
 MIN_LINES = 8
 MIN_TOKENS = 80
@@ -33,8 +34,21 @@ def pairs(files):
             positions[key].append((file, j))
 
     taken = defaultdict(set)
-    for _, a, i, b, j, size in sorted(candidates):
+    heapify(candidates)
+    while candidates:
+        _, a, i, b, j, size = heappop(candidates)
         if not taken[a].isdisjoint(range(i, i + size)) or not taken[b].isdisjoint(range(j, j + size)):
+            # A shared closing brace may extend a new copy into a longer old pair.
+            # Requeue only the still-disjoint runs that meet both original thresholds.
+            start = 0
+            for end in range(size + 1):
+                if end < size and i + end not in taken[a] and j + end not in taken[b]:
+                    continue
+                if end - start >= MIN_LINES:
+                    count = sum(len(t) for _, t in files[a][1][i + start:i + end])
+                    if count >= MIN_TOKENS:
+                        heappush(candidates, (-count, a, i + start, b, j + start, end - start))
+                start = end + 1
             continue
         taken[a].update(range(i, i + size))
         taken[b].update(range(j, j + size))
