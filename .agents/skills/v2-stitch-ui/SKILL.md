@@ -18,10 +18,10 @@ description: >-
 
 | 用户需求 | 任务类型 | 技能与 MCP 工具的执行顺序 | 执行要求 |
 | --- | --- | --- | --- |
-| 优化/翻新/重绘 V2.0 **现有存量页面**（含 Batch 1A–3C） | **存量页面翻新** | `v2-stitch-ui` → 查 `.stitch/UPGRADE-PATTERNS.md` 注入升级处方 → Stitch 入库基准屏 → **`generate_variants` 阶梯探索**（常规页 `EXPLORE+LAYOUT` 2 变体 / 核心标杆页 `EXPLORE+[LAYOUT,COLOR_SCHEME]` 3 变体）→ 按需 `edit_screens` 补交互状态子屏 → **【卡点 1 选优拍板】** → 若有全站级新质感则 `design-md` 反抽 + `update_design_system` 升版并 `apply_design_system` 广播 → `stitch::react-components` 落地 + 按配方激活精密克制微交互 → **【卡点 2】** | 每次 3–5 页为一批；重交互页仅翻新外壳与外围面板，严保内核挂点；每批结束反哺新模式进 `UPGRADE-PATTERNS.md` |
+| 优化/翻新/重绘 V2.0 **现有存量页面**（含 Batch 1A–3C） | **存量页面翻新** | `v2-stitch-ui` → 查 `.stitch/UPGRADE-PATTERNS.md` 注入升级处方 → Stitch 入库基准屏 → **`generate_variants` 阶梯探索**（常规页 `EXPLORE+LAYOUT` 2 变体 / 核心标杆页 `EXPLORE+[LAYOUT,COLOR_SCHEME]` 3 变体）→ 按需 `edit_screens` 补交互状态子屏 → **【卡点 1 选优拍板】** → 仅在用户明确授权全站升级时 `design-md` 反抽 + `update_design_system` 升版并 `apply_design_system` 广播 → `stitch::react-components` 落地 + 按配方激活精密克制微交互 → **【卡点 2】** | 默认仅评审和修改用户指定范围，探索产物不得写入业务页。已授权多页翻新建议每批 3–5 页，不为凑数扩页。全站翻新须用户明确授权。重交互页仅翻新外壳与外围面板，严保内核挂点；每批结束反哺新模式进 `UPGRADE-PATTERNS.md` |
 | 从零开发 **单个新业务页**（列表、表单、详情、配置、弹窗流） | **新建单页** | `v2-stitch-ui` → 查 `UPGRADE-PATTERNS.md` 选页面类型处方 → `enhance-prompt` → `stitch::generate-design`（`generate_screen_from_text` + 核心页 `generate_variants` 2 变体对比）→ **【卡点 1】** → `stitch::react-components` + `shadcn-ui`（按需）→ **【卡点 2】** | 复杂下拉/抽屉/弹窗/Tabs 结合 `shadcn-ui` 补齐无障碍交互 |
 | 开发 **数据看板 / 统计报表 / 监控大盘** 类页面 | **数据看板** | `v2-stitch-ui` → 查 `UPGRADE-PATTERNS.md` 看板处方 → `enhance-prompt` → `stitch::generate-design`（基准屏 + `generate_variants` 2–3 方案 PK）→ **【卡点 1】** → **`react-vite-dashboard`** → **【卡点 2】** | 优先复用 V2.0 已安装的 `@tanstack/react-query` 与 `recharts` 规范 |
-| 一次性连续开发 **整套多页新模块 / 子系统**（≥ 3 个联动新页面） | **多页模块开发** | `v2-stitch-ui` → **`site-md`** → **`stitch-loop`** → 分批 **【卡点 1】** → `stitch::react-components` → **【卡点 2】** | 先产出模块页面地图 `.stitch/SITE.md`，再接力棒逐页出稿防跑偏 |
+| 一次性连续开发 **整套多页新模块 / 子系统**（≥ 3 个联动新页面） | **多页模块开发** | `v2-stitch-ui` → **`site-md`** → **`stitch-loop`** → 分批 **【卡点 1】** → `stitch::react-components` → **【卡点 2】** | 只在 `.stitch/SITE.md` 增量维护模块地图，禁止整页替换，再逐页出稿 |
 | 把 **外部不同风格平台** 并入 V2.0（React/Vue/HTML 源码、线上 URL 或截图） | **外部页面并入** | **有源码**：`v2-stitch-ui` → `stitch::extract-static-html` → `stitch::upload-to-stitch` → `stitch::manage-design-system`（`apply_design_system`）→ `stitch::generate-design`（`edit_screens` 拆旧导航）→ **【卡点 1】** → `stitch::react-components` → **【卡点 2】**<br>**仅网址/截图**：第一步改用 `stitch::extract-design-md`（Live-URL 抓图/结构，**严禁覆写主 Design System**）或 `stitch::upload-to-stitch` 传图，后续同左 | 统一原生化为 V2.0 React 页面，挂载统一外框并切至 `/platform/session` 身份 |
 | 用户在 Stitch UI 手工调优后，需 **反向同步/升级全站风格** | **全站设计系统升级** | `design-md`（反抽 Stitch 标杆页）→ 同步 `.stitch/DESIGN.md` & `web/src/index.css` → `stitch::manage-design-system`（更新云端资产并批量 `apply_design_system`） | 仅在用户明确要调整全站视觉基线时触发 |
 | 需要把已完成页面做成 **演示视频 / 汇报录屏** | **演示视频（附加交付）** | `remotion` | 基于 Stitch 画面生成平滑动效 walkthrough 视频 |
@@ -73,7 +73,7 @@ description: >-
    要求构建 0 错误、lint 退出码 0。
 3. **门禁 3 · 亮/暗双主题与隔离回归**：
    - 在临时账号/隔离数据环境下打开目标路由，分别核验 **浅色模式** 与 **深色模式（`html.dark`）**；
-   - 确认无白底刺眼色块、无暗底黑字、无横向溢出、核心业务交互与既有回归测试通过；
+   - 确认无白底刺眼色块、无暗底黑字、页面本身无横向溢出，宽表只允许在自身容器内横向滚动、核心业务交互与既有回归测试通过；
    - 更新 `.stitch/metadata.json` 对应路由的 `screenId` / `status` 与 `进度&规则.md` 本批验收记录。
 
 ---
@@ -99,4 +99,4 @@ Stitch 产出的 HTML 默认带有固定色值（如 `#edf2ff`、`#ffffff`、`#1
 | 最终评审阶段 | 写死深紫 | `var(--review-final-fg)` / `--review-final-bg` / `--review-final-border` |
 | 字体家族 | `font-['Inter']` / `font-['Plus_Jakarta_Sans']` | 移除自定义字体，统一继承 `font-sans`（`var(--font-sans)` / `Noto Sans SC`） |
 
-> 仅当个别元素确属**非主题装饰/固定品牌图标/PPT 导出画布**时，可在该行末尾添加 `/* audit-token-ignore: <原因> */` 或 `// audit-token-ignore: <原因>` 显式豁免。
+> 业务代码零写死色值。固定品牌图标、非主题装饰和 PPT 导出画布原则上也不允许例外。确有必要须先获用户批准，并登记位置、原因和范围，不得自行行内忽略。

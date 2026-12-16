@@ -7,6 +7,7 @@
 - 共享组件统一在 `底层能力/交互组件/src/ui`，通过 `@capability-ui/*` 引用；通用列表在 `@capability-table/data-table`。经 Stitch 流程翻新、新建或并入的业务页面，仅强制锁定平台外框（`App.tsx` 顶栏 + `app-sidebar.tsx` 侧栏）与 `web/src/index.css` 令牌，页面内部允许 Stitch 直出独立 React 组件与局部布局样式，但必须严格令牌化（兼容 `.dark` 暗色模式、零写死色值）。
 - 主题和字体以 `web/src/index.css` 为准；保留全部既有及新增业务状态语义（以 `底层能力/交互组件/src/ui/status-catalog.ts` 为准）、评审阶段紫罗兰/深紫规范、保存协议及重交互内核挂点（16:9 PPT 弹性画布、Docmost/Draw.io 富文本、AI 调度业务控制器）。
 - 凡涉及前端页面开发或视觉变更（存量页面优化/翻新、新建单页、数据看板/统计大屏、多页新模块、外部不同风格平台并入、或全站风格升级），必须**自动读取 `.agents/skills/v2-stitch-ui/SKILL.md`**，先查「前端开发任务与 Stitch 技能组合表」，按任务类型选定流程并向用户说明拟使用的技能和 MCP 工具，再按表中步骤和双卡点执行。交付前须通过 `node scripts/check.mjs`，默认含令牌检查、构建、Lint 和专项测试，`--full` 追加全量 Python 测试。
+- `services/ai-gateway/research-skills/dim03-cert-completeness/SKILL.md` 的内容被执行器按摘要锁定，禁止修改。
 - 身份由独立后端实时校验；不新增第二套用户体系，不把传输令牌当作当前人的管理员权限。
 - 模版导入与应用分开，默认只读；临时编辑不写真实项目。保留历史、冲突、沙箱与旧包读取兼容。
 - 修改前端执行 `npm --prefix web run build`；修改后端运行相关独立测试。只使用临时账号和数据，明确区分合成协议验证与真实模型/执行器验收。
