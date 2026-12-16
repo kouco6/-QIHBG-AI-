@@ -155,7 +155,7 @@ function cmdStatus() {
   const config = readConfig();
   if (!config) { console.log("还没配置，先跑 node runner-agent.mjs init"); return; }
   log("服务器:", config.server);
-  log("Token:", `${String(config.token).slice(0, 8)}…`);
+  log("执行器凭据:", config.token ? "已配置" : "未配置");
   log("roots:", (config.roots ?? []).join(" ; ") || "(空 = 只允许临时目录)");
   log("配置文件:", CONFIG_FILE);
   try { normalizeServer(config.server); } catch (error) {

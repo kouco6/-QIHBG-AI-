@@ -11,7 +11,7 @@
  */
 
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -45,6 +45,12 @@ function verifyPassword(password, stored) {
   const hash = scryptSync(String(password), Buffer.from(saltHex, "hex"), 32);
   const expected = Buffer.from(hashHex, "hex");
   return hash.length === expected.length && timingSafeEqual(hash, expected);
+}
+
+function validateAdminPassword(value) {
+  if (typeof value !== "string" || value.trim().length < 16 || value.length > 128) {
+    throw new Error("管理员密码须为 16–128 个字符");
+  }
 }
 
 export class AccountsService {
@@ -88,6 +94,9 @@ export class AccountsService {
         updated_at TEXT NOT NULL
       );
     `);
+    if (!this.db.prepare("PRAGMA table_info(accounts)").all().some(c => c.name === "must_change_password")) {
+      this.db.exec("ALTER TABLE accounts ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0");
+    }
     this.db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(new Date().toISOString());
     this.db.prepare("DELETE FROM bootstrap_codes WHERE expires_at < ?").run(new Date().toISOString());
   }
@@ -113,21 +122,23 @@ export class AccountsService {
 
   /** 账号密码校验。成功返回账号，失败返回 null（不区分「无此号」和「密码错」）。 */
   verifyLogin(username, password) {
+    if (typeof username !== "string" || typeof password !== "string") return null;
     const row = this.db.prepare(
       "SELECT * FROM accounts WHERE username = ?"
     ).get(this.#cleanUsername(username));
     if (!row || !row.active) return null;
     if (!verifyPassword(password, row.pass_hash)) return null;
-    return this.#public(row);
+    return { ...this.#public(row), mustChangePassword: Boolean(row.must_change_password) };
   }
 
   /** 建会话，返回明文 Token（种到 cookie）。 */
   createSession(accountId) {
     const token = `wb_${randomBytes(24).toString("base64url")}`;
     const now = new Date();
-    this.db.prepare(
-      "INSERT INTO sessions (id, account_id, created_at, expires_at) VALUES (?, ?, ?, ?)"
-    ).run(sha256(token), accountId, now.toISOString(), new Date(now.getTime() + SESSION_TTL_MS).toISOString());
+    const created = this.db.prepare(`INSERT INTO sessions (id, account_id, created_at, expires_at)
+      SELECT ?, id, ?, ? FROM accounts WHERE id = ? AND active = 1 AND must_change_password = 0`)
+      .run(sha256(token), now.toISOString(), new Date(now.getTime() + SESSION_TTL_MS).toISOString(), accountId);
+    if (!created.changes) throw new Error("账号未启用或需要先改密");
     return token;
   }
 
@@ -136,7 +147,7 @@ export class AccountsService {
     if (!token) return null;
     const row = this.db.prepare(`
       SELECT a.* FROM sessions s JOIN accounts a ON a.id = s.account_id
-      WHERE s.id = ? AND s.expires_at > ? AND a.active = 1
+      WHERE s.id = ? AND s.expires_at > ? AND a.active = 1 AND a.must_change_password = 0
     `).get(sha256(token), new Date().toISOString());
     return row ? this.#public(row) : null;
   }
@@ -209,10 +220,52 @@ export class AccountsService {
     return this.listAccounts().find((item) => item.id === id) ?? null;
   }
 
-  /** 首次启动兜底：一个账号都没有时建管理员 admin/admin123。 */
-  ensureAdmin() {
-    if (this.db.prepare("SELECT COUNT(*) n FROM accounts").get().n > 0) return null;
-    return this.createAccount({ username: "admin", name: "管理员", role: "admin", password: "admin123" });
+  // Standalone only. Serialize empty-store checks and creation across processes.
+  ensureAdmin(initialPassword) {
+    this.db.exec("BEGIN IMMEDIATE");
+    let generatedFile;
+    try {
+      if (this.db.prepare("SELECT 1 FROM accounts LIMIT 1").get()) {
+        this.db.exec("COMMIT");
+        return null;
+      }
+      const password = initialPassword ?? randomBytes(32).toString("base64url");
+      validateAdminPassword(password);
+      const file = join(this.stateDir, "secrets.bootstrap");
+      if (existsSync(file)) throw new Error("空账号库存在旧的临时凭据文件，请核实数据目录");
+      if (initialPassword === undefined) {
+        writeFileSync(file, password, { flag: "wx", mode: 0o600 });
+        generatedFile = file;
+      }
+      const admin = this.createAccount({ username: "admin", name: "管理员", role: "admin", password });
+      this.db.prepare("UPDATE accounts SET must_change_password = 1 WHERE id = ?").run(admin.id);
+      this.db.exec("COMMIT");
+      return admin;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      if (generatedFile) rmSync(generatedFile, { force: true });
+      throw error;
+    }
+  }
+
+  changeInitialPassword(username, current, next) {
+    if (typeof username !== "string" || typeof current !== "string") return false;
+    const account = this.db.prepare(`SELECT id, pass_hash FROM accounts
+      WHERE username = ? AND must_change_password = 1 AND active = 1`).get(this.#cleanUsername(username));
+    if (!account || !verifyPassword(current, account.pass_hash)) return false;
+    validateAdminPassword(next);
+    if (next === current) throw new Error("新密码必须与临时密码不同");
+    const result = this.db.prepare(`UPDATE accounts SET pass_hash = ?, must_change_password = 0
+      WHERE id = ? AND pass_hash = ? AND must_change_password = 1 AND active = 1`)
+      .run(hashPassword(next), account.id, account.pass_hash);
+    if (!result.changes) return false;
+    this.#dropSessions(account.id);
+    try {
+      rmSync(join(this.stateDir, "secrets.bootstrap"), { force: true });
+    } catch {
+      console.warn("[accounts] 临时凭据已失效，请手动移除 secrets.bootstrap");
+    }
+    return true;
   }
 
   // ---------- 推送 Token（本机智能体用） ----------
