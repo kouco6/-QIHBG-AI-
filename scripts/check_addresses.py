@@ -6,11 +6,12 @@ import re
 ENDPOINT = re.compile(
     r"""(?P<url>https?://[^\s<>"'\x60{}]+)|"""
     r"(?<![.\w])(?P<host>(?:\d{1,3}\.){3}\d{1,3}|localhost|\[[\da-f:]+\])"
-    r"(?::\d{1,5})?(?![.\w])|^:\d{1,5}(?=/|$)", re.I)
+    r"(?::\d{1,5})?(?![.\w])|^:\d{2,5}(?=/|$)", re.I)
 # XML identifiers are not network endpoints.
-NAMESPACE = re.compile(r"https?://(?:schemas\.[^/]+/|www\.w3\.org/|purl\.org/|ns\.adobe\.com/)", re.I)
+NAMESPACE = re.compile(r"https?://(?:schemas\.openxmlformats\.org/|www\.w3\.org/2000/svg\b)", re.I)
 HOST = re.compile(r"(?:[a-z0-9-]+\.)+[a-z]{2,63}(?::\d{1,5})?", re.I)
-FIELD = re.compile(r"""(?i)(?:host(?:name)?|server|domain|endpoint|base_?url|origin)['"]?\s*[:=]\s*['"\x60]""")
+DNS = re.compile(r"\.(?:com|cn|org|net|dev|io|ai|local|test|internal)(?::\d+)?$", re.I)
+FIELD = re.compile(r"""(?i)\b(?:host(?:name)?|server|endpoint|base_?url|origin|domain)['"]?\s*[:=]\s*['"\x60]""")
 PORT = re.compile(r"""(?i)(?:\b(?:\w+_)?port\b['"]?\s*(?:=|:|\?\?|\|\||,)|\.listen\(|--port\s+)\s*['"]?(\d{1,5})\b""")
 
 
@@ -40,7 +41,10 @@ def hits(code, literals, numbers):
         if matched or line > len(lines):
             continue
         # A dotted filename is not a hostname. Check bare names in connection fields.
-        if FIELD.search(lines[line - 1]) and (HOST.fullmatch(text) or re.fullmatch(r"[a-z0-9-]+", text, re.I)):
+        fields = [m for m in FIELD.finditer(lines[line - 1]) if lines[line - 1].startswith(text, m.end())]
+        named = any(m[0].lower().startswith(("host", "server")) for m in fields)
+        if (HOST.fullmatch(text) and (fields or DNS.search(text))
+                or named and re.fullmatch(r"[a-z0-9-]+", text, re.I)):
             yield line, "主机"
         elif ":" in text:
             try:
