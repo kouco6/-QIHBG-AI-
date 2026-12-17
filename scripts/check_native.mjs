@@ -23,11 +23,8 @@ const files = readdirSync(resolve(root, base), { recursive: true })
   .map(name => name.replaceAll("\\", "/"))
   .filter(name => /\.[cm]?[jt]sx?$/.test(name) && !/^(ui\/|(?:capability-pages|status-page)\.tsx$)/.test(name))
   .map(name => base + "/" + name);
-// Fifth WPS file is a geometry helper outside components. Keep it under the same freeze.
 // App.tsx hosts the platform shell's one button from the original audit.
-for (const file of ["web/src/App.tsx", "web/src/lib/planning-center-wps-geometry.ts"]) {
-  if (existsSync(resolve(root, file))) files.push(file);
-}
+if (existsSync(resolve(root, "web/src/App.tsx"))) files.push("web/src/App.tsx");
 
 function walk(node, visit) {
   if (!node?.type) return;

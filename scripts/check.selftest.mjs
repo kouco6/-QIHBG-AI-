@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Run only the affected gates on a disposable local checkout. Never edit the caller's files.
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -23,9 +23,11 @@ const gates = {
   python: [python, "-B", "scripts/check_python.py"],
 };
 const rows = [];
+const sourceEnv = { ...process.env, GIT_INDEX_FILE: join(temp, "source-index") };
 function verify(label, gate, expected, ...markers) {
   const [program, ...args] = gates[gate];
-  const result = spawnSync(program, args, { cwd, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+  const env = gate === "source" ? sourceEnv : process.env;
+  const result = spawnSync(program, args, { cwd, env, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
   const output = result.stdout + "\n" + result.stderr;
   const ok = result.status === expected && markers.every(text => output.includes(text)) &&
     !output.includes(synthetic) && (gate !== "secrets" || expected === 0 || output.trim() === markers[0]);
@@ -66,9 +68,16 @@ try {
   // The trusted tag may predate the generator. Only stage files inside this disposable clone.
   execFileSync("git", ["add", "--", generated, components, index], { cwd });
   const sourceFile = "scripts/baselines/source-counts.json";
-  cpSync(join(root, sourceFile), join(cwd, sourceFile));
   const ignoreFile = "scripts/baselines/ui-ignore-counts.json";
-  cpSync(join(root, ignoreFile), join(cwd, ignoreFile));
+  for (const baseline of [sourceFile, ignoreFile]) {
+    if (!existsSync(join(cwd, baseline))) cpSync(join(root, baseline), join(cwd, baseline));
+  }
+  // Only the source gate needs the tag's historical freeze scope. Keep every file for the index docs.
+  const freezeSection = readFileSync(join(cwd, "AGENTS.md"), "utf8").split(/^## 冻结区\s*$/m)[1].split(/^## /m)[0];
+  const frozen = [...freezeSection.matchAll(/^\s*- `(web\/src\/[^\n`]+)`$/gm)].map(m => m[1]);
+  execFileSync("git", ["read-tree", "HEAD"], { cwd, env: sourceEnv });
+  const retired = frozen.filter(path => !existsSync(join(root, path)));
+  if (retired.length) execFileSync("git", ["update-index", "--force-remove", "--", ...retired], { cwd, env: sourceEnv });
   // Parsers only. No npm install, no link to the working node_modules or runtime data.
   const require = createRequire(join(root, "web/package.json"));
   const parser = resolve(require.resolve("@babel/parser"), "../..");
@@ -101,7 +110,7 @@ try {
   gates.generated = [node, generated];
   gates.regenerate = [node, generated, "--write"];
   verify("在可信源码副本生成索引", "regenerate", 0, "生成完成");
-  verify("干净索引", "generated", 0, "同步通过", "冻结 7");
+  verify("干净索引", "generated", 0, "同步通过", "冻结 " + frozen.length);
   for (const doc of [components, index]) {
     temporarily(doc, s => s + "额外内容\n",
       () => verify("手改 " + doc, "generated", 1, doc + ":", "内容不一致", "--write"));
@@ -115,7 +124,8 @@ try {
     verify("缺少索引", "generated", 1, index, "缺失", "--write");
   });
   const probe = "\nexport function GeneratedDocsProbe() {}\n";
-  temporarily("web/src/hooks/use-mobile.ts", s => s + probe, () =>
+  const mobile = "底层能力/交互组件/src/hooks/use-mobile.ts";
+  temporarily(mobile, s => s + probe, () =>
     verify("前端导出变化", "generated", 1, index, "--write"));
   temporarily("底层能力/交互组件/src/ui/button.tsx", s => s + probe, () => {
     verify("共享组件导出变化及兼容层转出", "generated", 1, components, index, "--write");
@@ -160,14 +170,13 @@ try {
     }, () => verify(label, "guard", tighten ? 0 : 1, tighten ? "可以把标签移到当前提交" : rejection));
   }
   // Mutate tracked files only in the disposable checkout. An untracked probe is out of scope.
-  const css = "web/src/App.css";
-  const mobile = "web/src/hooks/use-mobile.ts";
+  const css = "web/src/components/work-overview.css";
   const appPath = "web/src/App.tsx";
   const config = "services/ai-gateway/src/config.mjs";
   temporarily(css, s => ".probe { padding: 137px; }\n" + s,
     () => verify("新增固定间距", "source", 1, css + ":1", "padding: 137px",
       "请使用共享间距规范；确有必要须用户批准后由用户本人更新基线"));
-  temporarily(css, s => s.replace("padding: 5px 10px", "padding: 0 10px"),
+  temporarily(css, s => s.replace("gap: 18px", "gap: 0"),
     () => verify("减少固定间距", "source", 0, "spacing 减少 1"));
   temporarily(appPath, s => s + '\nconst probe = <div className="gap-[3rem]" style={{marginLeft:"137px"}}/>;\n',
     () => verify("未登记文件间距为零", "source", 1, appPath, "gap-[3rem]", "marginLeft: 137px"));
@@ -179,7 +188,7 @@ try {
   temporarily(appPath, s => s + "\n" + duplicateBlock, () =>
     temporarily(mobile, s => s + "\n" + duplicateBlock.replaceAll(" = ", "  = /* probe */ "),
       () => verify("新增跨文件重复", "source", 1, appPath + ":", mobile + ":", "↔", "[重复代码]")));
-  temporarily(mobile, s => s.replaceAll("MOBILE_BREAKPOINT", "PROBE_BREAKPOINT").replaceAll("React", "ProbeReact"),
+  temporarily("底层能力/交互组件/src/ui/native-retained-dialog.tsx", s => s.replaceAll("previous", "probePrevious"),
     () => verify("减少重复片段", "source", 0, "duplicates 减少 2"));
   temporarily(appPath, s => s + "\n" + duplicateBlock + "\n" + duplicateBlock,
     () => verify("同文件重复计一次", "source", 1, appPath + ":", "↔", "[重复代码]"));

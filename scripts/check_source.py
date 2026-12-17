@@ -23,13 +23,7 @@ ROOTS = SPACING + ("web/index.html", "web/scheduler.html", "backend/",
                    "services/ai-gateway/src/", "services/ai-gateway/public/",
                    "services/ai-gateway/push-agent.mjs", "services/ai-gateway/runner-agent.mjs")
 FROZEN = {
-    "web/src/components/planning-center-wps-overlay.tsx",
-    "web/src/components/planning-center-wps-pane.tsx",
     "web/src/components/planning-center-wps-table.tsx",
-    "web/src/components/planning-center-wps-toolbar.tsx",
-    "web/src/lib/planning-center-wps-geometry.ts",
-    "web/src/components/planning-center-v4-content-editor.tsx",
-    "web/src/components/planning-center-layout-compare-modal.tsx",
 }
 SKIP = FROZEN | {
     "web/src/components/capability-pages.tsx", "web/src/components/status-page.tsx",

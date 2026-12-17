@@ -6,7 +6,7 @@ import { FacetedFilter } from '@capability-ui/faceted-filter'
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@capability-ui/card"
 
 import { foundationComponents } from "@capability-ui/catalog"
 import { DataTable, type DataColumn } from "@capability-table/data-table"

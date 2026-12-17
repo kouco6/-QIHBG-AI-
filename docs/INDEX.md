@@ -211,7 +211,6 @@
 
 | 文件 | 主要导出或职责 |
 | --- | --- |
-| [web/src/App.css](../web/src/App.css) | App 样式 |
 | [web/src/components/approval-center.css](../web/src/components/approval-center.css) | approval-center 样式 |
 | [web/src/components/data-control/data-control.css](../web/src/components/data-control/data-control.css) | data-control 样式 |
 | [web/src/components/personnel-page.css](../web/src/components/personnel-page.css) | personnel-page 样式 |
@@ -252,12 +251,9 @@
 | [web/src/components/personnel-sync-feedback.tsx](../web/src/components/personnel-sync-feedback.tsx) | PersonnelSyncFeedback、PersonnelSyncFeedbackProps |
 | [web/src/components/planning-center-add-page-modal.tsx](../web/src/components/planning-center-add-page-modal.tsx) | AddPagePayload、PlanningCenterAddPageModal |
 | [web/src/components/planning-center-chrome.tsx](../web/src/components/planning-center-chrome.tsx) | PlanningCenterChrome |
-| [web/src/components/planning-center-content-preview.tsx](../web/src/components/planning-center-content-preview.tsx) | PlanningCenterContentPreview |
-| [web/src/components/planning-center-element-controls.tsx](../web/src/components/planning-center-element-controls.tsx) | PlanningCenterElementControls |
 | [web/src/components/planning-center-global-style-popover.tsx](../web/src/components/planning-center-global-style-popover.tsx) | PlanningCenterGlobalStylePopover、PlanningCenterGlobalStylePopoverProps |
 | [web/src/components/planning-center-gpt-modal.tsx](../web/src/components/planning-center-gpt-modal.tsx) | ExternalContentFocus、GptModalMode、PlanningCenterGptModal、PlanningCenterGptModalProps |
 | [web/src/components/planning-center-history-drawer.tsx](../web/src/components/planning-center-history-drawer.tsx) | PlanningCenterHistoryDrawer、PlanningCenterHistoryDrawerProps |
-| **【企划冻结】** [web/src/components/planning-center-layout-compare-modal.tsx](../web/src/components/planning-center-layout-compare-modal.tsx) | PlanningCenterLayoutCompareModal |
 | [web/src/components/planning-center-layout-picker.tsx](../web/src/components/planning-center-layout-picker.tsx) | PlanningCenterLayoutPicker、PlanningCenterLayoutPickerProps |
 | [web/src/components/planning-center-layouts.tsx](../web/src/components/planning-center-layouts.tsx) | PlanningCenterLayouts |
 | [web/src/components/planning-center-library.tsx](../web/src/components/planning-center-library.tsx) | PlanningCenterLibrary |
@@ -269,12 +265,8 @@
 | [web/src/components/planning-center-slide-dock.tsx](../web/src/components/planning-center-slide-dock.tsx) | CanvasViewZoom、PlanningCenterSlideDock、PlanningCenterSlideDockProps |
 | [web/src/components/planning-center-smart-editor.tsx](../web/src/components/planning-center-smart-editor.tsx) | PlanningCenterSmartEditor |
 | [web/src/components/planning-center-table-modal.tsx](../web/src/components/planning-center-table-modal.tsx) | PlanningCenterTableModal、PlanningCenterTableModalProps |
-| **【企划冻结】** [web/src/components/planning-center-v4-content-editor.tsx](../web/src/components/planning-center-v4-content-editor.tsx) | PlanningCenterV4ContentEditor |
 | [web/src/components/planning-center-workspace.tsx](../web/src/components/planning-center-workspace.tsx) | PlanningCenterWorkspace |
-| **【企划冻结】** [web/src/components/planning-center-wps-overlay.tsx](../web/src/components/planning-center-wps-overlay.tsx) | MarqueeBox、PlanningCenterWpsOverlay、ResizeHandleDir |
-| **【企划冻结】** [web/src/components/planning-center-wps-pane.tsx](../web/src/components/planning-center-wps-pane.tsx) | PlanningCenterWpsPane、WpsPaneModule |
 | **【企划冻结】** [web/src/components/planning-center-wps-table.tsx](../web/src/components/planning-center-wps-table.tsx) | PlanningCenterWpsTable |
-| **【企划冻结】** [web/src/components/planning-center-wps-toolbar.tsx](../web/src/components/planning-center-wps-toolbar.tsx) | PlanningCenterWpsToolbar |
 | [web/src/components/planning-directory-template-detail.tsx](../web/src/components/planning-directory-template-detail.tsx) | PlanningDirectoryTemplateDetail |
 | [web/src/components/planning-directory-templates-list.tsx](../web/src/components/planning-directory-templates-list.tsx) | PlanningDirectoryTemplatesList |
 | [web/src/components/planning-output.tsx](../web/src/components/planning-output.tsx) | PlanningOutput |
@@ -292,7 +284,6 @@
 | [web/src/components/research-project-library.tsx](../web/src/components/research-project-library.tsx) | ResearchProjectLibrary、ResearchProjectSummary |
 | [web/src/components/research-task-progress.tsx](../web/src/components/research-task-progress.tsx) | ResearchTaskProgress |
 | [web/src/components/research-template-detail.tsx](../web/src/components/research-template-detail.tsx) | ResearchTemplateDetail |
-| [web/src/components/research-template-featured.tsx](../web/src/components/research-template-featured.tsx) | ResearchTemplateFeatured |
 | [web/src/components/research-templates-list.tsx](../web/src/components/research-templates-list.tsx) | ResearchTemplatesList |
 | [web/src/components/reviews-page.tsx](../web/src/components/reviews-page.tsx) | ReviewsPage |
 | [web/src/components/search-command.tsx](../web/src/components/search-command.tsx) | SearchCommand |
@@ -331,21 +322,13 @@
 
 | 文件 | 主要导出或职责 |
 | --- | --- |
-| [web/src/components/ui/avatar.tsx](../web/src/components/ui/avatar.tsx) | Avatar、AvatarBadge、AvatarFallback、AvatarGroup、AvatarGroupCount、AvatarImage |
-| [web/src/components/ui/breadcrumb.tsx](../web/src/components/ui/breadcrumb.tsx) | Breadcrumb、BreadcrumbEllipsis、BreadcrumbItem、BreadcrumbLink、BreadcrumbList、BreadcrumbPage、BreadcrumbSeparator |
 | [web/src/components/ui/button.tsx](../web/src/components/ui/button.tsx) | Button、buttonVariants |
-| [web/src/components/ui/card.tsx](../web/src/components/ui/card.tsx) | Card、CardAction、CardContent、CardDescription、CardFooter、CardHeader、CardTitle |
-| [web/src/components/ui/chart.tsx](../web/src/components/ui/chart.tsx) | ChartConfig、ChartContainer、ChartLegend、ChartLegendContent、ChartStyle、ChartTooltip、ChartTooltipContent |
 | [web/src/components/ui/command.tsx](../web/src/components/ui/command.tsx) | Command、CommandDialog、CommandEmpty、CommandGroup、CommandInput、CommandItem、CommandList、CommandSeparator、CommandShortcut |
 | [web/src/components/ui/dialog.tsx](../web/src/components/ui/dialog.tsx) | Dialog、DialogClose、DialogContent、DialogDescription、DialogFooter、DialogHeader、DialogOverlay、DialogPortal、DialogTitle、DialogTrigger |
 | [web/src/components/ui/dropdown-menu.tsx](../web/src/components/ui/dropdown-menu.tsx) | DropdownMenu、DropdownMenuCheckboxItem、DropdownMenuContent、DropdownMenuGroup、DropdownMenuItem、DropdownMenuLabel、DropdownMenuPortal、DropdownMenuRadioGroup、DropdownMenuRadioItem、DropdownMenuSeparator、DropdownMenuShortcut、DropdownMenuSub、DropdownMenuSubContent、DropdownMenuSubTrigger、DropdownMenuTrigger |
-| [web/src/components/ui/input-group.tsx](../web/src/components/ui/input-group.tsx) | InputGroup、InputGroupAddon、InputGroupButton、InputGroupInput、InputGroupText、InputGroupTextarea |
 | [web/src/components/ui/input.tsx](../web/src/components/ui/input.tsx) | Input、inputClasses |
-| [web/src/components/ui/scroll-area.tsx](../web/src/components/ui/scroll-area.tsx) | ScrollArea、ScrollBar |
 | [web/src/components/ui/separator.tsx](../web/src/components/ui/separator.tsx) | Separator |
-| [web/src/components/ui/sheet.tsx](../web/src/components/ui/sheet.tsx) | Sheet、SheetClose、SheetContent、SheetDescription、SheetFooter、SheetHeader、SheetTitle、SheetTrigger |
 | [web/src/components/ui/sidebar.tsx](../web/src/components/ui/sidebar.tsx) | Sidebar、SidebarContent、SidebarFooter、SidebarGroup、SidebarGroupAction、SidebarGroupContent、SidebarGroupLabel、SidebarHeader、SidebarInput、SidebarInset、SidebarMenu、SidebarMenuAction、SidebarMenuBadge、SidebarMenuButton、SidebarMenuItem、SidebarMenuSkeleton、SidebarMenuSub、SidebarMenuSubButton、SidebarMenuSubItem、SidebarProvider、SidebarRail、SidebarSeparator、SidebarTrigger、useSidebar |
-| [web/src/components/ui/skeleton.tsx](../web/src/components/ui/skeleton.tsx) | Skeleton |
 | [web/src/components/ui/textarea.tsx](../web/src/components/ui/textarea.tsx) | Textarea、textareaClasses |
 | [web/src/components/ui/tooltip.tsx](../web/src/components/ui/tooltip.tsx) | Tooltip、TooltipContent、TooltipProvider、TooltipTrigger |
 
@@ -362,7 +345,6 @@
 | --- | --- |
 | [web/src/hooks/use-data-control.ts](../web/src/hooks/use-data-control.ts) | DataControlController、UseDataControlOptions、buildDataControlHash、getTaskTab、getTopMode、parseDataControlHash、useDataControl |
 | [web/src/hooks/use-dingtalk-login.ts](../web/src/hooks/use-dingtalk-login.ts) | useDingTalkLogin |
-| [web/src/hooks/use-mobile.ts](../web/src/hooks/use-mobile.ts) | useIsMobile |
 | [web/src/hooks/use-personnel-operation.ts](../web/src/hooks/use-personnel-operation.ts) | PersonnelOperationController、usePersonnelOperation |
 | [web/src/hooks/use-personnel.ts](../web/src/hooks/use-personnel.ts) | PersonnelController、PersonnelEdit、PersonnelSyncState、personnelWrite、usePersonnel |
 
@@ -381,8 +363,6 @@
 | [web/src/lib/planning-center-elements.ts](../web/src/lib/planning-center-elements.ts) | CanvasElement、CanvasElementAction、CanvasElementGroup、CanvasElementRemoval、applyCanvasElementAction、collectCanvasElements、groupCanvasElements、resolveCanvasFieldKey |
 | [web/src/lib/planning-center-layout-sync.ts](../web/src/lib/planning-center-layout-sync.ts) | FIXED_SPECIAL_FORM_CODES、LayoutCompareAnalysis、LayoutCompareMapping、LayoutFieldMeta、analyzeLayoutSwitchComparison、buildV4FormFromLayout、clearV4FormValues、copySourceFieldIntoTargetField、extractLayoutFieldMeta、fillV4FormWithSamples、hasUserFilledV4Content、hydrateV4FormFromCanvas、inferTextFieldLabel、isBulletRowListFrame、isFieldUntouchedSample、isPolicyBodyFrame、summarizeFieldPreview |
 | [web/src/lib/planning-center-v4-content.ts](../web/src/lib/planning-center-v4-content.ts) | GptBatchApplyPageResult、GptBatchPageSpec、MANPOWER_RATE_PER_DAY、PcV4Field、PcV4FieldFormat、PcV4FieldImage、PcV4ManpowerModule、PcV4PageForm、PcV4PointItem、PcV4Rating、V4StandardRow、V4_FIELD_FORMAT_LABELS、V4_RATING_OPTIONS、V4_STANDARDS_12、applyManpowerSyncToCostForm、buildDefaultManpowerModules、buildGptPromptForSelectedPages、buildGptPromptForV4Form、buildInitialV4Form、buildStandardsFullTable、computeManpowerSummary、convertV4FieldFormat、findStandardsTable、formatYuanWan、inspectLayoutCapabilities、isV4FieldFilled、parseAndApplyGptJson、parseBatchGptJson、parseNumericValue、projectV4FormToSlide、resolveStandardsRows、syncCanvasEditsBackToV4Form |
-| [web/src/lib/planning-center-v4-matcher.ts](../web/src/lib/planning-center-v4-matcher.ts) | V4ContentProfile、V4LayoutExclusion、V4LayoutMatch、V4OverflowAdvice、assessOverflowAndSplitAdvice、buildAutoComposedSmartBoxSpec、evaluateLayoutsForV4Form、extractV4ContentProfile |
-| **【企划冻结】** [web/src/lib/planning-center-wps-geometry.ts](../web/src/lib/planning-center-wps-geometry.ts) | EqualGapGuide、GeometryPatch、SnapGuideLine、StageBoxRect、WpsAlignOp、WpsAlignScope、WpsDistributeAxis、WpsMatchSizeMode、applyGeometryPatchesToCm、collapseNestedStageSelection、computeWpsAlignDeltas、computeWpsDistributeDeltas、computeWpsMatchSize、computeWpsSmartSnap、expandSelectionWithGroups、findGroupForKey、measureAllSelectableStageRects、measureStageRect、scaleStageSelection、unionStageRects |
 | [web/src/lib/planning-center.ts](../web/src/lib/planning-center.ts) | LAYOUT_TYPE_LABELS、PLANNING_CENTER_API、PcChromeAsset、PcContentModel、PcExportRecord、PcLayoutImageMeta、PcLayoutSlot、PcLayoutSnapshot、PcLayoutTableMeta、PcLinkedPublication、PcMeta、PcProjectDetail、PcProjectSummary、PcSection、PcSectionCatalogItem、PcStagingInspect、PcStagingSlide、PcStashedItem、PcStyleLayout、PcStylePack、PcTableData、PcTheme、SEMANTIC_KEY_OPTIONS、STRUCTURE_KIND_LABELS、formatBytes、pcPost、pcUploadBinary、projectContentModelToSlots、readSemanticValue、withEditableDefaultCover、writeSemanticValue |
 | [web/src/lib/planning-directory-templates.ts](../web/src/lib/planning-directory-templates.ts) | ChapterGroup、DirSection、DirSectionTable、DirTemplateCatalog、DirTemplateDetail、DirTemplateEvent、DirTemplateSummary、DirTemplateVersionInfo、PLANNING_DIR_TEMPLATE_API、ParsedPlanningDirImport、countSectionStats、exportPlanningDirTemplateJson、groupSectionsByChapter、isBuiltinSpecialSection、newDirSectionId、parsePlanningDirTemplateImport、planningDirTemplateApi、sectionRoleLabel |
 | [web/src/lib/platform-api.ts](../web/src/lib/platform-api.ts) | Department、DirectoryMember、PersonnelAction、PersonnelDirectory、PersonnelEvent、PersonnelOperation、PersonnelProfile、PersonnelTarget、PlatformAccount、PlatformApiError、PlatformApiOptions、platformApi |
@@ -393,7 +373,6 @@
 | [web/src/lib/research-utils.ts](../web/src/lib/research-utils.ts) | LiveDraftPatch、NodeSaveState、RESEARCH_API、ResearchNode、ResearchProject、dateDividerInfo、downloadBlob、formatRelativeTime、formatShanghaiClock、formatShanghaiDateTime、isTransientNetworkError、researchPost、statusKindOf |
 | [web/src/lib/reviews.ts](../web/src/lib/reviews.ts) | Minutes、MinutesEdit、PlanningCenterSnapshot、PlanningCenterSnapshotFile、REVIEW_API、Review、ReviewRow、Workflow、WorkflowInfo、dimensionNames、levelName、reviewPost、stageName、statusName |
 | [web/src/lib/task-progress.ts](../web/src/lib/task-progress.ts) | ProgressDetail、ProgressRow、Publication、dateText、pausedDays、progressGroup、progressStage、taskDate、taskOutcome、timingName |
-| [web/src/lib/utils.ts](../web/src/lib/utils.ts) | cn |
 | [web/src/lib/work-overview.ts](../web/src/lib/work-overview.ts) | History、Period、Range、TimeSelection、ViewMode、WorkFacts、WorkProduction、WorkPublication、WorkTask、at、calculate、chartRanges、compareRanges、days、eventsIn、fromInput、initialSelection、inputValue、moveUnit、nextStep、periodLabel、selectedRange、shift、shortDate、stageColor、stageNames、unitRange |
 
 ## 底层能力/中心页面/

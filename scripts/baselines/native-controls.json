@@ -222,16 +222,6 @@
       "range": 2
     }
   },
-  "web/src/components/planning-center-content-preview.tsx": {
-    "counts": {},
-    "excluded": {}
-  },
-  "web/src/components/planning-center-element-controls.tsx": {
-    "counts": {
-      "button": 4
-    },
-    "excluded": {}
-  },
   "web/src/components/planning-center-global-style-popover.tsx": {
     "counts": {
       "button": 5
@@ -251,14 +241,6 @@
   "web/src/components/planning-center-history-drawer.tsx": {
     "counts": {
       "button": 1
-    },
-    "excluded": {}
-  },
-  "web/src/components/planning-center-layout-compare-modal.tsx": {
-    "counts": {
-      "select": 1,
-      "button": 1,
-      "textarea": 1
     },
     "excluded": {}
   },
@@ -340,18 +322,6 @@
     },
     "excluded": {}
   },
-  "web/src/components/planning-center-v4-content-editor.tsx": {
-    "counts": {
-      "input": 9,
-      "button": 27,
-      "table": 1,
-      "select": 2,
-      "textarea": 3
-    },
-    "excluded": {
-      "file": 1
-    }
-  },
   "web/src/components/planning-center-workspace.tsx": {
     "counts": {
       "confirm": 2,
@@ -363,34 +333,12 @@
       "file": 3
     }
   },
-  "web/src/components/planning-center-wps-overlay.tsx": {
-    "counts": {
-      "button": 16
-    },
-    "excluded": {}
-  },
-  "web/src/components/planning-center-wps-pane.tsx": {
-    "counts": {
-      "button": 34,
-      "select": 1,
-      "input": 7
-    },
-    "excluded": {}
-  },
   "web/src/components/planning-center-wps-table.tsx": {
     "counts": {
       "table": 1,
       "input": 1,
       "button": 4,
       "textarea": 1
-    },
-    "excluded": {}
-  },
-  "web/src/components/planning-center-wps-toolbar.tsx": {
-    "counts": {
-      "button": 32,
-      "form": 1,
-      "input": 2
     },
     "excluded": {}
   },
@@ -497,10 +445,6 @@
       "file": 1
     }
   },
-  "web/src/components/research-template-featured.tsx": {
-    "counts": {},
-    "excluded": {}
-  },
   "web/src/components/research-templates-list.tsx": {
     "counts": {},
     "excluded": {
@@ -564,10 +508,6 @@
     "excluded": {}
   },
   "web/src/components/workflow-plan.tsx": {
-    "counts": {},
-    "excluded": {}
-  },
-  "web/src/lib/planning-center-wps-geometry.ts": {
     "counts": {},
     "excluded": {}
   }

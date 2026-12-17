@@ -9,7 +9,5 @@
   "web/src/lib/planning-center-drafts.ts": 0,
   "web/src/lib/planning-center-elements.ts": 0,
   "web/src/lib/planning-center-layout-sync.ts": 0,
-  "web/src/lib/planning-center-v4-content.ts": 0,
-  "web/src/lib/planning-center-v4-matcher.ts": 0,
-  "web/src/lib/planning-center-wps-geometry.ts": 0
+  "web/src/lib/planning-center-v4-content.ts": 0
 }

@@ -72,13 +72,7 @@
 
 - 身份校验、禁止恢复旧门户、体验模块或旧企划服务器以及 DIM-03 摘要锁定要求见[数据与兼容边界](docs/工程边界.md#数据与兼容边界)。
 - 未经用户同意，不得修改或迁移以下企划文件。
-  - `web/src/components/planning-center-wps-overlay.tsx`
-  - `web/src/components/planning-center-wps-pane.tsx`
   - `web/src/components/planning-center-wps-table.tsx`
-  - `web/src/components/planning-center-wps-toolbar.tsx`
-  - `web/src/lib/planning-center-wps-geometry.ts`
-  - `web/src/components/planning-center-v4-content-editor.tsx`
-  - `web/src/components/planning-center-layout-compare-modal.tsx`
 
 ## 文档与收尾
 

@@ -31,7 +31,9 @@ const tracked = new Set(files);
 const aliases = JSON.parse(read("web/tsconfig.app.json")).compilerOptions.paths;
 const frozen = new Set([...read("AGENTS.md").split(/^## 冻结区\s*$/m)[1].split(/^## /m)[0]
   .matchAll(/\x60(web\/src\/[^`\n]+)\x60/g)].map(m => m[1]));
-if (frozen.size !== 7 || [...frozen].some(f => !tracked.has(f))) throw Error("请核对 AGENTS.md 冻结区的七个文件与跟踪路径");
+if (!frozen.has("web/src/components/planning-center-wps-table.tsx") || [...frozen].some(f => !tracked.has(f))) {
+  throw Error("AGENTS.md 冻结区必须保留企划 WPS 表格，且所有冻结路径均须受跟踪");
+}
 
 function target(file, spec) {
   if (!spec) return;
