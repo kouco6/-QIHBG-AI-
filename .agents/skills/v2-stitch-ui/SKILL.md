@@ -8,9 +8,16 @@ description: >-
 
 # V2.0 前端开发的 Stitch 工作流程
 
-使用本技能选择与任务对应的 Stitch 技能和 MCP 工具。只按屏幕名查询 `.stitch/metadata.json` 所需条目，不通读，使用 `.stitch/DESIGN.md` 与 `web/src/index.css` 对齐设计规范与主题令牌，先评审设计稿，React 落地后再做工程验收。
+使用本技能选择与任务对应的 Stitch 技能和 MCP 工具。只按屏幕名查询 `.stitch/metadata.json` 所需条目，不通读，使用 `.stitch/DESIGN.md` 与 `web/src/index.css` 对齐设计规范与主题令牌，先评审设计稿（S 级微调除外，见 AGENTS.md 任务分级），React 落地后再做工程验收。
 
 ---
+
+## 流程补充
+
+- 除 S 级外，页面任务都须生成 Stitch 变体，由用户选稿。
+- 选稿后立即在 `.stitch/metadata.json` 登记 `selected`、`userConfirmed`、`screenId`、`baselineScreenId`、`scope`、`artifacts`，再进入实现。
+- M 级及以上须在浏览器中分别验证浅色、深色主题，每种主题都覆盖 1440、1024、390 三种视口宽度，逐一截图。
+- 实现与验证完成后，由用户按验收单亲自验收（卡点 3）。
 
 ## 前端开发任务与 Stitch 技能组合表
 
@@ -18,7 +25,7 @@ description: >-
 
 | 用户需求 | 任务类型 | 技能与 MCP 工具的执行顺序 | 执行要求 |
 | --- | --- | --- | --- |
-| 优化/翻新/重绘 V2.0 **现有存量页面**（含 Batch 1A–3C） | **存量页面翻新** | `v2-stitch-ui` → 查 `.stitch/UPGRADE-PATTERNS.md` 注入升级处方 → Stitch 入库基准屏 → **`generate_variants` 阶梯探索**（常规页 `EXPLORE+LAYOUT` 2 变体 / 核心标杆页 `EXPLORE+[LAYOUT,COLOR_SCHEME]` 3 变体）→ 按需 `edit_screens` 补交互状态子屏 → **【卡点 1 选优拍板】** → 仅在用户明确授权全站升级时 `design-md` 反抽 + `update_design_system` 升版并 `apply_design_system` 广播 → `stitch::react-components` 落地 + 按配方激活精密克制微交互 → **【卡点 2】** | 默认仅评审和修改用户指定范围，探索产物不得写入业务页。已授权多页翻新建议每批 3–5 页，不为凑数扩页。全站翻新须用户明确授权。重交互页仅翻新外壳与外围面板，严保内核挂点；每批结束反哺新模式进 `UPGRADE-PATTERNS.md` |
+| 优化/翻新/重绘 V2.0 **现有存量页面**（含 Batch 1A–3C） | **存量页面翻新** | `v2-stitch-ui` → 查 `.stitch/UPGRADE-PATTERNS.md` 注入升级处方 → Stitch 入库基准屏 → **`generate_variants` 阶梯探索**（常规页 `EXPLORE+LAYOUT` 2 变体 / 核心标杆页 `EXPLORE+[LAYOUT,COLOR_SCHEME]` 3 变体）→ 按需 `edit_screens` 补交互状态子屏 → **【卡点 1 选优拍板】**（S 级微调除外，见 AGENTS.md 任务分级） → 仅在用户明确授权全站升级时 `design-md` 反抽 + `update_design_system` 升版并 `apply_design_system` 广播 → `stitch::react-components` 落地 + 按配方激活精密克制微交互 → **【卡点 2】** | 默认仅评审和修改用户指定范围，探索产物不得写入业务页。已授权多页翻新建议每批 3–5 页，不为凑数扩页。全站翻新须用户明确授权。重交互页仅翻新外壳与外围面板，严保内核挂点；每批结束反哺新模式进 `UPGRADE-PATTERNS.md` |
 | 从零开发 **单个新业务页**（列表、表单、详情、配置、弹窗流） | **新建单页** | `v2-stitch-ui` → 查 `UPGRADE-PATTERNS.md` 选页面类型处方 → `enhance-prompt` → `stitch::generate-design`（`generate_screen_from_text` + 核心页 `generate_variants` 2 变体对比）→ **【卡点 1】** → `stitch::react-components` + `shadcn-ui`（按需）→ **【卡点 2】** | 复杂下拉/抽屉/弹窗/Tabs 结合 `shadcn-ui` 补齐无障碍交互 |
 | 开发 **数据看板 / 统计报表 / 监控大盘** 类页面 | **数据看板** | `v2-stitch-ui` → 查 `UPGRADE-PATTERNS.md` 看板处方 → `enhance-prompt` → `stitch::generate-design`（基准屏 + `generate_variants` 2–3 方案 PK）→ **【卡点 1】** → **`react-vite-dashboard`** → **【卡点 2】** | 优先复用 V2.0 已安装的 `@tanstack/react-query` 与 `recharts` 规范 |
 | 一次性连续开发 **整套多页新模块 / 子系统**（≥ 3 个联动新页面） | **多页模块开发** | `v2-stitch-ui` → **`site-md`** → **`stitch-loop`** → 分批 **【卡点 1】** → `stitch::react-components` → **【卡点 2】** | 只在 `.stitch/SITE.md` 增量维护模块地图，禁止整页替换，再逐页出稿 |
@@ -57,7 +64,7 @@ description: >-
 
 ### 卡点 1 · 设计稿人工先审（强制暂停）
 - 凡涉及 Stitch 视觉出稿或 `apply_design_system` 换肤后，必须先调用 `get_screen` + `download_file` 拉取渲染截图至 `artifacts/stitch-tmp/` 并向用户展示；
-- **未获用户目视拍板确认前，严禁开始改写 React 业务代码**。
+- **未获用户目视拍板确认前，严禁开始改写 React 业务代码**。 S 级微调除外，见 AGENTS.md 任务分级。
 
 ### 卡点 2 · 三道自动化门禁（代码落地后全部通过方可交付）
 1. **门禁 1 · 令牌合规静态扫描**：

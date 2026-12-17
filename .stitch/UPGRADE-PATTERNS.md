@@ -6,13 +6,13 @@
 
 | 适用场景 | creativeRange | aspects | variantCount |
 | --- | --- | --- | --- |
-| L0 已有稿局部精修 | REFINE | LAYOUT | 2 |
+| L0 已有稿局部精修（S 级微调除外，见 AGENTS.md 任务分级） | REFINE | LAYOUT | 2 |
 | L1 管理列表、表单、设置、能力展示 | EXPLORE | LAYOUT | 2 |
 | L2 总览、展会、评审、任务及企划中心等核心页面 | EXPLORE | LAYOUT、COLOR_SCHEME | 3 |
 | L3 经确认的全站换代探索，先选一个代表页 | REIMAGINE | LAYOUT、COLOR_SCHEME、TEXT_FONT | 3 |
 
 1. 基于目标画面按需使用 `generate_variants`，保持已确认品牌与外框。用 `edit_screens` 补足 `<route>@state-drawer`、`@state-selected`、`@state-empty` 等状态。同类页面可传多个 `selectedScreenIds`。
-2. 用 `get_screen` 和 `download_file` 获取真实截图，存放在 `artifacts/stitch-tmp/`。先展示给用户确认，再改 React。外部平台并入不得用其主题覆盖主项目。
+2. 用 `get_screen` 和 `download_file` 获取真实截图，存放在 `artifacts/stitch-tmp/`。先展示给用户确认，再改 React。S 级微调除外，见 AGENTS.md 任务分级。外部平台并入不得用其主题覆盖主项目。
 3. 全站升级才提炼已确认的共用规则，同步 [DESIGN](DESIGN.md) 与 [index.css](../web/src/index.css)，对唯一主资产执行 `update_design_system`，按范围 `apply_design_system` 后重新目视评审。局部改动不扩大到全站。
 4. 实现后执行[前端验收](../web/README.md)，记录选稿、状态及验证范围。后续有新模式时更新对应小节。
 
