@@ -323,13 +323,8 @@
 | 文件 | 主要导出或职责 |
 | --- | --- |
 | [web/src/components/ui/button.tsx](../web/src/components/ui/button.tsx) | Button、buttonVariants |
-| [web/src/components/ui/command.tsx](../web/src/components/ui/command.tsx) | Command、CommandDialog、CommandEmpty、CommandGroup、CommandInput、CommandItem、CommandList、CommandSeparator、CommandShortcut |
-| [web/src/components/ui/dialog.tsx](../web/src/components/ui/dialog.tsx) | Dialog、DialogClose、DialogContent、DialogDescription、DialogFooter、DialogHeader、DialogOverlay、DialogPortal、DialogTitle、DialogTrigger |
-| [web/src/components/ui/dropdown-menu.tsx](../web/src/components/ui/dropdown-menu.tsx) | DropdownMenu、DropdownMenuCheckboxItem、DropdownMenuContent、DropdownMenuGroup、DropdownMenuItem、DropdownMenuLabel、DropdownMenuPortal、DropdownMenuRadioGroup、DropdownMenuRadioItem、DropdownMenuSeparator、DropdownMenuShortcut、DropdownMenuSub、DropdownMenuSubContent、DropdownMenuSubTrigger、DropdownMenuTrigger |
-| [web/src/components/ui/input.tsx](../web/src/components/ui/input.tsx) | Input、inputClasses |
 | [web/src/components/ui/separator.tsx](../web/src/components/ui/separator.tsx) | Separator |
 | [web/src/components/ui/sidebar.tsx](../web/src/components/ui/sidebar.tsx) | Sidebar、SidebarContent、SidebarFooter、SidebarGroup、SidebarGroupAction、SidebarGroupContent、SidebarGroupLabel、SidebarHeader、SidebarInput、SidebarInset、SidebarMenu、SidebarMenuAction、SidebarMenuBadge、SidebarMenuButton、SidebarMenuItem、SidebarMenuSkeleton、SidebarMenuSub、SidebarMenuSubButton、SidebarMenuSubItem、SidebarProvider、SidebarRail、SidebarSeparator、SidebarTrigger、useSidebar |
-| [web/src/components/ui/textarea.tsx](../web/src/components/ui/textarea.tsx) | Textarea、textareaClasses |
 | [web/src/components/ui/tooltip.tsx](../web/src/components/ui/tooltip.tsx) | Tooltip、TooltipContent、TooltipProvider、TooltipTrigger |
 
 ## web/src/data/
@@ -357,7 +352,8 @@
 | [web/src/lib/data-control-demo-data.ts](../web/src/lib/data-control-demo-data.ts) | DEMO_DEFAULT_SAVED_VIEWS、DEMO_OWNERS、createInitialDemoEvents、createInitialDemoExecutions、createInitialDemoOutputs、createInitialDemoReviews、createInitialDemoTasks、createInitialDemoTrash |
 | [web/src/lib/data-control-types.ts](../web/src/lib/data-control-types.ts) | DataControlAccountStatus、DataControlActionType、DataControlAuditEvent、DataControlBusinessKind、DataControlCapabilityGap、DataControlCategory、DataControlContentOverview、DataControlContentOverviewItem、DataControlExecutionItemResult、DataControlExecutionRecord、DataControlExecutionStatus、DataControlMode、DataControlOutputFormat、DataControlOutputPartition、DataControlOutputRecord、DataControlOutputReference、DataControlOutputRevisionEntry、DataControlOutputValidity、DataControlOwnerRef、DataControlPersonWorkload、DataControlPreflightResult、DataControlPreflightTarget、DataControlPurgeCarrierItem、DataControlReviewDisposition、DataControlReviewLevel、DataControlReviewRecord、DataControlReviewRevision、DataControlReviewStatus、DataControlRouteView、DataControlSavedView、DataControlSelectionScope、DataControlSlidePreview、DataControlSnapshot、DataControlTaskRecord、DataControlTaskStage、DataControlTaskTab、DataControlTaskVersionSnapshot、DataControlTopMode、DataControlTrashRecord、DataControlUserPreferences |
 | [web/src/lib/data-control-workbench.ts](../web/src/lib/data-control-workbench.ts) | ManagementWorkbench、closeManagementWorkbench、managementRequestPath、managementWorkbench、openManagementWorkbench |
-| [web/src/lib/format-time.ts](../web/src/lib/format-time.ts) | formatDateTime、formatDateTimeFull |
+| [web/src/lib/download.ts](../web/src/lib/download.ts) | downloadBlob、downloadJson、downloadText、safeFileName |
+| [web/src/lib/format-time.ts](../web/src/lib/format-time.ts) | currentShanghaiDay、formatClock、formatDate、formatDateTime、formatDateTimeFull、formatHistoryTime、formatListDate、formatListTime、formatMonthDayTime、formatRelativeTime |
 | [web/src/lib/planning-center-divider.ts](../web/src/lib/planning-center-divider.ts) | DerivedDividerMeta、LAYOUT_CATEGORY_OPTIONS、LayoutStructureCategory、classifyLayoutCategory、deriveDividerDefaults、filterAndRankLayouts、getLayoutChapterTags、isCoverSectionRef、isDividerLayout、isDividerSection、isFrameLayout、isFrameSectionRef、resolveEffectiveDividerContent |
 | [web/src/lib/planning-center-drafts.ts](../web/src/lib/planning-center-drafts.ts) | SnapshotReuseBundle、SnapshotReuseImage、SnapshotReuseText、captureLayoutSnapshot、extractSnapshotReuseData、hasEditedLayoutContent、switchLayoutContentState |
 | [web/src/lib/planning-center-elements.ts](../web/src/lib/planning-center-elements.ts) | CanvasElement、CanvasElementAction、CanvasElementGroup、CanvasElementRemoval、applyCanvasElementAction、collectCanvasElements、groupCanvasElements、resolveCanvasFieldKey |

@@ -70,3 +70,65 @@ export function formatDateTimeFull(value?: string | number | null, fallback = ''
   if (!date) return typeof value === 'string' ? value : fallback
   return partsToString(shanghaiSecond, date, true)
 }
+
+type TimeValue = string | number | null | undefined
+
+export function formatDate(value?: TimeValue, fallback = '—'): string {
+  const formatted = formatDateTime(value, '')
+  return ALREADY_CLEAN_RE.test(formatted) ? formatted.slice(0, 10) : formatted || fallback
+}
+
+export function currentShanghaiDay(): string {
+  return formatDate(Date.now())
+}
+
+function localMinute(value: TimeValue | Date): string {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? '' : partsToString(shanghaiMinute, value, false)
+  const formatted = formatDateTime(value, '')
+  return DATE_ONLY_RE.test(formatted) ? formatted + ' 00:00' : formatted
+}
+
+export function formatClock(value?: TimeValue | Date, fallback = ''): string {
+  const formatted = localMinute(value)
+  return ALREADY_CLEAN_RE.test(formatted) ? formatted.slice(11, 16) : formatted || fallback
+}
+
+export function formatMonthDayTime(value?: TimeValue | Date, fallback = ''): string {
+  const formatted = localMinute(value)
+  if (!ALREADY_CLEAN_RE.test(formatted)) return formatted || fallback
+  return formatted.slice(5).replace('-', '/')
+}
+
+export function formatRelativeTime(iso: string): string {
+  const ts = new Date(iso).getTime()
+  if (Number.isNaN(ts)) return ''
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000))
+  if (diffSec < 60) return '刚刚'
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return `${diffMin}分钟前`
+  const diffHour = Math.floor(diffMin / 60)
+  if (diffHour < 24) return `${diffHour}小时前`
+  const diffDay = Math.floor(diffHour / 24)
+  if (diffDay === 1) return '昨天'
+  if (diffDay < 30) return `${diffDay}天前`
+  return `${Math.floor(diffDay / 30)}个月前`
+}
+
+// 保留模板列表和调研历史原有的斜杠日期与秒级本地化展示。
+export function formatListTime(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? date.toString() : shanghaiMinute.format(date)
+}
+
+const shanghaiDay = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+})
+
+export function formatListDate(value: string | Date): string {
+  const date = value instanceof Date ? value : new Date(value)
+  return Number.isNaN(date.getTime()) ? date.toString() : shanghaiDay.format(date)
+}
+
+export function formatHistoryTime(value: string | number, timeZone = 'Asia/Shanghai'): string {
+  return new Date(value).toLocaleString('zh-CN', { timeZone, hour12: false })
+}

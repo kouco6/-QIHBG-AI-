@@ -1,5 +1,5 @@
 import { ScanQrCode } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@capability-ui/button'
 import { dingTalkLoginText } from '@/data/dingtalk-login'
 import { useDingTalkLogin } from '@/hooks/use-dingtalk-login'
 

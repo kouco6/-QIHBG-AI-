@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { SearchIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@capability-ui/button"
 import {
   Command,
   CommandDialog,
@@ -10,7 +10,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command"
+} from "@capability-ui/command"
 
 const entries = [
   "数据总览",

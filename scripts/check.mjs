@@ -41,7 +41,7 @@ const jobs = [
   ...Object.entries(scopes).map(([name, path]) => [name, [node, "web/node_modules/oxlint/bin/oxlint",
     "--no-ignore", "--config", "web/.oxlintrc.json", "--format=json", path]]),
   ["tsc + build", npm("build"), "按编译器定位修正类型、导入或构建资源。"],
-  ["UI 令牌", [node, "scripts/audit_ui_tokens.mjs", "--changed", "web/src"]],
+  ["UI 令牌", [node, "scripts/audit_ui_tokens.mjs", "--changed", "web/src", "底层能力/交互组件/src/ui"]],
   ["原生控件", [node, "scripts/check_native.mjs"]],
   ["文档", [node, "scripts/check_docs.mjs"]],
   ["文档引用", [node, "scripts/check_doc_refs.mjs"]],

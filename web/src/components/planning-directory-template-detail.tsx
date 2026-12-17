@@ -1,3 +1,4 @@
+import { formatListTime as formatTime } from '@/lib/format-time'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -54,16 +55,6 @@ import {
 } from '@/lib/planning-directory-templates'
 import type { LeaveGuard } from './templates-page'
 
-const formatTime = (value: string) =>
-  new Date(value).toLocaleString('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
 
 const eventActionLabels: Record<string, string> = {
   init: '系统初始化',

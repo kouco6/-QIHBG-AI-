@@ -1,8 +1,8 @@
+import { currentShanghaiDay as currentDay } from '@/lib/format-time'
 import {useEffect,useRef,useState} from 'react'
 import {platformApi,PlatformApiError,type PersonnelAction,type PersonnelOperation,type PlatformAccount} from '@/lib/platform-api'
 import {describe} from '@/data/personnel'
 import {personnelWrite,type PersonnelController} from './use-personnel'
-const currentDay=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'})
 export function usePersonnelOperation(controller:PersonnelController){
  const [operation,setOperation]=useState<PersonnelOperation|null>(null),[preparing,setPreparing]=useState(false),[preflightReady,setPreflightReady]=useState(false),[submitting,setSubmitting]=useState(false),[unknown,setUnknown]=useState(false),[error,setError]=useState(''),[reason,setReason]=useState(''),[today,setToday]=useState(currentDay),[date,setDate]=useState(currentDay),[ack,setAck]=useState(false)
  const sent=useRef<object|null>(null),clearSelection=useRef<(()=>void)|null>(null)

@@ -23,3 +23,5 @@
 /* Semantic state decoration for shared retained-controller cards. */
 [data-native-layout="comfortable"] [data-tone="success"] { color:var(--status-success,var(--foreground)); }
 [data-native-layout="comfortable"] [data-tone="danger"] { color:var(--destructive); }
+
+.native-card-caption { font-size: 13px; }

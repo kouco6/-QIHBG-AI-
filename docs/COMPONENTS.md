@@ -17,8 +17,7 @@
 | [底层能力/交互组件/src/ui/alert-banner.tsx](../底层能力/交互组件/src/ui/alert-banner.tsx) | 页内提示 · 常驻说明、预检警告与错误重试 | AlertBanner、AlertBannerProps、AlertBannerTone | 1 |
 | [底层能力/交互组件/src/ui/avatar.tsx](../底层能力/交互组件/src/ui/avatar.tsx) | 头像 · 账号与成员展示 | Avatar、AvatarBadge、AvatarFallback、AvatarGroup、AvatarGroupCount、AvatarImage | 2 |
 | [底层能力/交互组件/src/ui/badge.tsx](../底层能力/交互组件/src/ui/badge.tsx) | 徽标 · 标签、状态和筛选摘要 | Badge | 18 |
-| [底层能力/交互组件/src/ui/breadcrumb.tsx](../底层能力/交互组件/src/ui/breadcrumb.tsx) | 面包屑 · 页面层级导航 | Breadcrumb、BreadcrumbEllipsis、BreadcrumbItem、BreadcrumbLink、BreadcrumbList、BreadcrumbPage、BreadcrumbSeparator | 0 |
-| [底层能力/交互组件/src/ui/button.tsx](../底层能力/交互组件/src/ui/button.tsx) | 操作按钮 · 主操作、次操作、图标操作和禁用状态 | Button、buttonVariants | 66 |
+| [底层能力/交互组件/src/ui/button.tsx](../底层能力/交互组件/src/ui/button.tsx) | 操作按钮 · 主操作、次操作、图标操作和禁用状态 | Button、buttonVariants | 73 |
 | [底层能力/交互组件/src/ui/card.tsx](../底层能力/交互组件/src/ui/card.tsx) | 卡片 · 内容分区与概览 | Card、CardAction、CardContent、CardDescription、CardFooter、CardHeader、CardTitle | 3 |
 | [底层能力/交互组件/src/ui/catalog.ts](../底层能力/交互组件/src/ui/catalog.ts) | — | foundationComponents | 1 |
 | [底层能力/交互组件/src/ui/chart.tsx](../底层能力/交互组件/src/ui/chart.tsx) | 图表 · 图表容器、图例和提示 | ChartConfig、ChartContainer、ChartLegend、ChartLegendContent、ChartStyle、ChartTooltip、ChartTooltipContent | 1 |
@@ -37,7 +36,7 @@
 | [底层能力/交互组件/src/ui/form-field.tsx](../底层能力/交互组件/src/ui/form-field.tsx) | 表单字段 · 关联标签、提示与校验错误，搭配 FormSection 分组排版 | FormField、FormFieldProps、FormSection、FormSectionProps | 1 |
 | [底层能力/交互组件/src/ui/inline-name-form.tsx](../底层能力/交互组件/src/ui/inline-name-form.tsx) | — | InlineNameForm | 2 |
 | [底层能力/交互组件/src/ui/input-group.tsx](../底层能力/交互组件/src/ui/input-group.tsx) | 组合输入 · 带前后操作的表单输入 | InputGroup、InputGroupAddon、InputGroupButton、InputGroupInput、InputGroupText、InputGroupTextarea | 0 |
-| [底层能力/交互组件/src/ui/input.tsx](../底层能力/交互组件/src/ui/input.tsx) | 输入框 · 短文本和表单输入 | Input、inputClasses | 38 |
+| [底层能力/交互组件/src/ui/input.tsx](../底层能力/交互组件/src/ui/input.tsx) | 输入框 · 短文本和表单输入 | Input、inputClasses | 39 |
 | [底层能力/交互组件/src/ui/loading-indicator.tsx](../底层能力/交互组件/src/ui/loading-indicator.tsx) | 等待与结果动画 · 复用 StatusMark 运行／完成／失败状态，支持弹窗、按钮与减少动态效果偏好 | BusyLabel、BusyLabelProps、LoadingIndicator、LoadingIndicatorProps | 18 |
 | [底层能力/交互组件/src/ui/metric-card.tsx](../底层能力/交互组件/src/ui/metric-card.tsx) | 指标卡 · 搭配 MetricGrid 展示静态数值或可点击的筛选概览 | MetricCard、MetricCardProps、MetricGrid、MetricGridProps | 1 |
 | [底层能力/交互组件/src/ui/month-agenda-calendar.tsx](../底层能力/交互组件/src/ui/month-agenda-calendar.tsx) | — | MonthAgendaCalendar、MonthAgendaEvent | 1 |
@@ -151,14 +150,9 @@
 
 | 入口 | 导出或职责 | 引用文件数 |
 | --- | --- | --- |
-| [web/src/components/ui/button.tsx](../web/src/components/ui/button.tsx) | Button、buttonVariants | 7 |
-| [web/src/components/ui/command.tsx](../web/src/components/ui/command.tsx) | Command、CommandDialog、CommandEmpty、CommandGroup、CommandInput、CommandItem、CommandList、CommandSeparator、CommandShortcut | 1 |
-| [web/src/components/ui/dialog.tsx](../web/src/components/ui/dialog.tsx) | Dialog、DialogClose、DialogContent、DialogDescription、DialogFooter、DialogHeader、DialogOverlay、DialogPortal、DialogTitle、DialogTrigger | 1 |
-| [web/src/components/ui/dropdown-menu.tsx](../web/src/components/ui/dropdown-menu.tsx) | DropdownMenu、DropdownMenuCheckboxItem、DropdownMenuContent、DropdownMenuGroup、DropdownMenuItem、DropdownMenuLabel、DropdownMenuPortal、DropdownMenuRadioGroup、DropdownMenuRadioItem、DropdownMenuSeparator、DropdownMenuShortcut、DropdownMenuSub、DropdownMenuSubContent、DropdownMenuSubTrigger、DropdownMenuTrigger | 1 |
-| [web/src/components/ui/input.tsx](../web/src/components/ui/input.tsx) | Input、inputClasses | 2 |
+| [web/src/components/ui/button.tsx](../web/src/components/ui/button.tsx) | Button、buttonVariants | 0 |
 | [web/src/components/ui/separator.tsx](../web/src/components/ui/separator.tsx) | Separator | 1 |
 | [web/src/components/ui/sidebar.tsx](../web/src/components/ui/sidebar.tsx) | Sidebar、SidebarContent、SidebarFooter、SidebarGroup、SidebarGroupAction、SidebarGroupContent、SidebarGroupLabel、SidebarHeader、SidebarInput、SidebarInset、SidebarMenu、SidebarMenuAction、SidebarMenuBadge、SidebarMenuButton、SidebarMenuItem、SidebarMenuSkeleton、SidebarMenuSub、SidebarMenuSubButton、SidebarMenuSubItem、SidebarProvider、SidebarRail、SidebarSeparator、SidebarTrigger、useSidebar | 2 |
-| [web/src/components/ui/textarea.tsx](../web/src/components/ui/textarea.tsx) | Textarea、textareaClasses | 1 |
 | [web/src/components/ui/tooltip.tsx](../web/src/components/ui/tooltip.tsx) | Tooltip、TooltipContent、TooltipProvider、TooltipTrigger | 1 |
 
 ## 统一状态目录

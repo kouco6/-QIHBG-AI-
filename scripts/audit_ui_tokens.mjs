@@ -28,6 +28,8 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 // Protected core files / theme SSOT files exempt from this audit.
 const EXEMPT_PATH_PATTERNS = [
   /^web\/src\/index\.css$/,
+  // Locked sidebar, Recharts SVG defaults and Chronicle adapters only.
+  /^底层能力\/交互组件\/src\/ui\/(?:sidebar|chart|faceted-filter|task-board|task-card)\.tsx$/,
   /^底层能力\/交互组件\/src\/ui\/ppt-/,
   /^底层能力\/交互组件\/src\/ui\/research\//,
   /^底层能力\/文字\//,

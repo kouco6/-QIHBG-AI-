@@ -1,3 +1,4 @@
+import { formatListTime as date, formatListDate as createdDate } from '@/lib/format-time'
 import {PageSearch} from '@capability-ui/page-search'
 import {ProjectLibraryPanel} from '@capability-ui/project-library'
 import {StatusDot,StatusBadge} from '@capability-ui/status-badge'
@@ -17,8 +18,6 @@ import { initialResearchList, readResearchList, saveResearchList, researchParams
 
 export type ResearchProjectSummary = { workflow?:Workflow|null; id:string; name:string; planning_project_id:string|null; revision:number; updated:string; created:string; history_count?:number; review_id?:string|null; library_archived?:number; deleted?:number; deleted_at?:string|null; node_count?:number }
 type HistoryVersion = {major:number;minor:number;created:string;review:{id:string;level:string;status:string;minutes:Minutes|null}|null}
-const date = (value:string) => new Date(value).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})
-const createdDate = (value:string) => new Date(value).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'})
 const stage = (s?:Workflow|null) => s?.state==='internal'?'internal':s?.state==='final'?'final':s&&['ended','established','transferred'].includes(s.state)?'done':'content'
 function scrollTarget(root:HTMLElement|null):Element { let node=root?.parentElement;while(node){if(/auto|scroll/.test(getComputedStyle(node).overflowY)&&node.scrollHeight>node.clientHeight)return node;node=node.parentElement}return document.scrollingElement||document.documentElement }
 const names:Record<string,string> = Object.fromEntries(['content','internal','final','done'].map(s=>[s,statusLabel('research-stage',s)]))

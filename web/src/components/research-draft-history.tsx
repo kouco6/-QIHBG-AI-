@@ -1,3 +1,4 @@
+import { formatHistoryTime } from '@/lib/format-time'
 import {useEffect,useRef,useState} from 'react'
 import type {JSONContent} from '@tiptap/core'
 import {ArrowLeft,FileClock,RotateCcw} from 'lucide-react'
@@ -13,7 +14,7 @@ import {platformApi} from '@/lib/platform-api'
 export type DraftChapter={id:string;title:string;revision:number}
 type Revision={id:string;node:string;title:string;revision:number;kind:string;created:string;content?:JSONContent;requirements?:string}
 const names:Record<string,string>={create:'初始记录',save:'保存记录',restore:'恢复记录',duplicate:'复制记录','before-save':'保存前记录','before-restore':'恢复前记录'}
-const date=(s:string)=>new Date(s).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})
+const date = (value: string) => formatHistoryTime(value)
 
 export function ResearchDraftHistory({nodes,initialNodeId,owner,onRestore}:{nodes:DraftChapter[];initialNodeId?:string;owner:string;onRestore?:(node:string,revision:string)=>Promise<void>}){
  const [chosen,setChosen]=useState(initialNodeId||nodes[0]?.id||''),[retry,setRetry]=useState(0),[page,setPage]=useState(1)

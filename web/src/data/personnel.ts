@@ -1,3 +1,4 @@
+import { formatHistoryTime } from '@/lib/format-time'
 import type { PlatformAccount, PersonnelAction } from '@/lib/platform-api'
 export const TAGS = ['体验', '企划', '产品', 'UI', '展会']
 export const MODULES: Record<string, string> = { bg: '产品企划中心', capabilities: '底层能力中心', ai: 'AI调度中心' }
@@ -15,7 +16,7 @@ export const actionConfirm: Record<PersonnelAction,string> = {enable:'核对并�
 export const actionAdvice: Record<PersonnelAction,string> = {enable:'核对登录方式及权限后启用，不恢复已撤销的旧会话。',disable:'立即撤销现有登录，原资料、权限配置和业务保留。',leave:'确认后立即停用并撤销登录；原业务保留，未转交。',return:'返岗后仍保持停用，核对权限后再单独启用。',delete:'移入已删除并撤销登录；原账号、资料和业务保留，同一钉钉身份不能扫码重建。',restore:'恢复原账号、登录名和业务归属，保持停用；离职标记不会自动解除。',ban:'禁止首次注册，不提前创建平台账号；同步不会自动解除。',unban:'解除后恢复为未开通；首次成功钉钉登录时才创建普通企划账号。'}
 export const inPersonnelView = (p: PlatformAccount, view: PersonnelView) => view === 'deleted' ? !!p.deleted_at : view === 'left' ? !!p.departed_at && !p.deleted_at : view === 'banned' ? !!p.unregistered && !!p.banned : !p.deleted_at && !p.departed_at && !p.banned
 export const loginMethod = (p: PlatformAccount) => p.login_method === 'dingtalk' || p.profile?.source === 'dingtalk' ? '钉钉扫码' : '账号密码'
-export const personnelTime = (n?: number | null) => n ? new Date(n*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}) : '历史未记录'
+export const personnelTime = (n?: number | null) => n ? formatHistoryTime(n * 1000) : '历史未记录'
 export const statusText = (p: PlatformAccount) => p.deleted_at ? `已删除${p.departed_at?' · 已离职':''} · 停用` : p.departed_at ? '已离职 · 停用' : p.unregistered ? p.banned ? '禁止开通' : '未开通' : p.active ? '启用' : '停用'
 export function availableActions(p:PlatformAccount): PersonnelAction[] {return p.deleted_at?['restore']:p.unregistered?p.banned?['unban']:['ban']:p.departed_at?['return','delete']:[p.active?'disable':'enable','leave','delete']}
 export function protectedAction(p:PlatformAccount,actor:PlatformAccount,people:PlatformAccount[],action:PersonnelAction){if(['disable','leave','delete'].includes(action)){if(p.id===actor.id)return '本人账号不可停用、离职或删除';if(p.active&&p.role==='admin'&&people.filter(x=>x.active&&x.role==='admin'&&!x.deleted_at&&!x.departed_at).length<=1)return '不能处理最后一名启用管理员'}if(p.unregistered&&!p.id.startsWith('member-'))return '请先同步钉钉资料';return ''}

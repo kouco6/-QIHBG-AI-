@@ -1,7 +1,7 @@
 import { Moon, Sun } from "lucide-react"
 import { useEffect, useState } from "react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@capability-ui/button"
 
 export function ThemeToggle() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"))

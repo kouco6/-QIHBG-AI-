@@ -29,19 +29,19 @@ export function createNativeRecordCard(record: NativeRecord) {
   host.dataset.nativeBridge = "record-card"
   host.className = "min-w-0"
   const root = island(host)
-  flushSync(() => root.render(<Card className={"h-full min-w-0 [--card-spacing:--spacing(5)]" + (record.onOpen ? " cursor-pointer" : "")}
+  flushSync(() => root.render(<Card size="lg" className={"h-full min-w-0" + (record.onOpen ? " cursor-pointer" : "")}
     onClick={event => { if (record.onOpen && !(event.target as Element).closest("button,a,input,select,textarea")) record.onOpen() }}>
     <CardHeader className="gap-2">
       {record.avatar && <Avatar size="lg"><AvatarImage src={record.avatar.src} alt="" /><AvatarFallback>{record.avatar.fallback}</AvatarFallback></Avatar>}
-      <CardTitle role="heading" aria-level={3} className="[overflow-wrap:anywhere]">{record.onOpen
+      <CardTitle role="heading" aria-level={3} className="wrap-anywhere">{record.onOpen
         ? <Button variant="ghost" size="content" className="h-auto max-w-full justify-start p-0 text-left text-base whitespace-normal" onClick={record.onOpen}>{record.title}</Button>
         : record.title}</CardTitle>
-      {record.name && <p className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{record.name}</p>}
-      {record.description && <CardDescription className="leading-7 [overflow-wrap:anywhere]">{record.description}</CardDescription>}
+      {record.name && <p className="native-card-caption text-muted-foreground wrap-anywhere">{record.name}</p>}
+      {record.description && <CardDescription className="leading-7 wrap-anywhere">{record.description}</CardDescription>}
     </CardHeader>
     {(record.tags?.length || record.meta) ? <CardContent className="flex min-w-0 flex-col gap-3">
-      {!!record.tags?.length && <div className="flex flex-wrap gap-2">{record.tags.map((tag, index) => tag.status ? <StatusBadge key={index} domain={tag.status.domain} value={tag.status.value}>{tag.label}</StatusBadge> : <Badge key={index} variant={tag.variant || "outline"} data-tone={tag.tone} className="max-w-full whitespace-normal text-[13px] leading-5 [overflow-wrap:anywhere]">{tag.label}</Badge>)}</div>}
-      {record.meta && <p className="text-[13px] leading-6 text-muted-foreground [overflow-wrap:anywhere]">{record.meta}</p>}
+      {!!record.tags?.length && <div className="flex flex-wrap gap-2">{record.tags.map((tag, index) => tag.status ? <StatusBadge key={index} domain={tag.status.domain} value={tag.status.value}>{tag.label}</StatusBadge> : <Badge key={index} variant={tag.variant || "outline"} data-tone={tag.tone} className="max-w-full whitespace-normal native-card-caption leading-5 wrap-anywhere">{tag.label}</Badge>)}</div>}
+      {record.meta && <p className="native-card-caption leading-6 text-muted-foreground wrap-anywhere">{record.meta}</p>}
     </CardContent> : null}
     {!!record.actions?.length && <CardFooter className="mt-auto flex-wrap gap-3">{record.actions.map((action, index) => <Button key={index} variant={action.variant || "outline"} {...action.attributes}
       data-native-focus-key={action.attributes ? "record:" + JSON.stringify(action.attributes) : undefined} onClick={action.onClick}>{action.label}</Button>)}</CardFooter>}
@@ -54,7 +54,7 @@ export function wrapNativeCard(content: HTMLElement) {
   const host = document.createElement("div")
   host.className = "native-content-card min-w-0"
   const root = island(host)
-  flushSync(() => root.render(<Card className="[--card-spacing:--spacing(5)]"><CardContent className="native-card-content" ref={node => { if (node) node.append(content) }} /></Card>))
+  flushSync(() => root.render(<Card size="lg"><CardContent className="native-card-content" ref={node => { if (node) node.append(content) }} /></Card>))
   return host
 }
 
@@ -73,9 +73,9 @@ export function renderNativeMetrics(container: HTMLElement, items: { label: stri
   let root = metrics.get(container)
   if (!root) { container.replaceChildren(); root = island(container); metrics.set(container, root) }
   container.dataset.nativeBridge = "metrics"
-  root.render(items.map(item => <Card key={item.label} className="min-w-0 [--card-spacing:--spacing(5)]">
-    <CardHeader className="gap-2"><CardDescription>{item.label}</CardDescription><CardTitle data-tone={item.tone} className="text-2xl tabular-nums [overflow-wrap:anywhere]">{item.value}</CardTitle>
-      {item.hint && <p className="text-[13px] leading-6 text-muted-foreground [overflow-wrap:anywhere]">{item.hint}</p>}
+  root.render(items.map(item => <Card key={item.label} size="lg" className="min-w-0">
+    <CardHeader className="gap-2"><CardDescription>{item.label}</CardDescription><CardTitle data-tone={item.tone} className="text-2xl tabular-nums wrap-anywhere">{item.value}</CardTitle>
+      {item.hint && <p className="native-card-caption leading-6 text-muted-foreground wrap-anywhere">{item.hint}</p>}
     </CardHeader>
   </Card>))
 }

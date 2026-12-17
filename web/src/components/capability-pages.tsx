@@ -5,7 +5,7 @@ import { TaskCard } from '@capability-ui/task-card'
 import { FacetedFilter } from '@capability-ui/faceted-filter'
 import { useState } from "react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@capability-ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@capability-ui/card"
 
 import { foundationComponents } from "@capability-ui/catalog"

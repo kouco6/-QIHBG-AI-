@@ -1,3 +1,4 @@
+import { downloadJson, downloadText } from '@/lib/download'
 import { generateHTML, generateJSON, type JSONContent } from '@tiptap/core'
 import DOMPurify from 'dompurify'
 import { htmlToMarkdown, markdownToHtml } from '@docmost/editor-ext'
@@ -49,13 +50,10 @@ export function orderedNodes(nodes: TemplateNode[]): (TemplateNode & { depth: nu
   for (const node of nodes) if (!seen.has(node.id)) out.push({ ...node, depth: 0 })
   return out
 }
-export function safeFileName(name: string) { return name.replace(/[\\/:*?"<>|]/g, '_') }
-export function downloadText(name: string, body: string, type: string) {
-  const url = URL.createObjectURL(new Blob([body], { type })), a = document.createElement('a')
-  a.href = url; a.download = safeFileName(name); a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+export { safeFileName, downloadText } from '@/lib/download'
+
 export function exportResearchTemplateJson(meta: { name: string; description: string; version?: string | null }, nodes: TemplateNode[]) {
-  downloadText(`${meta.name}${meta.version ? ' V' + meta.version : ''}.template.json`, JSON.stringify({ format: 'qihbg-research-template-v1', name: meta.name, description: meta.description, version: meta.version || null, nodes }, null, 2), 'application/json')
+  downloadJson(`${meta.name}${meta.version ? ' V' + meta.version : ''}.template.json`, { format: 'qihbg-research-template-v1', name: meta.name, description: meta.description, version: meta.version || null, nodes })
 }
 export function exportResearchTemplateMarkdown(meta: { name: string; version?: string | null }, nodes: TemplateNode[]) {
   const parts = orderedNodes(nodes).map(n => {

@@ -1,3 +1,4 @@
+import { downloadText } from "@/lib/download"
 import { useMemo, useState } from "react"
 import {
   AlertCircle,
@@ -134,13 +135,7 @@ export function DataControlPage({ account, refreshAccount }: DataControlPageProp
       return
     }
     const content = `成果名称：${output.name}\n业务版本：${output.businessVersion}\n负责人：${output.owner.name}\n说明：此文件为数据管控隔离演示合成预览，不含真实业务正文。\n`
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8;" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `${output.name}-隔离演示.txt`
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadText(`${output.name}-隔离演示.txt`, content, "text/plain;charset=utf-8;")
     c.setNotice(`已下载「${output.name}」（隔离演示合成文件）。`)
   }
 

@@ -1,3 +1,4 @@
+import { formatListTime as time } from '@/lib/format-time'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, CircleAlert, Copy, Download, FileUp, MoreHorizontal, Plus } from 'lucide-react'
@@ -28,16 +29,6 @@ type Dialogs =
   | { kind: 'confirm'; source: TemplateSummary; action: 'disable' | 'delete' | 'unset_default' }
   | { kind: 'apply_version'; source: TemplateSummary; version: TemplateVersionInfo }
 
-const time = (value: string) =>
-  new Date(value).toLocaleString('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
 
 const stateOf = (item: TemplateSummary) =>
   item.enabled ? 'enabled' : item.activeVersionId ? 'disabled' : 'draft'

@@ -1,3 +1,4 @@
+import { downloadJson } from '@/lib/download'
 import {StatusBadge} from '@capability-ui/status-badge'
 import {ReviewStage} from '@capability-ui/review-stage'
 import {ReviewStatusBadge} from '@capability-ui/review-status-badge'
@@ -60,7 +61,7 @@ export function ReviewsPage({account,registerGuard}:{account:PlatformAccount;reg
  const change=(patch:Partial<Minutes>)=>{const next={...form,...patch};setForm(next);setDirty(true);try{if(review)localStorage.setItem(key(review.id),JSON.stringify(next))}catch{setError('本机副本保存失败，请先下载纪要副本。')}}
  const draft=async()=>{if(!review)return;const r=await reviewPost<Review>(`/${review.id}`,{action:review.status==='pending'?'draft':'edit',revision:review.revision,minutes:form});accept(r);setNotice(review.status==='pending'?'纪要草稿已保存，流程未推进。':'纪要修改已保存，编辑记录已保留，业务版本不变。')}
  const answer=(v:boolean)=>{setLeaving(false);pendingLeave.current?.(v);pendingLeave.current=null}
- const download=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(form,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='评审纪要副本.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+ const download = () => downloadJson('评审纪要副本.json', form)
  const back=async()=>{if(await guard()){if(returnToken){returnResearch(returnToken);return}setReview(null);setDirty(false);history.replaceState(null,'','#planning/reviews');await refresh()}}
  const open=async(id:string)=>{if(await guard())await run(async()=>{await load(id);history.replaceState(null,'',`#planning/reviews/${id}${routeSuffix}`)})}
  const pending=review?.status==='pending'&&!review.subject.archived

@@ -1,5 +1,5 @@
 import { platformApi } from './platform-api'
-import { downloadText } from './research-templates'
+import { downloadJson } from '@/lib/download'
 
 export const PLANNING_DIR_TEMPLATE_API = '/platform/v2/planning-directory-templates'
 
@@ -181,21 +181,13 @@ export function exportPlanningDirTemplateJson(
   meta: { name: string; description: string; version?: string | null },
   sections: DirSection[],
 ) {
-  downloadText(
-    `${meta.name}${meta.version ? ' V' + meta.version : ''}.planning-directory.json`,
-    JSON.stringify(
-      {
-        format: 'qihbg-planning-directory-template-v1',
-        name: meta.name,
-        description: meta.description,
-        version: meta.version || null,
-        sections,
-      },
-      null,
-      2,
-    ),
-    'application/json',
-  )
+  downloadJson(`${meta.name}${meta.version ? ' V' + meta.version : ''}.planning-directory.json`, {
+    format: 'qihbg-planning-directory-template-v1',
+    name: meta.name,
+    description: meta.description,
+    version: meta.version || null,
+    sections,
+  })
 }
 
 export type ParsedPlanningDirImport = {

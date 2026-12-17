@@ -26,7 +26,7 @@ export function LoadingIndicator({ status = 'running', label = '请稍候…', d
   return (
     <span data-slot="loading-indicator" data-status={status} role={announce ? 'status' : undefined} aria-live={announce ? 'polite' : undefined}
       className={cn('capability-loading-indicator flex items-center gap-3', className)}>
-      <span aria-hidden="true" className={cn('inline-flex shrink-0 items-center justify-center', compact ? 'text-inherit' : 'size-12 rounded-full', !compact && (status === 'done' ? 'bg-[var(--status-success-fg)]/10 text-[var(--status-success-fg)]' : status === 'failed' ? 'bg-[var(--status-danger-fg)]/10 text-[var(--status-danger-fg)]' : 'bg-primary/10 text-primary'))}>
+      <span aria-hidden="true" className={cn('inline-flex shrink-0 items-center justify-center', compact ? 'text-inherit' : 'size-12 rounded-full', !compact && (status === 'done' ? 'bg-(--status-success-fg)/10 text-(--status-success-fg)' : status === 'failed' ? 'bg-(--status-danger-fg)/10 text-(--status-danger-fg)' : 'bg-primary/10 text-primary'))}>
         {/* The library reads the preference on mount; remount only its decorative mark when it changes. */}
         <StatusMark key={reducedMotion ? 'reduced' : 'animated'} status={status} size={compact ? 16 : 30} strokeWidth={2.5} arcLength={0.72}
           color="currentColor" doneColor="var(--status-success-fg)" errorColor="var(--status-danger-fg)"

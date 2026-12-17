@@ -64,7 +64,10 @@ try {
   const generated = "scripts/check_generated_docs.mjs";
   const components = "docs/COMPONENTS.md";
   const index = "docs/INDEX.md";
-  for (const doc of [components, index]) cpSync(join(root, doc), join(cwd, doc));
+  // Keep the tag's indexes with its sources until the generation tests below.
+  for (const doc of [components, index]) {
+    if (!existsSync(join(cwd, doc))) cpSync(join(root, doc), join(cwd, doc));
+  }
   // The trusted tag may predate the generator. Only stage files inside this disposable clone.
   execFileSync("git", ["add", "--", generated, components, index], { cwd });
   const sourceFile = "scripts/baselines/source-counts.json";
@@ -325,6 +328,16 @@ try {
     writeFileSync(target, original);
   }
   clean("恢复后");
+  // The old trusted tree predates shared UI cleanup. Run the expanded gate only
+  // after all tag-based checks, against the current shared sources in the clone.
+  const shared = "底层能力/交互组件/src/ui";
+  rmSync(join(cwd, shared), { recursive: true });
+  cpSync(join(root, shared), join(cwd, shared), { recursive: true });
+  gates.tokens.push(shared);
+  verify("共享组件干净", "tokens", 0, "新增违规 0");
+  const sharedProbe = shared + "/check-selftest.tsx";
+  fixture("共享组件硬编码颜色", "tokens", sharedProbe, 'const color = "#c0ffee";', "no-hardcoded-hex");
+  fixture("共享组件任意值", "tokens", sharedProbe, 'const el = <div className="w-[137px]" />;', "no-tailwind-arbitrary-value");
   console.table(rows);
 } finally {
   rmSync(temp, { recursive: true, force: true });

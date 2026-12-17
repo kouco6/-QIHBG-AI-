@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { PageHeader } from "@capability-ui/page-header"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
+import { Button } from "@capability-ui/button"
+import { Input } from "@capability-ui/input"
+import { Textarea } from "@capability-ui/textarea"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@capability-ui/dialog"
 import { platformApi } from "@/lib/platform-api"
 import {
   Bell, BookOpen, Boxes, Check, Download, FileDown, FileUp, Heart, MessageCircle, Package, Plus,

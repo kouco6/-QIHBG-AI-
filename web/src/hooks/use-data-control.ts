@@ -1,3 +1,4 @@
+import { downloadJson, downloadText } from "@/lib/download"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { actionToast } from "@capability-ui/action-toast"
 import { platformApi, PlatformApiError, type PlatformAccount } from "@/lib/platform-api"
@@ -756,13 +757,7 @@ export function useDataControl({ account, refreshAccount }: UseDataControlOption
         headers.map(csvEscape).join(","),
         ...rows.map((r) => r.map(csvEscape).join(",")),
       ]
-      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = `${title}-${mode === "demo" ? "隔离演示" : "真实导出"}.csv`
-      a.click()
-      URL.revokeObjectURL(url)
+      downloadText(`${title}-${mode === "demo" ? "隔离演示" : "真实导出"}.csv`, "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8;")
       setNotice(`已按当前筛选与显示列导出表格（共 ${rows.length} 条）。`)
       actionToast.success("表格已导出", `共导出 ${rows.length} 条记录`)
     },
@@ -814,13 +809,7 @@ export function useDataControl({ account, refreshAccount }: UseDataControlOption
           versions: t.versions.map((v) => v.businessVersion),
         })),
       }
-      const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json;charset=utf-8;" })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = `数据管控资料包-隔离演示-${selectedTasks.length}项.json`
-      a.click()
-      URL.revokeObjectURL(url)
+      downloadJson(`数据管控资料包-隔离演示-${selectedTasks.length}项.json`, manifest, "application/json;charset=utf-8;")
       setNotice(`已生成隔离演示合成资料包（${selectedTasks.length} 条任务），并记入执行记录。`)
       return { ok: true, message: "已生成隔离演示合成包。", execution }
     },

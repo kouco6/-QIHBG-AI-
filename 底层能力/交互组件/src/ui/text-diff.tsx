@@ -136,6 +136,22 @@ export function computeLineDiff(beforeLines: string[], afterLines: string[]): Di
   return out
 }
 
+function DiffPane({ label, lines }: { label: string; lines: DiffLine[] }) {
+  return (
+    <section className="platform-diff-pane" aria-label={label}>
+      <header>{label}</header>
+      <div className="platform-diff-body">
+        {lines.length === 0 ? <p className="platform-diff-empty">（空内容）</p> : lines.map((line, idx) => (
+          <div key={idx} className={`platform-diff-line is-${line.type}`}>
+            <span className="platform-diff-sign">{line.type === 'added' ? '+' : line.type === 'removed' ? '−' : ' '}</span>
+            <span>{line.text}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export function TextDiffView({
   beforeTitle,
   afterTitle,
@@ -182,41 +198,8 @@ export function TextDiffView({
       )}
 
       <div className="platform-diff-columns">
-        <section className="platform-diff-pane" aria-label={beforeLabel}>
-          <header>{beforeLabel}</header>
-          <div className="platform-diff-body">
-            {diff.filter(d => d.type !== 'added').length === 0 ? (
-              <p className="platform-diff-empty">（空内容）</p>
-            ) : (
-              diff
-                .filter(d => d.type !== 'added')
-                .map((line, idx) => (
-                  <div key={idx} className={`platform-diff-line is-${line.type}`}>
-                    <span className="platform-diff-sign">{line.type === 'removed' ? '−' : ' '}</span>
-                    <span>{line.text}</span>
-                  </div>
-                ))
-            )}
-          </div>
-        </section>
-
-        <section className="platform-diff-pane" aria-label={afterLabel}>
-          <header>{afterLabel}</header>
-          <div className="platform-diff-body">
-            {diff.filter(d => d.type !== 'removed').length === 0 ? (
-              <p className="platform-diff-empty">（空内容）</p>
-            ) : (
-              diff
-                .filter(d => d.type !== 'removed')
-                .map((line, idx) => (
-                  <div key={idx} className={`platform-diff-line is-${line.type}`}>
-                    <span className="platform-diff-sign">{line.type === 'added' ? '+' : ' '}</span>
-                    <span>{line.text}</span>
-                  </div>
-                ))
-            )}
-          </div>
-        </section>
+        <DiffPane label={beforeLabel} lines={diff.filter(line => line.type !== 'added')} />
+        <DiffPane label={afterLabel} lines={diff.filter(line => line.type !== 'removed')} />
       </div>
     </div>
   )

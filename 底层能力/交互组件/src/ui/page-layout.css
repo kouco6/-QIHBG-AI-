@@ -32,3 +32,18 @@
   .capability-data-responsive>.capability-data-compact{display:block}
 }
 @media(max-width:640px){.capability-page{gap:20px}.capability-page-header{align-items:flex-start}.capability-page-actions{width:100%}.capability-page-toolbar,.capability-data-library>.capability-data-toolbar,.capability-data-library>.capability-data-footer{padding:12px}.capability-page-search{width:100%;flex-basis:100%}.capability-page-count{margin-left:0}.capability-data-footer>div{gap:8px}}
+
+/* Component defaults stay below the caller's responsive utilities. */
+@layer components {
+  :where([data-slot="dialog-content"]) { max-width: calc(100% - 2rem); }
+  :where([data-slot="scroll-area-viewport"]) { border-radius: inherit; }
+  :where([data-slot="card"]) { --card-spacing: calc(var(--spacing) * 4); }
+  :where([data-slot="card"][data-size="sm"]) { --card-spacing: calc(var(--spacing) * 3); }
+  :where([data-slot="card"][data-size="lg"]) { --card-spacing: calc(var(--spacing) * 5); }
+  :where([data-slot="card-header"]:has([data-slot="card-action"])) { grid-template-columns: 1fr auto; }
+  :where([data-slot="card-header"]:has([data-slot="card-description"])) { grid-template-rows: auto auto; }
+  :where(.group\/button) {
+    --button-sm-font: 0.8rem;
+    --button-secondary-hover: color-mix(in oklch, var(--secondary), var(--foreground) 5%);
+  }
+}

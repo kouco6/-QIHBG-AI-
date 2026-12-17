@@ -1,3 +1,4 @@
+import { formatListTime as time } from '@/lib/format-time'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, ChevronDown, Download, FileInput, History, LockKeyhole, MoreHorizontal, Pencil, Plus, Save, Undo2 } from 'lucide-react'
 import { MantineProvider } from '@mantine/core'
@@ -37,7 +38,6 @@ import './templates-page.css'
 type Mode = 'view' | 'draft'
 type SaveState = 'saved' | 'dirty' | 'saving' | 'conflict' | 'error'
 type Tree = TreeNode<TemplateNode>
-const time = (value: string) => new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
 const actionNames: Record<string, string> = { init: '内置初始化', create: '新建模版', duplicate: '复制模版', import: '导入', publish: '发布版本', apply: '应用版本', enable: '启用模版', disable: '停用模版', set_default: '设为默认', unset_default: '取消默认', discard: '放弃草稿' }
 
 function renumber(nodes: TemplateNode[]): TemplateNode[] {

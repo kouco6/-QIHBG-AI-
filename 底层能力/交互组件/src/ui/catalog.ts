@@ -32,7 +32,6 @@ export const foundationComponents = [
   ["card", "Card", "卡片", "内容分区与概览"],
   ["separator", "Separator", "分隔线", "工具栏与内容分组"],
   ["avatar", "Avatar", "头像", "账号与成员展示"],
-  ["breadcrumb", "Breadcrumb", "面包屑", "页面层级导航"],
   ["command", "Command", "命令面板", "搜索和快捷导航"],
   ["input-group", "InputGroup", "组合输入", "带前后操作的表单输入"],
   ["sidebar", "Sidebar", "侧栏", "平台导航与折叠布局"],

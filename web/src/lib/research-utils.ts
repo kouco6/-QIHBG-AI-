@@ -1,3 +1,4 @@
+import { formatClock, formatListDate, formatMonthDayTime } from '@/lib/format-time'
 import type { JSONContent } from '@tiptap/core'
 import type { OutlineNodeStats } from '@capability-ui/research/outline-utils'
 import { platformApi, PlatformApiError } from '@/lib/platform-api'
@@ -55,88 +56,31 @@ export function isTransientNetworkError(e: unknown): boolean {
 
 export function formatShanghaiClock(iso?: string | number | null): string {
   if (!iso) return ''
-  const dt = new Date(iso)
-  if (Number.isNaN(dt.getTime())) return typeof iso === 'string' ? iso : ''
-  return dt.toLocaleTimeString('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
+  // 旧调用方传入的数字固定为毫秒。
+  return formatClock(new Date(iso), typeof iso === 'string' ? iso : '')
 }
 
 export function formatShanghaiDateTime(iso: string): string {
-  if (!iso) return ''
-  const dt = new Date(iso)
-  if (Number.isNaN(dt.getTime())) return iso
-  return dt.toLocaleString('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
+  return iso ? formatMonthDayTime(new Date(iso), iso) : ''
 }
 
-export function formatRelativeTime(iso: string): string {
-  const ts = new Date(iso).getTime()
-  if (Number.isNaN(ts)) return ''
-  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000))
-  if (diffSec < 60) return '刚刚'
-  const diffMin = Math.floor(diffSec / 60)
-  if (diffMin < 60) return `${diffMin}分钟前`
-  const diffHour = Math.floor(diffMin / 60)
-  if (diffHour < 24) return `${diffHour}小时前`
-  const diffDay = Math.floor(diffHour / 24)
-  if (diffDay === 1) return '昨天'
-  if (diffDay < 30) return `${diffDay}天前`
-  return `${Math.floor(diffDay / 30)}个月前`
-}
-
-function shanghaiDayKey(dt: Date): string {
-  return dt.toLocaleDateString('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
-}
-
-function shanghaiMonthDay(dt: Date): string {
-  const parts = new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    month: 'numeric',
-    day: 'numeric',
-  }).formatToParts(dt)
-  const m = parts.find(p => p.type === 'month')?.value || ''
-  const d = parts.find(p => p.type === 'day')?.value || ''
-  return `${m}月${d}日`
-}
+export { formatRelativeTime } from '@/lib/format-time'
+export { downloadBlob } from '@/lib/download'
 
 export function dateDividerInfo(iso: string): { key: string; label: string; isOlder: boolean } {
   const dt = new Date(iso)
   if (Number.isNaN(dt.getTime())) return { key: 'unknown', label: '更早记录', isOlder: true }
   const now = new Date()
-  const todayKey = shanghaiDayKey(now)
-  const yesterdayKey = shanghaiDayKey(new Date(now.getTime() - 86400000))
-  const targetKey = shanghaiDayKey(dt)
-  const md = shanghaiMonthDay(dt)
+  const todayKey = formatListDate(now)
+  const yesterdayKey = formatListDate(new Date(now.getTime() - 86400000))
+  const targetKey = formatListDate(dt)
+  const [, month, day] = targetKey.split('/')
+  const md = `${Number(month)}月${Number(day)}日`
   if (targetKey === todayKey) return { key: targetKey, label: `今天 · ${md}`, isOlder: false }
   if (targetKey === yesterdayKey) return { key: targetKey, label: `昨天 · ${md}`, isOlder: false }
   const diffDays = Math.max(2, Math.round((now.getTime() - dt.getTime()) / 86400000))
   const prefix = diffDays <= 14 ? `${diffDays}天前 · ` : ''
   return { key: targetKey, label: `${prefix}${md}`, isOlder: true }
-}
-
-export function downloadBlob(name: string, body: string | Blob, type = 'application/json') {
-  const blob = typeof body === 'string' ? new Blob([body], { type }) : body
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name.replace(/[\\/:*?"<>|]/g, '_')
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function statusKindOf(st: OutlineNodeStats | undefined): 'done' | 'partial' | 'empty' {

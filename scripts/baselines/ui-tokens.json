@@ -25,7 +25,6 @@
   {"file": "web/src/components/JellyRadio.tsx", "rule": "no-tailwind-arbitrary-value", "match": "rounded-[var(--jr-radius)]", "count": 1},
   {"file": "web/src/components/JellyRadio.tsx", "rule": "no-tailwind-arbitrary-value", "match": "scale-[0.97]", "count": 1},
   {"file": "web/src/components/ai-page.tsx", "rule": "no-tailwind-arbitrary-value", "match": "min-h-[calc(100dvh-5rem)]", "count": 1},
-  {"file": "web/src/components/capability-pages.tsx", "rule": "no-tailwind-arbitrary-value", "match": "min-w-[720px]", "count": 1},
   {"file": "web/src/components/data-control/admin-operation-dialogs.tsx", "rule": "no-tailwind-arbitrary-value", "match": "text-[11px]", "count": 1},
   {"file": "web/src/components/data-control/people-workload-list.tsx", "rule": "no-tailwind-arbitrary-value", "match": "min-w-[640px]", "count": 1},
   {"file": "web/src/components/data-control/people-workload-list.tsx", "rule": "no-tailwind-arbitrary-value", "match": "min-w-[660px]", "count": 1},

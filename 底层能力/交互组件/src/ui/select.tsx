@@ -24,7 +24,7 @@ export function Select({
         aria-invalid={invalid}
         aria-describedby={describedBy}
         className={cn(
-          "inline-flex h-9 max-w-[45vw] min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-2xs transition-colors outline-none hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 data-[state=open]:border-primary/50 data-[state=open]:ring-3 data-[state=open]:ring-ring/20 disabled:opacity-50 [&>span:first-child]:truncate [&[data-state=open]_.select-chevron]:rotate-180",
+          "inline-flex h-9 max-w-md min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-2xs transition-colors outline-none hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 data-[state=open]:border-primary/50 data-[state=open]:ring-3 data-[state=open]:ring-ring/20 disabled:opacity-50 [&>span:first-child]:truncate [&[data-state=open]_.select-chevron]:rotate-180",
           "aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
           fullWidth && "w-full max-w-none",
           className,
@@ -40,7 +40,7 @@ export function Select({
         <Primitive.Content
           position="popper"
           sideOffset={6}
-          className="z-50 max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-border/80 bg-popover text-popover-foreground shadow-lg shadow-foreground/5 duration-150 data-[side=bottom]:slide-in-from-top-1.5 data-[side=top]:slide-in-from-bottom-1.5 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
+          className="z-50 max-h-80 min-w-(--radix-select-trigger-width) overflow-hidden rounded-xl border border-border/80 bg-popover text-popover-foreground shadow-lg shadow-foreground/5 duration-150 data-[side=bottom]:slide-in-from-top-1.5 data-[side=top]:slide-in-from-bottom-1.5 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
         >
           <Primitive.ScrollUpButton className="py-1 text-center text-xs text-muted-foreground">向上滚动</Primitive.ScrollUpButton>
           <Primitive.Viewport className="p-1.5">

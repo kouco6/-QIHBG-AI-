@@ -19,7 +19,7 @@
     "底层能力/中心页面/style.css": 37,
     "底层能力/交互组件/src/ui/action-toast.css": 9,
     "底层能力/交互组件/src/ui/document-workspace.css": 35,
-    "底层能力/交互组件/src/ui/input-group.tsx": 4,
+    "底层能力/交互组件/src/ui/input-group.tsx": 0,
     "底层能力/交互组件/src/ui/month-agenda-calendar.css": 16,
     "底层能力/交互组件/src/ui/native-layout.css": 5,
     "底层能力/交互组件/src/ui/nested-table.css": 6,
@@ -94,7 +94,7 @@
     "底层能力/交互组件/src/ui/ppt-slide-skeleton.tsx": 2,
     "底层能力/交互组件/src/ui/ppt-smart-layout.tsx": 10,
     "底层能力/交互组件/src/ui/ppt-table-model.ts": 1,
-    "底层能力/交互组件/src/ui/text-diff.tsx": 1
+    "底层能力/交互组件/src/ui/text-diff.tsx": 0
   },
   "addresses": {
     "backend/dingtalk.py": 6,

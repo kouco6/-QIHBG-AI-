@@ -1,5 +1,5 @@
 import { PersonnelAvatar } from './personnel-avatar'
-import { Button } from "@/components/ui/button"
+import { Button } from "@capability-ui/button"
 import type { PlatformAccount } from "@/lib/platform-api"
 import {
   DropdownMenu,
@@ -8,7 +8,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@capability-ui/dropdown-menu"
 
 export interface UserMenuProps { readonly compact?: boolean; readonly account: PlatformAccount | null }
 export function UserMenu({ compact = false, account }: UserMenuProps) {

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react"
 
 import DotGrid from "../../../底层能力/交互组件/src/bits/Backgrounds/DotGrid/DotGrid.jsx"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Button } from "@capability-ui/button"
+import { Input } from "@capability-ui/input"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { DingTalkLogin } from "@/components/dingtalk-login"
 import { platformApi, type PlatformAccount } from "@/lib/platform-api"

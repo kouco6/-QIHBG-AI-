@@ -3,7 +3,7 @@ export const statusTones = ['neutral','info','progress','review','review-interna
 export type StatusTone = typeof statusTones[number]
 export const toneNames:Record<StatusTone,string>={neutral:'灰 · 未开始／只读',info:'蓝 · 进行中',progress:'青 · 执行中',review:'紫 · 通用评审', 'review-internal':'紫罗兰 · 内部评审','review-final':'深紫 · 最终评审',success:'绿 · 完成／通过',warning:'橙 · 等待／需关注',danger:'红 · 暂停／失败'}
 export type StatusEntry={id:string;domain:string;group:string;value:string;label:string;tone:StatusTone;description:string;source:string;scope:'当前业务'|'历史兼容'|'演示'|'模版内容'}
-type Entry=readonly [value:string,label:string,tone:StatusTone,description?:string]
+type Entry=readonly [value: string, label: string, tone: StatusTone, description?: string]
 const group=(domain:string,name:string,source:string,entries:readonly Entry[],scope:StatusEntry['scope']='当前业务'):StatusEntry[]=>entries.map(([value,label,tone,description])=>({id:domain+'.'+value,domain,group:name,value,label,tone,description:description||label,source,scope}))
 export const statusCatalog:StatusEntry[]=[
  ...group('task','任务状态','任务进度',[
