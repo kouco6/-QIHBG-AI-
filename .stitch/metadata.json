@@ -477,7 +477,7 @@
       "protectedCore": null,
       "screenId": "f0345edddf8b416da6fe401d83125601",
       "screenInstanceId": null,
-      "status": "implemented",
+      "status": "validated-local",
       "baselineScreenId": "05a51da927ad4ab9825af91caeffcf10",
       "variantScreenIds": [
         "ec2da922da69471abb9ac818f2d99d81",
@@ -491,7 +491,13 @@
         "artifacts/stitch-tmp/capabilities-interaction/baseline.png",
         "artifacts/stitch-tmp/capabilities-interaction/layout-a.png",
         "artifacts/stitch-tmp/capabilities-interaction/layout-b.png"
-      ]
+      ],
+      "validation": "隔离 Chrome 浅色、深色各 1440/1024/390，共 6 组合。验证 54 张卡片的分类与搜索、空状态、4 个演示、双向定位、刷新重置、单一可见 h1 和页面横向溢出。",
+      "review": "Antigravity 独立只读审查：阻断 0，应修 0，建议 4（R-1～R-4 留后续按需处理）",
+      "clickAcceptance": "独立 94 项点击验收通过，登录后 console error 0，pageerror 0。",
+      "userAcceptance": "2026-12-17 用户已按验收单通过卡点 3。",
+      "knownIssues": "登录前 /platform/session 返回 401，产生 1 条 console error。提醒设置和提醒记录各自的页头与卡片同名，390 宽度下顶栏文字部分被裁切。",
+      "limitations": "仅本地验证，未部署，未做真机后端回归。"
     },
     {
       "route": "/capabilities/type",
