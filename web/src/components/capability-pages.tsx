@@ -9,6 +9,13 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@capability-ui/card"
 
 import { foundationComponents } from "@capability-ui/catalog"
+import { Switch } from "@capability-ui/switch"
+import { Input } from "@capability-ui/input"
+import { Select } from "@capability-ui/select"
+import { FormField, FormSection } from "@capability-ui/form-field"
+import { AlertBanner, type AlertBannerTone } from "@capability-ui/alert-banner"
+import { EmptyState } from "@capability-ui/empty-state"
+import { ConfirmDialog } from "@capability-ui/confirm-dialog"
 import { DataTable, type DataColumn } from "@capability-table/data-table"
 
 const sample = "产品企划中心　底层能力　0123456789　The quick brown fox"
@@ -187,6 +194,119 @@ function TaskComponentsDemo(){
   {view==='board'?<TaskBoard><TaskColumn title="列内排序示例" count={ids.length}>{ids.map(id=><SortableTask key={id} id={id} column="demo" label={"任务示例 "+id.toUpperCase()} onMove={(from,to)=>setIds(old=>{const next=[...old];next.splice(old.indexOf(from),1);next.splice(old.indexOf(to),0,from);return next})}><TaskCard code="V1.0" title={"任务示例 "+id.toUpperCase()} middle="单品" meta="调研中" footer="更新日期 · 负责人" onOpen={()=>setValues(['research'])}/></SortableTask>)}</TaskColumn></TaskBoard>:<DataTable rows={ids.map(id=>({id,title:'任务示例 '+id.toUpperCase()}))} rowId={r=>r.id} columns={[{id:'title',title:'任务标题',cell:r=>r.title},{id:'version',title:'版本',cell:()=> 'V1.0'}]} label="任务组件列表"/>}
  </CardContent></Card>
 }
+const reminderOptions = [
+  { value: "day", label: "提前一天" },
+  { value: "hour", label: "提前一小时" },
+  { value: "now", label: "到期时" },
+]
+
+function FieldDemo() {
+  const [name, setName] = useState("周报提交")
+  const [timing, setTiming] = useState("")
+  const [enabled, setEnabled] = useState(true)
+  const [repeat, setRepeat] = useState(false)
+  const [validate, setValidate] = useState(false)
+  const [dialog, setDialog] = useState<"save" | "clear" | null>(null)
+  const [notice, setNotice] = useState<{ tone: AlertBannerTone; text: string } | null>(
+    { tone: "info", text: "选择提醒时间后，试试保存或清空。" }
+  )
+  const clearing = dialog === "clear"
+  const timeLabel = reminderOptions.find(option => option.value === timing)?.label
+
+  function review() {
+    setValidate(true)
+    if (!name.trim() || !timing) {
+      setNotice({ tone: "warning", text: "请补全标星的字段。" })
+      return
+    }
+    setNotice(null)
+    setDialog("save")
+  }
+
+  async function apply() {
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    if (clearing) {
+      setName("")
+      setTiming("")
+      setEnabled(false)
+      setRepeat(false)
+    }
+    setValidate(false)
+    setNotice({ tone: "success", text: clearing ? "示例已清空。" : "示例已保存，未发送实际提醒。" })
+    setDialog(null)
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>提醒设置</CardTitle>
+        <CardDescription>表单、开关与二次确认 · 仅在本页演示，刷新后重置。</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <FormSection>
+          <FormField label="提醒名称" required hint="填写一项待办事项。" error={validate && !name.trim() && "请输入提醒名称"}
+            extra={<span className="text-xs text-muted-foreground">{name.length}/20</span>}>
+            <Input value={name} maxLength={20} placeholder="例如周报提交" onChange={e => setName(e.target.value)} />
+          </FormField>
+          <FormField label="提醒时间" required error={validate && !timing && "请选择提醒时间"}>
+            <Select fullWidth label="提醒时间" placeholder="选择时间" options={reminderOptions} value={timing} onValueChange={setTiming} />
+          </FormField>
+          <FormField label="启用提醒">
+            <Switch checked={enabled} onCheckedChange={setEnabled} />
+          </FormField>
+          <FormField label="每周重复">
+            <Switch size="sm" checked={enabled && repeat} disabled={!enabled} onCheckedChange={setRepeat} />
+          </FormField>
+        </FormSection>
+        {notice && <AlertBanner tone={notice.tone} title={notice.text} live={notice.tone !== "info"} onDismiss={() => setNotice(null)} />}
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={review}>保存示例</Button>
+          <Button variant="destructive" onClick={() => setDialog("clear")}>清空示例</Button>
+        </div>
+        <ConfirmDialog
+          open={dialog !== null}
+          onOpenChange={open => { if (!open) setDialog(null) }}
+          tone={clearing ? "danger" : "default"}
+          title={clearing ? "清空提醒设置？" : "保存提醒设置？"}
+          description={clearing ? "将清空本页的演示字段并关闭两个开关。" : "仅更新当前示例，不会发送通知。"}
+          summary={[name.trim() || "未命名提醒", timeLabel || "未选择时间", enabled ? (repeat ? "每周重复" : "单次提醒") : "已停用"].join(" · ")}
+          confirmLabel={clearing ? "确认清空" : "确认保存"}
+          onConfirm={apply}
+        />
+      </CardContent>
+    </Card>
+  )
+}
+
+function EmptyDemo() {
+  const [view, setView] = useState("filter")
+  const reset = () => setView("empty")
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>提醒记录</CardTitle>
+        <CardDescription>切换场景，查看空状态和可用操作。</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <SegmentedControl label="空状态场景" value={view} onChange={setView} options={[
+          { value: "empty", label: "暂无数据" }, { value: "filter", label: "无匹配" }, { value: "error", label: "加载失败" },
+        ]} />
+        {view === "error" && (
+          <AlertBanner tone="danger" title="记录加载失败" description="请检查网络后重试。"
+            action={<Button size="sm" variant="outline" onClick={reset}>重试</Button>} />
+        )}
+        {view === "filter" ? (
+          <EmptyState kind="filter" title="没有符合条件的提醒" description="试试移除时间或状态筛选。" onReset={reset} />
+        ) : view === "error" ? (
+          <EmptyState compact framed={false} kind="error" title="暂时无法显示记录" />
+        ) : (
+          <EmptyState title="暂无提醒记录" description="发出的提醒会显示在这里。" />
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export function InteractionPage() {
   return (
     <div className="flex flex-col gap-4">
@@ -194,6 +314,10 @@ export function InteractionPage() {
         <h1 className="text-2xl font-bold tracking-tight">交互组件</h1>
         <p className="text-sm text-muted-foreground">按来源分类 · 默认演示</p>
       </div>
+      <section aria-label="共享组件演示" className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
+        <FieldDemo />
+        <EmptyDemo />
+      </section>
       <section className="grid gap-3">
         <h2 className="text-lg font-semibold">基础组件 · shadcn</h2>
         <p className="text-sm text-muted-foreground">已纳入平台底层交互能力，模版管理、人员管理和后续页面共用同一实现。</p>

@@ -3,7 +3,15 @@ import { Select as Primitive } from "radix-ui"
 import { Check, ChevronDown } from "lucide-react"
 import { cn } from "cn"
 
-export function Select({ value, onValueChange, label, options, disabled, className }: {
+export function Select({
+  value, onValueChange, label, options, disabled, className, id, placeholder, fullWidth,
+  "aria-invalid": invalid, "aria-describedby": describedBy,
+}: {
+  id?: string
+  placeholder?: string
+  fullWidth?: boolean
+  "aria-invalid"?: boolean
+  "aria-describedby"?: string
   value: string; onValueChange: (value: string) => void; label: string
   options: { value: string; label: string; disabled?: boolean; className?: string }[]; disabled?: boolean; className?: string
 }) {
@@ -11,14 +19,19 @@ export function Select({ value, onValueChange, label, options, disabled, classNa
     <Primitive.Root value={value} onValueChange={onValueChange} disabled={disabled}>
       <Primitive.Trigger
         data-slot="select-trigger"
+        id={id}
         aria-label={label}
+        aria-invalid={invalid}
+        aria-describedby={describedBy}
         className={cn(
           "inline-flex h-9 max-w-[45vw] min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-2xs transition-colors outline-none hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 data-[state=open]:border-primary/50 data-[state=open]:ring-3 data-[state=open]:ring-ring/20 disabled:opacity-50 [&>span:first-child]:truncate [&[data-state=open]_.select-chevron]:rotate-180",
+          "aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+          fullWidth && "w-full max-w-none",
           className,
           options.find(option => option.value === value)?.className
         )}
       >
-        <Primitive.Value placeholder={label} />
+        <Primitive.Value placeholder={placeholder ?? label} />
         <Primitive.Icon>
           <ChevronDown className="select-chevron size-4 shrink-0 text-muted-foreground transition-transform duration-150" />
         </Primitive.Icon>

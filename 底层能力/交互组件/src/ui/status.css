@@ -26,3 +26,8 @@
 :is(.platform-status[data-tone="review-final"],.platform-status-tone-review-final,.platform-review-stage-final){--status-color:var(--review-final-fg);--review-stage-bg:var(--review-final-bg);--review-stage-border:var(--review-final-border)}
 .platform-status:is([data-tone="review-internal"],[data-tone="review-final"]){color:var(--status-color);background:var(--review-stage-bg);border-color:var(--review-stage-border)}
 .platform-review-stage-marker[aria-current=step]{border-color:var(--status-color);background:var(--review-stage-bg);color:var(--status-color);box-shadow:0 0 0 4px color-mix(in srgb,var(--status-color) 12%,transparent)}
+
+.platform-status-surface {
+  background-color: color-mix(in srgb, var(--status-color) 8%, var(--card));
+  border-color: color-mix(in srgb, var(--status-color) 32%, var(--card));
+}
