@@ -31,3 +31,13 @@
   background-color: color-mix(in srgb, var(--status-color) 8%, var(--card));
   border-color: color-mix(in srgb, var(--status-color) 32%, var(--card));
 }
+
+.platform-metric-card {
+  box-shadow: var(--shadow-card), var(--surface-highlight);
+}
+.platform-metric-card:where(:enabled:hover) {
+  box-shadow: var(--shadow-card-hover), var(--surface-highlight);
+}
+.platform-metric-card.is-active {
+  box-shadow: var(--shadow-active-glow), var(--surface-highlight);
+}

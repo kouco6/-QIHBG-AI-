@@ -12,6 +12,9 @@
 | 常驻提示 | [AlertBanner](src/ui/alert-banner.tsx)展示说明、预检警告或错误重试。动态提醒用 `live`，危险提示默认播报。 |
 | 列表空态 | [EmptyState](src/ui/empty-state.tsx)区分无数据、筛选无匹配和加载失败。内嵌已有边框时用 `framed={false}`。 |
 | 操作确认 | [ConfirmDialog](src/ui/confirm-dialog.tsx)用于二次确认，危险操作用 `tone="danger"`。返回异步任务或传入 `busy` 锁定弹窗，成功后由调用方关闭。 |
+| 详情与编辑 | [DetailDrawer](src/ui/detail-drawer.tsx)固定标题与页签，正文独立滚动。用 `badges`、`headerExtra`、`tabs` 补充上下文，`leadingFooter` 和 `footer` 分放辅助与主操作。提交时传 `busy` 并禁用自定义关闭操作。 |
+| 概览与筛选 | [MetricCard 与 MetricGrid](src/ui/metric-card.tsx)展示数值、`meta` 说明和 `badge` 徽标。仅可筛选的卡片传 `onSelect` 和 `active`，网格支持两至四列。 |
+| 管理列表与分类工作区 | [ListPageShell 与 SplitWorkspaceShell](src/ui/page-shell.tsx)共用页头和 `banner`。列表用 `metrics`、`toolbar`、`count`、`footer` 包住无框表格或空态，选中后用 `bulkActions` 替换工具栏。分栏用 `sidebar` 放分类树，窄屏上移。 |
 | 列表筛选 | [FacetedFilter](src/ui/faceted-filter.tsx)支持搜索、多选、计数与清除。选项用 `value`、`label`、可选 `count`。通用与嵌套列表见[共享表格](../表格组件/README.md)。 |
 | 提交反馈 | [BusyLabel 与 LoadingIndicator](src/ui/loading-indicator.tsx)用于按钮和面板，业务负责禁用重复提交。用 [actionToast](src/ui/action-toast.tsx)更新等待、成功和失败，[App](../../web/src/App.tsx)已挂载全局宿主。未知耗时不模拟百分比，保留读屏和减少动画偏好。 |
 | 看板 | [TaskBoard、TaskColumn、SortableTask](src/ui/task-board.tsx)用 dnd-kit 限制同列排序，保留键盘、触控、取消与菜单手势隔离。[TaskCard](src/ui/task-card.tsx)接收内容和操作槽。业务负责持久化、隐藏项、失败回滚及冲突，拖动不能改变阶段。 |

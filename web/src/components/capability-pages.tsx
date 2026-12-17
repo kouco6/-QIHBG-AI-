@@ -1,5 +1,5 @@
 import {SegmentedControl} from '@capability-ui/segmented-control'
-import {KanbanSquare,Table2} from 'lucide-react'
+import { ClipboardList, FolderTree, KanbanSquare, Table2 } from 'lucide-react'
 import {TaskBoard,TaskColumn,SortableTask} from '@capability-ui/task-board'
 import { TaskCard } from '@capability-ui/task-card'
 import { FacetedFilter } from '@capability-ui/faceted-filter'
@@ -16,6 +16,13 @@ import { FormField, FormSection } from "@capability-ui/form-field"
 import { AlertBanner, type AlertBannerTone } from "@capability-ui/alert-banner"
 import { EmptyState } from "@capability-ui/empty-state"
 import { ConfirmDialog } from "@capability-ui/confirm-dialog"
+import { DetailDrawer } from "@capability-ui/detail-drawer"
+import { MetricCard, MetricGrid } from "@capability-ui/metric-card"
+import { ListPageShell, SplitWorkspaceShell } from "@capability-ui/page-shell"
+import { Checkbox } from "@capability-ui/checkbox"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@capability-ui/table"
+import { StatusBadge } from "@capability-ui/status-badge"
+import { statusLabel } from "@capability-ui/status-catalog"
 import { DataTable, type DataColumn } from "@capability-table/data-table"
 
 const sample = "产品企划中心　底层能力　0123456789　The quick brown fox"
@@ -117,7 +124,7 @@ export function TablePage() {
           <CardDescription>临时演示 · 刷新后重置，请导出保留结果。</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-180 text-left text-sm">
             <thead>
               <tr className="border-b text-muted-foreground">
                 {columns.map((column) => (
@@ -307,6 +314,143 @@ function EmptyDemo() {
   )
 }
 
+const demoTasks = [
+  { name: "春季新品调研", team: "调研组", status: "active", note: "整理首轮访谈，补齐目标用户画像。" },
+  { name: "渠道样本复核", team: "调研组", status: "review", note: "请核对各区域的样本分布。" },
+  { name: "包装方案初稿", team: "设计组", status: "active", note: "对比两套包装方案的陈列效果。" },
+]
+type DemoTask = typeof demoTasks[number]
+
+function TaskPreview({ tasks, onClose }: { tasks: DemoTask[]; onClose: () => void }) {
+  const [tab, setTab] = useState("info")
+  const [busy, setBusy] = useState(false)
+  const single = tasks.length === 1 ? tasks[0] : null
+  return (
+    <DetailDrawer
+      open onOpenChange={open => { if (!open) onClose() }} busy={busy}
+      title={single?.name ?? `已选任务（${tasks.length}）`}
+      badges={single && <StatusBadge domain="task" value={single.status} />}
+      description="仅供预览，不会修改实际任务。"
+      tabs={<SegmentedControl label="任务详情" value={tab} onChange={setTab} options={[
+        { value: "info", label: "基本信息" }, { value: "note", label: "工作说明" },
+      ]} />}
+      leadingFooter={<FormField label="模拟处理中"><Switch size="sm" checked={busy} onCheckedChange={setBusy} /></FormField>}
+      footer={<Button disabled={busy} onClick={onClose}>{busy ? "处理中…" : "完成"}</Button>}
+    >
+      <div className="space-y-4">
+        {busy && <AlertBanner title="抽屉已锁定，关闭下方开关后可退出。" live />}
+        {tasks.map(task => (
+          <div key={task.name} className="space-y-2">
+            {!single && <h3 className="font-medium">{task.name}</h3>}
+            {tab === "info" ? (
+              <div className="flex items-center gap-2">
+                负责小组 · {task.team}
+                {!single && <StatusBadge domain="task" value={task.status} />}
+              </div>
+            ) : <p>{task.note}</p>}
+          </div>
+        ))}
+      </div>
+    </DetailDrawer>
+  )
+}
+
+function WorkspaceDemo() {
+  const [layout, setLayout] = useState("list")
+  const [team, setTeam] = useState("")
+  const [status, setStatus] = useState("")
+  const [query, setQuery] = useState("")
+  const [selected, setSelected] = useState<DemoTask[]>([])
+  const [preview, setPreview] = useState<DemoTask[]>([])
+  const scoped = demoTasks.filter(task => (!team || task.team === team) && task.name.includes(query.trim()))
+  const visible = scoped.filter(task => !status || task.status === status)
+
+  function filter(nextStatus = "", nextTeam = "", nextQuery = "") {
+    setSelected([])
+    setStatus(nextStatus)
+    setTeam(nextTeam)
+    setQuery(nextQuery)
+  }
+
+  const sidebar = (
+    <div className="grid gap-1">
+      {["", ...new Set(demoTasks.map(task => task.team))].map(group => (
+        <Button key={group} variant={team === group ? "secondary" : "ghost"} aria-pressed={team === group}
+          className={group ? "justify-start pl-6" : "justify-start"} onClick={() => filter(status, group, query)}>
+          {group || "全部小组"}
+        </Button>
+      ))}
+    </div>
+  )
+  const list = (
+    <ListPageShell
+      title="任务清单" icon={<ClipboardList />}
+      description="点击指标筛选，勾选任务可批量查看详情。"
+      metrics={
+        <MetricGrid>
+          <MetricCard label="任务总数" value={scoped.length} meta={team || "全部小组"} />
+          {["active", "review", "paused"].map(value => (
+            <MetricCard key={value} label={statusLabel("task", value)}
+              value={scoped.filter(task => task.status === value).length}
+              active={status === value} onSelect={() => filter(status === value ? "" : value, team, query)} />
+          ))}
+        </MetricGrid>
+      }
+      toolbar={<Input className="max-w-xs" aria-label="搜索示例任务" placeholder="搜索任务名称" value={query}
+        onChange={event => filter(status, team, event.target.value)} />}
+      count={`共 ${visible.length} 项`}
+      selectedCount={selected.length}
+      bulkActions={<Button size="sm" onClick={() => setPreview(selected)}>查看选中任务</Button>}
+      onClearSelection={() => setSelected([])}
+      footer={<p className="text-xs text-muted-foreground">演示数据 · 点击任务名称打开详情抽屉</p>}
+    >
+      {visible.length ? (
+        <Table aria-label="示例任务">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-10">
+                <Checkbox aria-label="全选可见任务"
+                  checked={selected.length === visible.length || (selected.length ? "indeterminate" : false)}
+                  onCheckedChange={checked => setSelected(checked ? visible : [])} />
+              </TableHead>
+              <TableHead>任务名称</TableHead><TableHead>小组</TableHead><TableHead>状态</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {visible.map(task => (
+              <TableRow key={task.name} data-state={selected.includes(task) ? "selected" : undefined}>
+                <TableCell>
+                  <Checkbox aria-label={`选择${task.name}`} checked={selected.includes(task)}
+                    onCheckedChange={checked => setSelected(items => checked ? [...items, task] : items.filter(item => item !== task))} />
+                </TableCell>
+                <TableCell><Button variant="link" className="px-0" onClick={() => setPreview([task])}>{task.name}</Button></TableCell>
+                <TableCell className="whitespace-nowrap">{task.team}</TableCell>
+                <TableCell><StatusBadge domain="task" value={task.status} /></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : (
+        <EmptyState framed={false} compact kind="filter" title="没有符合条件的任务"
+          description={[team, status && statusLabel("task", status), query.trim()].filter(Boolean).join(" · ")}
+          onReset={() => filter()} />
+      )}
+    </ListPageShell>
+  )
+
+  return (
+    <section aria-label="页面骨架演示" className="min-w-0 space-y-4">
+      <SegmentedControl label="页面骨架" value={layout}
+        onChange={next => { setLayout(next); filter(status, "", query) }}
+        options={[{ value: "list", label: "列表页", icon: Table2 }, { value: "split", label: "左树右表", icon: FolderTree }]} />
+      {layout === "split" ? (
+        <SplitWorkspaceShell sidebar={sidebar} sidebarLabel="任务小组">{list}</SplitWorkspaceShell>
+      ) : list}
+      {preview.length > 0 && <TaskPreview tasks={preview} onClose={() => setPreview([])} />}
+    </section>
+  )
+}
+
 export function InteractionPage() {
   return (
     <div className="flex flex-col gap-4">
@@ -314,6 +458,7 @@ export function InteractionPage() {
         <h1 className="text-2xl font-bold tracking-tight">交互组件</h1>
         <p className="text-sm text-muted-foreground">按来源分类 · 默认演示</p>
       </div>
+      <WorkspaceDemo />
       <section aria-label="共享组件演示" className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
         <FieldDemo />
         <EmptyDemo />
