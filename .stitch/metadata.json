@@ -475,9 +475,23 @@
       "category": "existing",
       "component": "web/src/components/capability-pages.tsx",
       "protectedCore": null,
-      "screenId": null,
+      "screenId": "f0345edddf8b416da6fe401d83125601",
       "screenInstanceId": null,
-      "status": "pending"
+      "status": "implemented",
+      "baselineScreenId": "05a51da927ad4ab9825af91caeffcf10",
+      "variantScreenIds": [
+        "ec2da922da69471abb9ac818f2d99d81",
+        "f0345edddf8b416da6fe401d83125601"
+      ],
+      "selected": "B",
+      "userConfirmed": true,
+      "scope": "仅交互组件页内容区，顶部分类页签、全分类搜索、演示入口与通栏组件目录，保留平台顶栏和侧栏",
+      "artifacts": [
+        "artifacts/stitch-tmp/capabilities-interaction/current.png",
+        "artifacts/stitch-tmp/capabilities-interaction/baseline.png",
+        "artifacts/stitch-tmp/capabilities-interaction/layout-a.png",
+        "artifacts/stitch-tmp/capabilities-interaction/layout-b.png"
+      ]
     },
     {
       "route": "/capabilities/type",

@@ -16,7 +16,7 @@
 | [底层能力/交互组件/src/ui/action-toast.tsx](../底层能力/交互组件/src/ui/action-toast.tsx) | 全局操作反馈提示 · 复用 SwipeToast 与 StatusMark 封装统一轻提示，支持完成、报错与进行中动效 | ActionToastHost、ActionToastItem、ActionToastKind、actionToast | 15 |
 | [底层能力/交互组件/src/ui/alert-banner.tsx](../底层能力/交互组件/src/ui/alert-banner.tsx) | 页内提示 · 常驻说明、预检警告与错误重试 | AlertBanner、AlertBannerProps、AlertBannerTone | 1 |
 | [底层能力/交互组件/src/ui/avatar.tsx](../底层能力/交互组件/src/ui/avatar.tsx) | 头像 · 账号与成员展示 | Avatar、AvatarBadge、AvatarFallback、AvatarGroup、AvatarGroupCount、AvatarImage | 2 |
-| [底层能力/交互组件/src/ui/badge.tsx](../底层能力/交互组件/src/ui/badge.tsx) | 徽标 · 标签、状态和筛选摘要 | Badge | 18 |
+| [底层能力/交互组件/src/ui/badge.tsx](../底层能力/交互组件/src/ui/badge.tsx) | 徽标 · 标签、状态和筛选摘要 | Badge | 19 |
 | [底层能力/交互组件/src/ui/button.tsx](../底层能力/交互组件/src/ui/button.tsx) | 操作按钮 · 主操作、次操作、图标操作和禁用状态 | Button、buttonVariants | 73 |
 | [底层能力/交互组件/src/ui/card.tsx](../底层能力/交互组件/src/ui/card.tsx) | 卡片 · 内容分区与概览 | Card、CardAction、CardContent、CardDescription、CardFooter、CardHeader、CardTitle | 3 |
 | [底层能力/交互组件/src/ui/catalog.ts](../底层能力/交互组件/src/ui/catalog.ts) | — | foundationComponents | 1 |
@@ -35,13 +35,13 @@
 | [底层能力/交互组件/src/ui/faceted-filter.tsx](../底层能力/交互组件/src/ui/faceted-filter.tsx) | 多选筛选 · 可搜索选项、计数、选中摘要及重置 | FacetOption、FacetedFilter | 7 |
 | [底层能力/交互组件/src/ui/form-field.tsx](../底层能力/交互组件/src/ui/form-field.tsx) | 表单字段 · 关联标签、提示与校验错误，搭配 FormSection 分组排版 | FormField、FormFieldProps、FormSection、FormSectionProps | 1 |
 | [底层能力/交互组件/src/ui/inline-name-form.tsx](../底层能力/交互组件/src/ui/inline-name-form.tsx) | — | InlineNameForm | 2 |
-| [底层能力/交互组件/src/ui/input-group.tsx](../底层能力/交互组件/src/ui/input-group.tsx) | 组合输入 · 带前后操作的表单输入 | InputGroup、InputGroupAddon、InputGroupButton、InputGroupInput、InputGroupText、InputGroupTextarea | 0 |
+| [底层能力/交互组件/src/ui/input-group.tsx](../底层能力/交互组件/src/ui/input-group.tsx) | 组合输入 · 带前后操作的表单输入 | InputGroup、InputGroupAddon、InputGroupButton、InputGroupInput、InputGroupText、InputGroupTextarea | 1 |
 | [底层能力/交互组件/src/ui/input.tsx](../底层能力/交互组件/src/ui/input.tsx) | 输入框 · 短文本和表单输入 | Input、inputClasses | 39 |
 | [底层能力/交互组件/src/ui/loading-indicator.tsx](../底层能力/交互组件/src/ui/loading-indicator.tsx) | 等待与结果动画 · 复用 StatusMark 运行／完成／失败状态，支持弹窗、按钮与减少动态效果偏好 | BusyLabel、BusyLabelProps、LoadingIndicator、LoadingIndicatorProps | 18 |
 | [底层能力/交互组件/src/ui/metric-card.tsx](../底层能力/交互组件/src/ui/metric-card.tsx) | 指标卡 · 搭配 MetricGrid 展示静态数值或可点击的筛选概览 | MetricCard、MetricCardProps、MetricGrid、MetricGridProps | 1 |
 | [底层能力/交互组件/src/ui/month-agenda-calendar.tsx](../底层能力/交互组件/src/ui/month-agenda-calendar.tsx) | — | MonthAgendaCalendar、MonthAgendaEvent | 1 |
 | [底层能力/交互组件/src/ui/nested-table.tsx](../底层能力/交互组件/src/ui/nested-table.tsx) | — | NestedTable、NestedTableProps | 0 |
-| [底层能力/交互组件/src/ui/page-header.tsx](../底层能力/交互组件/src/ui/page-header.tsx) | — | PageHeader、PageToolbar | 6 |
+| [底层能力/交互组件/src/ui/page-header.tsx](../底层能力/交互组件/src/ui/page-header.tsx) | — | PageHeader、PageToolbar | 7 |
 | [底层能力/交互组件/src/ui/page-search.tsx](../底层能力/交互组件/src/ui/page-search.tsx) | — | PageSearch | 7 |
 | [底层能力/交互组件/src/ui/page-shell.tsx](../底层能力/交互组件/src/ui/page-shell.tsx) | 列表与分栏骨架 · 统一筛选、批量操作和分页，搭配 SplitWorkspaceShell 添加分类导航 | ListPageShell、ListPageShellProps、SplitWorkspaceShell、SplitWorkspaceShellProps | 1 |
 | [底层能力/交互组件/src/ui/popover.tsx](../底层能力/交互组件/src/ui/popover.tsx) | 浮层 · 轻量筛选及辅助操作面板 | Popover、PopoverAnchor、PopoverContent、PopoverTrigger | 0 |
@@ -62,7 +62,7 @@
 | [底层能力/交互组件/src/ui/status-catalog.ts](../底层能力/交互组件/src/ui/status-catalog.ts) | — | StatusEntry、StatusTone、domainStatuses、getStatus、reviewStageClass、statusCatalog、statusLabel、statusToneClass、statusTones、toneNames | 8 |
 | [底层能力/交互组件/src/ui/switch.tsx](../底层能力/交互组件/src/ui/switch.tsx) | 开关 · 启用或停用单项设置，支持两种尺寸 | Switch、SwitchProps | 1 |
 | [底层能力/交互组件/src/ui/table.tsx](../底层能力/交互组件/src/ui/table.tsx) | 列表表格 · 语义表格、局部横向滚动和选择状态 | Table、TableBody、TableCaption、TableCell、TableHead、TableHeader、TableRow | 2 |
-| [底层能力/交互组件/src/ui/tabs.tsx](../底层能力/交互组件/src/ui/tabs.tsx) | — | Tabs、TabsContent、TabsList、TabsTrigger | 5 |
+| [底层能力/交互组件/src/ui/tabs.tsx](../底层能力/交互组件/src/ui/tabs.tsx) | — | Tabs、TabsContent、TabsList、TabsTrigger | 6 |
 | [底层能力/交互组件/src/ui/task-board.tsx](../底层能力/交互组件/src/ui/task-board.tsx) | — | SortableTask、TaskBoard、TaskColumn | 2 |
 | [底层能力/交互组件/src/ui/task-card.tsx](../底层能力/交互组件/src/ui/task-card.tsx) | — | TaskCard | 2 |
 | [底层能力/交互组件/src/ui/text-diff.tsx](../底层能力/交互组件/src/ui/text-diff.tsx) | — | DiffLine、TextDiffView、computeLineDiff、extractReadableLines | 3 |
