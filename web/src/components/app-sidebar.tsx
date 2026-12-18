@@ -12,7 +12,7 @@ import {
   Sparkles,
   Table2,
   Type,
-  Bot, Workflow, Users, Monitor, Settings2, Boxes, ShieldCheck,
+  Bot, Workflow, Users, Monitor, Settings2, Boxes,
   type LucideIcon,
 } from "lucide-react"
 
@@ -68,10 +68,12 @@ export function AppSidebar({
   onSelect,
   aiAdmin = false,
   account,
+  canReviewHub = false,
 }: {
   moduleId: "planning" | "capabilities" | "ai"
   aiAdmin?: boolean
   account: PlatformAccount | null
+  canReviewHub?: boolean
   activeId: string
   onSelect: (id: string) => void
 }) {
@@ -99,7 +101,8 @@ export function AppSidebar({
           activeId={activeId}
           onSelect={onSelect}
         />
-        {account?.role === "admin" && <SidebarMenuList label="工作空间管理" items={[{ id: "people", title: "人员管理", icon: Users }, { id: "approval-center", title: "审核中心", icon: ClipboardCheck }, { id: "data-control", title: "数据管控", icon: Database }, { id: "hub-admin", title: "能力库管理", icon: ShieldCheck }]} activeId={activeId} onSelect={onSelect} />}
+        {account?.role === "admin" && <SidebarMenuList label="工作空间管理" items={[{ id: "people", title: "人员管理", icon: Users }, { id: "approval-center", title: "审核中心", icon: ClipboardCheck }, { id: "data-control", title: "数据管控", icon: Database }]} activeId={activeId} onSelect={onSelect} />}
+        {account?.role !== "admin" && canReviewHub && <SidebarMenuList label="工作空间管理" items={[{ id: "approval-center", title: "审核中心", icon: ClipboardCheck }]} activeId={activeId} onSelect={onSelect} />}
       </SidebarContent>
       <SidebarFooter>
         <UserMenu compact account={account} />

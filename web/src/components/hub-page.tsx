@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react"
+import JSZip from "jszip"
 import { PageHeader } from "@capability-ui/page-header"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -6,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
 import { platformApi } from "@/lib/platform-api"
 import {
-  Bell, BookOpen, Boxes, Check, Download, FileDown, FileUp, Heart, MessageCircle, Package, Plus,
+  Bell, BookOpen, Boxes, Check, Download, FileDown, FileUp, Heart, MessageCircle, Package, Pencil, Plus,
   RefreshCw, Search, Send, ShieldCheck, Trash2, Upload, X,
 } from "lucide-react"
 
@@ -27,6 +28,71 @@ const STATUS_CLASS: Record<string, string> = {
   rejected: "bg-destructive/10 text-destructive",
 }
 const CHUNK_SIZE = 8 * 1024 * 1024
+const MAX_SKILL_MB = 100
+const MAX_TOOL_MB = 500
+const TOOL_EXTS = [".exe", ".dmg", ".apk", ".msi", ".appimage", ".zip", ".tar.gz", ".7z", ".deb", ".rpm", ".ipa"]
+
+function uploadIssue(file: File, mode: "skill" | "tool") {
+  const name = file.name.toLowerCase()
+  if (mode === "skill") {
+    if (!name.endsWith(".zip")) return "技能 / 专家包仅支持 .zip 文件。"
+    if (file.size > MAX_SKILL_MB * 1024 * 1024) return `技能包体积超过上限 ${MAX_SKILL_MB}MB。`
+    return ""
+  }
+  if (!TOOL_EXTS.some(ext => name.endsWith(ext))) return `工具应用仅支持 ${TOOL_EXTS.map(ext => ext.slice(1)).join(" / ")} 文件。`
+  if (file.size > MAX_TOOL_MB * 1024 * 1024) return `工具安装包体积超过上限 ${MAX_TOOL_MB}MB。`
+  return ""
+}
+
+const MAX_FILE_MB = 50
+const MAX_FILE_COUNT = 500
+const MAX_UNCOMPRESSED_MB = 500
+const FOLDER_EXCLUDE = new Set([".git", "node_modules", "__pycache__", ".DS_Store", "__MACOSX"])
+
+type FolderEntry = {
+  isFile: boolean; isDirectory: boolean; name: string
+  file?: (ok: (file: File) => void, err: (error: unknown) => void) => void
+  createReader?: () => { readEntries: (ok: (entries: FolderEntry[]) => void, err: (error: unknown) => void) => void }
+}
+
+function droppedDirectory(items: DataTransferItemList | undefined) {
+  const item = items?.[0] as (DataTransferItem & { webkitGetAsEntry?: () => FolderEntry | null }) | undefined
+  const entry = item?.webkitGetAsEntry?.()
+  return entry?.isDirectory ? entry : null
+}
+
+function readDirectory(dir: FolderEntry): Promise<FolderEntry[]> {
+  const reader = dir.createReader?.()
+  if (!reader) return Promise.resolve([])
+  return new Promise((resolve, reject) => {
+    const all: FolderEntry[] = []
+    const next = () => reader.readEntries(batch => {
+      if (!batch.length) { resolve(all); return }
+      all.push(...batch)
+      next()
+    }, reject)
+    next()
+  })
+}
+
+function readEntryFile(entry: FolderEntry) {
+  return new Promise<File>((resolve, reject) => {
+    if (!entry.file) { reject(new Error("无法读取文件")); return }
+    entry.file(resolve, reject)
+  })
+}
+
+async function collectFolder(entry: FolderEntry, path: string, out: { path: string; file: File }[]) {
+  if (entry.isFile) {
+    out.push({ path, file: await readEntryFile(entry) })
+    return
+  }
+  if (!entry.isDirectory) return
+  for (const child of await readDirectory(entry)) {
+    if (FOLDER_EXCLUDE.has(child.name)) continue
+    await collectFolder(child, `${path}/${child.name}`, out)
+  }
+}
 
 type Account = { id: string; name: string; role: "admin" | "user"; can_review?: boolean; is_admin?: boolean }
 type Version = { id: number; version: string; changelog: string; file_size: number; created_at: string; status: string }
@@ -37,11 +103,13 @@ type PackageRow = {
   published_version?: string; platform?: string; file_ext?: string; reject_note?: string; updated_at?: string;
   versions?: Version[]; view_version?: { version: string } | null;
 }
-type PublishRequest = {
-  id: number; pkg_name: string; display_name: string; type: string; author_name: string;
-  kind: string; status: string; cur_version: string; published_version: string; note: string;
-  review_note: string; changelog: string; needs_review: number; category: string; tags: string;
-  summary: string; created_at: string; file_size: number;
+type UploadInfo = {
+  name?: string; version?: string; is_update?: boolean; idempotent?: boolean; asset_type?: string;
+  changes?: string[]; warnings?: string[]
+}
+type UploadPrefill = {
+  name: string; display_name: string; type: string; version: string;
+  category: string; tags: string; summary: string; description: string; platform: string;
 }
 type UpdateRow = {
   id: number; version: string; channel: string; file_name: string; file_size: number; sha256: string;
@@ -104,9 +172,23 @@ async function chunkedUpload(file: File, target: "tool" | "update", meta: object
     }
     onProgress(Math.round(((i + 1) * 100) / total))
   }
-  return post<{ ok: boolean; errors?: string[]; package?: unknown; update?: unknown }>("/upload/merge", {
+  return post<{ ok: boolean; errors?: string[]; package?: unknown; update?: unknown; info?: UploadInfo }>("/upload/merge", {
     upload_id: init.upload_id, total, target, filename: file.name, meta,
   })
+}
+
+function nextVersion(cur?: string) {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(cur || "")
+  return m ? `${m[1]}.${m[2]}.${Number(m[3]) + 1}` : ""
+}
+
+function importSummary(prefix: string, pkg?: PackageRow, info?: UploadInfo) {
+  const name = pkg?.display_name || pkg?.name || info?.name || ""
+  const ver = info?.version ? ` v${info.version}` : ""
+  const head = info?.idempotent ? `内容未变化，已是最新版本${ver}：${name}`
+    : `${prefix}：${name}${ver}${info?.is_update ? "（新版本）" : ""}`
+  const extra = [...(info?.changes || []).map(c => `变更：${c}`), ...(info?.warnings || [])]
+  return extra.length ? `${head}。${extra.join("；")}` : `${head}。`
 }
 
 // ---------------------------------------------------------------------------
@@ -142,6 +224,17 @@ function SquareView({ account }: { account: Account }) {
     } catch (e) { setError(errText(e)) }
     finally { setBusy(false) }
   }, [])
+  useEffect(() => {
+    const openFromHash = () => {
+      if (!location.hash.startsWith("#hub/")) return
+      const part = decodeURIComponent(location.hash.slice(5).split("?")[0])
+      if (!part || part === "square" || part === "workspace" || part === "admin") return
+      void openDetail(part)
+    }
+    openFromHash()
+    window.addEventListener("hashchange", openFromHash)
+    return () => window.removeEventListener("hashchange", openFromHash)
+  }, [openDetail])
   const refreshSocial = async (name: string) => setSocial(await api<Social>("/comments?name=" + encodeURIComponent(name)))
 
   async function submitComment(e: FormEvent) {
@@ -250,26 +343,36 @@ function SquareView({ account }: { account: Account }) {
 // ---------------------------------------------------------------------------
 function WorkspaceView({ account }: { account: Account }) {
   const [tab, setTab] = useState<"packages" | "upload" | "memory" | "messages">("packages")
-  const canReview = account.is_admin || account.can_review
+  const [prefill, setPrefill] = useState<UploadPrefill | null>(null)
+  function uploadNew(pkg: PackageRow) {
+    setPrefill({
+      name: pkg.name, display_name: pkg.display_name || pkg.name, type: pkg.type,
+      version: nextVersion(pkg.latest_version), category: pkg.category || "未分类",
+      tags: pkg.tags || "", summary: pkg.summary || "", description: pkg.description || "",
+      platform: pkg.platform || "windows",
+    })
+    setTab("upload")
+  }
   return <div className="grid gap-4">
     <PageHeader icon={<Boxes className="size-5" />} title="我的能力工作台"
-      description="上传的资源先进入个人仓库，发布到广场需管理员审核。" />
+      description="上传的资源先进入个人仓库，发布到广场需经「审核中心」审核。" />
     <div className="flex flex-wrap gap-2">
       {([["packages", "我的资源", Package], ["upload", "上传资源", Upload], ["memory", "智能体记忆", BookOpen], ["messages", "消息中心", Bell]] as const).map(([id, label, Icon]) =>
-        <Button key={id} size="sm" variant={tab === id ? "default" : "outline"} onClick={() => setTab(id)}><Icon />{label}</Button>)}
-      {canReview ? <Button size="sm" variant="outline" onClick={() => { location.hash = "#hub/admin" }}><ShieldCheck />发布审核</Button> : null}
+        <Button key={id} size="sm" variant={tab === id ? "default" : "outline"} onClick={() => { if (id !== "upload") setPrefill(null); setTab(id) }}><Icon />{label}</Button>)}
     </div>
-    {tab === "packages" ? <MyPackages account={account} /> : null}
-    {tab === "upload" ? <UploadPanel account={account} /> : null}
+    {tab === "packages" ? <MyPackages account={account} onUploadNew={uploadNew} /> : null}
+    {tab === "upload" ? <UploadPanel account={account} prefill={prefill} onClearPrefill={() => setPrefill(null)} /> : null}
     {tab === "memory" ? <MemoryPanel /> : null}
     {tab === "messages" ? <MessagesPanel /> : null}
   </div>
 }
 
-function MyPackages({ account }: { account: Account }) {
+function MyPackages({ account, onUploadNew }: { account: Account; onUploadNew: (pkg: PackageRow) => void }) {
   const [items, setItems] = useState<PackageRow[]>([]), [error, setError] = useState(""), [notice, setNotice] = useState("")
   const [busy, setBusy] = useState(false), [target, setTarget] = useState<PackageRow | null>(null)
   const [form, setForm] = useState({ summary: "", category: "", tags: "", note: "" })
+  const [editTarget, setEditTarget] = useState<PackageRow | null>(null), [editError, setEditError] = useState("")
+  const [editForm, setEditForm] = useState({ display_name: "", summary: "", description: "", category: "未分类", tags: "", platform: "windows" })
   const load = useCallback(async () => {
     try { setItems((await api<{ items: PackageRow[] }>("/workspace")).items || []) }
     catch (e) { setError(errText(e)) }
@@ -279,12 +382,33 @@ function MyPackages({ account }: { account: Account }) {
     setTarget(pkg)
     setForm({ summary: pkg.summary || "", category: pkg.category || "未分类", tags: pkg.tags || "", note: "" })
   }
+  function openEdit(pkg: PackageRow) {
+    setEditError("")
+    setEditTarget(pkg)
+    setEditForm({
+      display_name: pkg.display_name || pkg.name, summary: pkg.summary || "", description: pkg.description || "",
+      category: pkg.category || "未分类", tags: pkg.tags || "", platform: pkg.platform || "windows",
+    })
+  }
+  async function saveEdit() {
+    if (!editTarget || busy) return
+    setBusy(true); setEditError(""); setNotice("")
+    try {
+      const payload = editTarget.type === "tool" ? editForm
+        : { display_name: editForm.display_name, summary: editForm.summary, description: editForm.description, category: editForm.category, tags: editForm.tags }
+      await post("/package/edit", { name: editTarget.name, ...payload })
+      setNotice(`《${editForm.display_name}》信息已保存。`)
+      setEditTarget(null); await load()
+    } catch (e) { setEditError(errText(e)) }
+    finally { setBusy(false) }
+  }
   async function run(action: "publish" | "withdraw", pkg: PackageRow) {
     setBusy(true); setError(""); setNotice("")
     try {
       if (action === "publish") await post("/publish/request", { name: pkg.name, ...form })
       else await post("/publish/withdraw", { name: pkg.name })
-      setNotice(action === "publish" ? "发布申请已提交，等待管理员审核。" : "已从广场撤回。")
+      setNotice(action === "publish" ? "发布申请已提交，等待审核中心处理。"
+        : pkg.publish_status === "pending" ? "已撤回发布申请。" : "已从广场撤回。")
       setTarget(null); await load()
     } catch (e) { setError(errText(e)) }
     finally { setBusy(false) }
@@ -304,10 +428,12 @@ function MyPackages({ account }: { account: Account }) {
             </div>
             <div className="flex flex-wrap gap-2">
               <a href={API + "/download/" + encodeURIComponent(p.name)} download className="inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-xs hover:bg-muted"><Download className="size-3" />下载</a>
-              {p.publish_status === "published"
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => openEdit(p)}><Pencil />编辑信息</Button>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => onUploadNew(p)}><Upload />上传新版本</Button>
+              {p.publish_status === "published" || p.publish_status === "pending"
                 ? <Button variant="outline" size="sm" disabled={busy} onClick={() => void run("withdraw", p)}>撤回</Button>
-                : <Button size="sm" disabled={busy || p.publish_status === "pending"} onClick={() => openPublish(p)}>
-                  {p.publish_status === "pending" ? "审核中" : "申请发布"}</Button>}
+                : <Button size="sm" disabled={busy} onClick={() => openPublish(p)}>
+                  {p.publish_status === "rejected" ? "重新申请发布" : "申请发布"}</Button>}
             </div>
           </div>)}
         </div>}
@@ -328,51 +454,210 @@ function MyPackages({ account }: { account: Account }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    <Dialog open={!!editTarget} onOpenChange={open => { if (!open) setEditTarget(null) }}>
+      <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+        <DialogHeader><DialogTitle>编辑资源信息</DialogTitle>
+          <DialogDescription>资源标识 {editTarget?.name} 不可修改；仅更新仓库与广场展示信息，不影响已上传版本内容。</DialogDescription></DialogHeader>
+        <ErrorBar text={editError} />
+        <div className="grid gap-3">
+          <Field label="显示名称"><Input value={editForm.display_name} onChange={e => setEditForm({ ...editForm, display_name: e.target.value })} maxLength={80} /></Field>
+          <Field label="分类"><select className={inputCls} value={editForm.category} onChange={e => setEditForm({ ...editForm, category: e.target.value })}>{CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}</select></Field>
+          <Field label="标签（逗号分隔）"><Input value={editForm.tags} onChange={e => setEditForm({ ...editForm, tags: e.target.value })} /></Field>
+          {editTarget?.type === "tool" ? <Field label={`适用平台（${PLATFORMS.join(" / ")}）`}><Input value={editForm.platform} onChange={e => setEditForm({ ...editForm, platform: e.target.value })} placeholder="windows,linux" /></Field> : null}
+          <Field label="简介"><Input value={editForm.summary} onChange={e => setEditForm({ ...editForm, summary: e.target.value })} maxLength={200} /></Field>
+          <Field label="详细说明"><Textarea value={editForm.description} onChange={e => setEditForm({ ...editForm, description: e.target.value })} maxLength={4000} /></Field>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={() => setEditTarget(null)}>取消</Button>
+          <Button size="sm" disabled={busy || !editForm.display_name.trim()} onClick={() => void saveEdit()}>保存</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     <p className="text-xs text-muted-foreground">当前账号：{account.name}（{account.role === "admin" ? "管理员" : "普通用户"}）</p>
   </div>
 }
 
-function UploadPanel({ account }: { account: Account }) {
-  const [mode, setMode] = useState<"skill" | "tool">("skill")
-  const [file, setFile] = useState<File | null>(null), [busy, setBusy] = useState(false), [progress, setProgress] = useState(0)
+function FileDropZone({ file, accept, hint, placeholder, disabled, onPick, onFolderEntry }: {
+  file: File | null; accept: string; hint: string; placeholder?: string; disabled: boolean
+  onPick: (file: File | null) => void; onFolderEntry?: (entry: FolderEntry) => void
+}) {
+  const [dragging, setDragging] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const dragProps = {
+    onDragEnter: (e: DragEvent<HTMLDivElement>) => { e.preventDefault(); if (!disabled) setDragging(true) },
+    onDragOver: (e: DragEvent<HTMLDivElement>) => {
+      e.preventDefault()
+      if (!disabled) { e.dataTransfer.dropEffect = "copy"; setDragging(true) }
+    },
+    onDragLeave: (e: DragEvent<HTMLDivElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+    },
+    onDrop: (e: DragEvent<HTMLDivElement>) => {
+      e.preventDefault(); setDragging(false)
+      if (disabled) return
+      const dir = droppedDirectory(e.dataTransfer.items)
+      if (dir) { onFolderEntry?.(dir); return }
+      onPick(e.dataTransfer.files?.[0] || null)
+    },
+  }
+  return <div role="button" tabIndex={disabled ? -1 : 0} aria-disabled={disabled}
+    aria-label="上传文件或文件夹：拖拽到此处，或点击选择文件" {...dragProps}
+    onClick={() => { if (!disabled) inputRef.current?.click() }}
+    onKeyDown={e => { if (!disabled && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); inputRef.current?.click() } }}
+    className={`flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-5 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${dragging ? "border-primary bg-primary/5" : "border-border bg-muted/30 hover:border-primary/60 hover:bg-muted/50"}`}>
+    <input ref={inputRef} type="file" accept={accept} className="hidden" disabled={disabled}
+      onChange={e => { const picked = e.target.files?.[0] || null; e.target.value = ""; onPick(picked) }} />
+    {file ? <div className="flex flex-wrap items-center justify-center gap-2">
+        <FileUp className="size-4 text-primary" />
+        <span className="max-w-full break-all text-sm font-medium">{file.name}</span>
+        <span className="text-xs text-muted-foreground">{(file.size / 1024 / 1024).toFixed(1)} MB</span>
+      </div>
+      : <><FileUp className="size-5 text-muted-foreground" />
+        <span className="text-sm">{dragging ? "松手即可选中" : placeholder || "拖拽文件到此处，或点击选择文件"}</span>
+        <span className="text-xs text-muted-foreground">{hint}</span></>}
+  </div>
+}
+
+function UploadPanel({ account, prefill, onClearPrefill }: {
+  account: Account; prefill: UploadPrefill | null; onClearPrefill: () => void
+}) {
+  const [mode, setMode] = useState<"skill" | "tool">(prefill?.type === "tool" ? "tool" : "skill")
+  const [file, setFile] = useState<File | null>(null), [busy, setBusy] = useState(false), [packing, setPacking] = useState(false), [progress, setProgress] = useState(0)
   const [error, setError] = useState(""), [notice, setNotice] = useState("")
-  const [meta, setMeta] = useState({ name: "", display_name: "", version: "", category: "效率提升", tags: "", summary: "", description: "", platform: "windows" })
-  const [fileKey, setFileKey] = useState(0)
+  const [meta, setMeta] = useState({
+    name: prefill?.name || "", display_name: prefill?.display_name || "", version: prefill?.version || "",
+    category: prefill?.category || "效率提升", tags: prefill?.tags || "", summary: prefill?.summary || "",
+    description: prefill?.description || "", platform: prefill?.platform || "windows", changelog: "",
+  })
+  const dirInputRef = useRef<HTMLInputElement>(null)
+  const locked = busy || packing
   const set = <K extends keyof typeof meta>(key: K, value: (typeof meta)[K]) => setMeta(prev => ({ ...prev, [key]: value }))
+  function switchMode(next: "skill" | "tool") {
+    if (locked || prefill || next === mode) return
+    setMode(next); setFile(null); setError(""); setNotice("")
+  }
+  function pick(next: File | null) {
+    if (locked) return
+    setError(""); setNotice("")
+    if (!next) { setFile(null); return }
+    const issue = uploadIssue(next, mode)
+    if (issue) { setFile(null); setError(issue); return }
+    setFile(next)
+  }
+
+  async function packFolder(folderName: string, entries: { path: string; file: File }[]) {
+    if (locked) return
+    setFile(null); setError(""); setNotice("")
+    const kept = entries.filter(({ path }) => !path.split("/").some(seg => FOLDER_EXCLUDE.has(seg)))
+    if (!kept.length) { setError("文件夹为空，无法打包。"); return }
+    if (kept.length > MAX_FILE_COUNT) { setError(`文件夹内文件数 ${kept.length} 超过上限 ${MAX_FILE_COUNT}。`); return }
+    const oversized = kept.find(({ file }) => file.size > MAX_FILE_MB * 1024 * 1024)
+    if (oversized) { setError(`文件 ${oversized.path} 超过单文件上限 ${MAX_FILE_MB}MB。`); return }
+    const total = kept.reduce((sum, item) => sum + item.file.size, 0)
+    if (total > MAX_UNCOMPRESSED_MB * 1024 * 1024) { setError(`文件夹内容总大小超过 ${MAX_UNCOMPRESSED_MB}MB 上限。`); return }
+    const hasManifest = kept.some(({ path }) => { const base = path.split("/").pop(); return base === "SKILL.md" || base === "EXPERT.md" })
+    if (!hasManifest) { setError("文件夹内未找到 SKILL.md（技能）或 EXPERT.md（专家），无法识别为包。"); return }
+    setPacking(true)
+    try {
+      const zip = new JSZip()
+      for (const { path, file: item } of kept) zip.file(path, item)
+      const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" })
+      if (blob.size > MAX_SKILL_MB * 1024 * 1024) {
+        setError(`文件夹打包后体积 ${(blob.size / 1024 / 1024).toFixed(1)}MB，超过上限 ${MAX_SKILL_MB}MB，请精简后重试。`)
+        return
+      }
+      setFile(new File([blob], `${folderName}.zip`, { type: "application/zip" }))
+    } catch (reason) {
+      setError(reason instanceof Error ? `文件夹打包失败：${reason.message}` : "文件夹打包失败，请重试。")
+    } finally { setPacking(false) }
+  }
+
+  async function handleFolderEntry(entry: FolderEntry) {
+    if (locked) return
+    if (mode === "tool") { setFile(null); setNotice(""); setError("工具应用仅支持单个安装包文件，不支持文件夹。"); return }
+    setError(""); setNotice("")
+    const entries: { path: string; file: File }[] = []
+    try {
+      for (const child of await readDirectory(entry)) {
+        if (FOLDER_EXCLUDE.has(child.name)) continue
+        await collectFolder(child, `${entry.name}/${child.name}`, entries)
+      }
+    } catch {
+      setFile(null); setError("读取文件夹失败，请重试。"); return
+    }
+    await packFolder(entry.name, entries)
+  }
+
+  function pickFolder(list: FileList | null) {
+    if (locked) return
+    const files = Array.from(list || [])
+    if (!files.length) return
+    const folderName = (files[0].webkitRelativePath || files[0].name).split("/")[0] || "package"
+    void packFolder(folderName, files.map(item => ({ path: item.webkitRelativePath || `${folderName}/${item.name}`, file: item })))
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!file || busy) return
+    if (!file || locked) return
     setBusy(true); setError(""); setNotice(""); setProgress(0)
     try {
       if (mode === "skill") {
-        const res = await fetch(API + "/upload", {
+        const params = new URLSearchParams()
+        if (prefill) params.set("name", prefill.name)
+        if (meta.version.trim()) params.set("version", meta.version.trim())
+        if (meta.changelog.trim()) params.set("changelog", meta.changelog.trim())
+        const qs = params.toString()
+        const res = await fetch(API + "/upload" + (qs ? "?" + qs : ""), {
           method: "POST", credentials: "same-origin",
           headers: { "Content-Type": "application/zip" }, body: file,
         })
-        const value = await res.json().catch(() => null) as { message?: string; error?: string; errors?: string[] } | null
+        const value = await res.json().catch(() => null) as { message?: string; error?: string; errors?: string[]; package?: PackageRow; info?: UploadInfo } | null
         if (!res.ok || value?.errors?.length) throw new Error(value?.errors?.join("；") || value?.message || value?.error || "上传失败")
-        setNotice(`已导入个人仓库：${(value as unknown as { package?: PackageRow })?.package?.display_name || file.name}`)
+        setNotice(importSummary(prefill ? "已上传新版本" : "已导入个人仓库", value?.package, value?.info))
       } else {
         const result = await chunkedUpload(file, "tool", {
           ...meta, file_ext: (file.name.match(/(\.tar\.gz|\.[^.]+)$/) || ["", ""])[1].replace(/^\./, ""),
         }, setProgress)
         if (!result.ok || result.errors?.length) throw new Error(result.errors?.join("；") || "导入失败")
-        setNotice("工具应用已导入个人仓库。")
+        setNotice(importSummary(prefill ? "已上传新版本" : "工具应用已导入个人仓库", result.package as PackageRow | undefined, result.info))
       }
-      setFile(null); setFileKey(k => k + 1)
+      setFile(null)
+      if (prefill) {
+        onClearPrefill()
+        setMeta({ name: "", display_name: "", version: "", category: "效率提升", tags: "", summary: "", description: "", platform: "windows", changelog: "" })
+      } else {
+        set("version", ""); set("changelog", "")
+      }
     } catch (reason) { setError(errText(reason)) }
     finally { setBusy(false) }
   }
   return <div className="grid gap-3">
     <ErrorBar text={error} /><NoticeBar text={notice} />
+    {prefill ? <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+      <span>正在为《{prefill.display_name}》上传新版本（资源标识 {prefill.name}，版本号不会覆盖已有版本）。</span>
+      <Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => { onClearPrefill(); setFile(null); setError(""); setNotice("")
+        setMeta({ name: "", display_name: "", version: "", category: "效率提升", tags: "", summary: "", description: "", platform: "windows", changelog: "" }) }}>改为上传新资源</Button>
+    </div> : null}
     <Panel title="上传资源" actions={<div className="flex gap-2">
-      <Button size="sm" variant={mode === "skill" ? "default" : "outline"} onClick={() => setMode("skill")}>技能 / 专家 zip（≤100MB）</Button>
-      <Button size="sm" variant={mode === "tool" ? "default" : "outline"} onClick={() => setMode("tool")}>工具应用（≤500MB）</Button>
+      <Button size="sm" variant={mode === "skill" ? "default" : "outline"} disabled={locked || !!prefill} onClick={() => switchMode("skill")}>技能 / 专家 zip（≤100MB）</Button>
+      <Button size="sm" variant={mode === "tool" ? "default" : "outline"} disabled={locked || !!prefill} onClick={() => switchMode("tool")}>工具应用（≤500MB）</Button>
     </div>}>
       <form onSubmit={e => void submit(e)} className="grid gap-3">
-        <Field label="选择文件"><Input key={fileKey} type="file" accept={mode === "skill" ? ".zip" : undefined}
-          onChange={e => setFile(e.target.files?.[0] || null)} /></Field>
+        <div className="grid gap-1 text-xs font-medium text-muted-foreground">
+          <span>选择文件{mode === "skill" ? "或文件夹" : ""}</span>
+          <FileDropZone file={file} disabled={locked} onPick={pick}
+            placeholder={packing ? "正在打包文件夹…" : mode === "skill" ? "拖拽 zip / 文件夹到此处，或点击选择文件" : "拖拽文件到此处，或点击选择文件"}
+            onFolderEntry={entry => void handleFolderEntry(entry)}
+            accept={mode === "skill" ? ".zip" : TOOL_EXTS.join(",")}
+            hint={mode === "skill" ? "支持 .zip 或技能/专家文件夹（自动打包），单个 ≤100MB" : "支持 exe / dmg / apk / msi / appimage / zip / tar.gz / 7z / deb / rpm / ipa，单个 ≤500MB"} />
+          {mode === "skill" ? <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => dirInputRef.current?.click()}><FileUp />选择文件夹</Button>
+            <span className="text-xs font-normal text-muted-foreground">文件夹自动打包为 zip 上传，自动忽略 .git / node_modules / __pycache__</span>
+            <input ref={dirInputRef} type="file" className="hidden" disabled={locked}
+              {...({ webkitdirectory: "" } as Record<string, string>)}
+              onChange={e => { pickFolder(e.target.files); e.currentTarget.value = "" }} />
+          </div> : null}
+        </div>
         {mode === "tool" ? <div className="grid gap-3 sm:grid-cols-2">
           <Field label="工具名称（小写字母/数字/连字符）"><Input value={meta.name} onChange={e => set("name", e.target.value)} placeholder="my-tool" required /></Field>
           <Field label="显示名称"><Input value={meta.display_name} onChange={e => set("display_name", e.target.value)} /></Field>
@@ -382,14 +667,22 @@ function UploadPanel({ account }: { account: Account }) {
           <Field label="标签（逗号分隔）"><Input value={meta.tags} onChange={e => set("tags", e.target.value)} /></Field>
           <Field label="简介"><Input value={meta.summary} onChange={e => set("summary", e.target.value)} maxLength={50} /></Field>
           <Field label="详细说明"><Textarea value={meta.description} onChange={e => set("description", e.target.value)} /></Field>
+          <Field label="更新日志"><Input value={meta.changelog} onChange={e => set("changelog", e.target.value)} placeholder="本次更新内容（可选）" /></Field>
           <p className="text-xs text-muted-foreground sm:col-span-2">允许扩展名：exe / dmg / apk / msi / appimage / zip / tar.gz / 7z / deb / rpm / ipa；平台可选 {PLATFORMS.join(" / ")}。</p>
-        </div> : <p className="text-xs text-muted-foreground">zip 内需包含 SKILL.md（技能）或 EXPERT.md（专家），元数据从 frontmatter 读取。</p>}
+        </div> : <div className="grid gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={prefill ? "版本（留空沿用 SKILL.md 声明；建议填写新版本号）" : "版本（可留空沿用 SKILL.md 声明）"}><Input value={meta.version} onChange={e => set("version", e.target.value)} placeholder="1.0.1" /></Field>
+            <Field label="更新日志"><Input value={meta.changelog} onChange={e => set("changelog", e.target.value)} placeholder="本次更新内容（可选）" /></Field>
+          </div>
+          <p className="text-xs text-muted-foreground">zip 或文件夹内需包含 SKILL.md（技能）或 EXPERT.md（专家），元数据从 frontmatter 读取；表单填写的版本 / 更新日志优先于 frontmatter。</p>
+        </div>}
         {busy && mode === "tool" ? <div className="grid gap-1">
           <div className="h-2 w-full overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} /></div>
           <span className="text-xs text-muted-foreground">分片上传进度 {progress}%（请勿关闭页面）</span>
         </div> : null}
-        <div className="flex gap-2"><Button type="submit" size="sm" disabled={busy || !file}><Upload />{busy ? "上传中…" : "开始上传"}</Button>
-          <span className="self-center text-xs text-muted-foreground">{file ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MB` : "未选择文件"}</span></div>
+        <div className="flex flex-wrap items-center gap-2"><Button type="submit" size="sm" disabled={locked || !file}><Upload />{busy ? "上传中…" : "开始上传"}</Button>
+          {file ? <Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => pick(null)}><X />移除文件</Button>
+            : <span className="text-xs text-muted-foreground">{packing ? "正在打包文件夹…" : "未选择文件"}</span>}</div>
       </form>
     </Panel>
     <p className="text-xs text-muted-foreground">上传归属：{account.name}。首传恒落个人仓库，发布到广场需审核。</p>
@@ -579,64 +872,19 @@ function MessagesPanel() {
 }
 
 // ---------------------------------------------------------------------------
-// 后台：发布审核 + 更新包分发（仅管理员）
+// 后台：工作台更新包分发（仅管理员）；发布审核已并入审核中心
 // ---------------------------------------------------------------------------
 function AdminView({ account }: { account: Account }) {
-  const [tab, setTab] = useState<"review" | "updates">("review")
   const [perm, setPerm] = useState<{ is_admin: boolean; can_review: boolean } | null>(null)
   useEffect(() => { let alive = true; api<{ is_admin: boolean; can_review: boolean }>("/session")
     .then(p => { if (alive) setPerm(p) }).catch(() => { if (alive) setPerm({ is_admin: false, can_review: false }) }); return () => { alive = false } }, [])
   const isAdmin = perm ? perm.is_admin : account.is_admin ?? account.role === "admin"
-  const canReview = perm ? perm.can_review : (isAdmin || account.can_review)
-  if (!canReview) return <div className="grid gap-3"><PageHeader icon={<ShieldCheck className="size-5" />} title="能力库管理" />
-    <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">仅管理员或审核员可访问。</p></div>
+  if (!isAdmin) return <div className="grid gap-3"><PageHeader icon={<ShieldCheck className="size-5" />} title="能力库管理" />
+    <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">仅管理员可访问能力库管理。</p></div>
   return <div className="grid gap-4">
     <PageHeader icon={<ShieldCheck className="size-5" />} title="能力库管理"
-      description={isAdmin ? "发布审核与工作台更新包分发统一在此维护；平台内只有这一套更新协议。" : "审核员可处理发布申请；更新包分发仅管理员可维护。"} />
-    <div className="flex gap-2">
-      <Button size="sm" variant={tab === "review" ? "default" : "outline"} onClick={() => setTab("review")}><Check />发布审核</Button>
-      {isAdmin ? <Button size="sm" variant={tab === "updates" ? "default" : "outline"} onClick={() => setTab("updates")}><Package />更新包分发</Button> : null}
-    </div>
-    {tab === "review" ? <ReviewPanel /> : (isAdmin ? <UpdatesPanel /> : null)}
-  </div>
-}
-
-function ReviewPanel() {
-  const [pending, setPending] = useState<PublishRequest[]>([]), [recent, setRecent] = useState<PublishRequest[]>([])
-  const [error, setError] = useState(""), [notice, setNotice] = useState(""), [busy, setBusy] = useState(false)
-  const [note, setNote] = useState("")
-  const load = useCallback(async () => {
-    try { const data = await api<{ items: PublishRequest[]; recent: PublishRequest[] }>("/publish/pending"); setPending(data.items || []); setRecent(data.recent || []) }
-    catch (e) { setError(errText(e)) }
-  }, [])
-  useEffect(() => { void load() }, [load])
-  async function review(id: number, action: "approve" | "reject") {
-    setBusy(true); setError(""); setNotice("")
-    try { await post("/publish/review", { id, action, note }); setNote(""); setNotice(action === "approve" ? "已通过并上架广场。" : "已驳回，资源退回作者个人仓库。"); await load() }
-    catch (e) { setError(errText(e)) }
-    finally { setBusy(false) }
-  }
-  return <div className="grid gap-3">
-    <ErrorBar text={error} /><NoticeBar text={notice} />
-    <Panel title={`待审核申请（${pending.length}）`} actions={<Button size="sm" variant="outline" onClick={() => void load()}><RefreshCw />刷新</Button>}>
-      <div className="mb-3"><Field label="审核意见（通过/驳回都会发给作者）"><Input value={note} onChange={e => setNote(e.target.value)} maxLength={200} placeholder="可选" /></Field></div>
-      {pending.length === 0 ? <p className="text-sm text-muted-foreground">暂无待审核申请。</p> : <div className="grid gap-2">
-        {pending.map(r => <div key={r.id} className="grid gap-2 rounded-lg border p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><span className="font-medium">{r.display_name}</span> <Chip className="bg-amber-100 text-amber-800">{r.kind === "update" ? "更新广场版本" : "首次上架"}</Chip></div>
-            <span className="text-xs text-muted-foreground">v{r.cur_version} · {r.author_name} · {r.created_at}</span>
-          </div>
-          <p className="text-xs text-muted-foreground">分类 {r.category || "—"} · 简介 {r.summary || "—"} {r.needs_review ? "· 含可执行文件，需重点检查" : ""}</p>
-          {r.note ? <p className="text-xs">作者说明：{r.note}</p> : null}
-          {r.changelog ? <p className="text-xs text-muted-foreground">更新日志：{r.changelog}</p> : null}
-          <div className="flex gap-2"><Button size="sm" disabled={busy} onClick={() => void review(r.id, "approve")}><Check />通过</Button>
-            <Button size="sm" variant="destructive" disabled={busy} onClick={() => void review(r.id, "reject")}><X />驳回</Button></div>
-        </div>)}
-      </div>}
-    </Panel>
-    {recent.length ? <Panel title="最近处理"><div className="grid gap-1 text-xs">
-      {recent.map(r => <div key={r.id} className="flex justify-between rounded-md bg-muted/50 px-2 py-1"><span>{r.display_name} · {r.status}</span><span>{r.review_note || "—"}</span></div>)}
-    </div></Panel> : null}
+      description="工作台更新包分发在此维护；能力库发布审核已合并到「审核中心 → 能力库发布审核」。" />
+    <UpdatesPanel />
   </div>
 }
 

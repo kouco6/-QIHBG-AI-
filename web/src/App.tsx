@@ -52,6 +52,7 @@ export default function App() {
   const [moduleId, setModuleId] = useState<ModuleId>(location.hash.startsWith("#ai/") ? "ai" : location.hash.startsWith("#capabilities") ? "capabilities" : "planning")
   const [pageId, setPageId] = useState<PageId>(hubPageFromHash(location.hash) || (location.hash.startsWith("#management/data-control") ? "data-control" : location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : location.hash === "#capabilities" ? "table" : location.hash.startsWith("#ai/") && ["worksite","collab","artifacts","templates","runner","stats","settings"].includes(location.hash.slice(4)) ? `ai-${location.hash.slice(4) as AiPageId}` : location.hash.startsWith("#ai/") ? "ai-worksite" : (location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : location.hash.startsWith("#planning/research") ? "research" : (location.hash.startsWith("#planning/center") || location.hash.startsWith("#planning/projects")) ? "planning-center" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : "overview"))
   const [sessionError, setSessionError] = useState("")
+  const [canReviewHub, setCanReviewHub] = useState<boolean | null>(null)
   const leaveGuard = useRef<LeaveGuard | null>(null)
   useEffect(() => {
     if (!signedIn) return
@@ -67,14 +68,30 @@ export default function App() {
       const next = await platformApi<PlatformAccount>('/platform/session')
       setAccount(next)
       setSignedIn(!next.must_change_password)
-      if (next.role !== 'admin') setPageId(page => (page === 'people' || page === 'approval-center' || page === 'data-control' || page === 'hub-admin') ? 'overview' : page)
+      if (next.role !== 'admin') setPageId(page => (page === 'people' || page === 'data-control' || page === 'hub-admin') ? 'overview' : page)
       setSessionError('')
     } catch (reason) {
       if (reason instanceof PlatformApiError && reason.status === 401) { setAccount(null); setSignedIn(false) }
       else setSessionError('无法更新账号状态，请检查连接后重试。')
     }
   }, [])
-  useEffect(() => { void platformApi<PlatformAccount>('/platform/session').then(account => { setAccount(account); setSignedIn(!account.must_change_password); if (account.role !== 'admin') setPageId(page => (page === 'people' || page === 'approval-center' || page === 'data-control' || page === 'hub-admin') ? 'overview' : page) }).catch(() => {}) }, [])
+  useEffect(() => { void platformApi<PlatformAccount>('/platform/session').then(account => { setAccount(account); setSignedIn(!account.must_change_password); if (account.role !== 'admin') setPageId(page => (page === 'people' || page === 'data-control' || page === 'hub-admin') ? 'overview' : page) }).catch(() => {}) }, [])
+  useEffect(() => {
+    if (!signedIn || !account) { setCanReviewHub(null); return }
+    if (account.role === 'admin') { setCanReviewHub(true); return }
+    let alive = true
+    setCanReviewHub(null)
+    platformApi<{ can_review?: boolean }>('/platform/hub/session')
+      .then(value => { if (alive) setCanReviewHub(!!value.can_review) })
+      .catch(() => { if (alive) setCanReviewHub(false) })
+    return () => { alive = false }
+  }, [signedIn, account?.id, account?.role])
+  useEffect(() => {
+    if (account && account.role !== 'admin' && pageId === 'approval-center' && canReviewHub === false) {
+      setPageId('overview')
+      history.replaceState(null, '', '#planning/overview')
+    }
+  }, [account, pageId, canReviewHub])
   useEffect(() => {
     const logout = async () => {
       if (leaveGuard.current && !await leaveGuard.current()) return
@@ -114,7 +131,7 @@ export default function App() {
   }, [signedIn])
 
   if (!signedIn) {
-    return <LoginPage onSuccess={next => { setAccount(next); setSignedIn(true); if (next.role !== 'admin' && (pageId === 'people' || pageId === 'approval-center' || pageId === 'data-control' || pageId === 'hub-admin')) { setPageId('overview'); if (location.hash.startsWith('#management/data-control')) history.replaceState(null, '', '#planning/overview') } setSessionError('') }} />
+    return <LoginPage onSuccess={next => { setAccount(next); setSignedIn(true); if (next.role !== 'admin' && (pageId === 'people' || pageId === 'data-control' || pageId === 'hub-admin')) { setPageId('overview'); if (location.hash.startsWith('#management/data-control')) history.replaceState(null, '', '#planning/overview') } setSessionError('') }} />
   }
 
   async function openModule(next: ModuleId) {
@@ -124,7 +141,8 @@ export default function App() {
     history.replaceState(null, "", next === "ai" ? "#ai/worksite" : "#" + next)
   }
   async function openPage(id: string) {
-    if ((id === 'people' || id === 'approval-center' || id === 'data-control' || id === 'hub-admin') && account?.role !== 'admin') return
+    if ((id === 'people' || id === 'data-control' || id === 'hub-admin') && account?.role !== 'admin') return
+    if (id === 'approval-center' && account?.role !== 'admin' && canReviewHub !== true) return
     if (id === pageId) return
     if (leaveGuard.current && !await leaveGuard.current()) return
     setPageId(id as PageId)
@@ -142,7 +160,7 @@ export default function App() {
   return (
     <TooltipProvider>
       <SidebarProvider>
-        <AppSidebar aiAdmin={aiAdmin} moduleId={moduleId} activeId={pageId} onSelect={id => void openPage(id)} account={account} />
+        <AppSidebar aiAdmin={aiAdmin} moduleId={moduleId} activeId={pageId} onSelect={id => void openPage(id)} account={account} canReviewHub={canReviewHub === true} />
         <SidebarInset className="min-w-0">
           <header className="sticky top-0 z-20 flex min-h-16 shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-3 sm:gap-3 sm:px-4">
             <SidebarTrigger />
@@ -185,7 +203,7 @@ export default function App() {
             {pageId === "planning-center" && account ? <Suspense fallback={<p role="status">正在加载企划中心…</p>}><PlanningCenterPage account={account} registerGuard={registerGuard}/></Suspense> : null}
             {pageId === "reviews" && account ? <ReviewsPage account={account} registerGuard={registerGuard} /> : null}
             {pageId === "templates" ? <TemplatesPage account={account} registerGuard={registerGuard} /> : null}
-            {pageId === "approval-center" && account?.role === "admin" ? <TaskApprovalWorkspace /> : null}
+            {pageId === "approval-center" && account && (account.role === "admin" || canReviewHub === true) ? <TaskApprovalWorkspace account={account} /> : null}
             {pageId === "people" && account?.role === "admin" ? <PersonnelPage account={account} refreshAccount={refreshAccount} registerGuard={registerGuard} /> : null}
             {pageId === "hub" && account ? <HubPage view="square" account={account} /> : null}
             {pageId === "hub-workspace" && account ? <HubPage view="workspace" account={account} /> : null}

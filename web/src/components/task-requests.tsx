@@ -9,6 +9,7 @@ import { platformApi } from "@/lib/platform-api"
 import { REVIEW_API, reviewPost } from "@/lib/reviews"
 import { dateText } from "@/lib/task-progress"
 import { ApprovalCenter } from "./approval-center"
+import { HubPublishReview } from "./hub-publish-review"
 
 type Request = {
   id: string
@@ -22,8 +23,25 @@ type Request = {
   decision: string | null
 }
 
-export function TaskApprovalWorkspace() {
-  const [demo, setDemo] = useState(false)
+export function TaskApprovalWorkspace({ account }: { account: { role: string } }) {
+  const admin = account.role === "admin"
+  const [perm, setPerm] = useState<{ is_admin: boolean; can_review: boolean } | null>(null)
+  useEffect(() => {
+    let alive = true
+    platformApi<{ is_admin: boolean; can_review: boolean }>("/platform/hub/session")
+      .then(value => { if (alive) setPerm(value) })
+      .catch(() => { if (alive) setPerm({ is_admin: admin, can_review: admin }) })
+    return () => { alive = false }
+  }, [admin])
+  const isAdmin = perm ? perm.is_admin : admin
+  const canReview = perm ? perm.can_review : admin
+  const [tab, setTab] = useState<"tasks" | "hub" | "demo">(admin ? "tasks" : "hub")
+  const tabs: { id: "tasks" | "hub" | "demo"; label: string }[] = [
+    ...(isAdmin ? [{ id: "tasks" as const, label: "任务重启审核" }] : []),
+    ...(canReview ? [{ id: "hub" as const, label: "能力库发布审核" }] : []),
+    ...(isAdmin ? [{ id: "demo" as const, label: "其他事项演示" }] : []),
+  ]
+  const active = tabs.some(item => item.id === tab) ? tab : tabs[0]?.id
 
   return (
     <section className="mx-auto flex w-full max-w-[1680px] min-w-0 flex-1 flex-col gap-5" aria-labelledby="approval-workspace-title">
@@ -36,42 +54,37 @@ export function TaskApprovalWorkspace() {
             <h1 id="approval-workspace-title" className="text-2xl font-semibold tracking-tight text-foreground">
               审核中心
             </h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">统一处理任务重启审核与工作区审批事项。</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">统一处理任务重启审核、能力库发布申请等工作区审批事项。</p>
           </div>
         </div>
-        <div
-          role="tablist"
-          aria-label="审核工作区视图"
-          className="inline-flex items-center gap-1 rounded-xl border border-border bg-muted/60 p-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!demo}
-            onClick={() => setDemo(false)}
-            className={
-              "rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors " +
-              (!demo ? "bg-card text-primary shadow-xs ring-1 ring-border" : "text-muted-foreground hover:text-foreground")
-            }
+        {tabs.length ? (
+          <div
+            role="tablist"
+            aria-label="审核工作区视图"
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-muted/60 p-1"
           >
-            任务重启审核
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={demo}
-            onClick={() => setDemo(true)}
-            className={
-              "rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors " +
-              (demo ? "bg-card text-primary shadow-xs ring-1 ring-border" : "text-muted-foreground hover:text-foreground")
-            }
-          >
-            其他事项演示
-          </button>
-        </div>
+            {tabs.map(item => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active === item.id}
+                onClick={() => setTab(item.id)}
+                className={
+                  "rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors " +
+                  (active === item.id ? "bg-card text-primary shadow-xs ring-1 ring-border" : "text-muted-foreground hover:text-foreground")
+                }
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </header>
 
-      {demo ? <ApprovalCenter /> : <TaskRequests />}
+      {!tabs.length ? (
+        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">仅管理员或审核员可访问审核中心。</p>
+      ) : active === "tasks" ? <TaskRequests /> : active === "hub" ? <HubPublishReview /> : <ApprovalCenter />}
     </section>
   )
 }

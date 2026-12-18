@@ -149,13 +149,28 @@ def handle(h, parsed, cookie):
             if ctype not in ("application/zip", "application/octet-stream"):
                 return h._error(415, "请上传 zip 包。")
             raw = h.rfile.read(h._length(hs.MAX_UPLOAD_MB * 1024 * 1024 + 1024))
-            result, errors = store.import_package(raw, current)
+            hint = {}
+            if arg("name"):
+                hint["name"] = arg("name")
+            if arg("version"):
+                hint["version"] = arg("version")
+            if arg("changelog"):
+                hint["changelog"] = arg("changelog")
+            result, errors = store.import_package(raw, current, meta_hint=hint or None)
             if errors:
                 return h._json(400, {"ok": False, "errors": errors})
             return h._json(200, {"ok": True, "package": result, "info": result.get("_info", {})})
 
         if len(parts) == 2 and parts[0] == "package" and read:
             return h._json(200, store.detail(current, parts[1]))
+
+        if parts == ["package", "edit"] and h.command == "POST":
+            body = _json_body(h)
+            target = str(body.get("name") or "").strip()
+            if not target:
+                raise HubError("缺少资源名称", 422)
+            meta = {k: v for k, v in body.items() if k != "name"}
+            return h._json(200, {"ok": True, "package": store.package_edit(current, target, meta)})
 
         if len(parts) in (2, 3) and parts[0] == "download" and read:
             path, filename = store.download(current, parts[1], parts[2] if len(parts) == 3 else None)
@@ -320,6 +335,22 @@ def handle(h, parsed, cookie):
         if parts == ["publish", "pending"] and read:
             _require_reviewer(store, current)
             return h._json(200, {"items": store.publish_pending(), "recent": store.publish_recent()})
+
+        if parts == ["publish", "package"] and read:
+            _require_reviewer(store, current)
+            rid = _as_int(arg("rid"))
+            if rid <= 0:
+                raise HubError("缺少审核申请编号", 400)
+            return h._json(200, store.publish_review_detail(rid))
+
+        if parts == ["publish", "download"] and read:
+            _require_reviewer(store, current)
+            rid = _as_int(arg("rid"))
+            if rid <= 0:
+                raise HubError("缺少审核申请编号", 400)
+            path, filename = store.publish_review_download(rid)
+            mime = "application/zip" if filename.lower().endswith(".zip") else "application/octet-stream"
+            return _send_file(h, path, filename, mime)
 
         if parts == ["publish", "review"] and h.command == "POST":
             _require_reviewer(store, current)
