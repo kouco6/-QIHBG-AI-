@@ -7,7 +7,7 @@
 ## 定位代码
 
 - [App.tsx](src/App.tsx)负责会话、顶部栏、模块、路由和离开保护。菜单见[侧栏](src/components/app-sidebar.tsx)，全局查找见[搜索](src/components/search-command.tsx)。页面、接口与测试按[模块索引](../docs/MODULES.md)查找。
-- [platform-api.ts](src/lib/platform-api.ts)封装平台请求。保存沿用各模块 revision、草稿、重试、冲突和权限协议。切换路由保留未保存提示。管理工作台使用[专用代理](src/lib/data-control-workbench.ts)。
+- [platform-api.ts](src/lib/platform-api.ts)封装平台请求。保存沿用各模块的版本校验、草稿、重试、冲突和权限处理方式，差异见[保存协议](../docs/工程-保存协议.md)。切换路由保留未保存提示。管理工作台使用[专用代理](src/lib/data-control-workbench.ts)。
 - 调度另有 [scheduler.html](scheduler.html) 入口。保留原控制器、DOM 钩子与消息协议。保护 [PPT 画布](../底层能力/交互组件/src/ui/ppt-box-tree.tsx)、[调研编辑器与绘图](../docs/手册-调研编辑器与绘图.md)。
 - [主题与字体](src/index.css)统一浅暗令牌和离线 Noto Sans SC。共享控件从 [底层能力/交互组件/src/ui](../底层能力/交互组件/src/ui/) 通过 [`@capability-ui/*`](../底层能力/交互组件/README.md) 引用，通用列表用 [@capability-table/data-table](../底层能力/表格组件/README.md)。别名同步维护 Vite、[TypeScript](tsconfig.app.json) 和 Tailwind 扫描范围。
 

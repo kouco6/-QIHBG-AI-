@@ -22,6 +22,8 @@
 
 ## 独立运行
 
+独立运行时，请将私有配置、模型凭据与运行数据放在仓库目录之外，通过 `WORKBUDDY_CONFIG_FILE` 指定仓库外的配置文件。源码制包前核对实际打包文件范围，确认未包含这些文件。
+
 1. 在启动环境中配置网关主凭据和工作目录。默认监听 `127.0.0.1:4317`。空库首次启用、旧库轮换与远程监听要求见[根目录说明](../../README.md#独立-node-网关首次启用)。
 2. [loadConfig](src/config.mjs)读取 `WORKBUDDY_CONFIG_FILE` 指定的文件，默认查找网关目录下的 `gateway.config.json`。[.env.example](.env.example)仅说明变量，默认启动命令不会自动加载 `.env`。
 3. 用 `WORKBUDDY_ALLOWED_ROOTS` 或配置的 `allowedRoots` 限定工作目录。未指定时默认使用网关目录，任务目录解析为真实路径后须在允许范围内。
