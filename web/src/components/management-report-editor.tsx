@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Extension } from "@tiptap/core"
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
 import type { Node as PMNode } from "@tiptap/pm/model"
@@ -6,7 +6,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import StarterKit from "@tiptap/starter-kit"
 import TextAlign from "@tiptap/extension-text-align"
-import { AlignCenter, AlignLeft, Bold, FileDown, Heading2, Heading3, Image, Italic, LayoutTemplate, List, ListOrdered, Redo2, Underline, Undo2 } from "lucide-react"
+import { AlignCenter, AlignLeft, Bold, FileDown, Heading2, Heading3, Image, Italic, LayoutTemplate, List, ListOrdered, Maximize2, Minimize2, Redo2, Underline, Undo2 } from "lucide-react"
 import { REPORT_PAGE_CSS } from "@/lib/management-report"
 import { exportReportDocx, exportReportPng } from "@/lib/management-report-export"
 
@@ -76,6 +76,30 @@ type Props = {
 export function ManagementReportEditor({ initialValue, template, title, label, previous, disabled,
   showTemplateAction = true, showExport = true, onChange, onError }: Props) {
   const [exporting, setExporting] = useState<"docx" | "png" | "">("")
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  useEffect(() => {
+    const sync = () => setFullscreen(!!rootRef.current && document.fullscreenElement === rootRef.current)
+    document.addEventListener("fullscreenchange", sync)
+    sync()
+    return () => {
+      document.removeEventListener("fullscreenchange", sync)
+      const active = document.fullscreenElement
+      if (active && active.classList.contains("report-editor")) void document.exitFullscreen().catch(() => {})
+    }
+  }, [])
+  async function toggleFullscreen() {
+    const node = rootRef.current
+    if (!node) return
+    onError("")
+    try {
+      if (document.fullscreenElement === node) await document.exitFullscreen()
+      else if (node.requestFullscreen) await node.requestFullscreen()
+      else onError("当前浏览器不支持全屏模式。")
+    } catch {
+      onError("无法进入全屏模式，请检查浏览器权限。")
+    }
+  }
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3] } }),
@@ -134,7 +158,7 @@ export function ManagementReportEditor({ initialValue, template, title, label, p
     <button type="button" className={`report-tool${pressed ? " is-active" : ""}`} title={labelText} aria-label={labelText}
       aria-pressed={pressed} disabled={disabled || !editor} onMouseDown={event => event.preventDefault()} onClick={action}>{icon}</button>
 
-  return <div className="report-editor">
+  return <div ref={rootRef} className={`report-editor${fullscreen ? " is-fullscreen" : ""}`}>
     <style>{REPORT_PAGE_CSS}</style>
     <div className="report-editor-toolbar" role="toolbar" aria-label={label + "格式工具栏"}>
       {tool("加粗", active?.bold ?? false, () => editor?.chain().focus().toggleBold().run(), <Bold />)}
@@ -161,6 +185,10 @@ export function ManagementReportEditor({ initialValue, template, title, label, p
           <Image />{exporting === "png" ? "生成中…" : "导出长图"}
         </button>
       </>}
+      <button type="button" className="report-action" disabled={disabled || !editor} aria-pressed={fullscreen}
+        title={fullscreen ? "退出全屏（Esc）" : "全屏编辑正文"} onClick={() => void toggleFullscreen()}>
+        {fullscreen ? <Minimize2 /> : <Maximize2 />}{fullscreen ? "退出全屏" : "全屏"}
+      </button>
     </div>
     {previous?.period && <div className="report-unchanged-note" role="note">
       标色段落与 {previous.period}{previous.title ? `「${previous.title}」` : ""} 内容重合超过 50%，请按需更新。
