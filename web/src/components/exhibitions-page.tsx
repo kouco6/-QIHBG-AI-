@@ -18,7 +18,7 @@ import { Checkbox } from "@capability-ui/checkbox"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@capability-ui/dialog"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@capability-ui/sheet"
 import { DataTable, type DataColumn } from "@capability-table/data-table"
-import { platformApi } from "@/lib/platform-api"
+import { platformApi, PlatformApiError } from "@/lib/platform-api"
 import type { LeaveGuard } from "./templates-page"
 import "./planning-pages.css"
 
@@ -45,7 +45,7 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
   const [controlsTarget, setControlsTarget] = useState<HTMLSpanElement | null>(null)
   const [selectionTarget, setSelectionTarget] = useState<HTMLDivElement | null>(null)
   const [agendaDay, setAgendaDay] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true), [error, setError] = useState("")
+  const [loading, setLoading] = useState(true), [readError, setReadError] = useState("")
   const [scope, setScope] = useState("month"), [month, setMonth] = useState(today().slice(0, 7)), [view, setView] = useState("list")
   const [group, setGroup] = useState("focus"), [topic, setTopic] = useState("all"), [city, setCity] = useState("all"), [industry, setIndustry] = useState("all"), [query, setQuery] = useState(""), [available, setAvailable] = useState(false)
   const [detail, setDetail] = useState<Exhibition | null>(null), [form, setForm] = useState<Exhibition | null>(null), [initial, setInitial] = useState("")
@@ -77,9 +77,14 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
   useEffect(() => { registerGuard(requestLeave); return () => registerGuard(null) }, [registerGuard, requestLeave])
   useEffect(() => { const prevent = (e: BeforeUnloadEvent) => { if (dirty || busy) e.preventDefault() }; window.addEventListener("beforeunload", prevent); return () => window.removeEventListener("beforeunload", prevent) }, [dirty, busy])
   const load = useCallback(async () => {
-    const seq = ++sequence.current; setLoading(true); setError("")
+    const seq = ++sequence.current; setLoading(true); setReadError("")
     try { const next = await platformApi<Catalog>(API); if (seq === sequence.current) setCatalog(next) }
-    catch (e) { if (seq === sequence.current) { setError(message(e)); setCatalog({ items: [], topics: [], canManage: false }) } }
+    catch (e) {
+      if (seq !== sequence.current) return
+      setReadError(message(e))
+      const transient = e instanceof PlatformApiError && (e.status === 0 || e.status >= 500)
+      setCatalog(previous => transient ? { ...previous, canManage: false } : { items: [], topics: [], canManage: false })
+    }
     finally { if (seq === sequence.current) setLoading(false) }
   }, [])
   useEffect(() => { let active = true; queueMicrotask(() => { if (active) void load() }); const invalidate = () => { sequence.current++ }; return () => { active = false; invalidate() } }, [load])
@@ -140,8 +145,9 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
   }
   async function importFile(f?: File) {
     if (!f || busy) return
-    if (!f.name.toLowerCase().endsWith(".xlsx") || f.size > 10 * 1024 * 1024) { setError("请上传不超过 10 MB 的 .xlsx 文件。"); return }
-    setBusy(true); setError("")
+    if (file.current) file.current.value = ""
+    if (!f.name.toLowerCase().endsWith(".xlsx") || f.size > 10 * 1024 * 1024) { actionToast.error("导入展会失败", "请上传不超过 10 MB 的 .xlsx 文件。"); return }
+    setBusy(true)
     try {
       const result = await platformApi<ImportResult>(API + "/import?filename=" + encodeURIComponent(f.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f })
       setImportResult(result)
@@ -152,7 +158,7 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
         if (result.months?.[0]) setMonth(result.months[0])
       }
     }
-    catch (e) { setError(message(e)) } finally { setBusy(false); if (file.current) file.current.value = "" }
+    catch (e) { actionToast.error("导入展会失败", message(e)) } finally { setBusy(false) }
   }
   const monthShift = (n: number) => { if (!month) return; const [y,m] = month.split("-").map(Number); const d = new Date(y,m-1+n,1); if (d.getFullYear() >= 1900 && d.getFullYear() <= 9999) setMonth(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`) }
   const columns: DataColumn<Exhibition>[] = [
@@ -168,13 +174,14 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
     { id: "website", title: "官网", cell: e => websiteLink(e.website, true) },
     { id: "actions", title: "操作", hideable: false, cell: e => <div className="flex items-center gap-1"><Button variant="outline" size="sm" disabled={busy} onClick={() => catalog.canManage ? void openForm(e) : setDetail(e)}>{catalog.canManage ? "编辑" : "查看"}</Button>{catalog.canManage && <Button variant="ghost" size="sm" className="text-destructive" disabled={busy} onClick={() => requestDelete([e])} aria-label={`删除展会 ${e.name}`}><Trash2 />删除</Button>}</div> },
   ]
+  const unavailable = !!readError && !catalog.items.length
   const filterKey = JSON.stringify([scope,month,group,topic,city,industry,query,available])
   const agendaItems = agendaDay ? filtered.filter(e => e.startDate <= agendaDay && e.endDate >= agendaDay) : []
   const hasFilters = !!query || group !== "focus" || topic !== "all" || city !== "all" || industry !== "all" || available
   const choose = (label: string, value: string, change: (v: string) => void, values: string[]) => <Select label={label} value={value} onValueChange={change} options={[{ value: "all", label: `全部${label}` }, ...values.map(v => ({ value: v, label: v }))]} />
   return <section className="planning-page capability-page exhibitions-page" aria-labelledby="exhibitions-title">
     <PageHeader titleId="exhibitions-title" icon={<PlanningHomeIcon/>} title="展会情况" description="按月发现值得关注的展会，安排参观调研。" actions={catalog.canManage ? <><Button variant="outline" asChild><a href={API + "/import-template"} download><Download />下载导入模板</a></Button><Button variant="outline" onClick={() => { setFormError(""); setTopicsOpen(true) }}>专题管理</Button><Button variant="outline" disabled={busy} onClick={() => file.current?.click()}><Upload />导入 Excel</Button><Button disabled={busy} onClick={() => void openForm()}><Plus />新增展会</Button><Input hidden ref={file} type="file" accept=".xlsx" aria-label="导入展会文件" onChange={e => void importFile(e.target.files?.[0])} /></> : undefined}/>
-    {error && <div role="alert" className="planning-error">{error}<Button variant="outline" onClick={() => void load()}>重试</Button></div>}
+    {readError && <div role="alert" className="planning-error"><span>{readError}{!unavailable && " 当前仅可查看上次读取的展会，请重试刷新。"}</span><Button variant="outline" onClick={() => void load()}>重试</Button></div>}
     {notice && <div role="status" className="planning-notice">{notice}<Button variant="ghost" size="sm" onClick={() => setNotice("")}>关闭</Button></div>}
     <div className="exhibition-panel" ref={panel}>
       <PageToolbar label="展会筛选" className="exhibition-panel-toolbar">
@@ -203,7 +210,7 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
           {choose("分类",industry,setIndustry,[...new Set(catalog.items.map(e => e.industry).filter(Boolean))].sort())}
           <label className="exhibition-available"><Checkbox checked={available} onCheckedChange={v => setAvailable(v === true)} />仅看尚可参加</label>
           <div className="exhibition-panel-summary">
-            <p role="status">{loading ? "正在读取展会…" : error ? "展会统计暂不可用" : (
+            <p role="status">{loading ? "正在读取展会…" : unavailable ? "展会统计暂不可用" : (
               <>共 {filtered.length} 场展会{group === "focus" && " · 强相关与推荐"}{scope === "archived" && " · 已归档"}</>
             )}</p>
             {hasFilters && <Button variant="ghost" size="sm" onClick={reset}>重置筛选</Button>}
@@ -211,7 +218,7 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
         </div>
         <div className="exhibition-selection-target" ref={setSelectionTarget} />
       </PageToolbar>
-      {error ? null : scope !== "month" || view === "list" ? <DataTable variant="library" selectable={catalog.canManage} selectionKey={filterKey} selectionTarget={selectionTarget} selectionActions={(selected, clear) => <Button variant="destructive" size="sm" disabled={busy || loading} onClick={() => requestDelete(selected, clear)}><Trash2 />批量删除（{selected.length}）</Button>} rows={filtered} columns={columns} rowId={e => e.id!} rowLabel={e => e.name} loading={loading || busy} filterKey={filterKey} label="展会列表" defaultHiddenColumns={defaultHiddenColumns} controlsTarget={controlsTarget} empty={hasFilters ? "没有符合条件的展会，请重置筛选。" : "当前范围暂无展会，可以切换月份或调整筛选。"} minWidth={1024} /> : <MonthAgendaCalendar showMonthNavigation={false} onMonthChange={setMonth} month={month} today={today()} events={filtered.map(e => ({id:e.id!,title:e.name,startDate:e.startDate,endDate:e.endDate}))} onEvent={id => setDetail(filtered.find(e => e.id === id) || null)} onDay={setAgendaDay} />}
+      {unavailable ? null : scope !== "month" || view === "list" ? <DataTable variant="library" selectable={catalog.canManage} selectionKey={filterKey} selectionTarget={selectionTarget} selectionActions={(selected, clear) => <Button variant="destructive" size="sm" disabled={busy || loading} onClick={() => requestDelete(selected, clear)}><Trash2 />批量删除（{selected.length}）</Button>} rows={filtered} columns={columns} rowId={e => e.id!} rowLabel={e => e.name} loading={loading || busy} filterKey={filterKey} label="展会列表" defaultHiddenColumns={defaultHiddenColumns} controlsTarget={controlsTarget} empty={hasFilters ? "没有符合条件的展会，请重置筛选。" : "当前范围暂无展会，可以切换月份或调整筛选。"} minWidth={1024} /> : <MonthAgendaCalendar showMonthNavigation={false} onMonthChange={setMonth} month={month} today={today()} events={filtered.map(e => ({id:e.id!,title:e.name,startDate:e.startDate,endDate:e.endDate}))} onEvent={id => setDetail(filtered.find(e => e.id === id) || null)} onDay={setAgendaDay} />}
     </div>
 
     <Sheet open={!!detail || !!agendaDay} onOpenChange={open => { if (!open && !busy) { setDetail(null); setAgendaDay(null) } }}>
@@ -228,7 +235,7 @@ export function ExhibitionsPage({ registerGuard }: { registerGuard: (guard: Leav
             {(detail.scaleRaw || detail.exhibitors) && <details className="exhibition-detail-section"><summary>规模与参展商原文</summary>{detail.scaleRaw && <p>{detail.scaleRaw}</p>}{detail.exhibitors && <p>{detail.exhibitors}</p>}</details>}
             {!!detail.topicIds.length && <div className="flex flex-wrap gap-2">{detail.topicIds.map(id => <Badge variant="secondary" key={id}>{catalog.topics.find(t => t.id === id)?.name || "已移除专题"}</Badge>)}</div>}
             {catalog.canManage && <div className="exhibition-detail-actions"><Button onClick={() => void openForm(detail)}>编辑展会</Button><Button variant="outline" onClick={() => { setFormError(""); setArchiveRecord(detail) }}>{detail.archived ? "恢复" : "归档"}</Button><Button variant="ghost" className="text-destructive" disabled={busy} onClick={() => requestDelete([detail])}><Trash2 />删除展会</Button></div>}
-          </> : <div className="exhibition-agenda-list">{agendaItems.length ? agendaItems.map(event => <Button variant="ghost" size="content" key={event.id} className="exhibition-agenda-card items-start" onClick={() => setDetail(event)}><span className="exhibition-agenda-card-date">{dates(event)}</span><strong>{event.name}</strong><span>{event.venue || "/"}</span><span className="flex items-center justify-between gap-2"><span>{event.industry || "/"}</span>{stars(event.rating)}</span></Button>) : <p className="text-muted-foreground">当天没有符合筛选条件的展会。</p>}</div>}
+          </> : <div className="exhibition-agenda-list">{agendaItems.length ? agendaItems.map(event => <Button variant="ghost" size="content" key={event.id} className="exhibition-agenda-card items-stretch" onClick={() => setDetail(event)}><span className="exhibition-agenda-card-date">{dates(event)}</span><strong>{event.name}</strong><span>{event.venue || "/"}</span><span className="flex items-center justify-between gap-2"><span>{event.industry || "/"}</span>{stars(event.rating)}</span></Button>) : <p className="text-muted-foreground">当天没有符合筛选条件的展会。</p>}</div>}
         </div>
       </SheetContent>
     </Sheet>

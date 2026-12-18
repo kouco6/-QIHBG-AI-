@@ -19,6 +19,49 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
   const catalog = async () => (await c.request.get(f.url + api)).json()
   const count = async () => (await catalog()).items.length
   const dialog = p.getByRole('dialog')
+  // Import failures must not discard the current view or its filters.
+  const upload = p.getByLabel('导入展会文件')
+  const search = p.getByRole('searchbox', { name: '搜索展会' })
+  await search.fill('合成展会01')
+  const summary = p.locator('.exhibition-panel-summary [role="status"]')
+  await summary.filter({ hasText: '共 1 场展会' }).waitFor()
+  const beforeImport = await summary.innerText()
+  const failedImport = async (name, reason) => {
+    await upload.setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from('fixture') })
+    const alert = p.getByRole('alert').filter({ hasText: reason })
+    await alert.getByRole('button', { name: '关闭通知' }).click()
+    await alert.waitFor({ state: 'hidden' })
+    assert.equal(await upload.inputValue(), '')
+    assert.equal(await search.inputValue(), '合成展会01')
+    assert.equal(await summary.innerText(), beforeImport)
+  }
+  await failedImport('wrong.csv', '请上传不超过 10 MB')
+  assert.ok(await list.isVisible())
+  await p.getByText('日历', { exact: true }).click()
+  await p.route('**/exhibitions/import?*', route => route.fulfill({ status: 422, json: { message: '合成导入失败' } }), { times: 1 })
+  await failedImport('invalid.xlsx', '合成导入失败')
+  await p.getByRole('button', { name: '2026-12-01，1场展会' }).click()
+  const card = dialog.locator('.exhibition-agenda-card')
+  await card.waitFor()
+  assert.ok(await card.evaluate(el => {
+    const row = el.lastElementChild
+    const right = el.clientWidth - parseFloat(getComputedStyle(el).paddingRight)
+    return Math.abs(row.lastElementChild.getBoundingClientRect().right - el.getBoundingClientRect().left - el.clientLeft - right) < 1
+  }), 'Rating should reach the right edge of the card content')
+  await p.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  await p.getByText('列表', { exact: true }).click()
+  await search.fill('')
+  // Only transient refresh failures can retain a read-only snapshot.
+  for (const status of [503, 403]) {
+    await p.route(f.url + api, route => route.fulfill({ status, json: { message: '合成读取失败' } }), { times: 1 })
+    await p.getByRole('button', { name: '刷新', exact: true }).click()
+    await p.getByRole('alert').filter({ hasText: '合成读取失败' }).waitFor()
+    assert.equal(await list.isVisible(), status === 503)
+    assert.equal(await p.getByRole('button', { name: '导入 Excel' }).count(), 0)
+    await p.getByRole('button', { name: '重试', exact: true }).click()
+    await p.getByRole('button', { name: '删除展会 合成展会01', exact: true }).waitFor()
+  }
   // A real confirmation, cancel retains records.
   await p.getByRole('button', { name: '删除展会 合成展会01', exact: true }).click()
   await dialog.getByText('删除后无法恢复', { exact: false }).waitFor()
@@ -86,6 +129,6 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
   assert.equal(await rp.getByRole('checkbox', { name: '选择当前页全部记录' }).count(), 0)
   assert.equal(await rp.getByRole('button', { name: /^删除展会/ }).count(), 0)
   assert.deepEqual(errors, [])
-  console.log(JSON.stringify({ passed: true, remainingSynthetic: 9, errors, coverage: ['cancel', 'single', 'cross-page batch', 'filter selection reset', 'atomic conflict', 'calendar detail', 'archived', 'reader controls', 'reload persistence'] }))
+  console.log(JSON.stringify({ passed: true, remainingSynthetic: 9, errors, coverage: ['failed imports', 'agenda alignment', 'cancel', 'single', 'cross-page batch', 'filter selection reset', 'atomic conflict', 'calendar detail', 'archived', 'reader controls', 'reload persistence'] }))
  } finally { await b.close() }
 })().catch(e => { console.error(e); process.exit(1) })

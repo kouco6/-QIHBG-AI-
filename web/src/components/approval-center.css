@@ -600,7 +600,7 @@
   flex-direction: column;
   gap: calc(var(--spacing) * 4);
   overflow: auto;
-  padding: calc(var(--spacing) * 5.5) clamp(calc(var(--spacing) * 5), 3vw, 36px) 24px;
+  padding: calc(var(--spacing) * 5.5) clamp(calc(var(--spacing) * 5), 3vw, calc(var(--spacing) * 9)) calc(var(--spacing) * 6);
   overscroll-behavior: contain;
 }
 

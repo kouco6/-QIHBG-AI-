@@ -37,6 +37,25 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core')
   await page.route('**/platform/accounts/operations',async route=>{await route.fetch();await route.abort('failed')})
   await menu('林若晨','启用账号');const unknown=page.locator('.personnel-operation-dialog');await unknown.getByRole('checkbox',{name:'确认已核对登录方式和权限'}).check();await unknown.getByRole('button',{name:'核对并启用账号',exact:true}).click();await unknown.getByRole('button',{name:'查询处理结果',exact:true}).click();await unknown.getByRole('heading',{name:'处理结果',exact:true}).waitFor();await unknown.getByRole('button',{name:'关闭',exact:true}).click();await page.unroute('**/platform/accounts/operations')
   await menu('本地测试账号','重置密码');const reset=page.getByRole('dialog',{name:'重置本地密码'});await reset.getByLabel('新密码',{exact:true}).fill('synthetic-reset-password');await reset.getByLabel('确认新密码',{exact:true}).fill('synthetic-reset-password');await reset.getByRole('button',{name:'确认重置密码',exact:true}).click();await reset.waitFor({state:'hidden'})
+  // Hold the read after PATCH to catch editing with the pre-save revision.
+  const control=name=>sheet.getByRole('button',{name,exact:true})
+  await page.getByRole('button',{name:'查看 本地测试账号 资料',exact:true}).click()
+  await control('编辑姓名').click()
+  await sheet.getByLabel('姓名',{exact:true}).fill('已更新的本地账号')
+  let releaseRefresh
+  const refreshGate=new Promise(resolve=>{releaseRefresh=resolve})
+  await page.route('**/platform/accounts',async route=>{await refreshGate;await route.continue()},{times:1})
+  const controls=['编辑姓名','编辑平台权限','资料与账号','平台权限','操作记录','关闭人员资料','关闭']
+  try{
+   await Promise.all([page.waitForRequest('**/platform/accounts'),control('保存姓名').click()])
+   await control('编辑平台权限').waitFor()
+   for(const name of controls)assert.ok(await control(name).isDisabled(),name+' must be disabled while refreshing')
+  }finally{releaseRefresh()}
+  await sheet.getByRole('heading',{name:/已更新的本地账号/}).waitFor()
+  await page.waitForFunction(()=>!document.querySelector('.personnel-profile-footer button')?.disabled)
+  for(const name of controls)assert.ok(await control(name).isEnabled(),name+' must be enabled after refresh')
+  await control('关闭人员资料').click()
+  await sheet.waitFor({state:'hidden'})
   await page.getByRole('button',{name:'操作记录',exact:true}).click();await page.locator('.personnel-audit-sheet').getByText('合成', {exact:false}).count();await page.screenshot({path:output+'/events-light.png'});await page.keyboard.press('Escape')
   await page.getByRole('button',{name:'同步钉钉',exact:true}).click();await page.getByRole('status').filter({hasText:'同步完成'}).waitFor()
   await page.route('**/platform/accounts/directory/sync',r=>r.fulfill({status:503,json:{message:'合成同步失败，保留原资料'}}));await page.getByRole('button',{name:'同步钉钉',exact:true}).click();await page.getByRole('alert').filter({hasText:'合成同步失败'}).waitFor();assert.ok((await table.innerText()).includes('林若晨'));assert.ok((await page.locator('.personnel-page').innerText()).includes('未查到钉钉身份'))

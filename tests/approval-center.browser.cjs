@@ -21,7 +21,18 @@ async function verify() {
     assert.ok(login.ok())
     const page = await context.newPage()
     const errors = []
+    let injectedFailureUrl
     page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => {
+      if (message.type() !== 'error') return
+      // Chromium reports the single injected HTTP 503 as a resource error.
+      if (injectedFailureUrl && message.location().url === injectedFailureUrl &&
+          /^Failed to load resource: .*\b503\b/.test(message.text())) {
+        injectedFailureUrl = undefined
+        return
+      }
+      errors.push(message.text())
+    })
     page.setDefaultTimeout(8000)
     const button = name => page.getByRole('button', { name, exact: true })
     const gallery = async name => {
@@ -32,6 +43,7 @@ async function verify() {
           await page.evaluate(() => { window.scrollTo(0, 0) })
           await page.evaluate(() => document.fonts.ready)
           await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth)
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
           assert.equal(await page.locator('h1:visible').count(), 1)
           if (name === 'demo' && width > 640) {
             const actions = page.locator('.approval-decision-buttons')
@@ -59,6 +71,7 @@ async function verify() {
     await page.route('**/platform/v2/reviews/requests*', route => {
       if (failRead) {
         failRead = false
+        injectedFailureUrl = route.request().url()
         return route.fulfill({ status: 503, json: { message: '合成读取失败' } })
       }
       return route.fulfill({ json: { items } })
@@ -70,6 +83,8 @@ async function verify() {
       return route.fulfill({ json: {} })
     })
     await button('刷新申请').click()
+    await page.getByText('合成读取失败').waitFor()
+    injectedFailureUrl = undefined
     await button('重试').click()
     await page.getByText('待处理 4').waitFor()
     await gallery('approval')

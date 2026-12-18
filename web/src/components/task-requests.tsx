@@ -13,6 +13,7 @@ import { platformApi } from "@/lib/platform-api"
 import { REVIEW_API, reviewPost } from "@/lib/reviews"
 import { dateText } from "@/lib/task-progress"
 import { ApprovalCenter } from "./approval-center"
+import "./approval-center.css"
 
 type Request = {
   id: string
