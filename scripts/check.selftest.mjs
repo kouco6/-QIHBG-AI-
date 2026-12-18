@@ -163,6 +163,69 @@ try {
     return JSON.stringify(pkg);
   }, () => docCase("npm 入口不存在", "`npm --prefix web run probe`", 1, "web/scripts/no-implementation.mjs"));
 
+  // Each negative case requires its own diagnostic, even when the allowlist also rejects the file.
+  function contract(label, rule, file, change, ...markers) {
+    const gate = String(rule).startsWith("5") ? "refs" : "docs";
+    temporarily(file, before => {
+      const after = change(before);
+      if (after === before) throw Error(label + " 未改变夹具 " + file);
+      return after;
+    }, () => verify(label, gate, 1, "[DOC-" + rule + "]", ...markers));
+  }
+  const outline = "docs/MODULES.md";
+  const guide = "docs/工程-保存协议.md";
+  const palette = ".stitch/DESIGN.md";
+  const theme = "web/src/index.css";
+  const dispatcher = "backend/http_server.py";
+  const routeHook = "web/src/hooks/use-data-control.ts";
+  const shellSource = "web/src/App.tsx";
+  const append = text => s => s + "\n" + text + "\n";
+  const changeDate = date => s => s.replace(/\d{4}-\d\d-\d\d/, date);
+
+  fixture("记录允许日期", "docs", "docs/记录-样例-20240229.json", "{}", "违规文件 0", 0);
+  fixture("未分类中文文件", "docs", "docs/样例.json", "{}", "[DOC-1]");
+  fixture("英文白名单精确匹配", "docs", "docs/INDEX2.json", "{}", "[DOC-1]");
+  temporarily(guide, s => changeDate("2024-02-29")(s) + "\n正文示例 -V2.0 和 -20241231\n",
+    () => verify("公历闰日、正文版本与路由骨架", "docs", 0, "API/Hash/数据管控", "违规文件 0"));
+  contract("常规标题不符", 2, guide, s => s.replace("# 保存协议", "# 其他"), guide, "第 1 行");
+  contract("特殊状态标题", 2, "当前状态.md", s => s.replace("V2.0 当前状态与未决事项", "当前状态"), "第 1 行");
+  contract("特殊索引类别", 2, outline, s => s.replace("> 索引", "> 工程"), "第 2 行");
+  contract("元信息半角分隔符", 2, guide, s => s.replace("｜", "|"), "第 2 行");
+  contract("非闰年二月", 2, guide, changeDate("2023-02-29"), "第 2 行");
+  contract("缺少适用范围", 2, guide, s => s.replace(/^(> .* ｜ ).*$/m, "$1  "), "第 2 行");
+  fixture("非记录日期", "docs", "docs/工程-示例-20251231.json", "{}", "[DOC-3]");
+  fixture("大写版本", "docs", "docs/手册-示例-V2.0.md", "", "[DOC-3]");
+  fixture("小写版本", "docs", "docs/业务-示例-v3.md", "", "[DOC-3]");
+
+  temporarily(index, append("模版"), () => verify("生成索引不检查用词", "docs", 0, "违规文件 0"));
+  for (const doc of ["README.md", "tests/README.md", ".agents/skills/v2-stitch-ui/SKILL.md", palette, ".stitch/metadata.json"]) {
+    contract("用词 " + doc, 4, doc, append("模版"), doc, "请使用「模板」");
+  }
+  temporarily("tests/README.md", append("[serve.py](serve.py) 和 `test_*.py`"),
+    () => verify("同目录通配符和链接文字", "refs", 0, "失效 0"));
+  for (const doc of ["tests/README.md", "services/ai-gateway/README.md", "底层能力/文字/README.md", "底层能力/中心页面/README.md"]) {
+    contract("新增范围 " + doc, "5a", doc, append("[缺件](missing-local.py)"), doc, "missing-local.py");
+  }
+  contract("空匹配本地通配符", "5a", "tests/README.md", append("`missing-local-*.py`"), "tests/missing-local-*.py");
+  contract("临时文件声明消失", "5a", "tests/serve.py", s => s.replaceAll("fixture.json", "fixture2.json"), "找不到声明 fixture.json");
+  docCase("同页中文、格式、连续空格、重名及跨页", "## 自测、**Node**  标题\n\n## 自测、Node  标题\n\n[甲](#自测node--标题) [乙](#自测node--标题-1) [丙](docs/MODULES.md#数据管控子路由)", 0, "失效 0");
+  docCase("无效本页锚点", "[错](#不存在的章节)", 1, "[DOC-5b]", "README.md:1", "#不存在的章节");
+  docCase("无效跨页锚点", "[错](docs/MODULES.md#未登记)", 1, "[DOC-5b]", "docs/MODULES.md#未登记");
+
+  temporarily(palette, s => s.replace("#edf2ff", "#EDF2FF").replace("colors:", "colors:\n  additional: '#123456'"),
+    () => verify("颜色大小写和非核心色", "docs", 0, "additional", "违规文件 0"));
+  contract("核心色值漂移", 6, palette, s => s.replace("#edf2ff", "#123456"), "background 与");
+  contract("缺失核心键", 6, palette, s => s.replace("  on-primary:", "  renamed:"), "缺少颜色 on-primary");
+  contract("重复核心键", 6, palette, s => s.replace("colors:", "colors:\n  primary: '#2c76f5'"), "重复颜色 primary");
+  contract("浅色格式错误", 6, theme, s => s.replace("--primary: #2c76f5", "--primary: #badhex"), "--primary");
+  contract("深色循环引用", 6, theme, s => s.replace("--sidebar: var(--background)", "--sidebar: var(--sidebar)"), ".dark --sidebar");
+
+  contract("导入的前缀变更", 7, "backend/dingtalk.py", s => s.replace("/api/auth/dingtalk", "/api/auth/probe"), "API 漏登 /api/auth/probe");
+  contract("新增枚举页面", 7, shellSource, s => s.replace('"worksite","collab"', '"worksite","probe","collab"'), "Hash 漏登 #ai/probe");
+  contract("新增数据管控子路由", 7, routeHook, s => s.replace("    people: ", "    probe: `${HASH_PREFIX}/probe`,\n    people: "), "数据管控 漏登 probe");
+  contract("遗留数据管控子路由", 7, outline, s => s.trimEnd() + "\n| `probe` | 遗留 |\n", "数据管控 遗留 probe");
+  contract("分发提取失效", 7, dispatcher, s => s.replace("def _dispatch(", "def _renamed("), "校验失败");
+
   const rejection = "基线只能收紧，不能放宽。放宽属于规则变更，必须由用户本人批准。";
   const limits = "scripts/baselines/limits.json";
   function changeBudget(label, name, mutate, tighten = false) {

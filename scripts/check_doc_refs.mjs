@@ -14,6 +14,7 @@ const git = { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 };
 const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], git)
   .split("\0").filter(Boolean);
 const docs = new Set(["AGENTS.md", "README.md", "当前状态.md", "web/README.md",
+  "tests/README.md", "services/ai-gateway/README.md", "底层能力/文字/README.md", "底层能力/中心页面/README.md",
   ".agents/skills/v2-stitch-ui/SKILL.md", ".stitch/DESIGN.md", ".stitch/SITE.md",
   ".stitch/UPGRADE-PATTERNS.md", "底层能力/交互组件/README.md", "底层能力/表格组件/README.md",
   ...files.filter(file => /^docs\/[^/]+\.md$/i.test(file))]);
@@ -70,9 +71,79 @@ function command(at, text, cwd = ".", depth = 0) {
   return found;
 }
 
+// Only inline names in these documents describe runtime files or package members.
+// Verify their declarations. A link to a repository file must still resolve normally.
+const declarations = new Map([
+  ["tests/README.md", ["tests/serve.py", {
+    "fixture.json": /Path\(tmp\)\s*\/\s*['"]fixture\.json['"]/,
+  }]],
+  ["services/ai-gateway/README.md", ["services/ai-gateway/src/config.mjs", {
+    "gateway.config.json": /join\(ROOT,\s*["']gateway\.config\.json["']\)/,
+    "agent-secrets.json": /agentSecretsFile\s*\|\|\s*["']agent-secrets\.json["']/,
+    "secrets.json": /tokenFile\s*\|\|\s*["']secrets\.json["']/,
+  }]],
+  ["底层能力/文字/README.md", ["backend/planning_templates_v2.py", {
+    "assets/v2-fonts/": /files\[['"]assets\/v2-fonts\//,
+    "license.json": /files\[['"]assets\/v2-fonts\/license\.json['"]\]/,
+  }]],
+]);
+function declared(at, doc, name) {
+  const entry = declarations.get(doc);
+  if (!entry || !Object.hasOwn(entry[1], name)) return false;
+  const [file, patterns] = entry;
+  if (!stat(file)?.isFile() || !patterns[name].test(read(file))) {
+    errors.add(at + " 在 " + file + " 找不到声明 " + name);
+  }
+  return true;
+}
+
+const anchors = [];
+const headings = new Map();
+function plain(tokens) {
+  return tokens.map(t => {
+    if (t.type === "html" || t.type === "image") return "";
+    return t.tokens ? plain(t.tokens) : t.text ?? "";
+  }).join("");
+}
+function ids(file) {
+  if (headings.has(file)) return headings.get(file);
+  const slugs = new Set();
+  const custom = new Set();
+  marked.walkTokens(marked.lexer(read(file)), token => {
+    if (token.type === "html") {
+      for (const m of token.raw.matchAll(/<a\s+[^>]*?\b(?:name|id)\s*=\s*["']([^"']+)["']/gi)) custom.add(m[1]);
+    }
+    if (token.type !== "heading") return;
+    const base = plain(token.tokens).trim().toLowerCase()
+      .replace(/&(?:amp|lt|gt|quot|apos|nbsp);/g, "")
+      .replace(/[^\p{L}\p{M}\p{N}_\- ]/gu, "").replaceAll(" ", "-");
+    let slug = base;
+    for (let n = 1; slugs.has(slug); n++) slug = base + "-" + n;
+    slugs.add(slug);
+  });
+  headings.set(file, new Set([...slugs, ...custom]));
+  return headings.get(file);
+}
+function link(at, doc, href) {
+  if (/^(?:[a-z][\w+.-]*:(?!\d)|\/\/)/i.test(href)) return;
+  const hash = href.indexOf("#");
+  const raw = hash < 0 ? href : href.slice(0, hash);
+  try {
+    const file = decodeURIComponent(raw.split("?")[0]).replace(/:\d+(?:[-–—]\d+)?$/, "");
+    const target = file ? path.normalize(file.startsWith("/") ? file.slice(1) : path.join(path.dirname(doc), file)) : doc;
+    if (file) add(at, target, "链接");
+    if (hash >= 0 && inside(target) && /\.md$/i.test(target) && !placeholder.test(target)) {
+      anchors.push({ at, target, id: decodeURIComponent(href.slice(hash + 1)) });
+    }
+  } catch {
+    errors.add(at + " 链接编码无效 " + href);
+  }
+}
+
 function inline(at, value, doc, outputs) {
   const file = strip(value.trim());
   if (!file || placeholder.test(file) || /^(?:[a-z]+:|#)/i.test(file)) return;
+  if (/^[\w.-]*\*[\w.*-]*\.[\w-]+$/.test(file)) return add(at, path.join(path.dirname(doc), file));
   if (file.startsWith("/")) {
     if (roots.has(file.split("/")[1])) add(at, file.slice(1));
     return;
@@ -95,7 +166,7 @@ function inline(at, value, doc, outputs) {
   }
   // A bare source filename can be shorthand for a component. ZIP members and
   // data-field names without a directory are not source paths.
-  if (source.test(file) || /[^/]\.json$/i.test(file) || /^[\w.-]*\*[\w.*-]*\.[\w-]+$/.test(file)
+  if (source.test(file) || /[^/]\.json$/i.test(file)
       || file.startsWith(".env") || files.includes(file)) {
     const names = files.filter(f => path.basename(f) === file);
     add(at, names.length === 1 ? names[0] : file);
@@ -137,7 +208,15 @@ for (const doc of docs) {
     }
   }
   let cursor = 0;
-  marked.walkTokens(marked.lexer(text), token => {
+  const tokens = marked.lexer(text);
+  const labels = new WeakSet();
+  marked.walkTokens(tokens, token => {
+    if (token.type === "link" || token.type === "image") {
+      marked.walkTokens(token.tokens ?? [], child => labels.add(child));
+    }
+  });
+  marked.walkTokens(tokens, token => {
+    if (labels.has(token)) return;
     if (!["link", "image", "codespan", "code", "text"].includes(token.type) || token.tokens && token.type === "text") return;
     const start = text.indexOf(token.raw, cursor);
     const offset = start < 0 ? Math.max(0, text.indexOf(token.raw.trim())) : start;
@@ -145,11 +224,11 @@ for (const doc of docs) {
     const line = text.slice(0, offset).split("\n").length;
     const at = doc + ":" + line;
     if (token.type === "link" || token.type === "image") {
-      if (/^(?:[a-z][\w+.-]*:(?!\d)|\/\/|#)/i.test(token.href)) return;
-      const file = strip(decodeURIComponent(token.href));
-      if (file) add(at, file.startsWith("/") ? file.slice(1) : path.join(path.dirname(doc), file), "链接");
+      link(at, doc, token.href);
+      // The caption is not another path, but can still document an executable command.
+      if (token.text) command(at, token.text);
     } else if (token.type === "codespan") {
-      if (!members.has(token.text) && !command(at, token.text)) inline(at, token.text, doc, outputs);
+      if (!declared(at, doc, token.text) && !members.has(token.text) && !command(at, token.text)) inline(at, token.text, doc, outputs);
     } else {
       const header = token.type === "code" && /^\s*(?:\x60{3}|~~~)/.test(token.raw) ? 1 : 0;
       for (const [i, row] of token.text.split("\n").entries()) {
@@ -175,6 +254,14 @@ for (const { at, file, kind } of refs) {
   else valid = stat(file)?.isFile() || stat(file)?.isDirectory();
   if (!valid) errors.add(at + " " + kind + "不存在 " + file);
 }
-for (const msg of errors) console.error(msg + "，请修正文档，指向现有文件或命令。");
-console.log("文档", docs.size, "份，引用", refs.length, "处，Git 忽略", ignored.size, "条路径，失效", errors.size);
+for (const msg of errors) console.error("[DOC-5a]", msg + "，请修正文档，指向现有文件或命令。");
+for (const { at, target, id } of anchors) {
+  if (ignored.has(target) || !stat(target)?.isFile()) continue;
+  if (!id || !ids(target).has(id)) {
+    const message = at + " 章节不存在 " + target + "#" + id;
+    errors.add(message);
+    console.error("[DOC-5b]", message);
+  }
+}
+console.log("文档", docs.size, "份，引用", refs.length, "处，章节锚点", anchors.length, "处，Git 忽略", ignored.size, "条路径，失效", errors.size);
 process.exitCode = errors.size ? 1 : 0;
