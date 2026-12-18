@@ -1,6 +1,8 @@
 import { StatusBadge } from "@capability-ui/status-badge"
 import { useCallback, useEffect, useState } from "react"
 import { RefreshCw, ShieldCheck } from "lucide-react"
+import { PageHeader } from "@capability-ui/page-header"
+import { SegmentedControl } from "@capability-ui/segmented-control"
 import { Button } from "@capability-ui/button"
 import { BusyLabel } from "@capability-ui/loading-indicator"
 import { actionToast } from "@capability-ui/action-toast"
@@ -28,51 +30,24 @@ export function TaskApprovalWorkspace() {
   const [demo, setDemo] = useState(false)
 
   return (
-    <section className="mx-auto flex w-full max-w-[1680px] min-w-0 flex-1 flex-col gap-5" aria-labelledby="approval-workspace-title">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-card text-primary">
-            <ShieldCheck className="size-5" />
-          </span>
-          <div className="min-w-0">
-            <h1 id="approval-workspace-title" className="text-2xl font-semibold tracking-tight text-foreground">
-              审核中心
-            </h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">统一处理任务重启审核与工作区审批事项。</p>
-          </div>
-        </div>
-        <div
-          role="tablist"
-          aria-label="审核工作区视图"
-          className="inline-flex items-center gap-1 rounded-xl border border-border bg-muted/60 p-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!demo}
-            onClick={() => setDemo(false)}
-            className={
-              "rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors " +
-              (!demo ? "bg-card text-primary shadow-xs ring-1 ring-border" : "text-muted-foreground hover:text-foreground")
-            }
-          >
-            任务重启审核
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={demo}
-            onClick={() => setDemo(true)}
-            className={
-              "rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors " +
-              (demo ? "bg-card text-primary shadow-xs ring-1 ring-border" : "text-muted-foreground hover:text-foreground")
-            }
-          >
-            其他事项演示
-          </button>
-        </div>
-      </header>
-
+    <section className="capability-page approval-workspace" aria-labelledby="approval-workspace-title">
+      <PageHeader
+        titleId="approval-workspace-title"
+        title="审核中心"
+        icon={<ShieldCheck />}
+        description={demo ? "演示数据，仅用于体验，不会提交真实审批。" : undefined}
+        actions={
+          <SegmentedControl
+            label="审核工作区视图"
+            value={demo ? "demo" : "requests"}
+            options={[
+              { value: "requests", label: "任务重启审核" },
+              { value: "demo", label: "其他事项演示" },
+            ]}
+            onChange={value => setDemo(value === "demo")}
+          />
+        }
+      />
       {demo ? <ApprovalCenter /> : <TaskRequests />}
     </section>
   )
@@ -80,7 +55,8 @@ export function TaskApprovalWorkspace() {
 
 function TaskRequests() {
   const [items, setItems] = useState<Request[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [readError, setReadError] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState<{ row: Request; decision: string } | null>(null)
@@ -91,20 +67,22 @@ function TaskRequests() {
     try {
       const r = await platformApi<{ items: Request[] }>(REVIEW_API + "/requests")
       setItems(r.items)
-      setError("")
+      setReadError("")
+    } catch (e) {
+      setReadError(e instanceof Error ? e.message : "读取申请失败，请重试。")
     } finally {
       setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    queueMicrotask(() => void refresh().catch(e => setError(e.message)))
+    queueMicrotask(() => void refresh())
   }, [refresh])
 
   const pendingCount = items.filter(item => item.status === "pending").length
 
   const columns: DataColumn<Request>[] = [
-    { id: "name", title: "任务", value: r => r.name, cell: r => <span className="font-medium text-foreground">{r.name}</span> },
+    { id: "name", title: "任务", className: "min-w-44 max-w-64 whitespace-normal break-words", value: r => r.name, cell: r => <span className="font-medium text-foreground">{r.name}</span> },
     { id: "owner", title: "负责人", cell: r => <span className="inline-flex flex-wrap items-center gap-1.5"><span>{r.owner_label?.name || '历史负责人'}</span>{r.owner_label?.status && <span className="rounded border border-border bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{r.owner_label.status}</span>}</span> },
     {
       id: "kind",
@@ -115,12 +93,13 @@ function TaskRequests() {
         </span>
       ),
     },
-    { id: "reason", title: "申请原因", cell: r => <p className="max-w-80 whitespace-pre-wrap break-words text-sm">{r.reason}</p> },
+    { id: "reason", title: "申请原因", className: "min-w-48", cell: r => <p className="max-w-80 whitespace-pre-wrap break-words text-sm">{r.reason}</p> },
     { id: "time", title: "申请日期", cell: r => <span className="tabular-nums text-muted-foreground">{dateText(r.created)}</span> },
     { id: "status", title: "状态", cell: r => <StatusBadge domain="request" value={r.status} /> },
     {
       id: "actions",
       title: "审核",
+      hideable: false,
       cell: r =>
         r.status === "pending" ? (
           <div className="flex gap-2">
@@ -128,6 +107,7 @@ function TaskRequests() {
               disabled={busy}
               size="sm"
               onClick={() => {
+                setError("")
                 setSelected({ row: r, decision: "approved" })
                 setNote("")
               }}
@@ -139,6 +119,7 @@ function TaskRequests() {
               size="sm"
               variant="destructive"
               onClick={() => {
+                setError("")
                 setSelected({ row: r, decision: "rejected" })
                 setNote("")
               }}
@@ -153,30 +134,35 @@ function TaskRequests() {
   ]
 
   return (
-    <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5" aria-label="任务重启审核">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="text-base font-semibold text-foreground">任务重启审核</h2>
-            <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary">
-              待处理 {pendingCount}
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">批准后在原任务上开启下一主版本，历史正式成果保留。</p>
+    <section className="approval-requests" aria-label="任务重启审核">
+      {readError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm text-destructive">
+          <span>申请列表读取失败，{readError}</span>
+          <Button variant="outline" disabled={loading} onClick={() => void refresh()}>重试</Button>
         </div>
-        <Button variant="outline" disabled={loading || busy} onClick={() => void refresh().catch(e => setError(e.message))}>
-          <RefreshCw className={loading ? "animate-spin" : ""} />
-          刷新申请
-        </Button>
-      </div>
-
-      {error && (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
-          {error}
-        </p>
       )}
-
-      <DataTable rows={items} columns={columns} rowId={r => r.id} loading={loading} label="任务重启申请" empty="暂无任务重启申请" />
+      {!readError && (
+        <DataTable
+          variant="library"
+          rows={items}
+          columns={columns}
+          rowId={r => r.id}
+          selectable={false}
+          loading={loading}
+          label="任务重启申请"
+          empty="暂无任务重启申请"
+          toolbar={<>
+            <span role="status" className="rounded-md bg-primary/10 px-2 py-1 text-sm font-semibold tabular-nums text-primary">
+              {loading ? "正在读取…" : "待处理 " + pendingCount}
+            </span>
+            <span className="text-xs text-muted-foreground">批准后在原任务上开启下一主版本，历史正式成果保留。</span>
+            <Button className="ml-auto" variant="outline" disabled={loading || busy} onClick={() => void refresh()}>
+              <RefreshCw className={loading ? "animate-spin" : ""} />
+              刷新申请
+            </Button>
+          </>}
+        />
+      )}
 
       <Dialog
         open={!!selected}
@@ -216,9 +202,8 @@ function TaskRequests() {
                 void reviewPost("/requests/" + selected.row.id, { decision: selected.decision, note })
                   .then(async () => {
                     setSelected(null)
-                    await refresh()
-                    setError("")
                     actionToast.success(isApproved ? "已批准重新开启" : "已驳回重新开启", taskName)
+                    await refresh()
                   })
                   .catch(e => {
                     setError(e.message)

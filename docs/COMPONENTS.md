@@ -41,7 +41,7 @@
 | [底层能力/交互组件/src/ui/metric-card.tsx](../底层能力/交互组件/src/ui/metric-card.tsx) | 指标卡 · 搭配 MetricGrid 展示静态数值或可点击的筛选概览 | MetricCard、MetricCardProps、MetricGrid、MetricGridProps | 1 |
 | [底层能力/交互组件/src/ui/month-agenda-calendar.tsx](../底层能力/交互组件/src/ui/month-agenda-calendar.tsx) | — | MonthAgendaCalendar、MonthAgendaEvent | 1 |
 | [底层能力/交互组件/src/ui/nested-table.tsx](../底层能力/交互组件/src/ui/nested-table.tsx) | — | NestedTable、NestedTableProps | 0 |
-| [底层能力/交互组件/src/ui/page-header.tsx](../底层能力/交互组件/src/ui/page-header.tsx) | — | PageHeader、PageToolbar | 7 |
+| [底层能力/交互组件/src/ui/page-header.tsx](../底层能力/交互组件/src/ui/page-header.tsx) | — | PageHeader、PageToolbar | 8 |
 | [底层能力/交互组件/src/ui/page-search.tsx](../底层能力/交互组件/src/ui/page-search.tsx) | — | PageSearch | 7 |
 | [底层能力/交互组件/src/ui/page-shell.tsx](../底层能力/交互组件/src/ui/page-shell.tsx) | 列表与分栏骨架 · 统一筛选、批量操作和分页，搭配 SplitWorkspaceShell 添加分类导航 | ListPageShell、ListPageShellProps、SplitWorkspaceShell、SplitWorkspaceShellProps | 1 |
 | [底层能力/交互组件/src/ui/popover.tsx](../底层能力/交互组件/src/ui/popover.tsx) | 浮层 · 轻量筛选及辅助操作面板 | Popover、PopoverAnchor、PopoverContent、PopoverTrigger | 0 |
@@ -51,8 +51,8 @@
 | [底层能力/交互组件/src/ui/review-status-badge.tsx](../底层能力/交互组件/src/ui/review-status-badge.tsx) | — | ReviewStatusBadge | 1 |
 | [底层能力/交互组件/src/ui/save-status-pill.tsx](../底层能力/交互组件/src/ui/save-status-pill.tsx) | — | SavePillState、SaveStatusPill | 2 |
 | [底层能力/交互组件/src/ui/scroll-area.tsx](../底层能力/交互组件/src/ui/scroll-area.tsx) | 滚动容器 · 长版本列表和局部滚动内容 | ScrollArea、ScrollBar | 1 |
-| [底层能力/交互组件/src/ui/segmented-control.tsx](../底层能力/交互组件/src/ui/segmented-control.tsx) | — | SegmentedControl | 9 |
-| [底层能力/交互组件/src/ui/select.tsx](../底层能力/交互组件/src/ui/select.tsx) | 选择器 · 维度、章节和单项选择，支持键盘定位 | Select、SelectOption | 15 |
+| [底层能力/交互组件/src/ui/segmented-control.tsx](../底层能力/交互组件/src/ui/segmented-control.tsx) | — | SegmentedControl | 10 |
+| [底层能力/交互组件/src/ui/select.tsx](../底层能力/交互组件/src/ui/select.tsx) | 选择器 · 维度、章节和单项选择，支持键盘定位 | Select、SelectOption | 17 |
 | [底层能力/交互组件/src/ui/separator.tsx](../底层能力/交互组件/src/ui/separator.tsx) | 分隔线 · 工具栏与内容分组 | Separator | 1 |
 | [底层能力/交互组件/src/ui/sheet.tsx](../底层能力/交互组件/src/ui/sheet.tsx) | 侧边抽屉 · 版本记录、详情和辅助面板 | Sheet、SheetClose、SheetContent、SheetDescription、SheetFooter、SheetHeader、SheetTitle、SheetTrigger | 13 |
 | [底层能力/交互组件/src/ui/sidebar.tsx](../底层能力/交互组件/src/ui/sidebar.tsx) | 侧栏 · 平台导航与折叠布局 | Sidebar、SidebarContent、SidebarFooter、SidebarGroup、SidebarGroupAction、SidebarGroupContent、SidebarGroupLabel、SidebarHeader、SidebarInput、SidebarInset、SidebarMenu、SidebarMenuAction、SidebarMenuBadge、SidebarMenuButton、SidebarMenuItem、SidebarMenuSkeleton、SidebarMenuSub、SidebarMenuSubButton、SidebarMenuSubItem、SidebarProvider、SidebarRail、SidebarSeparator、SidebarTrigger、useSidebar | 1 |
@@ -66,7 +66,7 @@
 | [底层能力/交互组件/src/ui/task-board.tsx](../底层能力/交互组件/src/ui/task-board.tsx) | — | SortableTask、TaskBoard、TaskColumn | 2 |
 | [底层能力/交互组件/src/ui/task-card.tsx](../底层能力/交互组件/src/ui/task-card.tsx) | — | TaskCard | 2 |
 | [底层能力/交互组件/src/ui/text-diff.tsx](../底层能力/交互组件/src/ui/text-diff.tsx) | — | DiffLine、TextDiffView、computeLineDiff、extractReadableLines | 3 |
-| [底层能力/交互组件/src/ui/textarea.tsx](../底层能力/交互组件/src/ui/textarea.tsx) | 多行输入 · 说明和长文本编辑 | Textarea、textareaClasses | 8 |
+| [底层能力/交互组件/src/ui/textarea.tsx](../底层能力/交互组件/src/ui/textarea.tsx) | 多行输入 · 说明和长文本编辑 | Textarea、textareaClasses | 9 |
 | [底层能力/交互组件/src/ui/tooltip.tsx](../底层能力/交互组件/src/ui/tooltip.tsx) | 提示 · 图标说明和补充帮助 | Tooltip、TooltipContent、TooltipProvider、TooltipTrigger | 2 |
 
 ### 原生控制器桥接组件

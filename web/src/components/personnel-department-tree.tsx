@@ -22,7 +22,7 @@ export function PersonnelDepartmentTree({ departments, people, selected, onSelec
     }
     return result
   }, [departments, people, query])
-  const row = (id: string, label: string, count: number) => <button type="button" className={'personnel-tree-row' + (selected === id ? ' is-selected' : '')} aria-current={selected === id ? 'true' : undefined} onClick={() => onSelect(id)}><Users className="size-4 shrink-0" /><span className="truncate">{label}</span><span className="ml-auto tabular-nums text-xs">{count}</span></button>
+  const row = (id: string, label: string, count: number) => <Button variant="ghost" size="content" type="button" className={'personnel-tree-row' + (selected === id ? ' is-selected' : '')} aria-current={selected === id ? 'true' : undefined} onClick={() => onSelect(id)}><Users className="size-4 shrink-0" /><span className="truncate">{label}</span><span className="ml-auto tabular-nums text-xs">{count}</span></Button>
   const render = (department: Department, ancestors = new Set<string>(), depth = 0): React.ReactNode => {
     if (!visible.has(department.id) || ancestors.has(department.id)) return null
     const path = new Set([...ancestors, department.id])
@@ -31,9 +31,9 @@ export function PersonnelDepartmentTree({ departments, people, selected, onSelec
     const count = people.filter(p => p.profile?.department_ids?.some(id => ids.has(id))).length
     const open = query.length > 0 || !collapsed.has(department.id)
     return <li key={department.id}>
-      <div className={'personnel-tree-node' + (selected === department.id ? ' is-selected' : '')} style={{ paddingInlineStart: Math.min(depth, 6) * 12 + 4 }}>
+      <div className={'personnel-tree-node' + (selected === department.id ? ' is-selected' : '')} style={{ paddingInlineStart: `calc(var(--spacing) * ${Math.min(depth, 6) * 3 + 1})` }}>
         <Button variant="ghost" size="icon-sm" className="size-6 shrink-0" aria-label={`${open ? '收起' : '展开'}${department.name}`} disabled={!children.length} aria-expanded={children.length ? open : undefined} onClick={() => setCollapsed(old => { const next = new Set(old); if (open) next.add(department.id); else next.delete(department.id); return next })}>{children.length ? open ? <ChevronDown /> : <ChevronRight /> : null}</Button>
-        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-2 text-left" aria-current={selected === department.id ? 'true' : undefined} onClick={() => onSelect(department.id)}>{selected === department.id ? <FolderOpen className="size-4 shrink-0" /> : <Folder className="size-4 shrink-0" />}<span className="truncate" title={department.name}>{department.name}</span><span className="ml-auto text-xs tabular-nums">{count}</span></button>
+        <Button variant="ghost" size="content" type="button" className="min-w-0 flex-1 justify-start gap-2 py-2 pr-2 text-left" aria-current={selected === department.id ? 'true' : undefined} onClick={() => onSelect(department.id)}>{selected === department.id ? <FolderOpen className="size-4 shrink-0" /> : <Folder className="size-4 shrink-0" />}<span className="truncate" title={department.name}>{department.name}</span><span className="ml-auto text-xs tabular-nums">{count}</span></Button>
       </div>
       {open && children.length > 0 && <ul>{children.map(d => render(d, path, depth + 1))}</ul>}
     </li>
