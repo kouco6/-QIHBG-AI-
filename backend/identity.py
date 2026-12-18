@@ -118,7 +118,8 @@ class Identity:
         return {k: row[k] for k in ('id', 'login', 'name', 'role')} | {
             'active': bool(row['active']), 'tags': tags,
             'must_change_password': bool(row['must_change_password']),
-            'modules': cls.modules_for(row['role'], tags),
+            # Keep stored grants stable so retiring the UI does not revoke live sessions.
+            'modules': [m for m in cls.modules_for(row['role'], tags) if m != 'ai'],
             'profile': profile,
             **{k: row[k] for k in ('created_at', 'last_login_at', 'login_method', 'deleted_at',
                 'departed_at', 'departure_date', 'frozen_at', 'revision', 'profile_error')},

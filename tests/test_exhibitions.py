@@ -372,10 +372,10 @@ class TemplateHTTPTests(unittest.TestCase):
         self.assertFalse(call('GET', '', auth=token)[1]['canManage'])
         self.assertEqual(delete([{'id': a, 'revision': 2}], auth=token)[0], 403)
 
-        # Single 展会 tag grants bg/ai/capabilities modules and full exhibition management.
+        # Single 展会 tag grants bg/capabilities modules and full exhibition management.
         solo = self.identity.create_account(self.token, {'login': 'expo-solo', 'name': '单标签展会管理员',
             'role': 'user', 'tags': ['展会'], 'password': password}, provision)
-        self.assertEqual(set(solo['modules']), {'bg', 'ai', 'capabilities'})
+        self.assertEqual(set(solo['modules']), {'bg', 'capabilities'})
         solo_token, _ = self.identity.login('expo-solo', password, False)
         self.identity.change_password(solo_token, password, password + '-new')
         solo_token, _ = self.identity.login('expo-solo', password + '-new', False)

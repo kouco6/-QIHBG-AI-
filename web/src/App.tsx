@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { Button } from "@capability-ui/button"
 import { ActionToastHost } from "@capability-ui/action-toast"
 import { managementWorkbench, closeManagementWorkbench } from "@/lib/data-control-workbench"
 import { syncBusinessDraftCleanup } from "@/lib/data-control-client"
@@ -17,7 +18,6 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import JellyRadio from "@/components/JellyRadio"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { TemplatesPage, type LeaveGuard } from "@/components/templates-page"
-import { AiPage, type AiPage as AiPageId } from "@/components/ai-page"
 import { platformApi, PlatformApiError, type PlatformAccount } from "@/lib/platform-api"
 import { ExhibitionsPage } from "@/components/exhibitions-page"
 import { TaskOutputs } from "@/components/task-artifacts"
@@ -31,8 +31,8 @@ const ResearchPage = lazy(() => import("@/components/research-page").then(module
 const PlanningCenterPage = lazy(() => import("@/components/planning-center-page").then(module => ({default:module.PlanningCenterPage})))
 const DataControlPage = lazy(() => import("@/components/data-control/data-control-page").then(module => ({default:module.DataControlPage})))
 
-type ModuleId = "planning" | "capabilities" | "ai"
-type PageId = "hub" | "hub-workspace" | "hub-admin" | "outputs" | "approval-center" | "data-control" | "progress" | "reviews" | "research" | "planning-center" | "overview" | "table" | "interaction" | "type" | "status" | "templates" | "people" | "exhibitions" | "dashboard" | `ai-${AiPageId}`
+type ModuleId = "planning" | "capabilities"
+type PageId = "hub" | "hub-workspace" | "hub-admin" | "outputs" | "approval-center" | "data-control" | "progress" | "reviews" | "research" | "planning-center" | "overview" | "table" | "interaction" | "type" | "status" | "templates" | "people" | "exhibitions" | "dashboard" | "retired"
 
 function hubPageFromHash(hash: string): PageId | null {
   if (!hash.startsWith("#hub/")) return null
@@ -42,16 +42,22 @@ function hubPageFromHash(hash: string): PageId | null {
 
 const modules: { id: ModuleId; label: string }[] = [
   { id: "planning", label: "产品企划中心" },
-  { id: "ai", label: "AI 调度中心" },
   { id: "capabilities", label: "底层能力" },
 ]
 
+// Keep the seven named redirects discoverable by the route index. Older
+// controllers also emitted arbitrary fragments under the same namespace.
+function retiredBookmark() {
+  if (location.hash.startsWith("#ai/") &&
+      ["worksite","collab","artifacts","templates","runner","stats","settings"].includes(location.hash.slice(4))) return true
+  return /^#ai(?:$|[/?])/.test(location.hash)
+}
+
 export default function App() {
-  const [aiAdmin, setAiAdmin] = useState(false)
   const [account, setAccount] = useState<PlatformAccount | null>(null)
   const [signedIn, setSignedIn] = useState(false)
-  const [moduleId, setModuleId] = useState<ModuleId>(location.hash.startsWith("#ai/") ? "ai" : location.hash.startsWith("#capabilities") ? "capabilities" : "planning")
-  const [pageId, setPageId] = useState<PageId>(hubPageFromHash(location.hash) || (location.hash.startsWith("#management/data-control") ? "data-control" : location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : location.hash === "#capabilities" ? "table" : location.hash.startsWith("#ai/") && ["worksite","collab","artifacts","templates","runner","stats","settings"].includes(location.hash.slice(4)) ? `ai-${location.hash.slice(4) as AiPageId}` : location.hash.startsWith("#ai/") ? "ai-worksite" : (location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : location.hash.startsWith("#planning/research") ? "research" : (location.hash.startsWith("#planning/center") || location.hash.startsWith("#planning/projects")) ? "planning-center" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : "overview"))
+  const [moduleId, setModuleId] = useState<ModuleId>(location.hash.startsWith("#capabilities") ? "capabilities" : "planning")
+  const [pageId, setPageId] = useState<PageId>(hubPageFromHash(location.hash) || (location.hash.startsWith("#management/data-control") ? "data-control" : location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : location.hash === "#capabilities" ? "table" : retiredBookmark() ? "retired" : (location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : location.hash.startsWith("#planning/research") ? "research" : (location.hash.startsWith("#planning/center") || location.hash.startsWith("#planning/projects")) ? "planning-center" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : "overview"))
   const [sessionError, setSessionError] = useState("")
   const leaveGuard = useRef<LeaveGuard | null>(null)
   useEffect(() => {
@@ -71,11 +77,11 @@ export default function App() {
       if (next.role !== 'admin') setPageId(page => (page === 'people' || page === 'approval-center' || page === 'data-control' || page === 'hub-admin') ? 'overview' : page)
       setSessionError('')
     } catch (reason) {
-      if (reason instanceof PlatformApiError && reason.status === 401) { setAccount(null); setSignedIn(false) }
+      if (reason instanceof PlatformApiError && reason.status === 401) { setAccount(null); setSignedIn(false); setSessionError('') }
       else setSessionError('无法更新账号状态，请检查连接后重试。')
     }
   }, [])
-  useEffect(() => { void platformApi<PlatformAccount>('/platform/session').then(account => { setAccount(account); setSignedIn(!account.must_change_password); if (account.role !== 'admin') setPageId(page => (page === 'people' || page === 'approval-center' || page === 'data-control' || page === 'hub-admin') ? 'overview' : page) }).catch(() => {}) }, [])
+  useEffect(() => { void refreshAccount() }, [refreshAccount])
   useEffect(() => {
     const logout = async () => {
       if (leaveGuard.current && !await leaveGuard.current()) return
@@ -90,7 +96,27 @@ export default function App() {
     if (location.hash.startsWith("#planning/projects")) {
       history.replaceState(null, "", "#planning/center")
     }
-    const followHash = async () => {
+    const followHash = async (event?: HashChangeEvent) => {
+      if (retiredBookmark() || (!event && pageId === "retired")) {
+        if (!signedIn || !account) {
+          setPageId("retired")
+          return
+        }
+        if (leaveGuard.current && !await leaveGuard.current()) {
+          if (event) history.replaceState(null, "", event.oldURL)
+          return
+        }
+        if (account.modules.includes("bg")) {
+          setModuleId("planning")
+          setPageId("overview")
+          history.replaceState(null, "", "#planning/overview")
+        } else if (account.modules.includes("capabilities")) {
+          setModuleId("capabilities")
+          setPageId("table")
+          history.replaceState(null, "", "#capabilities/table")
+        }
+        return
+      }
       if (location.hash.startsWith("#planning/projects")) {
         history.replaceState(null, "", "#planning/center")
       }
@@ -101,36 +127,39 @@ export default function App() {
       setModuleId(capabilityPage ? "capabilities" : "planning")
       setPageId(next)
     }
+    if (pageId === "retired" && signedIn) void followHash()
     window.addEventListener("hashchange", followHash)
     return () => window.removeEventListener("hashchange", followHash)
-  }, [pageId, account?.role])
+  }, [pageId, account, signedIn])
 
-  const selectAiPage = useCallback((page: AiPageId) => {
-    setPageId(`ai-${page}`)
-    history.replaceState(null, "", `#ai/${page}`)
-  }, [])
   const permittedModules = modules.filter(item => !account || account.modules.includes(item.id === "planning" ? "bg" : item.id))
   useEffect(() => {
     if (signedIn) void platformApi<PlatformAccount>('/platform/session').then(setAccount).catch(() => setSignedIn(false))
   }, [signedIn])
 
+  if (!signedIn && pageId === "retired" && sessionError) {
+    return <main className="grid gap-4 p-4"><p role="alert">{sessionError}</p><Button onClick={() => void refreshAccount()}>重试</Button></main>
+  }
   if (!signedIn) {
     return <LoginPage onSuccess={next => { setAccount(next); setSignedIn(true); if (next.role !== 'admin' && (pageId === 'people' || pageId === 'approval-center' || pageId === 'data-control' || pageId === 'hub-admin')) { setPageId('overview'); if (location.hash.startsWith('#management/data-control')) history.replaceState(null, '', '#planning/overview') } setSessionError('') }} />
+  }
+
+  if (!permittedModules.length) {
+    return <main className="p-4"><p role="alert">当前账号没有可用模块，请联系管理员。</p><UserMenu account={account} /></main>
   }
 
   async function openModule(next: ModuleId) {
     if (leaveGuard.current && !await leaveGuard.current()) return
     setModuleId(next)
-    setPageId(next === "ai" ? "ai-worksite" : next === "planning" ? "overview" : "table")
-    history.replaceState(null, "", next === "ai" ? "#ai/worksite" : "#" + next)
+    setPageId(next === "planning" ? "overview" : "table")
+    history.replaceState(null, "", "#" + next)
   }
   async function openPage(id: string) {
     if ((id === 'people' || id === 'approval-center' || id === 'data-control' || id === 'hub-admin') && account?.role !== 'admin') return
     if (id === pageId) return
     if (leaveGuard.current && !await leaveGuard.current()) return
     setPageId(id as PageId)
-    if (id.startsWith("ai-")) history.replaceState(null, "", "#ai/" + id.slice(3))
-    else if (id === "data-control") { if (!location.hash.startsWith("#management/data-control")) history.replaceState(null, "", "#management/data-control/tasks") }
+    if (id === "data-control") { if (!location.hash.startsWith("#management/data-control")) history.replaceState(null, "", "#management/data-control/tasks") }
     else if (id === "templates") { if (!location.hash.startsWith("#planning/templates")) history.replaceState(null, "", "#planning/templates/research") }
     else if (id === "overview") history.replaceState(null, "", "#planning/overview")
     else if (id === "planning-center") history.replaceState(null, "", "#planning/center")
@@ -143,7 +172,7 @@ export default function App() {
   return (
     <TooltipProvider>
       <SidebarProvider>
-        <AppSidebar aiAdmin={aiAdmin} moduleId={moduleId} activeId={pageId} onSelect={id => void openPage(id)} account={account} />
+        <AppSidebar moduleId={moduleId} activeId={pageId} onSelect={id => void openPage(id)} account={account} />
         <SidebarInset className="min-w-0">
           <header className="sticky top-0 z-20 flex min-h-16 shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-3 sm:gap-3 sm:px-4">
             <SidebarTrigger />
@@ -165,7 +194,7 @@ export default function App() {
               <UserMenu account={account} />
             </div>
           </header>
-          <main className={moduleId === "ai" && pageId.startsWith("ai-") ? "flex min-w-0 flex-1 flex-col" : "flex min-w-0 flex-1 flex-col gap-4 p-4"}>
+          <main className="flex min-w-0 flex-1 flex-col gap-4 p-4">
             {account?.role === "admin" && managementWorkbench() && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted p-3 text-sm" role="status">
                 <span>管理员正在管理：{managementWorkbench()?.ownerName} · {managementWorkbench()?.versionId ? "历史版本修订" : "当前内容"}</span>
@@ -173,7 +202,6 @@ export default function App() {
               </div>
             )}
             {sessionError ? <p role="alert" className="text-sm text-destructive">{sessionError}</p> : null}
-            {moduleId === "ai" && pageId.startsWith("ai-") ? <AiPage page={pageId.slice(3) as AiPageId} onSelect={selectAiPage} onAdmin={setAiAdmin} registerGuard={registerGuard} /> : null}
             {(pageId === "overview" || pageId === "dashboard") && account ? <Overview key={account.id} owner={account.id}/> : null}
             {pageId === "table" ? <TablePage /> : null}
             {pageId === "interaction" ? <InteractionPage /> : null}

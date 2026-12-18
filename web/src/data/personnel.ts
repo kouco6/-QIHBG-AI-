@@ -1,7 +1,7 @@
 import { formatHistoryTime } from '@/lib/format-time'
 import type { PlatformAccount, PersonnelAction } from '@/lib/platform-api'
 export const TAGS = ['体验', '企划', '产品', 'UI', '展会']
-export const MODULES: Record<string, string> = { bg: '产品企划中心', capabilities: '底层能力中心', ai: 'AI调度中心' }
+export const MODULES: Record<string, string> = { bg: '产品企划中心', capabilities: '底层能力中心' }
 export const roleName = (role: string) => role === 'admin' ? '管理员' : '普通人员'
 export const describe = (error: unknown) => error instanceof Error ? error.message : '操作失败，请重试。'
 export type PersonForm = { id?: string; name: string; login: string; role: 'admin' | 'user'; tags: string[]; password: string }
@@ -21,13 +21,13 @@ export const statusText = (p: PlatformAccount) => p.deleted_at ? `已删除${p.d
 export function availableActions(p:PlatformAccount): PersonnelAction[] {return p.deleted_at?['restore']:p.unregistered?p.banned?['unban']:['ban']:p.departed_at?['return','delete']:[p.active?'disable':'enable','leave','delete']}
 export function protectedAction(p:PlatformAccount,actor:PlatformAccount,people:PlatformAccount[],action:PersonnelAction){if(['disable','leave','delete'].includes(action)){if(p.id===actor.id)return '本人账号不可停用、离职或删除';if(p.active&&p.role==='admin'&&people.filter(x=>x.active&&x.role==='admin'&&!x.deleted_at&&!x.departed_at).length<=1)return '不能处理最后一名启用管理员'}if(p.unregistered&&!p.id.startsWith('member-'))return '请先同步钉钉资料';return ''}
 export function accessFor(role: string, tags: string[]) {
-  return Object.keys(MODULES).filter(module => role === 'admin' || (tags.length > 0 && (module === 'capabilities' || module === 'ai')) || (module === 'bg' && (tags.includes('企划') || tags.includes('展会'))))
+  return Object.keys(MODULES).filter(module => role === 'admin' || (tags.length > 0 && module === 'capabilities') || (module === 'bg' && (tags.includes('企划') || tags.includes('展会'))))
 }
 export function canManageExhibitions(role: string, tags: string[]) {
   return role === 'admin' || tags.includes('展会')
 }
 export function accessLabels(role: string, tags: string[], modules?: string[]) {
-  const list = (modules ?? accessFor(role, tags)).map(m => MODULES[m] || m)
+  const list = (modules ?? accessFor(role, tags)).filter(m => m !== 'ai').map(m => MODULES[m] || m)
   if (canManageExhibitions(role, tags)) list.push('展会管理')
   if (role === 'admin') list.push('人员管理')
   return list

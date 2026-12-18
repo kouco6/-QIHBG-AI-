@@ -4,7 +4,7 @@ import sys
 import time
 import webbrowser
 from pathlib import Path
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,19 +13,28 @@ ROOT = Path(__file__).resolve().parents[1]
 def running_v2(url):
     """Only reuse a server serving this project's current frontend files."""
     opener = build_opener(ProxyHandler({}))
-    for name in ('index.html', 'scheduler.html'):
-        path = ROOT / 'web' / 'dist' / name
-        expected = path.read_bytes() if path.is_file() else None
-        try:
-            with opener.open(url + ('' if name == 'index.html' else name), timeout=2) as response:
-                body = response.read(len(expected) + 1 if expected is not None else 1)
-        except URLError as error:
-            if name == 'index.html' and isinstance(error.reason, ConnectionRefusedError):
-                return False
-            raise RuntimeError(f'{url} 无法正常响应，请检查启动终端；未启动第二个实例。') from error
-        if expected is None or body != expected:
-            raise RuntimeError(f'{url} 已被其他服务占用，或未提供本工程的构建；未启动第二个实例。')
-    return True
+    path = ROOT / 'web' / 'dist' / 'index.html'
+    expected = path.read_bytes() if path.is_file() else None
+    try:
+        with opener.open(url, timeout=2) as response:
+            body = response.read(len(expected) + 1 if expected is not None else 1)
+    except URLError as error:
+        if isinstance(error.reason, ConnectionRefusedError):
+            return False
+        raise RuntimeError(f'{url} 无法正常响应，请检查启动终端；未启动第二个实例。') from error
+    if expected is None or body != expected:
+        raise RuntimeError(f'{url} 已被其他服务占用，或未提供本工程的构建；未启动第二个实例。')
+    # An older server can serve the new static files while still exposing its gateway.
+    try:
+        with opener.open(url + 'ai/', timeout=2):
+            pass
+    except HTTPError as error:
+        error.close()
+        if error.code == 410:
+            return True
+    except URLError as error:
+        raise RuntimeError('无法确认当前服务版本，请检查启动终端。') from error
+    raise RuntimeError('当前服务仍是旧版本，请先关闭旧实例再启动。')
 
 
 def open_browser(url):

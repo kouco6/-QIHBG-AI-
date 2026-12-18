@@ -10,8 +10,19 @@ export default defineConfig(({ mode }) => {
  const target = env.VITE_PLATFORM_TARGET || 'http://127.0.0.1:8780'
  return {
   base: './',
-  build: { rollupOptions: { input: { main: path.resolve(import.meta.dirname, 'index.html'), scheduler: path.resolve(import.meta.dirname, 'scheduler.html') } } },
-  plugins: [react(), tailwindcss(), researchAssets()],
+  plugins: [react(), tailwindcss(), researchAssets(), {
+    name: 'retired-scheduler',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = req.url?.split('?')[0] ?? ''
+        if (/^\/(?:v2\/)?(?:scheduler\.html$|ai(?:\/|$)|platform\/runner(?:\/|$))/i.test(path)) {
+          res.writeHead(410).end()
+          return
+        }
+        next()
+      })
+    },
+  }],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
@@ -25,7 +36,6 @@ export default defineConfig(({ mode }) => {
   server: {
     proxy: {
       '/api/auth/dingtalk': { target, changeOrigin: true },
-      '/ai': { target, changeOrigin: true, configure(proxy) { proxy.on('proxyReq', (request, incoming) => { if (incoming.headers.origin === `http://${incoming.headers.host}`) request.setHeader('Origin', new URL(target).origin) }) } },
       '/platform': { target, changeOrigin: true,
         configure(proxy) {
           proxy.on('proxyReq', (request, incoming) => {

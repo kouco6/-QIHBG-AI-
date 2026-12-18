@@ -41,10 +41,10 @@ node --test "services/ai-gateway/test/*.test.mjs" "tests/*.test.mjs"
 python3.12 -B tests/serve.py
 ```
 
-- 服务使用临时数据目录和动态分配的本机端口，创建管理员 `ai-admin` 与企划普通用户 `ai-planner`，分别完成改密。
+- 服务使用临时数据目录和动态分配的本机端口，创建管理员 `ai-admin` 、企划普通用户 `ai-planner` 和 UI 普通用户 `ai-designer`，分别完成改密。
 - 终端打印权限为 `0600` 的临时 `fixture.json` 路径。文件含地址、数据目录和账号信息。只传路径，严禁将口令或夹具内容写入仓库、截图或验收记录。
-- [运行时准备](../backend/runtime.py)可能在仓库的 `.runtime/` 写入网关副本，启动夹具并非纯只读操作。
-- 用完在终端一按 Ctrl+C，正常退出会关闭模块并清理临时目录。另行清理专项截图和其他输出。
+- [调度下线回归](scheduler-offline.browser.cjs)使用下方相同的夹具路径与截图目录参数。旧调度浏览器脚本仅留作历史参考，当前平台不再提供其所需的网关及页面。
+- 用完在终端一按 Ctrl+C，正常退出会清理临时目录。另行清理专项截图和其他输出。
 
 ## Playwright 专项（CJS）
 

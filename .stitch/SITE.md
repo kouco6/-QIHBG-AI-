@@ -10,4 +10,4 @@
 | 模板管理 | 调研模板 `#planning/templates/research`、企划目录模板 `#planning/templates/planning` |
 | 企划与调研 | 任务进度、企划项目库与工作台、调研目录与编辑器 |
 | 数据管控 | 管理员入口 `#management/data-control`，子视图见[模块索引](../docs/MODULES.md) |
-| Hub 与 AI 调度 | Hub 广场、个人工作台、能力库管理及 AI 调度七页 |
+| Hub | Hub 广场、个人工作台、能力库管理。原调度七页已停用，仅保留历史设计 |

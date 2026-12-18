@@ -1,4 +1,4 @@
-import http.client, json, mimetypes, re, secrets, sqlite3, threading, time
+import json, mimetypes, re, secrets, sqlite3, threading
 from pathlib import Path
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -27,13 +27,11 @@ from hub_http import handle as handle_hub
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_PREFIX = V2_TEMPLATE_PREFIX
 COOKIE = "bg_platform_session"
-HOP_HEADERS = {"connection","keep-alive","proxy-authenticate","proxy-authorization","te","trailer","transfer-encoding","upgrade"}
-REQUEST_HEADERS = {"accept","accept-language","content-type","last-event-id","range","if-match","if-none-match","if-modified-since","x-request-id","x-idempotency-key","user-agent"}
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
-    def __init__(self, settings, identity, modules):
-        self.settings, self.identity, self.modules = settings, identity, modules
+    def __init__(self, settings, identity, modules=None):
+        self.settings, self.identity = settings, identity
         self.template_lock = threading.RLock()
         self.template_tickets = {}
         self.dingtalk = DingTalk(DingTalkConfig.load(settings.data, settings.port))
@@ -169,105 +167,6 @@ class Handler(BaseHTTPRequestHandler):
             if max_age is not None:
                 cookie += f"; Max-Age={max_age}"
             return (("Set-Cookie", cookie),)
-
-    def _proxy(self, module, parsed, upstream_path, account, cookie, document):
-            account_key = account["id"]
-            try:
-                port, ai_token = self.server.modules.get(module, account_key)
-            except Exception:
-                return self._error(503, "业务服务未启动。请重试或查看启动日志。", document)
-            length = self._length(200 * 1024 * 1024)
-            peer = f"127.0.0.1:{port}"
-            headers = {key: val for key, val in self.headers.items() if key.lower() in REQUEST_HEADERS}
-            headers.update({"Host": peer, "Connection": "close"})
-            if self.headers.get("Content-Length"):
-                headers["Content-Length"] = str(length)
-            if self.headers.get("Origin"):
-                headers["Origin"] = f"http://{peer}"
-            headers["Authorization"] = f"Bearer {ai_token}"
-            headers["X-Integration-Account"] = quote(account["login"], safe="")
-            headers["X-Integration-Name"] = quote(account["name"], safe="")
-            headers["X-Integration-Admin"] = "1" if account["role"] == "admin" else "0"
-            headers["X-Integration-Runner-Base"] = f"http://{self.headers['Host']}/platform/runner/{account['id']}"
-            target = upstream_path + (f"?{parsed.query}" if parsed.query else "")
-            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=45)
-            sent = False
-            try:
-                conn.putrequest(self.command, target, skip_host=True, skip_accept_encoding=True)
-                for key, val in headers.items():
-                    conn.putheader(key, val)
-                conn.endheaders()
-                while length:
-                    chunk = self.rfile.read(min(length, 65536))
-                    if not chunk:
-                        return self._error(400, "请求中途断开。")
-                    conn.send(chunk)
-                    length -= len(chunk)
-                upstream = conn.getresponse()
-                result_headers = []
-                for key, val in upstream.getheaders():
-                    lower = key.lower()
-                    if lower in HOP_HEADERS or lower in {
-                        "server", "date", "set-cookie", "cache-control", "content-length",
-                        "content-type", "x-frame-options", "x-content-type-options", "referrer-policy",
-                    } or lower.startswith("access-control-"):
-                        continue
-                    if lower == "location" and val.startswith("/") and not val.startswith("//"):
-                        val = f"/{module}{val}"
-                    result_headers.append((key, val))
-                mime = upstream.getheader("Content-Type", "application/octet-stream")
-                if module == "ai" and upstream_path.startswith("/api/") and mime.startswith("text/html"):
-                    result_headers.append(("Content-Security-Policy", "sandbox"))
-                self._headers(upstream.status, mime, upstream.getheader("Content-Length"), result_headers)
-                sent = True
-                if self.command == "HEAD":
-                    return
-                streaming = mime.startswith("text/event-stream")
-                while chunk := upstream.read1(65536):
-                    if streaming:
-                        current = self.server.identity.current(cookie)
-                        if not current or current['must_change_password'] or current["id"] != account["id"] or module not in current["modules"]:
-                            break
-                    self.wfile.write(chunk)
-                    if streaming:
-                        self.wfile.flush()
-            except (OSError, http.client.HTTPException):
-                if not sent:
-                    self._error(502, "业务服务连接已中断。请重试或查看启动日志。", document)
-            finally:
-                conn.close()
-
-    def _runner_member(self, parsed):
-            """Route a private instance's runner protocol without substituting a master token."""
-            match = re.fullmatch(r'/platform/runner/([a-f0-9]{32})/api/runner/(bootstrap|claim|heartbeat|finish)', parsed.path)
-            if not match or parsed.query or self.command != 'POST':
-                return self._error(404, '执行器接口不存在。')
-            account_id, action = match.groups()
-            authorization = self.headers.get('Authorization', '')
-            if action != 'bootstrap' and not re.fullmatch(r'Bearer cb_[A-Za-z0-9_-]{16,128}', authorization):
-                return self._error(401, '需要有效执行器身份。')
-            with self.server.identity.db() as db:
-                account = db.execute('SELECT id FROM account WHERE id=? AND active=1 AND must_change_password=0', (account_id,)).fetchone()
-                granted = db.execute("SELECT 1 FROM grant_module WHERE account=? AND module='ai'", (account_id,)).fetchone()
-            if not account or not granted:
-                return self._error(403, '当前账号无调度权限。')
-            try:
-                length = self._length(2 * 1024 * 1024)
-                body = self.rfile.read(length)
-                if len(body) != length: return self._error(400, '请求中途断开。')
-                port, _ = self.server.modules.get('ai', account_id)
-                conn = http.client.HTTPConnection('127.0.0.1', port, timeout=45)
-                try:
-                    conn.request('POST', '/api/runner/' + action, body=body,
-                                 headers={'Authorization': authorization, 'Content-Type': 'application/json'})
-                    response = conn.getresponse()
-                    raw = response.read(2 * 1024 * 1024 + 1)
-                    if len(raw) > 2 * 1024 * 1024 or 300 <= response.status < 400:
-                        return self._error(502, '执行器响应无效。')
-                    return self._json(response.status, json.loads(raw))
-                finally: conn.close()
-            except (OSError, RuntimeError, http.client.HTTPException, ValueError):
-                return self._error(503, '执行器服务暂不可用。')
 
     def _exhibitions(self, parsed, account, cookie):
         if not account:
@@ -542,10 +441,10 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.scheme or parsed.netloc or not path.startswith('/') or path.startswith('//') or '\\' in decoded or re.search(r'%2f|%5c|%25',path,re.I) or any(p in {'.','..'} for p in decoded.split('/')) or any(ord(c)<32 for c in decoded):
             return self._error(400,'地址无效。')
         read = self.command in {'GET','HEAD'}
-        runner = path.startswith('/platform/runner/')
-        if not read and self.headers.get('Origin') != 'http://' + host and not (runner and self.headers.get('Origin') is None):
+        if path in {'/ai', '/platform/runner'} or path.startswith(('/ai/', '/platform/runner/')):
+            return self._error(410, 'AI 调度中心已下线。')
+        if not read and self.headers.get('Origin') != 'http://' + host:
             return self._error(403,'请求来源与平台入口不一致。')
-        if runner: return self._runner_member(parsed)
         identity = self.server.identity
         cookie = self._token()
         if path == '/platform/v2/data-control' or path.startswith('/platform/v2/data-control/'):
@@ -614,19 +513,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(error.status, str(error))
             except (OSError, sqlite3.Error, ValueError, KeyError):
                 return self._error(503, '统计结果不可用，请核查已迁入的历史数据。')
-        if path.startswith('/ai/'):
-            if not account: return self._error(401,'请登录平台。')
-            if account['must_change_password'] or 'ai' not in account['modules']: return self._error(403,'当前账号无调度权限。')
-            rest = path[3:]
-            if rest in {'/','/index.html','/login','/login.html','/login.js','/login.css'}:
-                return self._error(404,'请从 V2 调度中心访问。')
-            if not read and rest in {'/api/service/listen','/api/service/autostart','/api/service/stop','/api/system/restart','/api/system/update/apply','/api/system/update/rollback','/api/system/update/settings'}:
-                return self._error(409,'服务生命周期由 V2 启动器管理。')
-            return self._proxy('ai',parsed,rest,account,cookie,False)
         if read:
             dist = (ROOT / 'web/dist').resolve()
             relative = path.removeprefix('/v2/') if path.startswith('/v2/') else path.lstrip('/')
             if path=='/v2': return self._headers(303,None,0,(('Location','/v2/'),))
             candidate = (dist / (relative or 'index.html')).resolve()
+            # A previous build may still be on disk during the upgrade.
+            if candidate.name.casefold() == 'scheduler.html':
+                return self._error(410, 'AI 调度中心已下线。')
             if candidate.is_relative_to(dist) and candidate.is_file(): return self._file(candidate)
         return self._error(404,'资源不存在，请先构建 V2 前端。')

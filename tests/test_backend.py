@@ -62,9 +62,44 @@ class BackendTests(unittest.TestCase):
     def test_removed_interfaces_and_asset_authorization(self):
         for path in ['/work/bg','/bg/','/experience/','/portal/index.html','/platform/planning-templates']:
             self.assertEqual(self.req(path)[0],404,path)
-        self.assertEqual(self.req('/ai/scaffold.html',token=False)[0],401)
-        self.assertEqual(self.req('/ai/login')[0],404)
         self.assertEqual(self.req('/v2/../backend/identity.py')[0],400)
+    def test_scheduler_retired_without_revoking_sessions(self):
+        from runtime import Settings
+        from unittest.mock import patch
+        with patch('subprocess.Popen', side_effect=AssertionError('Unexpected process')):
+            settings = Settings(0, self.tmp.name)
+            for path in ['/ai', '/ai/', '/ai/scaffold.html', '/ai/login', '/ai/api/tasks',
+                         '/scheduler.html', '/v2/scheduler.html', '/platform/runner']:
+                for logged_in in (True, False):
+                    self.assertEqual(self.req(path, token=logged_in)[0], 410, path)
+            self.assertEqual(self.req('/ai/api/tasks', 'POST', {})[0], 410)
+            account = json.loads(self.req('/platform/session')[1])
+            self.assertEqual(set(account['modules']), {'bg', 'capabilities'})
+            for action in ('bootstrap', 'claim', 'heartbeat', 'finish'):
+                url = f"/platform/runner/{account['id']}/api/runner/{action}"
+                self.assertEqual(self.req(url, 'POST', {}, token=False, origin=False)[0], 410)
+            self.assertFalse((settings.data / 'ai').exists())
+        reopened = Identity(settings.data / 'identity.sqlite3')
+        self.assertEqual(reopened.current(self.token)['id'], account['id'])
+        with reopened.db() as db:
+            self.assertIsNotNone(db.execute("SELECT 1 FROM grant_module WHERE account=? AND module='ai'",
+                                            (account['id'],)).fetchone())
+
+    def test_launcher_checks_retirement_even_with_matching_frontend(self):
+        from unittest.mock import patch
+        from scripts.launch import running_v2
+        url = f'http://127.0.0.1:{self.server.server_port}/'
+        dist = Path(self.tmp.name) / 'web/dist'
+        dist.mkdir(parents=True)
+        (dist / 'index.html').write_text('synthetic', encoding='utf8')
+        (dist / 'scheduler.html').write_text('obsolete', encoding='utf8')
+        with patch('scripts.launch.ROOT', Path(self.tmp.name)), patch('http_server.ROOT', Path(self.tmp.name)):
+            self.assertTrue(running_v2(url))
+            self.assertEqual(self.req('/v2/scheduler.html')[0], 410)
+            with patch('http_server.Handler._dispatch', lambda handler: handler._file(dist / 'index.html')):
+                with self.assertRaises(RuntimeError):
+                    running_v2(url)
+
     def test_builtin_import_is_separate_and_old_packages_readable(self):
         api='/platform/v2/planning-templates'
         cat=json.loads(self.req(api)[1])

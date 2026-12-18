@@ -17,7 +17,7 @@
 | [底层能力/交互组件/src/ui/alert-banner.tsx](../底层能力/交互组件/src/ui/alert-banner.tsx) | 页内提示 · 常驻说明、预检警告与错误重试 | AlertBanner、AlertBannerProps、AlertBannerTone | 1 |
 | [底层能力/交互组件/src/ui/avatar.tsx](../底层能力/交互组件/src/ui/avatar.tsx) | 头像 · 账号与成员展示 | Avatar、AvatarBadge、AvatarFallback、AvatarGroup、AvatarGroupCount、AvatarImage | 2 |
 | [底层能力/交互组件/src/ui/badge.tsx](../底层能力/交互组件/src/ui/badge.tsx) | 徽标 · 标签、状态和筛选摘要 | Badge | 19 |
-| [底层能力/交互组件/src/ui/button.tsx](../底层能力/交互组件/src/ui/button.tsx) | 操作按钮 · 主操作、次操作、图标操作和禁用状态 | Button、buttonVariants | 73 |
+| [底层能力/交互组件/src/ui/button.tsx](../底层能力/交互组件/src/ui/button.tsx) | 操作按钮 · 主操作、次操作、图标操作和禁用状态 | Button、buttonVariants | 74 |
 | [底层能力/交互组件/src/ui/card.tsx](../底层能力/交互组件/src/ui/card.tsx) | 卡片 · 内容分区与概览 | Card、CardAction、CardContent、CardDescription、CardFooter、CardHeader、CardTitle | 3 |
 | [底层能力/交互组件/src/ui/catalog.ts](../底层能力/交互组件/src/ui/catalog.ts) | — | foundationComponents | 1 |
 | [底层能力/交互组件/src/ui/chart.tsx](../底层能力/交互组件/src/ui/chart.tsx) | 图表 · 图表容器、图例和提示 | ChartConfig、ChartContainer、ChartLegend、ChartLegendContent、ChartStyle、ChartTooltip、ChartTooltipContent | 1 |

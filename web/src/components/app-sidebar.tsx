@@ -1,5 +1,4 @@
 import {
-  BarChart3,
   CalendarDays,
   ClipboardCheck,
   Database,
@@ -12,7 +11,7 @@ import {
   Sparkles,
   Table2,
   Type,
-  Bot, Workflow, Users, Monitor, Settings2, Boxes, ShieldCheck,
+  Users, Boxes, ShieldCheck,
   type LucideIcon,
 } from "lucide-react"
 
@@ -52,25 +51,13 @@ const capabilityItems = [
   { id: "status", title: "状态栏", icon: ListChecks },
 ]
 
-const aiItems = [
-  { id: "ai-worksite", title: "任务执行", icon: Workflow },
-  { id: "ai-collab", title: "协作", icon: Users },
-  { id: "ai-artifacts", title: "产出库", icon: Package },
-  { id: "ai-templates", title: "工作方法", icon: LayoutTemplate },
-  { id: "ai-runner", title: "执行器", icon: Monitor },
-  { id: "ai-stats", title: "统计", icon: BarChart3 },
-  { id: "ai-settings", title: "设置", icon: Settings2 },
-]
-
 export function AppSidebar({
   moduleId,
   activeId,
   onSelect,
-  aiAdmin = false,
   account,
 }: {
-  moduleId: "planning" | "capabilities" | "ai"
-  aiAdmin?: boolean
+  moduleId: "planning" | "capabilities"
   account: PlatformAccount | null
   activeId: string
   onSelect: (id: string) => void
@@ -82,11 +69,11 @@ export function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="pointer-events-none">
               <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
-                {moduleId === "ai" ? <Bot className="size-5" /> : "企"}
+                企
               </span>
               <span className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold">企划设计BG平台</span>
-                <span className="truncate text-xs text-sidebar-foreground/80">{moduleId === "ai" ? "AI 调度中心" : moduleId === "planning" ? "产品企划中心" : "底层能力"}</span>
+                <span className="truncate text-xs text-sidebar-foreground/80">{moduleId === "planning" ? "产品企划中心" : "底层能力"}</span>
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -94,8 +81,8 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenuList
-          label={moduleId === "ai" ? "AI 调度中心" : moduleId === "planning" ? "业务菜单" : "底层能力"}
-          items={moduleId === "ai" ? aiItems.filter(item => item.id !== "ai-stats" || aiAdmin) : moduleId === "planning" ? planningItems : capabilityItems}
+          label={moduleId === "planning" ? "业务菜单" : "底层能力"}
+          items={moduleId === "planning" ? planningItems : capabilityItems}
           activeId={activeId}
           onSelect={onSelect}
         />
@@ -131,7 +118,7 @@ function SidebarMenuList({
                 className="h-9"
                 isActive={item.id === activeId}
                 tooltip={item.title}
-                onClick={item.id.startsWith("hub") || item.id.startsWith("ai-") || item.id === "progress" || item.id === "outputs" || item.id === "reviews" || item.id === "research" || item.id === "planning-center" || item.id === "overview" || item.id === "templates" || item.id === "exhibitions" || item.id === "dashboard" || item.id === "people" || item.id === "approval-center" || item.id === "data-control" || label === "底层能力" ? () => onSelect(item.id) : undefined}
+                onClick={item.id.startsWith("hub") || item.id === "progress" || item.id === "outputs" || item.id === "reviews" || item.id === "research" || item.id === "planning-center" || item.id === "overview" || item.id === "templates" || item.id === "exhibitions" || item.id === "dashboard" || item.id === "people" || item.id === "approval-center" || item.id === "data-control" || label === "底层能力" ? () => onSelect(item.id) : undefined}
               >
                 <item.icon />
                 <span>{item.title}</span>

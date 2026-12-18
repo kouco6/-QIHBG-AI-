@@ -1,6 +1,6 @@
 # 企划设计平台 V2.0
 
-独立运行的 React 前端、Python API、SQLite 业务库和按账号隔离的 Node 调度服务。所有命令从本工程根目录执行。
+独立运行的 React 前端、Python API 和 SQLite 业务库。Node.js 用于构建与检查，V2 运行时已停用 AI 调度。所有命令从本工程根目录执行。
 
 **找代码** 用[模块索引](docs/MODULES.md)。**开始协作** 按 [AGENTS.md](AGENTS.md) 的顺序读[当前状态](当前状态.md)和[数据与兼容边界](docs/工程-数据与兼容边界.md)，本文按需查阅。固定版式基线见[企划中心](docs/业务-企划中心.md)。
 
@@ -56,7 +56,7 @@ python3.12 scripts/run.py --port 8780
 
 ### 独立 Node 网关首次启用
 
-V2 启动器继续统一管理账号和调度，以下流程仅适用于单独启动网关。两种模式的配置、鉴权与接口范围见 [AI 网关](services/ai-gateway/README.md)。独立网关默认绑定 `127.0.0.1:4317`。远程部署应先配置防火墙及 TLS，再通过 `WORKBUDDY_HOST` 或配置文件的 `host` 显式选择监听地址。网关主凭据仍需独立配置。
+V2 不再启动或代理网关。升级前请等待在途任务结束，停掉旧实例后重新构建并启动。保留原调度数据和授权记录，回滚时配套恢复原版前后端。以下流程仅适用于独立网关。两种模式的配置、鉴权与接口范围见 [AI 网关](services/ai-gateway/README.md)。独立网关默认绑定 `127.0.0.1:4317`。远程部署应先配置防火墙及 TLS，再通过 `WORKBUDDY_HOST` 或配置文件的 `host` 显式选择监听地址。网关主凭据仍需独立配置。
 
 1. 空账号库首次启动时创建 `admin`。默认生成随机临时口令，写入账号库同目录的 `secrets.bootstrap`，默认位置为 `services/ai-gateway/state/secrets.bootstrap`。文件独占创建，POSIX 权限为 `0600`，Windows 请预先限制状态目录 ACL。禁止上传、打包、在终端回显或记录请求正文。
 2. 也可通过部署系统仅在首次启动注入 `WORKBUDDY_INITIAL_ADMIN_PASSWORD`，使用密码管理器生成 16–128 位随机值。此时不创建临时口令文件。空值会导致初始化失败。初始化后移除部署系统中的该变量。

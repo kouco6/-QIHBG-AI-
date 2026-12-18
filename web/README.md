@@ -8,7 +8,7 @@
 
 - [App.tsx](src/App.tsx)负责会话、顶部栏、模块、路由和离开保护。菜单见[侧栏](src/components/app-sidebar.tsx)，全局查找见[搜索](src/components/search-command.tsx)。页面、接口与测试按[模块索引](../docs/MODULES.md)查找。
 - [platform-api.ts](src/lib/platform-api.ts)封装平台请求。保存沿用各模块的版本校验、草稿、重试、冲突和权限处理方式，差异见[保存协议](../docs/工程-保存协议.md)。切换路由保留未保存提示。管理工作台使用[专用代理](src/lib/data-control-workbench.ts)。
-- 调度另有 [scheduler.html](scheduler.html) 入口。保留原控制器、DOM 钩子与消息协议。保护 [PPT 画布](../底层能力/交互组件/src/ui/ppt-box-tree.tsx)、[调研编辑器与绘图](../docs/手册-调研编辑器与绘图.md)。
+- 原调度 [scheduler.html](scheduler.html) 仅保留源码，不再构建或提供页面。原书签按账号权限跳转至数据总览或底层能力。保留原控制器、DOM 钩子与消息协议。保护 [PPT 画布](../底层能力/交互组件/src/ui/ppt-box-tree.tsx)、[调研编辑器与绘图](../docs/手册-调研编辑器与绘图.md)。
 - [主题与字体](src/index.css)统一浅暗令牌和离线 Noto Sans SC。共享控件从 [底层能力/交互组件/src/ui](../底层能力/交互组件/src/ui/) 通过 [`@capability-ui/*`](../底层能力/交互组件/README.md) 引用，通用列表用 [@capability-table/data-table](../底层能力/表格组件/README.md)。别名同步维护 Vite、[TypeScript](tsconfig.app.json) 和 Tailwind 扫描范围。
 
 ## 新增页面 / 菜单清单
@@ -20,7 +20,7 @@
 3. **侧栏** 在 [app-sidebar.tsx](src/components/app-sidebar.tsx) 核对菜单数组、分组、角色过滤与选中态。检查 `SidebarMenuList` 的显式 `onClick` 条件，确保点击能触发 `onSelect`。
 4. **搜索** 同步 [search-command.tsx](src/components/search-command.tsx) 的 `entries`。当前仅检索静态页面名称，选中后只关闭弹窗，不跳转，也不按权限过滤。
 5. **离开保护** 有未保存内容时接入 `leaveGuard`，验证切页、切模块和修改 Hash 时取消离开能保留原页与输入。
-6. **接口与权限** 对照[后端分发](../backend/http_server.py)核对会话、角色和模块授权。检查 [Vite 代理](vite.config.ts) 的 `/platform`、`/ai` 和 `/api/auth/dingtalk` 是否覆盖所用前缀。
+6. **接口与权限** 对照[后端分发](../backend/http_server.py)核对会话、角色和模块授权。检查 [Vite 代理](vite.config.ts) 的 `/platform` 和 `/api/auth/dingtalk` 是否覆盖所用前缀。
 7. **地图与台账** 更新[模块索引](../docs/MODULES.md)的路由、源码、接口和测试。多页任务增量维护 [SITE.md](../.stitch/SITE.md)。以平台路由为屏幕名，选稿后立即在[台账](../.stitch/metadata.json)登记对应条目，验证后更新屏幕 ID 和状态。
 8. **回归** 在 [tests](../tests/) 补相关用例，覆盖菜单点击、深链接刷新、无权限直达、保存与取消离开，再按下节验收。
 

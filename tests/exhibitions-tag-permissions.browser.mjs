@@ -316,7 +316,7 @@ async function main() {
       const zh = labels.find(l => l.textContent?.trim() === '展会')
       if (zh) zh.click()
     })()`)
-    await chrome.waitFor(`document.querySelector('[role="dialog"]').innerText.includes('产品企划中心、底层能力中心、AI调度中心、展会管理')`)
+    await chrome.waitFor(`document.querySelector('[role="dialog"]').innerText.includes('产品企划中心、底层能力中心、展会管理')`)
     await chrome.evalJs(`Array.from(document.querySelectorAll('[role="dialog"] button')).find(b => b.textContent?.trim() === '创建本地账号').click()`)
     await chrome.waitFor(`!document.querySelector('[role="dialog"]') && document.body.innerText.includes('合成展会专员')`)
 
