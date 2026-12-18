@@ -115,45 +115,42 @@ spacing:
 
 ## 1. Visual Theme & Atmosphere
 
-QIHBG Platform V2.0 (企划设计BG平台) embodies a **crisp, luminous enterprise-intelligence aesthetic** tailored for high-density product planning, industry research, multi-stage review governance, and AI task orchestration. Rather than stark sterile gray, the workspace floats on a cool **Periwinkle Mist (`#edf2ff`)** canvas where crisp **Pure White (`#ffffff`)** cards and work surfaces lift forward with subtle `1px` **Cool Cornflower (`#d5def5`)** hairline borders—delivering executive clarity without visual fatigue across long editing sessions.
+QIHBG Platform V2.0 (企划设计BG平台) uses a cool Periwinkle Mist canvas, bright work surfaces and fine borders to separate dense planning, research, review and scheduling tools. Cobalt actions, violet accents and cyan selection markers echo the navigation gradient. Noto Sans SC and tabular numerals keep bilingual labels, versions and dates easy to scan.
 
-The brand's signature authority comes from its **Deep Midnight-to-Cobalt-to-Violet Vertical Gradient Sidebar** (`160deg, #111d49 → #2c76f5 → #8156f5`), anchored by **Electric Cobalt (`#2c76f5`)** primary actions, **Royal Iris (`#8156f5`)** secondary highlights, and **Luminous Cyan (`#29c6d6`)** active-rail accents. Typography relies exclusively on **Noto Sans SC** with tabular numerals for metrics, versions, and dates, balancing structured Chinese/English enterprise legibility with calm, disciplined spacing. Full **Dark Mode (`.dark`)** parity is preserved through strict semantic CSS variable tokenization.
+The YAML above configures Stitch. [web/src/index.css](../web/src/index.css) is the sole authority for runtime tokens. For the platform frame, themes and React implementation, follow the [frontend skill](../.agents/skills/v2-stitch-ui/SKILL.md#前端开发约束).
 
 ## 2. Color Palette & Roles
 
 ### Primary Foundation
-* **Periwinkle Mist (`#edf2ff`)** — Primary application background canvas (`--background`), giving cool depth beneath elevated white cards.
-* **Pure Surface White (`#ffffff`)** — Elevated card, data table container, popover, and modal surface (`--card`, `--popover`).
-* **Soft Ice Wash (`#e4ebff`)** — Muted surface fills, subtle table header tint (`45%` mix), inactive segmented pills, and hover states (`--muted`).
-* **Cool Cornflower Hairline (`#d5def5`)** — Universal `1px` structural borders, dividers, and input strokes (`--border`, `--input`).
+* **Periwinkle Mist** — Primary application background canvas (`--background`), giving cool depth beneath elevated white cards.
+* **Pure Surface White** — Elevated card, data table container, popover, and modal surface (`--card`, `--popover`).
+* **Soft Ice Wash** — Muted surface fills, subtle table header tint (`45%` mix), inactive segmented pills, and hover states (`--muted`).
+* **Cool Cornflower Hairline** — Universal `1px` structural borders, dividers, and input strokes (`--border`, `--input`).
 
 ### Accent & Interactive
-* **Electric Cobalt (`#2c76f5`)** — Primary CTA buttons, active links, focus rings (`--primary`, `--ring`), and chart series 1.
-* **Royal Iris (`#8156f5`)** — Secondary brand emphasis, AI/intelligence accents (`--secondary`), and chart series 2.
-* **Luminous Cyan (`#29c6d6`)** — Active sidebar indicator, high-tech brand spark (`--brand-accent`, `--sidebar-primary`), and chart series 3.
-* **Glacier Aqua Tint (`#e5f8fb`)** paired with **Deep Teal Ink (`#0e7490`)** — Soft highlight badges and accent surface containers (`--accent`, `--accent-foreground`).
-* **Brand Primary Gradient** (`linear-gradient(112deg, #2c76f5, #8156f5 65%, #29c6d6)`) — Reserved strictly for the Login hero brand panel and high-impact brand banners.
-* **Brand Sidebar Gradient** (`linear-gradient(160deg, #111d49, #2c76f5, #8156f5)`) — Exclusive background of the left platform navigation rail in light mode.
+* **Electric Cobalt** — Primary CTA buttons, active links, focus rings (`--primary`, `--ring`), and chart series 1.
+* **Royal Iris** — Secondary brand emphasis, AI/intelligence accents (`--secondary`), and chart series 2.
+* **Luminous Cyan** — Active sidebar indicator, high-tech brand spark (`--brand-accent`, `--sidebar-primary`), and chart series 3.
+* **Glacier Aqua Tint** paired with **Deep Teal Ink** — Soft highlight badges and accent surface containers (`--accent`, `--accent-foreground`).
+* **Brand Primary Gradient** — Cobalt, iris and cyan for the login hero and prominent brand banners.
+* **Brand Sidebar Gradient** — Midnight, cobalt and iris for the navigation rail.
 
 ### Typography & Text Hierarchy
-* **Midnight Navy (`#111d49`)** — Primary headings, table record titles, strong metrics, and body copy (`--foreground`, `--card-foreground`).
-* **Slate Periwinkle (`#5c6b8a`)** — Subtitles, table headers, timestamps, helper descriptions, and placeholder text (`--muted-foreground`).
-* **Frosted Navigation White (`#f4f7ff`)** — Sidebar labels and icons over the deep navy-violet gradient (`--sidebar-foreground`).
+* **Midnight Navy** — Primary headings, table record titles, strong metrics, and body copy (`--foreground`, `--card-foreground`).
+* **Slate Periwinkle** — Subtitles, table headers, timestamps, helper descriptions, and placeholder text (`--muted-foreground`).
+* **Frosted Navigation White** — Sidebar labels and icons over the deep navy-violet gradient (`--sidebar-foreground`).
 
 ### Functional States (Strict Business Semantics)
-* **Neutral (`#5c6b8a`)** — Draft, archived, inactive, or pending metadata (`--status-neutral-fg`).
-* **Info Cobalt (`#1d4ed8`)** — Research in progress, informational milestones (`--status-info-fg`).
-* **Progress Teal (`#0e7490`)** — Active execution, syncing, in-flight work (`--status-progress-fg`).
-* **Success Emerald (`#15803d`)** — Approved, published, completed, verified (`--status-success-fg`).
-* **Warning Amber (`#9a5800`)** — Approaching deadline as reported by the business controller, unsaved draft, caution (`--status-warning-fg`).
-* **Danger Crimson (`#b91c1c`)** — Rejected, overdue, paused-days alert, destructive actions (`--status-danger-fg`). Destructive controls use the separate `--destructive` token.
+* **Neutral** — Draft, archived, inactive, or pending metadata (`--status-neutral-fg`).
+* **Info Cobalt** — Research in progress, informational milestones (`--status-info-fg`).
+* **Progress Teal** — Active execution, syncing, in-flight work (`--status-progress-fg`).
+* **Success Emerald** — Approved, published, completed, verified (`--status-success-fg`).
+* **Warning Amber** — Approaching deadline as reported by the business controller, unsaved draft, caution (`--status-warning-fg`).
+* **Danger Crimson** — Rejected, overdue, paused-days alert, destructive actions (`--status-danger-fg`). Destructive controls use the separate `--destructive` token.
 * **General Review** uses `--status-review-fg`. Keep generic review states separate from stage markers and outcomes.
-* **Internal Review Violet (`#7c3aed` text / `#f3edff` fill / `#d5c3fc` border)** — Locked exclusively to Internal Review stage badges, stage dots, stage icons, and current workflow step markers (`--review-internal-*`).
-* **Final Review Deep Purple (`#4c1d95` text / `#e9dff8` fill / `#b39bd7` border)** — Locked exclusively to Final Review stage badges, stage dots, stage icons, and current workflow step markers (`--review-final-*`).
+* **Internal Review Violet** — Internal review stage markers (`--review-internal-*`).
+* **Final Review Deep Purple** — Final review stage markers (`--review-final-*`).
   * *Constraint:* Stage colors are confined to status badges, dots, stage icons, and active step markers. Card body copy, section titles, filters, and standard buttons remain neutral. Complete outcome phrases (e.g., "内部评审通过") are never split into multi-color spans.
-
-### Dark Mode Parity (`.dark`)
-* Canvas deepens to **Deep Space Navy** (`oklch(12.9% 0.042 264.695)`), cards lift to **Midnight Slate** (`oklch(14% 0.04 259.21)`), borders soften to `10%` translucent white, sidebar switches off gradients to flat deep navy, and all status foregrounds brighten to high-contrast pastel hues (`#93c5fd`, `#67e8f9`, `#a78bfa`, `#ddd6fe`, `#86efac`, `#fcd34d`, `#fca5a5`). Every converted page must reference semantic tokens rather than hardcoded hex values.
 
 ## 3. Typography Rules
 
@@ -176,26 +173,22 @@ The brand's signature authority comes from its **Deep Midnight-to-Cobalt-to-Viol
 
 ### Buttons
 * **Shape:** Moderately rounded corners (`8px` / `rounded-lg`), compact `32px` (`h-8`) default height for dense enterprise toolbars (`28px` `sm`, `36px` `lg`), with subtle `1px` downward press tactile feedback (`active:translate-y-px`).
-* **Primary:** Solid Electric Cobalt (`#2c76f5`) fill with Pure White (`#ffffff`) text, darkening softly (`80%` opacity) on hover; Cobalt focus ring (`3px` at `50%` opacity).
-* **Secondary:** Solid Royal Iris (`#8156f5`) fill with Pure White text for secondary highlighted workflows.
-* **Outline / Default Toolbar:** Pure White / Canvas fill with `1px` Cool Cornflower (`#d5def5`) border, transitioning to Soft Ice Wash (`#e4ebff`) on hover.
-* **Ghost:** Transparent resting state, Soft Ice Wash (`#e4ebff`) on hover.
-* **Destructive:** Soft `10%` Crimson tint fill with Crimson (`#b91c1c`) text, deepening to `20%` on hover for safe visual restraint before confirmation modals.
+* **Primary:** Solid Electric Cobalt fill with Pure White text, darkening softly (`80%` opacity) on hover; Cobalt focus ring (`3px` at `50%` opacity).
+* **Secondary:** Solid Royal Iris fill with Pure White text for secondary highlighted workflows.
+* **Outline / Default Toolbar:** Pure White / Canvas fill with `1px` Cool Cornflower border, transitioning to Soft Ice Wash on hover.
+* **Ghost:** Transparent resting state, Soft Ice Wash on hover.
+* **Destructive:** Soft `10%` Crimson tint fill with Crimson text, deepening to `20%` on hover for safe visual restraint before confirmation modals.
 
 ### Cards & Data Containers
-* **Shape & Surface (V2.1 Luminous Upgrade):** Crisp Pure White (`#ffffff`) surface with `12px` (`rounded-xl`) corners, framed by a delicate `1px` Cool Cornflower border (`#d5def5`) and lifted with a **whisper-soft cobalt-tinted floating shadow (`--shadow-card`)** that deepens subtly on hover (`--shadow-card-hover`). Active/selected KPI or interactive cards illuminate with a calm cobalt border halo (`--shadow-active-glow`) without neon glare. In `.dark` mode, cards gain a subtle `7%` top-edge glass highlight (`--surface-highlight`) for clear layer separation.
-* **Luminous Brand Accents:** Page header `40×40` icon tiles and primary hero CTA buttons may use the restrained cobalt-to-violet brand gradient (`--gradient-brand-btn`) in light mode while reverting cleanly to solid semantic `--primary` in `.dark` mode.
+* **Shape & Surface (V2.1 Luminous Upgrade):** Rounded cards (`rounded-xl`) use a hairline border and a soft shadow (`--shadow-card`, `--shadow-card-hover`). Selected cards add a restrained halo (`--shadow-active-glow`). A subtle top edge (`--surface-highlight`) helps distinguish layers.
+* **Luminous Brand Accents:** Page header icon tiles and hero actions may use the cobalt-to-violet accent (`--gradient-brand-btn`).
 * **Data Visualization (V2.1):** Distribution summaries prefer a **modern centered-total Donut Chart** (showing total count in the hollow center paired with a clean 5-row semantic-dot legend) alongside crisp rounded-top grouped bar charts with subtle hairline gridlines.
 * **Precision Motion:** Hover lifts, active-card glow, tab transitions, and detail panels use `160–200ms` precision easing (`--ease-precision`) and respect `prefers-reduced-motion`.
 * **Internal Spacing:** Standardized `16px` (`p-4`) card padding (`12px` for compact `sm` cards); card footers use a subtle top border and `50%` Soft Ice Wash tint (`bg-muted/50`).
 * **Integrated Data Library Panel:** Unified rounded `12px` white card stacking three seamless zones separated by `1px` hairline borders: top search/filter toolbar (`16px` padding), borderless full-width table body (tinted muted header row `13px`, comfortable `14px` vertical cell padding), and bottom pagination footer (`16px` padding).
 
-### Navigation Shell (Locked Platform Frame)
-* **Left Collapsible Sidebar:** Fixed gradient rail (`160deg, #111d49 → #2c76f5 → #8156f5`), brand header tile (`32×32px` cobalt emblem + "企划设计BG平台" + active module subtitle), grouped menu items (`36px` height, `8px` gap) with `16%` translucent white hover/active pills (`--sidebar-accent`) and Luminous Cyan (`#29c6d6`) focus/active highlights. Collapses cleanly to an icon rail.
-* **Sticky Top Header Bar:** `64px` (`min-h-16`) sticky bar matching the `#edf2ff` canvas with a `1px` bottom hairline border. Left holds sidebar toggle + segmented pill module switcher (`JellyRadio`: 产品企划中心 / AI 调度中心 / 底层能力); right holds global command search (`⌘K`), light/dark theme toggle, and user avatar menu.
-
 ### Inputs & Forms
-* **Text Inputs & Selects:** `32px` (`h-8`) compact enterprise height, `8px` (`rounded-lg`) corners, `1px` Cool Cornflower (`#d5def5`) stroke, transparent/white fill, Slate Periwinkle (`#5c6b8a`) placeholder. Focus illuminates with an Electric Cobalt border and `3px` soft cobalt halo (`ring-ring/50`).
+* **Text Inputs & Selects:** `32px` (`h-8`) compact enterprise height, `8px` (`rounded-lg`) corners, `1px` Cool Cornflower stroke, transparent/white fill, Slate Periwinkle placeholder. Focus illuminates with an Electric Cobalt border and `3px` soft cobalt halo (`ring-ring/50`).
 * **Search Inputs:** `280px` default width with leading `14px` muted search icon (`32px` left text padding).
 
 ### Status Badges & Stage Indicators
@@ -226,11 +219,4 @@ The brand's signature authority comes from its **Deep Midnight-to-Cobalt-to-Viol
 
 ## 6. Design System Notes for Stitch Generation
 
-### Applying the design system
-
-Use the bound project design system for new screens. Describe the Chinese business workflow, hierarchy, content density and key states. Keep token values and font declarations in the design system instead of repeating them in generation prompts. See [page patterns](UPGRADE-PATTERNS.md) and [handoff checks](../web/README.md).
-
-### Incremental Iteration & V2.0 Conversion Constraints
-* **Shell Separation:** When generating or restyling inner business screens for V2.0, focus visual richness inside the main content canvas—the platform's gradient sidebar and sticky topbar are locked shell chrome.
-* **Strict Tokenization on React Handoff:** Every hex color emitted in Stitch HTML must be rewritten to V2.0 semantic Tailwind/CSS variables (`bg-background`, `bg-card`, `bg-muted`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary`, `var(--status-*)`, `var(--review-internal-*)`, `var(--review-final-*)`) so Light and Dark modes stay 100% synchronized.
-* **Protected Interactive Cores:** When restyling `/planning/center`, `/planning/research`, or `/ai/*`, redesign only surrounding shells, lists, toolbars, sidebars, forms, and modals—preserve inner 16:9 PPT canvas, Docmost/Draw.io editor, and AI Scheduler controller mount points intact.
+Use the bound project design system for new screens. Describe the Chinese business workflow, hierarchy, density and key states. See [page patterns](UPGRADE-PATTERNS.md) and the [Stitch workflow](../.agents/skills/v2-stitch-ui/SKILL.md).

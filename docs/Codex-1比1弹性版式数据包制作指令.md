@@ -29,10 +29,10 @@ python3.12 scripts/elastic_bundle_kit.py pack artifacts/layout/layouts --output 
 | `assets/` | 仅单层文件，名称符合 `[A-Za-z0-9._-]{1,80}`。PNG、JPG、JPEG、SVG，每项不超过 8 MiB，最多读取 48 个。SVG 经清理，逐一核对导入后的实际引用。 |
 | `preview.png` | 可用 JPG/JPEG。另交原稿、平台渲染图、字段用途及示例、固定数量、替换槽位与表格约束。 |
 
-- 用 `frame`、`vstack`、`hstack` 表达容器，`repeat` 表达固定数量的同构卡片。它不授权人员增删卡片。文字用 `text` 或 `runs` 保留预设格式，装饰用 `shape`。图标对照[业务图标](../底层能力/交互组件/src/ui/ppt-business-icons.ts)。
+- 用 `frame`、`vstack`、`hstack` 表达容器，`repeat` 表达固定数量的同构卡片。编辑边界见[禁止操作](企划中心定位与重塑方案-20261209.md#禁止操作)。文字用 `text` 或 `runs` 保留预设格式，装饰用 `shape`。图标对照[业务图标](../底层能力/交互组件/src/ui/ppt-business-icons.ts)。
 - 用 `photo` 表示图位，图表及需要完整显示的截图选 `contain`。复杂图形可用 `graphic`，说明实际可编辑粒度。`table` 保留表头、列宽、行数据和计算约束。品牌使用 `accent1`、`accent2` 等主题槽，保留业务固定色。
 - 验证 [SmartBoxCanvas](../底层能力/交互组件/src/ui/ppt-box-tree.tsx) 与 [PPTX 解析和导出](../backend/ppt_ooxml.py)的一致性。单包最大 50 MiB、96 个条目。导入支持单包和多目录合集，检查返回的跳过项及资源缺失。
 
-## 工具与业务规则的差距
+## 工具检查与出包
 
-`run_verify` 仍混合执行结构、资源、反切片、对比度、临时导入与原生导出、浏览器溢出及弹性检查。`pack` 会再次验证，失败可能阻止出包。查看 `verify-summary.json` 和浏览器报告，分列技术错误、工具阻断与人工目视意见。`--no-browser` 和 `--skip-browser-qa` 仅跳过对应浏览器步骤。不得把跳过记为通过，也不能把删卡、容量、字数或视觉效果转成工作台限制。是否采用由管理员判断。
+`run_verify` 仍混合执行结构、资源、反切片、对比度、临时导入与原生导出、浏览器溢出及弹性检查。`pack` 会再次验证，失败可能阻止出包。查看 `verify-summary.json` 和浏览器报告，分列技术错误、工具阻断与人工目视意见。`--no-browser` 和 `--skip-browser-qa` 仅跳过对应浏览器步骤。不得把跳过记为通过。工具检查不改变[企划中心业务规则](企划中心定位与重塑方案-20261209.md#规则)。是否采用由管理员判断。

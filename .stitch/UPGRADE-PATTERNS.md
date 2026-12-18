@@ -1,6 +1,6 @@
 # Stitch 页面与交互规范
 
-按[项目技能](../.agents/skills/v2-stitch-ui/SKILL.md)的任务组合表选流程。项目、版本和已选画面见[设计台账](metadata.json)。页面映射见 [SITE](SITE.md)。新页面使用绑定的设计系统，提示词描述业务、层级、密度和状态，不重复写入颜色或字体。
+页面约束、提示词及评审流程见[项目技能](../.agents/skills/v2-stitch-ui/SKILL.md)。项目、版本和已选画面见[设计台账](metadata.json)，设计入口见 [SITE](SITE.md)。
 
 ## 设计变体与评审
 
@@ -11,10 +11,7 @@
 | L2 总览、展会、评审、任务及企划中心等核心页面 | EXPLORE | LAYOUT、COLOR_SCHEME | 3 |
 | L3 经确认的全站换代探索，先选一个代表页 | REIMAGINE | LAYOUT、COLOR_SCHEME、TEXT_FONT | 3 |
 
-1. 基于目标画面按需使用 `generate_variants`，保持已确认品牌与外框。用 `edit_screens` 补足 `<route>@state-drawer`、`@state-selected`、`@state-empty` 等状态。同类页面可传多个 `selectedScreenIds`。
-2. 用 `get_screen` 和 `download_file` 获取真实截图，存放在 `artifacts/stitch-tmp/`。先展示给用户确认，再改 React。S 级微调除外，见 AGENTS.md 任务分级。外部平台并入不得用其主题覆盖主项目。
-3. 全站升级才提炼已确认的共用规则，同步 [DESIGN](DESIGN.md) 与 [index.css](../web/src/index.css)，对唯一主资产执行 `update_design_system`，按范围 `apply_design_system` 后重新目视评审。局部改动不扩大到全站。
-4. 实现后执行[前端验收](../web/README.md)，记录选稿、状态及验证范围。后续有新模式时更新对应小节。
+按[流程补充](../.agents/skills/v2-stitch-ui/SKILL.md#流程补充)执行 `generate_variants`，探索参数见上表。同类页面可传多个 `selectedScreenIds`。按需用 `edit_screens` 补足 `<route>@state-drawer`、`@state-selected`、`@state-empty` 等状态稿。
 
 ## 常用布局
 
@@ -24,11 +21,11 @@
 | 总览 | 周期与比较工具条、主指标、图表与明细下钻、摘要复制。数字对齐，图例和悬停联动。总览 V2.1 的阴影、高光和动效使用宿主令牌。 |
 | 三栏工作区 | 分类、列表、详情分区，保留当前选中与滚动位置，决策栏固定。审核中心任务重启审核另用列表。 |
 | 看板与日历 | 筛选、视图切换、列头计数和详情抽屉。任务看板沿用 dnd-kit，只允许同列排序。 |
-| 重交互工作台 | 调整外围工具栏、列表、侧栏与弹窗，保护 16:9 画布、Docmost/Draw.io、AI 控制器、DOM 和通信。 |
+| 重交互工作台 | 优先调整页内工具栏、列表、局部侧栏与弹窗，内核保护见[前端开发约束](../.agents/skills/v2-stitch-ui/SKILL.md#前端开发约束)。 |
 
 **企划工作台画布与工具栏**：底栏在画布下方占固定高度，缩略图条打开时也独立占位。按中间区域实际可用宽高等比计算 16:9 画布大小。底栏仅显示图标和页码，操作保留中文名称及禁用、选中状态，面板展开后工具条仍保持单行。
 
-**模版库与版本工作台**：在列表上方突出已启用的默认模版，摘要取自当前生效版。可用宽度不足时，使用同一表格的排序、筛选、分页和列设置呈现纵向记录卡。版本工作台将生效版、预览版和草稿分别标明。支持单独应用或发布时明确选择立即应用，应用确认直接说明影响范围。
+**模板库与版本工作台**：在列表上方突出已启用的默认模板，摘要取自当前生效版。可用宽度不足时，使用同一表格的排序、筛选、分页和列设置呈现纵向记录卡。版本工作台将生效版、预览版和草稿分别标明。将「应用」和发布时的「立即应用」选项分开展示，确认框说明影响范围。规则见[模板预览、发布与应用](../docs/任务与数据管控.md#模板预览发布与应用)。
 
 ## 人员与登录
 
@@ -42,4 +39,4 @@
 
 高频过渡控制在 150–220ms，支持 `prefers-reduced-motion`。按需复用 [bits](../底层能力/交互组件/src/bits/) 和已安装的 motion。加载用 LoadingIndicator、BusyLabel 和 actionToast，未知进度不显示模拟百分比。详见[共享组件](../底层能力/交互组件/README.md)。
 
-通用评审使用 `--status-review-fg`，内审和终审标记分别使用 `--review-internal-*` 与 `--review-final-*`。暗色主题不把 `--secondary` 底色用于前景。阴影与半透明表面采用主题变量及 `color-mix`。
+通用评审、内审和终审标记按[令牌映射](../.agents/skills/v2-stitch-ui/SKILL.md#stitch-令牌映射)区分。阴影与半透明表面采用主题变量及 `color-mix`。
