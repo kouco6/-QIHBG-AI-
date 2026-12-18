@@ -1,65 +1,5 @@
-# 工程边界与模块索引
-
-本文说明工程的数据与兼容规则，并提供从页面查找前端、后端和测试文件的索引。
-「数据与兼容边界」每次开工必读，[模块索引表](#模块索引表)仅在需要定位页面对应文件时查阅。
-
-## 数据与兼容边界
-
-- **独立工程与历史兼容**
-  - 只使用本工程代码、依赖和数据目录。
-  - 禁止恢复旧门户、体验服务或旧企划服务器。
-  - 保留身份兼容字段、[旧包基线](../baseline/)及[解析合同](../backend/template-contract/)。
-  - [十二维研究契约](../services/ai-gateway/research-skills/c2c-dimension-research/SKILL.md)保留作历史草案。
-  - [旧校验器限制](../services/ai-gateway/research-skills/c2c-dimension-research/references/frontend-output.md)不影响独立构建。
-  - 正式 [DIM-03 技能](../services/ai-gateway/research-skills/dim03-cert-completeness/SKILL.md)由[执行器](../services/ai-gateway/src/workbench/codex-research.mjs)锁定摘要，禁止修改。
-
-- **调研源码与许可**
-  - 调研交付须保留[对应源码与许可](docmost/维护与独立部署.md)。
-  - [完整构建](../scripts/build.py)生成匹配版本的源码包。
-  - [调研路由](../backend/research_http.py)提供下载。
-  - 仅构建前端不能代替源码交付。
-
-- **身份、权限与调度**
-  - 身份、角色与归属由独立后端实时校验。
-  - 禁止另建用户体系。
-  - 登录、模块、岗位及管理员权限以独立后端当前会话为准。
-  - 普通接口按归属访问正文。
-  - 人员管理、重启审核、数据管控及能力库管理页限管理员。
-  - Hub 可单独任命发布审核员。
-  - 审核权限不提升平台角色。
-  - Hub 的客户端更新检查与下载有独立公开读取路径，详见 [hub_http.py](../backend/hub_http.py)。
-  - 调度按人隔离。
-  - 执行器仅走受限入口。
-  - 传输令牌不授予管理员权限。
-
-- **旧企划项目**
-  - 旧企划仅保留本人历史读取，接口与入口见[模块索引表](#模块索引表)。
-  - 旧十二维与当前企划中心独立旧稿须分开识别。
-  - 保留旧包、材料和历史读取。
-  - 旧流程、存储和维度断言按现行协议核对。
-  - 禁止为通过旧测试重开旧服务或恢复写入。
-
-- **任务进度与数据总览**
-  - [本人任务、正式发布](../web/src/lib/work-overview.ts)和企划制作导出分别统计。
-  - 迁入历史按截止日冻结，不持续同步。
-  - 缺少历史事件或已物理删除的资料不能据此还原。
-
-- **钉钉登录与通讯录**
-  - [钉钉登录](../backend/identity.py)按应用、企业和外部身份识别人。
-  - 不按同名合并。
-  - [通讯录同步](../backend/dingtalk_directory.py)更新来源资料与缺失标记。
-  - 通讯录同步不自动启用、移交或物理删除账号。
-  - 首次扫码开户另看[接入条件](钉钉登录接入-20261211.md)。
-
-- **展会共享库**
-  - 展会共享库由平台管理员或带「展会」标签的人员维护，包括下载导入模板及单条、批量删除。
-  - 其他有模块权限者只读。
-  - 旧维护人员接口已移除。
-  - 权限与版本在服务端复核。
-
-- **模板与任务** 见[模板预览、发布与应用](任务与数据管控.md#模板预览发布与应用)及同文的任务流转规则。
-
-## 模块索引表
+# 模块索引
+> 索引 ｜ 2026-12-18 ｜ 页面、路由、前后端与测试定位
 
 [SITE](../.stitch/SITE.md) 是设计地图，只列设计入口。本表定位运行时 Hash、别名、前后端文件、API 和回归测试。
 
@@ -85,7 +25,7 @@
 | 按账号隔离的执行器协议 | 执行器调用，区别于调度页面的 `/ai` 入口 | `/platform/runner/<accountId>/api/runner/` 后接 `bootstrap`、`claim`、`heartbeat` 或 `finish`，仅 POST · [转发](../backend/http_server.py) | [配对与任务回传](../tests/ai.browser.cjs) |
 | `#capabilities/table`、`interaction`、`type`、`status` | [组件示例](../web/src/components/capability-pages.tsx) · [状态页](../web/src/components/status-page.tsx) | [共享交互](../底层能力/交互组件/README.md) · [共享表格](../底层能力/表格组件/README.md) | [状态目录](../tests/status-catalog.browser.cjs) |
 
-### 数据管控子路由
+## 数据管控子路由
 
 以下路径均接在 `#management/data-control/` 后。按[路由解析与生成](../web/src/hooks/use-data-control.ts)，根入口、空路径和未识别的子路径默认显示全部任务（`tasks-all`）。各视图用 `?item=` 传递记录 ID，生成链接时编码，解析时读取为 `itemId`，缺省为 `null`。
 

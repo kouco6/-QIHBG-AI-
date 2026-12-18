@@ -29,7 +29,7 @@ def main():
     assert not any(n.startswith(('modules/','portal/','config/')) for n in snapshot)
     for forbidden in ['services/ai-gateway/public/index.html','services/ai-gateway/public/login.html','services/ai-gateway/public/login.js','services/ai-gateway/installer/install.mjs']:
         assert forbidden not in snapshot,forbidden
-    required=['web/src/App.tsx','backend/http_server.py','backend/identity.py','baseline/manifest.json','services/ai-gateway/src/server.mjs','scripts/run.py','README.md','进度&规则.md']
+    required=['web/src/App.tsx','backend/http_server.py','backend/identity.py','baseline/manifest.json','services/ai-gateway/src/server.mjs','scripts/run.py','README.md','当前状态.md']
     assert all(n in snapshot for n in required),'Missing V2 source'
     manifest={'format':'qihbg-v2-independent-source-v1','date':build_date.isoformat(),'scope':'Independent V2 frontend, capabilities, necessary backend, task service and V2 baseline; no original platform shell or unrelated modules',
               'files':[{'path':n,'size':len(b),'sha256':sha(b)} for n,(b,_,_) in sorted(snapshot.items())]}

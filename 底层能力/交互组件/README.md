@@ -26,7 +26,7 @@
 
 - [StatusBadge、StatusDot](src/ui/status-badge.tsx)分别展示徽标和色点。可传动态说明，实际天数等由调用方计算。保存反馈按需加 `role="status"`。[native-status](src/ui/native-status.tsx)输出转义标记，保留控制器复用 `nativeStatusMap`。
 - [ReviewStatusBadge](src/ui/review-status-badge.tsx)区分阶段和结论。内审紫罗兰、终审深紫仅用于阶段徽标、色点、图标和当前步骤。普通正文、标题、筛选、按钮和时间轴叙述沿用通用色。通过绿、不通过红，暂停与失败红。颜色由[主题](../../web/src/index.css)及[状态样式](src/ui/status.css)维护。
-- 固定历史、旧包和离线报告保留原文与外观。涉及前端变更遵循[开发与验收](../../web/README.md)，保护[企划画布](../../docs/企划中心定位与重塑方案-20261209.md)和[调研编辑器](../../docs/docmost/维护与独立部署.md)。
+- 固定历史、旧包和离线报告保留原文与外观。涉及前端变更遵循[开发与验收](../../web/README.md)，保护[企划中心](../../docs/业务-企划中心.md)和[调研编辑器与绘图](../../docs/手册-调研编辑器与绘图.md)。
 
 ## 调度原生控制器适配
 

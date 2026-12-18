@@ -232,7 +232,7 @@ section(components, "### 按业务域查询", ["业务域", "名称", "状态值
   [...domains.keys()].sort().map(key => [key, domains.get(key).name, domains.get(key).values.sort().join("、")]));
 
 const index = [notice, "", "# 核心源码速查", "",
-  "按业务页查[模块索引表](工程边界.md#模块索引表)，共享交互组件见[组件与状态](COMPONENTS.md)。",
+  "按业务页查[模块索引](MODULES.md)，共享交互组件见[组件与状态](COMPONENTS.md)。",
   "按目录列出直接导出、Python 顶层公开函数与类，或入口职责。标有企划冻结的文件未经用户同意不得修改或迁移。"];
 function group(file) {
   if (file.endsWith("_http.py") && file.startsWith("backend/")) return "backend/ · 路由";

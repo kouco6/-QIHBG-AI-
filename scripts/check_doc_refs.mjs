@@ -13,7 +13,7 @@ const stat = file => statSync(resolve(root, file), { throwIfNoEntry: false });
 const git = { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 };
 const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], git)
   .split("\0").filter(Boolean);
-const docs = new Set(["AGENTS.md", "README.md", "进度&规则.md", "web/README.md",
+const docs = new Set(["AGENTS.md", "README.md", "当前状态.md", "web/README.md",
   ".agents/skills/v2-stitch-ui/SKILL.md", ".stitch/DESIGN.md", ".stitch/SITE.md",
   ".stitch/UPGRADE-PATTERNS.md", "底层能力/交互组件/README.md", "底层能力/表格组件/README.md",
   ...files.filter(file => /^docs\/[^/]+\.md$/i.test(file))]);

@@ -12,19 +12,19 @@
   "files": [
     "backend/assets/pinyin/SOURCE.md",
     "docs/COMPONENTS.md",
-    "docs/Codex-1比1弹性版式数据包制作指令.md",
-    "docs/GPT单页版式数据包制作指令.md",
     "docs/INDEX.md",
-    "docs/docmost/维护与独立部署.md",
-    "docs/任务与数据管控.md",
-    "docs/企划中心定位与重塑方案-20261209.md",
-    "docs/工程边界.md",
-    "docs/行业调研模板目录-V1.2.md",
-    "docs/钉钉登录接入-20261211.md",
-    "进度&规则.md"
+    "docs/MODULES.md",
+    "docs/业务-任务与数据管控.md",
+    "docs/业务-企划中心.md",
+    "docs/业务-行业调研模板目录.md",
+    "docs/业务-钉钉登录与组织账号.md",
+    "docs/工程-数据与兼容边界.md",
+    "docs/手册-原生单页版式包制作.md",
+    "docs/手册-弹性版式包制作.md",
+    "docs/手册-调研编辑器与绘图.md",
+    "当前状态.md"
   ],
   "existingReviewNames": [
-    "docs/GitHub源码交付验收-20261214.json",
-    "docs/企划中心定位与重塑方案-20261209.md"
+    "docs/记录-GitHub源码交付验收-20261214.json"
   ]
 }

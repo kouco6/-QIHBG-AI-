@@ -26,7 +26,7 @@ description: >-
 
 | 用户需求 | 任务类型 | 技能与 MCP 工具的执行顺序 | 执行要求 |
 | --- | --- | --- | --- |
-| 优化/翻新/重绘 V2.0 **现有存量页面**（含 Batch 1A–3C） | **存量页面翻新** | `v2-stitch-ui` → 查 `.stitch/UPGRADE-PATTERNS.md` 注入升级处方 → Stitch 入库基准屏 → **`generate_variants` 按探索档位出变体**→ 按需 `edit_screens` 补交互状态子屏 → **【卡点 1 选优拍板】**（S 级微调除外，见 AGENTS.md 任务分级） → 仅在用户明确授权全站升级时 `design-md` 反抽 + `update_design_system` 升版并 `apply_design_system` 广播 → `stitch::react-components` 落地 + 按配方激活精密克制微交互 → **【卡点 2】** → **【卡点 3】** | 默认仅评审和修改用户指定范围，探索产物不得写入业务页。已授权多页翻新建议每批 3–5 页，不为凑数扩页。全站翻新须用户明确授权。重交互页仅翻新外壳与外围面板，严保内核挂点；每批结束反哺新模式进 `UPGRADE-PATTERNS.md` |
+| 优化/翻新/重绘 V2.0 **现有存量页面**（含 Batch 1A–3C） | **存量页面翻新** | `v2-stitch-ui` → 查 `.stitch/UPGRADE-PATTERNS.md` 注入升级处方 → Stitch 入库基准屏 → **`generate_variants` 按探索档位出变体** → 按需 `edit_screens` 补交互状态子屏 → **【卡点 1 选优拍板】**（S 级微调除外，见 AGENTS.md 任务分级） → 仅在用户明确授权全站升级时 `design-md` 反抽 + `update_design_system` 升版并 `apply_design_system` 广播 → `stitch::react-components` 落地 + 按配方激活精密克制微交互 → **【卡点 2】** → **【卡点 3】** | 默认仅评审和修改用户指定范围，探索产物不得写入业务页。已授权多页翻新建议每批 3–5 页，不为凑数扩页。全站翻新须用户明确授权。重交互页仅翻新外壳与外围面板，严保内核挂点；每批结束反哺新模式进 `UPGRADE-PATTERNS.md` |
 | 从零开发 **单个新业务页**（列表、表单、详情、配置、弹窗流） | **新建单页** | `v2-stitch-ui` → 查 `UPGRADE-PATTERNS.md` 选页面类型处方 → `enhance-prompt` → `stitch::generate-design`（`generate_screen_from_text` + `generate_variants` 按探索档位出变体）→ **【卡点 1】** → `stitch::react-components` + `shadcn-ui`（按需）→ **【卡点 2】** → **【卡点 3】** | 复杂下拉/抽屉/弹窗/Tabs 结合 `shadcn-ui` 补齐无障碍交互 |
 | 开发 **数据看板 / 统计报表 / 监控大盘** 类页面 | **数据看板** | `v2-stitch-ui` → 查 `UPGRADE-PATTERNS.md` 看板处方 → `enhance-prompt` → `stitch::generate-design`（基准屏 + `generate_variants` 按探索档位出变体）→ **【卡点 1】** → **`react-vite-dashboard`** → **【卡点 2】** → **【卡点 3】** | 优先复用 V2.0 已安装的 `@tanstack/react-query` 与 `recharts` 规范 |
 | 一次性连续开发 **整套多页新模块 / 子系统**（≥ 3 个联动新页面） | **多页模块开发** | `v2-stitch-ui` → **`site-md`** → **`stitch-loop`** → `generate_variants` → 分批 **【卡点 1】** → `stitch::react-components` → **【卡点 2】** → **【卡点 3】** | 只在 `.stitch/SITE.md` 增量维护模块地图，禁止整页替换，再逐页出稿 |
@@ -114,6 +114,7 @@ description: >-
 | 浅青高亮底/字 | `bg-cyan-50` | `bg-accent text-accent-foreground` |
 | 危险/删除语义 | `bg-red-600` / `text-red-600` | `text-destructive` / `bg-destructive/10 text-destructive` |
 | 状态徽标（通用） | 固定的绿、黄、红、蓝色值 | `var(--status-success-fg)` / `--status-warning-fg` / `--status-danger-fg` / `--status-info-fg` / `--status-progress-fg` / `--status-neutral-fg` |
+| 通用评审 | 写死紫色 | `var(--status-review-fg)` |
 | 内部评审阶段 | 写死紫色 | `var(--review-internal-fg)` / `--review-internal-bg` / `--review-internal-border` |
 | 最终评审阶段 | 写死深紫 | `var(--review-final-fg)` / `--review-final-bg` / `--review-final-border` |
 | 字体家族 | `font-['Inter']` / `font-['Plus_Jakarta_Sans']` | 移除自定义字体，统一继承 `font-sans`（`var(--font-sans)` / `Noto Sans SC`） |
