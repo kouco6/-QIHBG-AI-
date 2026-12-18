@@ -30,6 +30,7 @@ python3.12 scripts/run.py --port 8780
 | 从 PPT 制作版式 | [原生单页版式包制作](docs/手册-原生单页版式包制作.md) · [弹性版式包制作](docs/手册-弹性版式包制作.md) |
 | 调研目录、编辑器、绘图、许可与备份 | [行业调研模板目录](docs/业务-行业调研模板目录.md) · [调研编辑器与绘图](docs/手册-调研编辑器与绘图.md) |
 | 组件选型、状态、表格 | [交互组件](底层能力/交互组件/README.md) · [表格组件](底层能力/表格组件/README.md) |
+| 底层能力的字体与历史入口 | [离线字体](底层能力/文字/README.md) · [中心历史静态页面](底层能力/中心页面/README.md) |
 
 ## 文档分工
 
@@ -53,7 +54,7 @@ python3.12 scripts/run.py --port 8780
 
 ### 独立 Node 网关首次启用
 
-V2 启动器继续统一管理账号和调度，以下流程仅适用于单独启动网关。独立网关默认绑定 `127.0.0.1:4317`。远程部署应先配置防火墙及 TLS，再通过 `WORKBUDDY_HOST` 或配置文件的 `host` 显式选择监听地址。网关主凭据仍需独立配置。
+V2 启动器继续统一管理账号和调度，以下流程仅适用于单独启动网关。两种模式的配置、鉴权与接口范围见 [AI 网关](services/ai-gateway/README.md)。独立网关默认绑定 `127.0.0.1:4317`。远程部署应先配置防火墙及 TLS，再通过 `WORKBUDDY_HOST` 或配置文件的 `host` 显式选择监听地址。网关主凭据仍需独立配置。
 
 1. 空账号库首次启动时创建 `admin`。默认生成随机临时口令，写入账号库同目录的 `secrets.bootstrap`，默认位置为 `services/ai-gateway/state/secrets.bootstrap`。文件独占创建，POSIX 权限为 `0600`，Windows 请预先限制状态目录 ACL。禁止上传、打包、在终端回显或记录请求正文。
 2. 也可通过部署系统仅在首次启动注入 `WORKBUDDY_INITIAL_ADMIN_PASSWORD`，使用密码管理器生成 16–128 位随机值。此时不创建临时口令文件。空值会导致初始化失败。初始化后移除部署系统中的该变量。
@@ -62,7 +63,7 @@ V2 启动器继续统一管理账号和调度，以下流程仅适用于单独�
 
 ### 完整验证
 
-运行 `node scripts/check.mjs --full` 追加全量 Python 回归。已知失败见 [基线名单](scripts/baselines/python-known-failures.txt)，名单外失败须处理。HTTP 单测需允许本机监听。上游合规另用 `python3.12 scripts/research_compliance.py` 校验。浏览器专项使用隔离账号和数据，入口在 [tests](tests/)。
+运行 `node scripts/check.mjs --full` 追加全量 Python 回归。已知失败见 [基线名单](scripts/baselines/python-known-failures.txt)，名单外失败须处理。HTTP 单测需允许本机监听。上游合规另用 `python3.12 scripts/research_compliance.py` 校验。浏览器专项使用隔离账号和数据，运行方式见[测试与隔离验证](tests/README.md)。
 
 [完整构建](scripts/build.py) 在缺少 Vite 时安装依赖，安装绘图资源、更新许可清单、构建前端并生成 `release/research-corresponding-source.zip`。切换锁文件后先运行 `npm --prefix web ci --ignore-scripts`。仅打包源码可运行 `python3.12 scripts/package_source.py --output release/v2-source.zip`，会同步更新根目录的 `SOURCE-MANIFEST.json` 并在包旁生成 SHA256。该清单记录制包时的文件快照，不随工作树实时更新，也不锁定日常编辑。
 

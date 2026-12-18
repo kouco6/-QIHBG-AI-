@@ -1,0 +1,69 @@
+# 测试与隔离验证
+> 工程 ｜ 2026-12-18 ｜ 测试发现、临时夹具与专项运行
+
+以下命令从仓库根目录执行。使用 Python 3.12+、Node.js 22.18+ 和已安装的前端依赖。只用临时账号和隔离数据，HTTP 用例需要本机监听权限。
+
+## 按文件名找入口
+
+| 本目录的命名 | 用途 |
+| --- | --- |
+| `test_*.py` | Python unittest 发现的用例 |
+| `*.test.mjs` | Node 测试，默认检查还包括[网关测试](../services/ai-gateway/test/) |
+| `*.browser.cjs` | Playwright 驱动的浏览器专项，先核对夹具和脚本参数 |
+| `*.browser.mjs` | 直接通过 Chrome DevTools Protocol（CDP）驱动浏览器 |
+| `*_fixture.py` | 为特定场景准备服务和数据，启动参数见调用方 |
+| `seed_*.py` | 按场景写入合成数据，仅对对应的隔离夹具使用 |
+| [serve.py](serve.py) | 供多个浏览器专项复用的临时平台服务 |
+
+## 选择检查范围
+
+- `node scripts/check.mjs` 运行 16 项检查，包括基线、源码、凭据、Lint、构建、UI、文档、Node 专项和 Python 冒烟。
+- `node scripts/check.mjs --full` 在默认检查后追加全量 Python 回归，按[已知失败名单](../scripts/baselines/python-known-failures.txt)区分新增异常。
+- `node scripts/check.selftest.mjs` 在临时副本构造场景，验证相关检查能否放行或拦截，须单独运行。合并前的要求见[提交钩子与合并](../README.md#提交钩子可信标签与分支合并)。
+- [默认检查和全量检查](../scripts/check.mjs)都不运行浏览器专项。按[模块索引](../docs/MODULES.md)选择相关脚本。
+
+## 单独运行 Python 或 Node
+
+[Python 检查入口](../scripts/check_python.py)用 `SMOKE` 中的名称筛选源码交付、工作总览和调研转企划相关用例。依次为冒烟、全量、单个文件和两组 Node 测试。
+
+```sh
+python3.12 -B scripts/check_python.py
+python3.12 -B scripts/check_python.py --full
+python3.12 -B -m unittest discover -s tests -p 'test_research.py'
+node --test "services/ai-gateway/test/*.test.mjs" "tests/*.test.mjs"
+```
+
+## 启动通用夹具
+
+先按[本机启动](../README.md#本机启动)准备构建资源，使用夹具时无需另起常规服务。在终端一运行并保持进程开启。
+
+```sh
+python3.12 -B tests/serve.py
+```
+
+- 服务使用临时数据目录和动态分配的本机端口，创建管理员 `ai-admin` 与企划普通用户 `ai-planner`，分别完成改密。
+- 终端打印权限为 `0600` 的临时 `fixture.json` 路径。文件含地址、数据目录和账号信息。只传路径，严禁将口令或夹具内容写入仓库、截图或验收记录。
+- [运行时准备](../backend/runtime.py)可能在仓库的 `.runtime/` 写入网关副本，启动夹具并非纯只读操作。
+- 用完在终端一按 Ctrl+C，正常退出会关闭模块并清理临时目录。另行清理专项截图和其他输出。
+
+## Playwright 专项（CJS）
+
+脚本默认加载 `playwright-core`。若模块装在别处，将 `PLAYWRIGHT_MODULE` 设为可供 `require` 加载的模块绝对路径。核对每个脚本的 `executablePath`，部分固定使用 macOS 的 Chrome 路径，只有显式读取 `CHROME_PATH` 的脚本才支持覆盖。
+
+[调研草稿](research-drafts.browser.cjs)从 `process.argv[2]` 读取夹具路径，从 `process.argv[3]` 读取截图目录。在终端二将 `FIXTURE` 设为终端一打印的路径，`SHOTS` 设为仓库外的临时截图目录，再运行以下命令。
+
+```sh
+node tests/research-drafts.browser.cjs "$FIXTURE" "$SHOTS"
+```
+
+[钉钉登录](dingtalk-login.browser.cjs)自行启动[模拟服务](dingtalk_fixture.py)，无需传通用夹具。运行 `node tests/dingtalk-login.browser.cjs` 验证合成流程，真实企业授权仍需单独验收。
+
+## CDP 专项（MJS）
+
+例如[数据管控](data-control-20261214.browser.mjs)自行启动通用夹具和 Chrome，通过调试端口连接。将 `CHROME_PATH` 和 `PYTHON312` 分别设为 Chrome 和 Python 3.12 可执行文件的绝对路径。
+
+```sh
+node tests/data-control-20261214.browser.mjs
+```
+
+[展会权限](exhibitions-tag-permissions.browser.mjs)使用[专用夹具](exhibitions_fixture.py)。运行前核对各脚本的输出目录，结束后确认浏览器和夹具子进程均已退出。
