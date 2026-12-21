@@ -119,24 +119,31 @@ def parsed(ref):
         yield file, "js", item["lines"], item["code"], item["literals"], item["numbers"]
 
 
+class _Hits(dict):
+    def __init__(self):
+        super().__init__((key, defaultdict(list)) for key in ("spacing", "duplicates", "addresses"))
+        self.windows = defaultdict(list)
+        self.spacing = defaultdict(list)
+
+
 def measure(ref):
     blocks = {}
-    hits = {key: defaultdict(list) for key in ("spacing", "duplicates", "addresses")}
+    hits = _Hits()
     for file, lang, lines, code, literals, numbers in parsed(ref):
         blocks[file] = lang, lines
         if file.startswith(SPACING):
             for line, match in check_spacing.hits(code):
+                prop, sep, value = match.partition(": ")
+                identity = (prop.lower().replace("-", ""), value) if sep else match
+                hits.spacing[file].append((line, match, identity))
+            for line, match in check_spacing.hits(code, legacy=True):
                 hits["spacing"][file].append((line, match, match))
         for line, kind, value in check_addresses.hits(code, literals, numbers):
             hits["addresses"][file].append((line, kind, (kind, value)))
-    pairs = list(check_duplicates.pairs(blocks))
+    pairs = list(check_duplicates.pairs(blocks, hits.windows))
     for a, b in pairs:
-        # Compare normalized windows so trimming an old block or moving its line numbers is safe.
-        tokens = [tuple(t) for n, t in blocks[a[0]][1] if a[1] <= n <= a[2]]
-        width = check_duplicates.MIN_LINES
-        windows = tuple((a[0], b[0], tuple(tokens[i:i + width])) for i in range(len(tokens) - width + 1))
         for left, right in [(a, b)] if a[0] == b[0] else [(a, b), (b, a)]:
-            hits["duplicates"][left[0]].append((left[1], (left, right), windows))
+            hits["duplicates"][left[0]].append((left[1], (left, right), None))
     return hits, len(pairs), len(blocks)
 
 
@@ -153,61 +160,84 @@ def changed_lines(file):
     return result
 
 
-def _new_rows(key, rows, previous):
+def _new_rows(rows, previous):
     # Keep endpoint values in memory only. Counts include repeated occurrences in one file.
-    def identities(row):
-        return row[2] if key == "duplicates" else (row[2],)
-
-    remaining = Counter(identity for row in previous for identity in identities(row))
-    for row in rows:
-        added = False
-        for identity in identities(row):
-            if remaining[identity]:
-                remaining[identity] -= 1
-            else:
-                added = True
-        if added:
+    remaining = Counter(row[2] for row in previous)
+    for row in sorted(rows, key=lambda item: item[0]):
+        if remaining[row[2]]:
+            remaining[row[2]] -= 1
+        else:
             yield row
+
+
+def _report(key, file, rows):
+    end = 0
+    for line, match, _ in sorted(rows, key=lambda row: row[0]):
+        if key == "duplicates":
+            # Report once per contiguous run of overlapping windows.
+            if line > end:
+                locations = " ↔ ".join(f"{f}:{lo}-{hi}" for f, lo, hi in match)
+                print(locations, "[重复代码] 请提取共用逻辑。")
+            end = max(end, match[0][2])
+        elif key == "spacing":
+            print(f"{file}:{line} [写死间距] {match}", check_spacing.HINT)
+        else:
+            print(f"{file}:{line} [写死地址] {match}，请使用现有配置。")
+
+
+def _delta(key, group, old):
+    added = removed = 0
+    for file in sorted(group.keys() | old.keys()):
+        rows, before = group.get(file, ()), old.get(file, ())
+        new = list(_new_rows(rows, before))
+        added += len(new)
+        removed += sum(1 for _ in _new_rows(before, rows))
+        _report(key, file, new)
+    label = "重复窗口" if key == "duplicates" else key
+    print(f"{label} 对比 HEAD {sum(map(len, old.values()))} → {sum(map(len, group.values()))}，新增 {added}，减少 {removed}")
+    return added
 
 
 def verify(hits, pairs, files, baseline, previous):
     failed = False
-    reported = set()
     totals = {}
+    trusted = None
     for key, group in hits.items():
         limits = baseline[key]
         if not isinstance(limits, dict) or any(type(n) is not int or n < 0 for n in limits.values()):
             raise ValueError(key + " 数量无效")
-        count = sum(map(len, group.values()))
-        cap = sum(limits.values())
+        count, cap = sum(map(len, group.values())), sum(limits.values())
         totals[key] = f"{count}/{cap}"
-        if count < cap:
+        if key == "duplicates":
+            new, old = hits.windows, previous.windows
+        elif key == "spacing":
+            new, old = hits.spacing, previous.spacing
+        else:
+            new, old = group, previous[key]
+        added = _delta(key, new, old)
+        failed |= bool(added)
+        if count < cap and not added:
             print(key, "减少", cap - count, "可收紧基线")
-        new_count = 0
         for file, rows in group.items():
-            new_rows = list(_new_rows(key, rows, previous[key].get(file, ())))
-            new_count += len(new_rows)
-            excess = len(rows) - limits.get(file, 0)
-            if excess > len(new_rows):
-                # The per-file baseline remains binding even if HEAD already exceeds it.
-                added = changed_lines(file)
-                old = [row for row in rows if row not in new_rows]
-                old.sort(key=lambda r: (r[0] in added, r[0]), reverse=True)
-                new_rows.extend(old[:excess - len(new_rows)])
-            for line, match, _ in new_rows:
-                failed = True
-                if key == "duplicates":
-                    pair = tuple(sorted(match))
-                    if pair not in reported:
-                        reported.add(pair)
-                        locations = " ↔ ".join(f"{f}:{lo}-{hi}" for f, lo, hi in pair)
-                        print(locations, "[重复代码] 请提取共用逻辑。")
-                elif key == "spacing":
-                    print(f"{file}:{line} [写死间距] {match}", check_spacing.HINT)
-                else:
-                    print(f"{file}:{line} [写死地址] {match}，请使用现有配置或经用户批准的集中登记位置。")
-        before = sum(map(len, previous[key].values()))
-        print(f"{key} 对比 HEAD {before} → {count}，新增 {new_count}，减少 {before + new_count - count}")
+            limit = limits.get(file, 0)
+            if len(rows) <= limit:
+                continue
+            # A deletion can re-pair two untouched files. Only disregard a
+            # shifted historical pairing if no windows were added to this file
+            # since the trusted tree and its original cap was not tightened.
+            if key == "duplicates" and not added:
+                if trusted is None:
+                    trusted = measure(TAG)[0]
+                if (limit == len(trusted[key].get(file, ())) and
+                        not any(_new_rows(new.get(file, ()), trusted.windows.get(file, ())))):
+                    print(file, "历史重复配对变化，未增加重复窗口")
+                    continue
+            failed = True
+            print(file, key, "历史上限", limit, "当前", len(rows))
+            if not added:
+                changed = changed_lines(file)
+                ordered = sorted(rows, key=lambda r: (r[0] in changed, r[0]), reverse=True)
+                _report(key, file, ordered[:len(rows) - limit])
     print(f"源码 {files}，间距 {totals['spacing']}，重复 {pairs} 对（文件计次 {totals['duplicates']}），"
           f"地址 {totals['addresses']}")
     return int(failed)

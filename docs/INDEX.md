@@ -78,7 +78,7 @@
 | --- | --- |
 | [scripts/audit_ui_tokens.mjs](../scripts/audit_ui_tokens.mjs) | V2.0 Frontend UI Token Audit Gate (Gate 1) |
 | [scripts/build.py](../scripts/build.py) | Install locked frontend dependencies if missing and build only the V2 application. |
-| [scripts/check.mjs](../scripts/check.mjs) | node scripts/check.mjs [--full] (Node >=22.18, Python >=3.12, web dependencies installed) |
+| [scripts/check.mjs](../scripts/check.mjs) | node scripts/check.mjs [--full] [--base v2.0] (Node >=22.18, Python >=3.12, web dependencies installed) |
 | [scripts/check.selftest.mjs](../scripts/check.selftest.mjs) | Run only the affected gates on a disposable local checkout. Never edit the caller's files. |
 | [scripts/check_addresses.py](../scripts/check_addresses.py) | Count endpoints without printing query strings, userinfo or any credential values. · hits |
 | [scripts/check_baselines.mjs](../scripts/check_baselines.mjs) | 核对可信标签与基线上限 |
@@ -88,6 +88,7 @@
 | [scripts/check_generated_docs.mjs](../scripts/check_generated_docs.mjs) | 从受跟踪源码静态生成组件与文件索引，默认只校验。 |
 | [scripts/check_native.mjs](../scripts/check_native.mjs) | 检查原生控件与放行次数 |
 | [scripts/check_preflight.mjs](../scripts/check_preflight.mjs) | 从仓库根目录检查环境和本次受保护文件的变动。只读，不安装依赖或修复引用。 |
+| [scripts/check_protected.mjs](../scripts/check_protected.mjs) | changes |
 | [scripts/check_python.py](../scripts/check_python.py) | Run the smoke or full suite, comparing unittest IDs without parsing tracebacks. · Result、main |
 | [scripts/check_secrets.py](../scripts/check_secrets.py) | Scan source files locally. Diagnostics must never include matched text. · literal、main、suspicious |
 | [scripts/check_source.py](../scripts/check_source.py) | Read tracked sources, or the trusted tree for the first set of ceilings. No cache or checkout. · changed_lines、counts、git、main、measure、parsed、python_data、sources、verify |

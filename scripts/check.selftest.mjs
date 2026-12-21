@@ -71,7 +71,7 @@ try {
   gates.preflight = [node, join(root, "scripts/check_preflight.mjs")];
   const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8" });
   git("config", "core.hooksPath", ".invalid-hooks");
-  verify("钩子和依赖缺失", "preflight", 1, "install-hooks.mjs", "前端依赖缺失");
+  verify("钩子和依赖缺失", "preflight", 2, "install-hooks.mjs", "前端依赖缺失");
   git("config", "core.hooksPath", ".githooks");
   const bin = join(cwd, "web/node_modules/.bin");
   mkdirSync(bin, { recursive: true });
@@ -80,17 +80,38 @@ try {
   }
   verify("预检环境齐全", "preflight", 0, "受保护文件检查通过");
   git("branch", "-m", "governance/baseline", "saved-comparison");
-  verify("对比分支缺失", "preflight", 1, "refs/heads/governance/baseline");
+  verify("对比分支缺失", "preflight", 2, "refs/heads/governance/baseline");
   git("branch", "-m", "saved-comparison", "governance/baseline");
-  const locked = "services/ai-gateway/research-skills/dim03-cert-completeness/SKILL.md";
-  temporarily(locked, s => s + "\n", () => verify("锁定技能", "preflight", 1, "禁止修改 DIM-03"));
+  git("config", "core.hooksPath", ".invalid-hooks");
+  verify("缺钩子属于策略失败", "preflight", 1, "install-hooks.mjs");
+  git("config", "core.hooksPath", ".githooks");
+  fixture("未跟踪的新检查脚本", "preflight", "scripts/check_probe.mjs", "// probe", "未暂存");
+  for (const file of ["web/.oxlintrc.json", "scripts/baselines/limits.json", ".githooks/pre-commit", "scripts/install-hooks.mjs"]) {
+    temporarily(file, s => s + "\n", () => verify("保护 " + file, "preflight", 1, "未暂存", file));
+  }
+  const manifest = "web/package.json";
+  for (const field of ["lint", "build"]) {
+    temporarily(manifest, s => {
+      const pkg = JSON.parse(s);
+      pkg.scripts[field] += " --probe";
+      return JSON.stringify(pkg);
+    }, () => verify("保护命令 " + field, "preflight", 1, manifest));
+  }
+  temporarily(manifest, s => {
+    const pkg = JSON.parse(s);
+    pkg.dependencies.probe = "1.0.0";
+    return JSON.stringify(pkg);
+  }, () => verify("正常依赖升级", "preflight", 0));
+  gates.preflight.push("--base", "missing-branch-probe");
+  verify("无效合并目标", "preflight", 2, "共同祖先");
+  gates.preflight.splice(-2);
   const frozenTable = "web/src/components/planning-center-wps-table.tsx";
   temporarily(frozenTable, s => s + "\n", () => verify("冻结文件", "preflight", 1, frozenTable));
   const checker = "scripts/check.mjs";
   temporarily(checker, s => s + "\n// test\n", () => {
     git("add", "--", checker);
     const blocked = verify("检查脚本缺专项授权", "preflight", 1, "须用户专项授权", checker);
-    preflightEnv.QIHBG_REVIEW_SCOPE = blocked.match(/本次范围 ([a-f0-9]{64})/)?.[1] ?? "";
+    preflightEnv.QIHBG_REVIEW_SCOPE = blocked.match(/已核对范围值 ([a-f0-9]{64})/)?.[1] ?? "";
     verify("专项范围一致", "preflight", 0, "仍须用户审阅");
     temporarily(checker, s => s + "\n", () => {
       git("add", "--", checker);
@@ -98,10 +119,29 @@ try {
     });
   });
   git("add", "--", checker);
+  // A clean checkout after a commit must still expose protected branch changes.
+  const review = [frozenTable, ".githooks/pre-commit", "scripts/install-hooks.mjs",
+    "web/.oxlintrc.json", "scripts/baselines/limits.json", manifest];
+  for (const file of review) {
+    const path = join(cwd, file);
+    const text = readFileSync(path, "utf8");
+    if (file === manifest) {
+      const pkg = JSON.parse(text);
+      pkg.scripts.lint += " --probe";
+      writeFileSync(path, JSON.stringify(pkg));
+    } else writeFileSync(path, text + "\n");
+  }
+  git("add", "--", ...review);
+  const commit = git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+    "commit-tree", git("write-tree").trim(), "-p", "HEAD", "-m", "isolated comparison").trim();
+  git("checkout", "--quiet", "--detach", commit);
+  gates.preflight.push("--base", tag);
+  verify("已提交受保护改动仍可见", "preflight", 0, "待人工复核 6", ...review);
+  git("checkout", "--quiet", "--detach", tag);
   delete gates.preflight;
 
   for (const entry of ["check.mjs", "check.selftest.mjs", "check_baselines.mjs", "check_secrets.py",
-      "check_source.py", "check_source_tokens.mjs", "check_addresses.py", "check_duplicates.py", "check_spacing.py",
+      "check_protected.mjs", "check_source.py", "check_source_tokens.mjs", "check_addresses.py", "check_duplicates.py", "check_spacing.py",
       "audit_ui_tokens.mjs", "check_native.mjs", "check_docs.mjs", "check_doc_refs.mjs", "check_generated_docs.mjs", "check_python.py"]) {
     cpSync(join(root, "scripts", entry), join(cwd, "scripts", entry));
   }
@@ -268,7 +308,7 @@ try {
       const data = JSON.parse(text);
       mutate(data);
       return JSON.stringify(data);
-    }, () => verify(label, "guard", tighten ? 0 : 1, tighten ? "可以把标签移到当前提交" : rejection));
+    }, () => verify(label, "guard", tighten ? 0 : 1, tighten ? "基线已收紧，须由负责人审阅后决定是否更新标签" : rejection));
   }
   // Mutate tracked files only in the disposable checkout. An untracked probe is out of scope.
   const css = "web/src/components/work-overview.css";
@@ -276,13 +316,19 @@ try {
   const config = "services/ai-gateway/src/config.mjs";
   temporarily(css, s => "\n" + s,
     () => verify("存量间距只移动行号", "source", 0, "新增 0"));
+  for (const value of ["var(--gap, 137px)", "\n  137px", "var(--gap,\n  137px)"]) {
+    temporarily(css, s => s.replace("gap: 18px", "gap: " + value),
+      () => verify("固定间距 " + value.trim().replaceAll("\n", " "), "source", 1, "gap: 137px", "新增 1，减少 1"));
+  }
+  temporarily(css, s => s.replace("gap: 18px", "GAP: 18.0PX"),
+    () => verify("间距等值规范化", "source", 0, "新增 0"));
   temporarily(css, s => s.replace("gap: 18px", "gap: 137px"),
     () => verify("同文件等量换间距", "source", 1, css, "gap: 137px", "新增 1，减少 1"));
   temporarily(config, s => s.replace("https://ark.cn-beijing.volces.com/api/v3", "https://example.invalid/" + synthetic),
     () => verify("同文件等量换地址且脱敏", "source", 1, config, "[写死地址] 网址", "新增 1，减少 1"));
   temporarily(css, s => ".probe { padding: 137px; }\n" + s,
     () => verify("新增固定间距", "source", 1, css + ":1", "padding: 137px",
-      "请使用共享间距规范；确有必要须用户批准后由用户本人更新基线"));
+      "请使用共享间距变量，禁止新增固定间距"));
   temporarily(css, s => s.replace("gap: 18px", "gap: 0"),
     () => verify("减少固定间距", "source", 0, "spacing 减少 1"));
   temporarily(appPath, s => s + '\nconst probe = <div className="gap-[3rem]" style={{marginLeft:"137px"}}/>;\n',
@@ -297,9 +343,17 @@ try {
       () => verify("新增跨文件重复", "source", 1, appPath + ":", mobile + ":", "↔", "[重复代码]")));
   const renameBoth = s => s.replaceAll("previous", "probePrevious");
   const retained = "底层能力/交互组件/src/ui/native-retained-dialog.tsx";
+  const third = readFileSync(join(cwd, retained), "utf8").split("\n").slice(11, 23).join("\n");
+  temporarily(appPath, s => s + "\nfunction thirdCopy() {\n" + third + "\n}\n}",
+    () => verify("已有两份新增第三份", "source", 1, appPath, "[重复代码]"));
+  const triple = "services/ai-gateway/src/workbench/agent-config.mjs";
+  temporarily(triple, s => s.replace(/const writeJsonAtomic = [\s\S]*?\n};/, ""),
+    () => verify("三份清理为两份", "source", 0, "重复窗口"));
+  temporarily(triple, s => s.replace(/  renameSync\(temp, file\);/, ""),
+    () => verify("删除重复块中间行", "source", 0, "重复窗口"));
   temporarily(retained, renameBoth, () =>
     temporarily("底层能力/交互组件/src/ui/native-surfaces.tsx", renameBoth,
-      () => verify("等量替换重复片段", "source", 1, "[重复代码]", "新增 2，减少 2")));
+      () => verify("等量替换重复片段", "source", 1, "[重复代码]", "重复窗口")));
   temporarily(retained, renameBoth,
     () => verify("减少重复片段", "source", 0, "duplicates 减少 2"));
   temporarily(appPath, s => s + "\n" + duplicateBlock + "\n" + duplicateBlock,
@@ -376,7 +430,7 @@ try {
   temporarily("scripts/baselines/python-known-failures.txt", s => s + "test_probe.Example.test_new\n",
     () => verify("增加失败名单", "guard", 1, rejection));
   temporarily("scripts/check_docs.mjs", s => s + "\n// probe\n",
-    () => verify("历史标签差异仍提示审阅", "guard", 0, "检查脚本被修改，需用户审阅", "scripts/check_docs.mjs"));
+    () => verify("历史标签差异仍提示审阅", "guard", 0, "检查脚本或受保护配置、冻结文件有差异，需用户审阅", "scripts/check_docs.mjs"));
   temporarily("web/src/index.css", s => s + "\n.probe { color: #c0ffee; }\n",
     () => verify("豁免文件超额", "tokens", 1, "web/src/index.css", "豁免文件总数"));
 
@@ -420,6 +474,14 @@ try {
     "import unittest\nclass Example(unittest.TestCase):\n    def test_known(self): pass\n");
   gates.regression = [python, "-B", join(regression, "scripts/check_python.py"), "--full"];
   verify("已知失败消失不算修复", "regression", 1, "已知项转绿 1，未确认 1", "test_missing 未确认通过");
+  writeFileSync(join(regression, "scripts/baselines/python-known-failures.txt"), "  test_sample.Example.test_known \n \n");
+  verify("过滤已知名单空白", "regression", 0, "已知项转绿 1，未确认 0");
+  for (const decorator of ["skip('probe')", "expectedFailure"]) {
+    writeFileSync(join(regression, "tests/test_sample.py"),
+      "import unittest\nclass Example(unittest.TestCase):\n    @unittest." + decorator +
+      "\n    def test_known(self): self.fail('known')\n");
+    verify("已知项不允许用 " + decorator + " 隐藏", "regression", 1, "test_known 未确认通过");
+  }
   delete gates.regression;
 
   const shell = join(cwd, "web/src/App.tsx");

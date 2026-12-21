@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node scripts/check.mjs [--full]   (Node >=22.18, Python >=3.12, web dependencies installed)
+// node scripts/check.mjs [--full] [--base v2.0]   (Node >=22.18, Python >=3.12, web dependencies installed)
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFileSync } from "node:fs";
@@ -9,8 +9,9 @@ const root = resolve(import.meta.dirname, "..");
 const start = performance.now();
 const elapsed = since => ((performance.now() - since) / 1000).toFixed(2) + "s";
 const args = process.argv.slice(2);
-if (args.some(a => a !== "--full")) {
-  console.error("用法 node scripts/check.mjs [--full]");
+const baseArgs = args.filter(arg => arg !== "--full");
+if (baseArgs.length && (baseArgs.length !== 2 || baseArgs[0] !== "--base" || baseArgs[1].startsWith("-"))) {
+  console.error("用法 node scripts/check.mjs [--full] [--base v2.0]");
   process.exit(2);
 }
 
@@ -98,14 +99,15 @@ async function run([name, [program, ...argv], hint]) {
       console.error("请先安装依赖");
     }
     if (!ok && hint) console.error(hint);
-    if (result instanceof Error && result.code !== 1) console.error(program, result.code, result.signal);
+    if (result instanceof Error && result.code !== 1 && name !== "本地预检") console.error(program, result.code, result.signal);
   }
-  return { 检查: name, 结果: ok ? "通过" : "失败", 耗时: elapsed(since), 摘要: summary };
+  const row = { 检查: name, 结果: ok ? "通过" : "失败", 耗时: elapsed(since), 摘要: summary };
+  return name === "本地预检" ? { ...row, code: result.code } : row;
 }
 
 // Run independent gates concurrently. Avoid running two unittest suites on the same fixtures.
-const preflight = await run(["本地预检", [node, "scripts/check_preflight.mjs"]]);
-if (preflight.结果 !== "通过") {
+const { code, ...preflight } = await run(["本地预检", [node, "scripts/check_preflight.mjs", ...baseArgs]]);
+if (preflight.结果 !== "通过" && (code !== 1 || process.env.QIHBG_PRE_COMMIT === "1")) {
   console.error("本地预检失败，后续检查未运行。");
   process.exit(1);
 }
@@ -116,7 +118,7 @@ const failed = rows.filter(row => row.结果 === "失败");
 console.log(`总用时 ${elapsed(start)}，${rows.length - failed.length}/${rows.length} 项通过`);
 console.log("质量摘要", failed.length ? "未通过 " + failed.map(row => row.检查).join("、") : "自动检查通过");
 for (const row of rows) {
-  if (["基线防篡改", "间距/重复/地址", "lint", "Python 全量"].includes(row.检查)) {
+  if (["基线防篡改", "间距/重复/地址", "lint", "文档", "Python 全量"].includes(row.检查)) {
     console.log(row.检查, row.结果, row.摘要);
   }
 }

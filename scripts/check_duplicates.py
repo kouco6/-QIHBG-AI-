@@ -6,7 +6,7 @@ MIN_LINES = 8
 MIN_TOKENS = 80
 
 
-def pairs(files):
+def pairs(files, occurrences=None):
     # Keep identifiers, punctuation and logical line boundaries. Intern repeated lines.
     ids = {}
     sequences = {}
@@ -32,6 +32,25 @@ def pairs(files):
                 if count >= MIN_TOKENS:
                     candidates.append((-count, other, i, file, j, size))
             positions[key].append((file, j))
+
+    # Collect all qualifying occurrences BEFORE greedy pairing. A third copy may
+    # have no free partner. Multiple partners for the same window count only once.
+    if occurrences is not None:
+        seen = set()
+        for _, a, i, b, j, size in candidates:
+            for offset in range(size - MIN_LINES + 1):
+                for file, start, peer, other in ((a, i, b, j), (b, j, a, i)):
+                    pos = start + offset
+                    if (file, pos) in seen:
+                        continue
+                    seen.add((file, pos))
+                    lang, lines = files[file]
+                    window = lines[pos:pos + MIN_LINES]
+                    identity = lang, tuple(tuple(tokens) for _, tokens in window)
+                    location = (file, window[0][0], window[-1][0])
+                    partner = files[peer][1]
+                    target = (peer, partner[other + offset][0], partner[other + offset + MIN_LINES - 1][0])
+                    occurrences[file].append((location[1], (location, target), identity))
 
     taken = defaultdict(set)
     heapify(candidates)

@@ -27,7 +27,7 @@ def main():
     args = parser.parse_args()
     os.chdir(ROOT)
     sys.path.insert(0, str(ROOT))
-    known = set(BASELINE.read_text(encoding="utf-8").splitlines())
+    known = {line.strip() for line in BASELINE.read_text(encoding="utf-8").splitlines() if line.strip()}
     loader = unittest.TestLoader()
     if not args.full:
         loader.testNamePatterns = [f"*{name}*" for name in SMOKE]

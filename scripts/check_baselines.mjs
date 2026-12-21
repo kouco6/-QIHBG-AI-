@@ -3,7 +3,10 @@ import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { changes } from "./check_protected.mjs";
+
 const root = resolve(import.meta.dirname, "..");
+process.chdir(root);
 const tag = "refs/tags/governance-baselines-20261216";
 const dir = "scripts/baselines";
 const policy = "基线只能收紧，不能放宽。放宽属于规则变更，必须由用户本人批准。";
@@ -114,14 +117,8 @@ function audit() {
     throw Error("缺少可信标签 " + tag + "，请恢复经审核的标签。");
   }
   const original = git("ls-tree", "-r", "--name-only", "-z", ref, "--", "scripts", "web/scripts").split("\0");
-  const isScript = file => /^(scripts\/(?:check[^/]*\.(?:mjs|py)|audit_ui_tokens\.mjs)|web\/scripts\/lint\.mjs)$/.test(file);
-  const changed = new Set(git("diff", "--no-renames", "--name-only", "-z", ref, "--", "scripts", "web/scripts")
-    .split("\0").filter(isScript));
-  for (const name of readdirSync(resolve(root, "scripts"))) {
-    const file = "scripts/" + name;
-    if (isScript(file) && !original.includes(file)) changed.add(file);
-  }
-  if (changed.size) console.warn("⚠️ 检查脚本被修改，需用户审阅\n" + [...changed].sort().join("\n"));
+  const changed = changes(ref, null).filter(file => !file.startsWith(dir + "/"));
+  if (changed.length) console.warn("⚠️ 检查脚本或受保护配置、冻结文件有差异，需用户审阅\n" + changed.join("\n"));
 
   const expected = original.filter(file => file.startsWith(dir + "/"));
   const folder = resolve(root, dir);
@@ -149,7 +146,7 @@ function audit() {
       const text = readFileSync(path, "utf8");
       if (text === oldText) continue;
       if (file.endsWith("/python-known-failures.txt")) {
-        const names = value => value.split(/\r?\n/).filter(Boolean);
+        const names = value => value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
         subset(names(oldText), names(text), file);
       } else if (file.endsWith("/ui-tokens.json")) {
         compare(tokens(JSON.parse(oldText)), tokens(JSON.parse(text)), file);
@@ -161,8 +158,8 @@ function audit() {
     }
   }
   if (!errors.length) {
-    if (tightened) console.log("基线已收紧，可以把标签移到当前提交");
-    console.log("基线文件", expected.length, "放宽 0，检查脚本差异", changed.size);
+    if (tightened) console.log("基线已收紧，须由负责人审阅后决定是否更新标签");
+    console.log("基线文件", expected.length, "放宽 0，受保护差异", changed.length);
   }
 }
 try {
