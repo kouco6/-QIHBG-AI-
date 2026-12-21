@@ -123,6 +123,25 @@ async function exercise(serverUrl) {
   check.equal((await get("/api/collab/projects/"+PROJECT, admin)).pushes.length, 3);
   check.deepEqual((await get("/api/tasks?projectId="+PROJECT, SESSION)).items.map(t=>t.id), ["ordinary"]);
   check.equal((await get("/v1/tasks", SESSION)).data.some(t=>t.readonly), false);
+  // 旧网关可能回填了本地账号，不能靠它覆盖原研究归属。
+  const ownerTasks = (await get("/v1/tasks", OWNER_SESSION)).data;
+  check.deepEqual(ownerTasks.filter(t => t.readonly).map(t => t.id), ["waiting"], "history scope");
+  check.deepEqual((await get("/api/tasks", OWNER_SESSION)).items.map(t => t.id), ["waiting"], "task scope");
+  check.deepEqual((await get("/api/bootstrap", OWNER_SESSION)).tasks.map(t => t.id), ["waiting"], "bootstrap scope");
+  for (const id of ["conflict","memberonly"]) {
+    await get("/api/tasks/"+id, OWNER_SESSION, 404);
+    await get("/v1/tasks/"+id+"/events.json", OWNER_SESSION, 404);
+    await get("/api/tasks/"+id+"/artifacts", OWNER_SESSION, 404);
+    await get("/api/collab/tasks/"+id+"/pushes", OWNER_SESSION, 403);
+  }
+  check.equal((await get("/api/stats", OWNER_SESSION)).totals.completed, 0);
+  const preview = "/api/artifacts/conflict/content/doc";
+  for (const suffix of ["","?raw=1"]) {
+    await get(preview+suffix, OWNER_SESSION, 404);
+    await get(preview+suffix, SESSION, 404);
+  }
+  check.equal((await get(preview, admin)).content, "# 历史原件");
+  check.equal(await get(preview+"?raw=1", admin), "# 历史原件");
   const dashboard = await get("/api/stats", admin);
   check.equal(dashboard.running + dashboard.totals.running + dashboard.totals.queued + dashboard.backlog.count, 0);
   await request("POST", "/api/runner/heartbeat", 200, {}, MEMBER);
@@ -183,6 +202,11 @@ test("gateway retires both entrypoints, preserves scoped history and original at
   store.append({id:"ordinary",status:"completed",projectId,createdAt,taskType:"research-brief"});
   store.append({id:"unowned",status:"running",projectId,createdAt,research:{ownerId:"one",executor:"codex-local"}});
   store.append({id:"waiting",status:"queued",projectId,createdAt,runner:"remote",ownerAccountId:member.id,taskType:"planning_research"});
+  const assigned = {createdAt, status:"completed", ownerAccountId:member.id};
+  store.append({...assigned, id:"conflict", research:{ownerId:"another",executor:"codex-local"},
+    artifacts:[{id:"doc",name:"doc.md",path:join(dir,"research.md")}]});
+  store.append({...assigned, id:"memberonly",
+    research:{ownerId:"one",transport:"local-pull",memberId:member.id}});
   const before = readFileSync(file);
   const server = new URL("../src/server.mjs",import.meta.url).href;
   const code = '('+exercise.toString()+')('+JSON.stringify(server)+').then(()=>process.exit(0),e=>{console.error(e.message);process.exit(1)})';
@@ -194,6 +218,6 @@ test("gateway retires both entrypoints, preserves scoped history and original at
       PROJECT:projectId,SESSION:session,OWNED_FILE:ownedFile,PRIVATE_FILE:privateFile,OPEN_FILE:openFile,
       WORKBUDDY_RESEARCH_OWNER:"one",MEMBER:member.token,OTHER:other.token,FILE_ID:push.id}
   });
-  assert.equal(child.status,0,child.stderr.match(/(?:GET|POST|DELETE) [^\n]+ returned \d+|push candidates|visible push|overview totals|project body/)?.[0] ?? "isolated handler failed");
+  assert.equal(child.status,0,child.stderr.match(/(?:GET|POST|DELETE) [^\n]+ returned \d+|push candidates|visible push|overview totals|project body|history scope|task scope|bootstrap scope/)?.[0] ?? "isolated handler failed");
   assert.deepEqual(readFileSync(file),before);
 });

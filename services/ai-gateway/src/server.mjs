@@ -454,13 +454,22 @@ const server = createServer(async (req, res) => {
       return json(res, 401, { error: "Unauthorized" }, { "www-authenticate": "Bearer" });
     }
 
-    if (sessionAccount || integrationAccount) {
-      const viewer = sessionAccount ?? integrationAccount;
+    const viewer = sessionAccount ?? integrationAccount;
+    // 旧库可能回填过任务账号。通用接口同时核对任务归属和原研究授权。
+    const researchAccess = collabApi.historyReader(req);
+    const visibleHistory = task => !isLegacyResearch(task) || (
+      (viewer ? viewer.role === "admin" || task.ownerAccountId === viewer.id : administratorToken(req)) &&
+      researchAccess(task)
+    );
+    if (viewer) {
       if (path === "/v1/tasks" && req.method === "POST" && viewer.role !== "admin")
         return json(res, 403, { error: "系统执行器仅向管理员开放，请使用自己的 AI 员工" });
       const taskPath = path.match(/^\/(?:v1|api)\/tasks\/([A-Za-z0-9-]+)(?:\/.*)?$/);
-      if (taskPath && viewer.role !== "admin" && manager.get(taskPath[1])?.ownerAccountId !== viewer.id)
-        return json(res, 404, { error: "Task not found" });
+      if (taskPath && viewer.role !== "admin") {
+        const task = manager.get(taskPath[1]);
+        if (task?.ownerAccountId !== viewer.id || !visibleHistory(task))
+          return json(res, 404, { error: "Task not found" });
+      }
     }
 
     // 产品中枢知识库：本地库已断开（见 KNOWLEDGE_ENABLED），接口统一回 404，前端也看不到入口
@@ -490,12 +499,13 @@ const server = createServer(async (req, res) => {
           : authorized(req),
         userAgents,
         collabApi,
+        visibleHistory,
       });
       if (handled) return;
     }
 
     if (req.method === "GET" && path === "/v1/meta") {
-      const tasks = manager.list();
+      const tasks = manager.list().filter(visibleHistory);
       return json(res, 200, {
         service: "workbuddy-codex-gateway",
         codexVersion,
@@ -535,9 +545,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && path === "/v1/tasks") {
-      const viewer = sessionAccount ?? integrationAccount;
-      const data = manager.list().filter(task => !task.readonly || administratorToken(req) ||
-        viewer?.role === "admin" || Boolean(viewer?.id && task.ownerAccountId === viewer.id));
+      const data = manager.list().filter(visibleHistory);
       return json(res, 200, { data });
     }
 

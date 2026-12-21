@@ -400,5 +400,5 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
     return false;
   };
 
-  return { handle, service, broadcast, KIND_NAME };
+  return { handle, service, broadcast, historyReader, KIND_NAME };
 }

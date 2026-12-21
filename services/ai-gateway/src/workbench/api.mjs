@@ -135,7 +135,7 @@ const agentViews = (config) => listAgents(config.agents).map((agent) => ({
   config: describeAgent(config, agent.id),
 }));
 
-function selectTasks(manager, params, viewer = null, isAdmin = false, collabApi = null) {
+function selectTasks(manager, params, viewer, isAdmin, collabApi, visibleHistory) {
   const domain = params.get("domain") || "";
   const agent = params.get("agent") || "";
   const outputType = params.get("outputType") || "";
@@ -155,8 +155,7 @@ function selectTasks(manager, params, viewer = null, isAdmin = false, collabApi 
     : false;
 
   // 普通项目可以共享。历史研究列表仍须满足任务详情的账号归属条件。
-  const all = manager.list().filter(task =>
-    !task.readonly || isAdmin || Boolean(viewer?.id && task.ownerAccountId === viewer.id));
+  const all = manager.list().filter(visibleHistory);
   // 产出隔离：普通账号只看自己名下的任务（产出、附件、事件都挂在任务上）；
   // 管理员 / 主 Token 看全部。没有归属的存量任务不再对所有人可见，
   // 否则等于把别人的历史产出摊给全公司看。
@@ -187,9 +186,10 @@ function selectTasks(manager, params, viewer = null, isAdmin = false, collabApi 
   return { items: filtered, counts, total: all.length };
 }
 
-function buildStats(manager, scope = null) {
+function buildStats(manager, scope) {
   // scope = { accountId, isAdmin }：普通账号只统计自己名下的任务
-  const visible = (task) => !scope || scope.isAdmin || !scope.accountId || task.ownerAccountId === scope.accountId;
+  const visible = task => scope.visibleHistory(task) &&
+    (scope.isAdmin || !scope.accountId || task.ownerAccountId === scope.accountId);
   const all = manager.list().filter((task) => task.status !== "archived" && visible(task) && inDashboard(task));
   const week = Date.now() - 7 * 24 * 3600 * 1000;
   const recent = all.filter((task) => new Date(task.createdAt || 0).getTime() >= week);
@@ -248,6 +248,8 @@ export async function handleWorkbenchApi(req, res, path, url, ctx) {
   const isAdmin = ctx.viewerIsAdmin === true;
   const userAgents = ctx.userAgents ?? null;
   const collabApi = ctx.collabApi ?? null;
+  const visibleHistory = ctx.visibleHistory ?? (task => !task?.readonly || isAdmin);
+  const scope = { isAdmin, accountId: viewer?.id, visibleHistory };
   const globalMutation = method !== "GET" && ["agents", "skills", "hub", "service", "system", "settings"].includes(segment[0]);
   if (viewer && !isAdmin && globalMutation) {
     json(res, 403, { error: "仅管理员可以修改系统配置" }); return true;
@@ -440,7 +442,7 @@ export async function handleWorkbenchApi(req, res, path, url, ctx) {
 
   // ---------------------------------------------------------------- bootstrap
   if (method === "GET" && path === "/api/bootstrap") {
-    const { items, counts, total } = selectTasks(manager, new URLSearchParams(), viewer, isAdmin, collabApi);
+    const { items, counts, total } = selectTasks(manager, new URLSearchParams(), viewer, isAdmin, collabApi, visibleHistory);
     json(res, 200, {
       service: "workbuddy-workbench",
       codexVersion: ctx.codexVersion,
@@ -483,7 +485,7 @@ export async function handleWorkbenchApi(req, res, path, url, ctx) {
       total,
       // 版本与更新：设置页要显示当前版本、有没有新版、上次检查结果
       update: ctx.updater?.summary() ?? null,
-      stats: buildStats(manager, { accountId: viewer?.id, isAdmin }),
+      stats: buildStats(manager, scope),
     });
     return true;
   }
@@ -626,8 +628,7 @@ export async function handleWorkbenchApi(req, res, path, url, ctx) {
   if (method === "GET" && path === "/api/stats") {
     // 内网版不按 token 计费：只出用量与成败统计，不出现任何金额。
     const days = Number(params.get("days")) || 7;
-    const scope = isAdmin ? { isAdmin: true } : { accountId: viewer?.id ?? null };
-    const visibleTask = (task) => isAdmin || !viewer || task.ownerAccountId === viewer.id;
+    const visibleTask = task => visibleHistory(task) && (isAdmin || !viewer || task.ownerAccountId === viewer.id);
     const scopedTasks = manager.list().filter(visibleTask);
     const runs = ctx.flowStore ? ctx.flowStore.listRuns(isAdmin ? null : { accountId: viewer?.id ?? null, isAdmin: false }) : [];
     json(res, 200, {
@@ -1012,7 +1013,7 @@ export async function handleWorkbenchApi(req, res, path, url, ctx) {
 
   // ---------------------------------------------------------------- tasks
   if (method === "GET" && path === "/api/tasks") {
-    json(res, 200, selectTasks(manager, params, viewer, isAdmin, collabApi));
+    json(res, 200, selectTasks(manager, params, viewer, isAdmin, collabApi, visibleHistory));
     return true;
   }
 
@@ -1137,7 +1138,7 @@ export async function handleWorkbenchApi(req, res, path, url, ctx) {
 
   // 产出隔离：登录人只能读写自己名下的任务与产物（管理员 / 主 Token 不限）
   const taskVisible = (task) =>
-    Boolean(task) && (Boolean(isAdmin || !viewer) || task.ownerAccountId === viewer.id);
+    Boolean(task) && visibleHistory(task) && (Boolean(isAdmin || !viewer) || task.ownerAccountId === viewer.id);
   const visibleTask = (id) => {
     const task = manager.get(id);
     return taskVisible(task) ? task : null;
@@ -1189,6 +1190,7 @@ export async function handleWorkbenchApi(req, res, path, url, ctx) {
   // ---------------------------------------------------------------- artifact preview
   if (method === "GET" && segment[0] === "artifacts" && segment[2] === "content") {
     const task = manager.get(segment[1]);
+    if (!visibleHistory(task)) return json(res, 404, { error: "产出物不存在" }), true;
     const artifact = task?.artifacts?.find((item) => item.id === segment[3]);
     if (!artifact) return json(res, 404, { error: "产出物不存在" }), true;
     if (!existsSync(artifact.path)) return json(res, 410, { error: "文件已被移动或删除" }), true;
