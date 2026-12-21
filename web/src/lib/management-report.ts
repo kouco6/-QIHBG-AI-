@@ -159,6 +159,7 @@ export const REPORT_PAGE_CSS = `
 .report-page h1{margin:0 0 26px;text-align:center;font-family:"SimHei","Heiti SC","Microsoft YaHei",sans-serif;font-size:30px;font-weight:700;line-height:1.45}
 .report-page h2{margin:30px 0 12px;padding-bottom:6px;border-bottom:1px solid #d8d8d8;font-family:"SimHei","Heiti SC","Microsoft YaHei",sans-serif;font-size:22px;font-weight:700;line-height:1.5}
 .report-page h3{margin:20px 0 8px;font-family:"SimHei","Heiti SC","Microsoft YaHei",sans-serif;font-size:17px;font-weight:700;line-height:1.6}
+.report-page h4{margin:16px 0 6px;font-family:"SimHei","Heiti SC","Microsoft YaHei",sans-serif;font-size:15px;font-weight:700;line-height:1.6}
 .report-page p{margin:6px 0;text-align:justify}
 .report-page ul,.report-page ol{margin:6px 0;padding-left:30px}
 .report-page ul{list-style:disc}

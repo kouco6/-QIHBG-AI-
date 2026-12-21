@@ -180,7 +180,7 @@ DEFAULT_REPORT_TEMPLATES = {
 """.strip(),
 }
 DEFAULT_REPORT_TEMPLATES['others'] = DEFAULT_REPORT_TEMPLATES['weekly']
-REPORT_BLOCK = re.compile(r'<(h[1-3]|p|ul|ol|blockquote|pre)\b[^>]*>.*?</\1>|<hr\b[^>]*?/?>',
+REPORT_BLOCK = re.compile(r'<(h[1-4]|p|ul|ol|blockquote|pre)\b[^>]*>.*?</\1>|<hr\b[^>]*?/?>',
                           re.S | re.I)
 W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 
@@ -300,7 +300,7 @@ def clean(value, limit=2000):
     return value
 
 
-REPORT_TAGS = {'h1', 'h2', 'h3', 'p', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'u', 's',
+REPORT_TAGS = {'h1', 'h2', 'h3', 'h4', 'p', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'u', 's',
                'strike', 'del', 'br', 'hr', 'blockquote', 'a', 'code', 'pre'}
 REPORT_DROP = {'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template',
                'noscript', 'form', 'input', 'button', 'textarea', 'select', 'img', 'video',
@@ -368,9 +368,9 @@ class _ReportHTML(HTMLParser):
             name, value = (name or '').lower(), value or ''
             if tag == 'a' and name == 'href':
                 href = value.strip()
-            elif tag in ('p', 'h1', 'h2', 'h3') and name == 'align':
+            elif tag in ('p', 'h1', 'h2', 'h3', 'h4') and name == 'align':
                 align = value.strip().lower()
-            elif tag in ('p', 'h1', 'h2', 'h3') and name == 'style':
+            elif tag in ('p', 'h1', 'h2', 'h3', 'h4') and name == 'style':
                 for part in value.split(';'):
                     key, _, declared = part.partition(':')
                     if key.strip().lower() == 'text-align':
@@ -390,7 +390,7 @@ class _ReportText(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
-        if tag in ('p', 'h1', 'h2', 'h3', 'blockquote', 'pre'):
+        if tag in ('p', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'pre'):
             self.parts.append('\n')
         elif tag in ('br', 'hr'):
             self.parts.append('\n')
@@ -398,7 +398,7 @@ class _ReportText(HTMLParser):
             self.parts.append('\n• ')
 
     def handle_endtag(self, tag):
-        if tag in ('p', 'h1', 'h2', 'h3', 'blockquote', 'pre', 'li'):
+        if tag in ('p', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'pre', 'li'):
             self.parts.append('\n')
 
     def handle_data(self, data):
@@ -481,6 +481,8 @@ def _report_h2_sections(value):
             heading = re.sub(r'\s+', '', report_text(block))
             current = {'heading': heading, 'blocks': []}
             sections.append(current)
+        elif re.match(r'<h[1-4]\b', block, re.I):
+            continue
         elif current is not None:
             current['blocks'].append(block)
     result = []
@@ -1590,13 +1592,15 @@ def _docx_heading(style_id, style_name, paragraph_properties):
     normalized = re.sub(r'[\s\-_]+', '', style_name or style_id or '').casefold()
     match = re.search(r'(?:heading|标题|標題)(\d+)', normalized)
     if match:
-        return 2 if int(match.group(1)) <= 2 else 3
+        level = int(match.group(1))
+        return 2 if level <= 2 else min(level, 4)
     if normalized in ('title', '标题', '標題'):
         return 2
     outline = _docx_child(paragraph_properties, 'outlineLvl')
     level = _wattr(outline, 'val')
     if level and level.isdigit():
-        return 2 if int(level) <= 1 else 3
+        depth = int(level)
+        return 2 if depth <= 1 else min(depth + 1, 4)
     return 0
 
 

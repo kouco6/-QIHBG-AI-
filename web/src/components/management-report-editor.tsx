@@ -6,7 +6,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import StarterKit from "@tiptap/starter-kit"
 import TextAlign from "@tiptap/extension-text-align"
-import { AlignCenter, AlignLeft, Bold, FileDown, Heading2, Heading3, Image, Italic, LayoutTemplate, List, ListOrdered, Maximize2, Minimize2, Redo2, Underline, Undo2 } from "lucide-react"
+import { AlignCenter, AlignLeft, Bold, FileDown, Heading2, Heading3, Heading4, Image, Italic, LayoutTemplate, List, ListOrdered, Maximize2, Minimize2, Redo2, Underline, Undo2 } from "lucide-react"
 import { REPORT_PAGE_CSS } from "@/lib/management-report"
 import { exportReportDocx, exportReportPng } from "@/lib/management-report-export"
 
@@ -102,7 +102,7 @@ export function ManagementReportEditor({ initialValue, template, title, label, p
   }
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ heading: { levels: [2, 3] } }),
+      StarterKit.configure({ heading: { levels: [2, 3, 4] } }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       UnchangedHighlight,
     ],
@@ -126,6 +126,7 @@ export function ManagementReportEditor({ initialValue, template, title, label, p
       ordered: current?.isActive("orderedList") ?? false,
       h2: current?.isActive("heading", { level: 2 }) ?? false,
       h3: current?.isActive("heading", { level: 3 }) ?? false,
+      h4: current?.isActive("heading", { level: 4 }) ?? false,
       left: current?.isActive({ textAlign: "left" }) ?? false,
       center: current?.isActive({ textAlign: "center" }) ?? false,
       undo: current?.can().undo() ?? false,
@@ -167,6 +168,7 @@ export function ManagementReportEditor({ initialValue, template, title, label, p
       <span className="report-tool-divider" />
       {tool("二级标题", active?.h2 ?? false, () => editor?.chain().focus().toggleHeading({ level: 2 }).run(), <Heading2 />)}
       {tool("三级标题", active?.h3 ?? false, () => editor?.chain().focus().toggleHeading({ level: 3 }).run(), <Heading3 />)}
+      {tool("四级标题", active?.h4 ?? false, () => editor?.chain().focus().toggleHeading({ level: 4 }).run(), <Heading4 />)}
       {tool("项目符号", active?.bullet ?? false, () => editor?.chain().focus().toggleBulletList().run(), <List />)}
       {tool("编号列表", active?.ordered ?? false, () => editor?.chain().focus().toggleOrderedList().run(), <ListOrdered />)}
       <span className="report-tool-divider" />

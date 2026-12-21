@@ -310,6 +310,41 @@ class ManagementTest(unittest.TestCase):
         item = next(row for row in self.store.listing('weekly') if row['week'] == '2026-50周')
         self.assertEqual(item['reminderSections'], [{'heading': '二、产品设计', 'percent': 60.0}])
 
+    def test_report_reminder_ignores_heading_text(self):
+        self.store.save('weekly', {
+            'reporter': '孙七', 'week': '2026-49周', 'title': '第49周工作汇报',
+            'content': '<h2>一、产品调研</h2><h3>关键指标</h3><h4>完成情况</h4><p>旧数据</p>',
+        }, ADMIN)
+        self.store.save('weekly', {
+            'reporter': '孙七', 'week': '2026-50周', 'title': '第50周工作汇报',
+            'content': '<h2>一、产品调研</h2><h3>关键指标</h3><h4>完成情况</h4><p>新指标</p>',
+        }, ADMIN)
+        item = next(row for row in self.store.listing('weekly') if row['week'] == '2026-50周')
+        self.assertEqual(item['reminderSections'], [])
+        self.assertEqual(item['reminder'], '')
+        self.assertFalse(item['unchanged'])
+        body = '本周完成产品调研三项并输出竞品分析。'
+        self.store.save('weekly', {
+            'reporter': '孙七', 'week': '2026-51周', 'title': '第51周工作汇报',
+            'content': '<h2>一、产品调研</h2><h3>旧的小标题</h3><h4>旧的细项</h4><p>' + body + '</p>',
+        }, ADMIN)
+        self.store.save('weekly', {
+            'reporter': '孙七', 'week': '2026-52周', 'title': '第52周工作汇报',
+            'content': '<h2>一、产品调研</h2><h3>新的小标题</h3><h4>新的细项</h4><p>' + body + '</p>',
+        }, ADMIN)
+        item = next(row for row in self.store.listing('weekly') if row['week'] == '2026-52周')
+        self.assertEqual(item['reminderSections'], [{'heading': '一、产品调研', 'percent': 100.0}])
+
+    def test_report_h4_is_sanitized_and_kept(self):
+        self.store.save('weekly', {
+            'reporter': '周八', 'week': '2026-50周', 'title': '第50周工作汇报',
+            'content': '<h4 onclick="alert(1)" style="text-align:center;color:red">四级标题</h4><p>正文</p>',
+        }, ADMIN)
+        item = self.store.listing('weekly')[0]
+        self.assertIn('<h4 style="text-align:center">四级标题</h4>', item['content'])
+        self.assertNotIn('onclick', item['content'])
+        self.assertNotIn('color:red', item['content'])
+
     def test_report_submitted_defaults_to_today(self):
         created = self.store.save('weekly', {
             'reporter': '王五', 'week': '2026-50周', 'title': '第50周工作汇报', 'content': '<p>正文</p>',
@@ -339,6 +374,10 @@ class ManagementTest(unittest.TestCase):
                 '<w:r><w:t>2026-50周工作汇报</w:t></w:r></w:p>'
                 '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
                 '<w:r><w:t>本周完成</w:t></w:r></w:p>'
+                '<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr>'
+                '<w:r><w:t>三级小节</w:t></w:r></w:p>'
+                '<w:p><w:pPr><w:pStyle w:val="Heading4"/></w:pPr>'
+                '<w:r><w:t>四级细项</w:t></w:r></w:p>'
                 '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>重点事项</w:t></w:r></w:p>'
                 '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>'
                 '<w:r><w:t>完成 A</w:t></w:r></w:p>')
@@ -346,6 +385,8 @@ class ManagementTest(unittest.TestCase):
         self.assertEqual(preview['title'], '2026-50周工作汇报')
         self.assertEqual(preview['week'], '2026-50周')
         self.assertIn('<h2>本周完成</h2>', preview['content'])
+        self.assertIn('<h3>三级小节</h3>', preview['content'])
+        self.assertIn('<h4>四级细项</h4>', preview['content'])
         self.assertIn('<strong>重点事项</strong>', preview['content'])
         self.assertIn('<ul><li>完成 A</li></ul>', preview['content'])
         with self.assertRaises(ManagementError):

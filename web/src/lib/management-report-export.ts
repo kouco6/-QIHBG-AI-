@@ -24,7 +24,7 @@ function download(blob: Blob, name: string) {
 type Style = { bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; link?: boolean }
 type Run = Style & { text: string; break?: boolean }
 type Block = {
-  kind: "h2" | "h3" | "p" | "li"
+  kind: "h2" | "h3" | "h4" | "p" | "li"
   runs: Run[]
   level: number
   ordered: boolean
@@ -63,10 +63,10 @@ function collect(node: Node, blocks: Block[]) {
   }
   if (!(node instanceof HTMLElement)) return
   const tag = node.tagName.toLowerCase()
-  if (tag === "h1" || tag === "h2" || tag === "h3") {
+  if (tag === "h1" || tag === "h2" || tag === "h3" || tag === "h4") {
     const runs: Run[] = []
     node.childNodes.forEach(child => inlineRuns(child, {}, runs))
-    if (runs.length) blocks.push({ kind: tag === "h3" ? "h3" : "h2", runs, level: 0, ordered: false, align: alignment(node) })
+    if (runs.length) blocks.push({ kind: tag === "h4" ? "h4" : tag === "h3" ? "h3" : "h2", runs, level: 0, ordered: false, align: alignment(node) })
     return
   }
   if (tag === "p" || tag === "blockquote" || tag === "pre") {
@@ -154,6 +154,14 @@ export async function exportReportDocx(title: string, html: string) {
           alignment: alignMap[block.align || ""],
           spacing: { before: 240, after: 110, line: 300, lineRule: LineRuleType.AUTO },
           children: runsOf(block, 24, hei),
+        })
+      }
+      if (block.kind === "h4") {
+        return new Paragraph({
+          keepNext: true,
+          alignment: alignMap[block.align || ""],
+          spacing: { before: 200, after: 90, line: 300, lineRule: LineRuleType.AUTO },
+          children: runsOf(block, 22, hei),
         })
       }
       if (block.kind === "li") {
