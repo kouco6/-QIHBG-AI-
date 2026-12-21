@@ -17,6 +17,13 @@ import { isRole } from "../accounts/service.mjs";
 export const KINDS = ["artifact", "note"];
 export const KIND_NAME = { artifact: "产物", note: "动态" };
 
+// 先过滤再排序、分页和计数。单个绑定参数也能处理大量历史任务。
+function excludeHistory(hiddenTaskIds, where, args) {
+  if (!hiddenTaskIds?.length) return;
+  where.push("task_id NOT IN (SELECT value FROM json_each(?))");
+  args.push(JSON.stringify(hiddenTaskIds));
+}
+
 export class CollabService {
   constructor({ stateDir, accounts } = {}) {
     this.stateDir = stateDir;
@@ -197,13 +204,14 @@ export class CollabService {
     return row ?? null;
   }
 
-  listPushes({ taskId, projectId, kind, limit = 100 } = {}) {
+  listPushes({ taskId, projectId, kind, limit = 100, hiddenTaskIds } = {}) {
     const where = [];
     const args = [];
     if (taskId) { where.push("task_id = ?"); args.push(taskId); }
     if (projectId) { where.push("project_id = ?"); args.push(projectId); }
     if (kind) { where.push("kind = ?"); args.push(kind); }
     if (!where.length) return [];
+    excludeHistory(hiddenTaskIds, where, args);
     const rows = this.db.prepare(`
       SELECT id, task_id AS taskId, project_id AS projectId, member_id AS memberId, member_name AS memberName,
         agent, kind, title, body, file_name AS fileName, mime, size, created_at AS createdAt
@@ -221,9 +229,10 @@ export class CollabService {
   }
 
   /** 跨任务/跨项目的全量推送（协作总览页用）。visibleIds 限定时，项目推送只含可见项目。 */
-  listAllPushes({ memberId, agent, kind, projectId, since, visibleIds, limit = 300 } = {}) {
+  listAllPushes({ memberId, agent, kind, projectId, since, visibleIds, hiddenTaskIds, limit = 300 } = {}) {
     const where = [];
     const args = [];
+    excludeHistory(hiddenTaskIds, where, args);
     if (memberId) { where.push("member_id = ?"); args.push(memberId); }
     if (agent) { where.push("agent = ?"); args.push(agent); }
     if (kind) { where.push("kind = ?"); args.push(kind); }
@@ -249,11 +258,12 @@ export class CollabService {
   }
 
   /** 协作总览：推送流 + 全局计数 + 成员/来源分布。筛选只影响 items，不影响统计口径。 */
-  overview({ memberId, agent, kind, limit, visibleIds } = {}) {
-    const items = this.listAllPushes({ memberId, agent, kind, limit, visibleIds });
-    const scope = visibleIds ? { visibleIds } : {};
+  overview({ memberId, agent, kind, limit, visibleIds, hiddenTaskIds } = {}) {
+    const scope = { visibleIds, hiddenTaskIds };
+    const items = this.listAllPushes({ memberId, agent, kind, limit, ...scope });
+    const visible = this.listAllPushes({ ...scope, limit: 1000 });
     const totals = Object.fromEntries(
-      this.listAllPushes({ ...scope, limit: 1000 }).reduce((acc, p) => {
+      visible.reduce((acc, p) => {
         acc.set(p.kind, (acc.get(p.kind) ?? 0) + 1); return acc;
       }, new Map())
     );
@@ -261,46 +271,51 @@ export class CollabService {
     start.setHours(0, 0, 0, 0);
     const today = this.listAllPushes({ ...scope, since: start.toISOString(), limit: 1000 }).length;
     const agentsMap = new Map();
-    for (const p of this.listAllPushes({ ...scope, limit: 1000 })) {
+    for (const p of visible) {
       agentsMap.set(p.agent, (agentsMap.get(p.agent) ?? 0) + 1);
     }
     const agents = [...agentsMap].map(([ag, n]) => ({ agent: ag, count: n })).sort((a, b) => b.count - a.count);
     const taskMap = new Map();
-    for (const p of this.listAllPushes({ ...scope, limit: 1000 })) {
+    for (const p of visible) {
       const cur = taskMap.get(p.taskId) ?? { taskId: p.taskId, count: 0, lastAt: "" };
       cur.count += 1;
       if (p.createdAt > cur.lastAt) cur.lastAt = p.createdAt;
       taskMap.set(p.taskId, cur);
     }
     const taskRows = [...taskMap.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
-      return {
+    return {
       items,
       totals: { artifact: totals.artifact ?? 0, note: totals.note ?? 0, all: (totals.artifact ?? 0) + (totals.note ?? 0) },
       todayCount: Number(today),
       agents,
       tasks: taskRows,
       members: this.accounts?.listAccounts() ?? [],
-      projects: this.listProjects({ visibleIds }),
+      projects: this.listProjects(scope),
     };
   }
 
   // ---------- 项目（协作模块顶层容器） ----------
 
-  listProjects({ visibleIds } = {}) {
+  listProjects({ visibleIds, hiddenTaskIds } = {}) {
+    const where = [], args = [];
+    excludeHistory(hiddenTaskIds, where, args);
     const filter = visibleIds
       ? (visibleIds.size
         ? `AND p.id IN (${[...visibleIds].map(() => "?").join(",")})`
         : "AND 0")
       : "";
     return this.db.prepare(`
+      WITH visible_pushes AS (
+        SELECT project_id, created_at FROM collab_pushes ${where.length ? "WHERE " + where.join(" AND ") : ""}
+      )
       SELECT p.id, p.name, p.goal, p.admin_agent AS adminAgent, p.status, p.created_by AS createdBy, p.created_at AS createdAt,
-        (SELECT COUNT(*) FROM collab_pushes x WHERE x.project_id = p.id) AS pushCount,
+        (SELECT COUNT(*) FROM visible_pushes x WHERE x.project_id = p.id) AS pushCount,
         (SELECT COUNT(*) FROM collab_project_agents a WHERE a.project_id = p.id) AS agentCount,
         (SELECT COUNT(*) FROM collab_project_members m WHERE m.project_id = p.id) AS memberCount,
-        (SELECT MAX(x.created_at) FROM collab_pushes x WHERE x.project_id = p.id) AS lastAt
+        (SELECT MAX(x.created_at) FROM visible_pushes x WHERE x.project_id = p.id) AS lastAt
       FROM collab_projects p WHERE p.status != 'deleted' ${filter}
       ORDER BY p.created_at DESC
-    `).all(...(visibleIds ? [...visibleIds] : []));
+    `).all(...args, ...(visibleIds ?? []));
   }
 
   getProject(id) {

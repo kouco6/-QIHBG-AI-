@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import { TaskManager } from "../src/task-manager.mjs";
+import { computeStats } from "../src/workbench/stats.mjs";
 import { TaskStore } from "../src/store.mjs";
 import { AccountsService } from "../src/workbench/accounts/service.mjs";
 import { CollabService } from "../src/workbench/collab/service.mjs";
@@ -33,6 +34,21 @@ test("retired jobs never occupy a runner or receive remote updates", async () =>
   assert.equal(manager.metrics().byStatus.completed, 1);
 });
 
+test("retired snapshots add no live workload and keep completed history", () => {
+  const now = new Date("2026-12-01T12:00:00Z");
+  const rows = ["running", "queued", "waiting_approval"].map(status => ({
+    id:status, status, agent:"normal", createdAt:"2026-12-01T10:00:00Z"
+  }));
+  const completed = { ...rows[0], status:"completed", readonly:true, id:"done" };
+  const historical = rows.map(row => ({ ...row, id:"old-"+row.id, readonly:true }));
+  const baseline = computeStats([...rows, completed], {now});
+  assert.equal(baseline.totals.completed, 1);
+  assert.equal(baseline.backlog.count, 2);
+  assert.equal(baseline.agents[0].running, 3);
+  const mixed = computeStats([...rows, completed, ...historical], {now});
+  assert.deepEqual(mixed, baseline);
+});
+
 // Run the real server handler in an isolated child without binding a port or starting a model.
 async function exercise(serverUrl) {
   const { Server } = await import("node:http");
@@ -46,6 +62,10 @@ async function exercise(serverUrl) {
   async function request(method, url, expected, payload = {}, token = admin, owner = "one") {
     const headers = {authorization: "Bearer " + token, "content-type":"application/json",
       "x-research-integration":key, "x-research-account":owner};
+    if (token === process.env.SESSION || token === process.env.OWNER_SESSION) {
+      delete headers.authorization;
+      headers.cookie = "wb_session=" + token;
+    }
     const req = Object.assign(Readable.from([Buffer.from(JSON.stringify(payload))]), {method,url,headers});
     const res = {writeHead(status) {this.status=status;},end(body) {this.body=body;}};
     await handle(req, res);
@@ -72,6 +92,39 @@ async function exercise(serverUrl) {
   await request("DELETE", "/api/collab/pushes/" + FILE_ID, 410);
   await request("GET", "/api/collab/files/" + FILE_ID, 403, {}, OTHER);
   check.equal(await request("GET", "/api/collab/files/" + FILE_ID, 200, {}, MEMBER), "original");
+  const { PROJECT, SESSION, OWNER_SESSION, REVOKED, OWNED_FILE, PRIVATE_FILE, OPEN_FILE } = process.env;
+  const get = (path, token, expected = 200) => request("GET", path, expected, {}, token);
+  for (const token of [admin, MEMBER, OTHER, SESSION]) {
+    const targets = await get("/api/collab/tasks", token);
+    check.deepEqual(targets.items.map(t => t.id), ["ordinary"], "push candidates");
+  }
+  for (const token of [OTHER, SESSION]) {
+    for (const id of [OWNED_FILE, PRIVATE_FILE]) await get("/api/collab/files/"+id, token, 403);
+    for (const id of ["past","waiting","unowned"]) await get("/api/collab/tasks/"+id+"/pushes", token, 403);
+    check.equal(await get("/api/collab/files/"+OPEN_FILE, token), "shared");
+    const overview = await get("/api/collab/overview?limit=1", token);
+    check.deepEqual(overview.items.map(p => p.taskId), ["ordinary"], "visible push");
+    check.deepEqual(overview.tasks.map(t => t.taskId), ["ordinary"], "overview totals");
+    check.equal(overview.totals.all, 1);
+    check.equal(overview.projects.find(p => p.id === PROJECT).pushCount, 1);
+  }
+  await get("/api/collab/files/"+OWNED_FILE, "", 401);
+  await get("/api/collab/files/"+OWNED_FILE, REVOKED, 401);
+  check.equal(await get("/api/collab/files/"+OWNED_FILE, OWNER_SESSION), "owned");
+  check.equal((await get("/v1/tasks", OWNER_SESSION)).data.find(t=>t.id==="waiting").status, "queued");
+  await get("/api/collab/files/"+PRIVATE_FILE, OWNER_SESSION, 403);
+  check.equal(await get("/api/collab/files/"+OWNED_FILE, MEMBER), "owned");
+  await get("/api/collab/files/"+PRIVATE_FILE, MEMBER, 403);
+  check.equal(await get("/api/collab/files/"+PRIVATE_FILE, admin), "private");
+  check.equal((await get("/api/collab/tasks/past/pushes", MEMBER)).items.length, 1);
+  check.equal((await get("/api/collab/tasks/waiting/pushes", MEMBER)).items[0].body, "owned");
+  const project = await get("/api/collab/projects/"+PROJECT, SESSION);
+  check.deepEqual(project.pushes.map(p => p.taskId), ["ordinary"], "project body");
+  check.equal((await get("/api/collab/projects/"+PROJECT, admin)).pushes.length, 3);
+  check.deepEqual((await get("/api/tasks?projectId="+PROJECT, SESSION)).items.map(t=>t.id), ["ordinary"]);
+  check.equal((await get("/v1/tasks", SESSION)).data.some(t=>t.readonly), false);
+  const dashboard = await get("/api/stats", admin);
+  check.equal(dashboard.running + dashboard.totals.running + dashboard.totals.queued + dashboard.backlog.count, 0);
   await request("POST", "/api/runner/heartbeat", 200, {}, MEMBER);
   await request("POST", "/api/runner/finish", 404, {}, MEMBER);
   for (const action of ["heartbeat","finish"]) {
@@ -102,9 +155,19 @@ test("gateway retires both entrypoints, preserves scoped history and original at
   const account = username => accounts.issuePushToken(accounts.createAccount({
     username, name:username, password:randomUUID(), role:username==="owner"?"admin":"other"
   }).id);
-  const member = account("owner"), other = account("other");
+  account("owner");
+  const previous = account("member"), other = account("other");
+  const member = accounts.issuePushToken(previous.id);
+  const ownerSession = accounts.createSession(member.id);
   const push = collab.ingest({token:member.token,taskId:"past",
     file:{data:Buffer.from("original"),name:"item.txt",mime:"text/plain"}});
+  const session = accounts.createSession(other.id);
+  const projectId = collab.createProject({name:"shared",creator:other}).id;
+  const attach = (taskId, body) => collab.ingest({token:member.token,taskId,projectId,body,
+    file:{data:Buffer.from(body),name:body+".txt",mime:"text/plain"}}).id;
+  const openFile = attach("ordinary","shared");
+  const ownedFile = attach("waiting","owned");
+  const privateFile = attach("unowned","private");
   collab.shutdown();
   accounts.shutdown();
   function original(name, text) {
@@ -116,7 +179,10 @@ test("gateway retires both entrypoints, preserves scoped history and original at
   store.append({id:"past",status:"completed",research:{ownerId:"one",projectId:"p",version:1,
     transport:"local-pull",memberId:member.id,localPull:{nativeVerified:true},
     delivery:{markdown:original("md","# 历史原件"),json:original("json",'{ "rows": [] }')}}});
-  store.append({id:"waiting",status:"queued",runner:"remote",ownerAccountId:member.id,taskType:"planning_research"});
+  const createdAt = new Date().toISOString();
+  store.append({id:"ordinary",status:"completed",projectId,createdAt,taskType:"research-brief"});
+  store.append({id:"unowned",status:"running",projectId,createdAt,research:{ownerId:"one",executor:"codex-local"}});
+  store.append({id:"waiting",status:"queued",projectId,createdAt,runner:"remote",ownerAccountId:member.id,taskType:"planning_research"});
   const before = readFileSync(file);
   const server = new URL("../src/server.mjs",import.meta.url).href;
   const code = '('+exercise.toString()+')('+JSON.stringify(server)+').then(()=>process.exit(0),e=>{console.error(e.message);process.exit(1)})';
@@ -124,8 +190,10 @@ test("gateway retires both entrypoints, preserves scoped history and original at
     cwd:root, encoding:"utf8",timeout:12000,env:{HOME:root,USERPROFILE:root,PATH:root,TMPDIR:root,
       WORKBUDDY_GATEWAY_TOKEN:randomUUID(),WORKBUDDY_CONFIG_FILE:join(root,"gateway.config.json"),
       WORKBUDDY_ALLOWED_ROOTS:root,WORKBUDDY_RUNNER_MODE:"exec",WORKBUDDY_RESEARCH_KEY:randomUUID(),
+      OWNER_SESSION:ownerSession,REVOKED:previous.token,
+      PROJECT:projectId,SESSION:session,OWNED_FILE:ownedFile,PRIVATE_FILE:privateFile,OPEN_FILE:openFile,
       WORKBUDDY_RESEARCH_OWNER:"one",MEMBER:member.token,OTHER:other.token,FILE_ID:push.id}
   });
-  assert.equal(child.status,0,child.stderr.match(/(?:GET|POST|DELETE) [^\n]+ returned \d+/)?.[0] ?? "isolated handler failed");
+  assert.equal(child.status,0,child.stderr.match(/(?:GET|POST|DELETE) [^\n]+ returned \d+|push candidates|visible push|overview totals|project body/)?.[0] ?? "isolated handler failed");
   assert.deepEqual(readFileSync(file),before);
 });

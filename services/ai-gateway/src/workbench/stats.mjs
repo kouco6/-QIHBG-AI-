@@ -4,7 +4,7 @@
  *
  * 全部从任务列表推导，不新增存储：看板永远是当前事实的投影。
  * 口径（R1 定稿，token 只看 R9）：
- *   总数     = 除草稿外的全部任务
+ *   总数     = 排除草稿与已停用的未完结快照，保留历史已结任务
  *   已完成   = status === "completed"
  *   失败     = failed + interrupted（中断本质是没跑完）
  *   运行中   = running + waiting_approval（等确认也算在干活）
@@ -28,6 +28,8 @@ export function localDate(iso) {
 }
 
 const isDone = (status) => ["completed", "failed", "interrupted", "cancelled", "archived"].includes(status);
+// 旧记录保留停用时的状态，不能再计入队列、分布或员工负载。
+export const inDashboard = task => !task?.readonly || isDone(task.status);
 const isFailed = (status) => ["failed", "interrupted"].includes(status);
 
 /** 中位数：偶数个取中间两数平均，比平均值抗极端值（一个挂了 2 小时的任务不会带歪整体）。 */
@@ -343,6 +345,7 @@ function aggregateCost(tasks, pricingOf) {
  * @param {{days?: number, now?: Date, pricingOf?: (agentId:string) => object|null}} options
  */
 export function computeStats(tasks, { days = 7, now = new Date(), pricingOf = () => null } = {}) {
+  tasks = tasks.filter(inDashboard);
   const totals = { total: 0, completed: 0, failed: 0, running: 0, queued: 0, artifactFiles: 0 };
   const counts = new Map();
   const trendDays = Math.min(Math.max(days, 1), 90);

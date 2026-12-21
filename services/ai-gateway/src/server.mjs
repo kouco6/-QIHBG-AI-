@@ -535,7 +535,10 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && path === "/v1/tasks") {
-      return json(res, 200, { data: manager.list() });
+      const viewer = sessionAccount ?? integrationAccount;
+      const data = manager.list().filter(task => !task.readonly || administratorToken(req) ||
+        viewer?.role === "admin" || Boolean(viewer?.id && task.ownerAccountId === viewer.id));
+      return json(res, 200, { data });
     }
 
     const taskMatch = path.match(/^\/v1\/tasks\/([A-Za-z0-9-]+)$/);

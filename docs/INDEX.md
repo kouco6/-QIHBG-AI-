@@ -166,7 +166,7 @@
 | [services/ai-gateway/src/workbench/run-workspace.mjs](../services/ai-gateway/src/workbench/run-workspace.mjs) | WORKSPACE_MODES、WORKSPACE_ROOT、applyChanges、diffPath、isManagedWorkspace、prepareWorkspace、removeWorkspace、summarizeChanges、workspaceMode、workspacePathFor、workspaceRelative |
 | [services/ai-gateway/src/workbench/skill-mount.mjs](../services/ai-gateway/src/workbench/skill-mount.mjs) | applySkills、autoSkillNames、skillStoreFor |
 | [services/ai-gateway/src/workbench/skill-store.mjs](../services/ai-gateway/src/workbench/skill-store.mjs) | SkillStore、SkillStoreError、parseFrontmatter |
-| [services/ai-gateway/src/workbench/stats.mjs](../services/ai-gateway/src/workbench/stats.mjs) | computeArtifactStats、computeFlowStats、computeStats、localDate |
+| [services/ai-gateway/src/workbench/stats.mjs](../services/ai-gateway/src/workbench/stats.mjs) | computeArtifactStats、computeFlowStats、computeStats、inDashboard、localDate |
 | [services/ai-gateway/src/workbench/templates.mjs](../services/ai-gateway/src/workbench/templates.mjs) | DOMAINS、OUTPUT_CONTRACT、TEMPLATES、buildPrompt、domainName、findTemplate |
 | [services/ai-gateway/src/workbench/updater.mjs](../services/ai-gateway/src/workbench/updater.mjs) | UpdateError、Updater、compareVersions、defaultManifestUrl、normalizeManifest、updateInternals |
 

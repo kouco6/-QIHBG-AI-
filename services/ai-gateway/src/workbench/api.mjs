@@ -15,7 +15,7 @@ import { AVATAR_PRESETS } from "./avatars.mjs";
 import { PRESET_VIEWS, LOCAL_CLI_PRESETS } from "./model-presets.mjs";
 import { probeLocalCli } from "./agent-config.mjs";
 import { readArtifact, classifyArtifact, confinePath } from "./artifact-writer.mjs";
-import { computeFlowStats, computeStats } from "./stats.mjs";
+import { computeFlowStats, computeStats, inDashboard } from "./stats.mjs";
 import { DOMAINS, TEMPLATES, buildPrompt, findTemplate } from "./templates.mjs";
 import { HubClient, HubError } from "./hub-client.mjs";
 import { describeHubSettings, saveHubSettings } from "./hub-settings.mjs";
@@ -154,7 +154,9 @@ function selectTasks(manager, params, viewer = null, isAdmin = false, collabApi 
       })()
     : false;
 
-  const all = manager.list();
+  // 普通项目可以共享。历史研究列表仍须满足任务详情的账号归属条件。
+  const all = manager.list().filter(task =>
+    !task.readonly || isAdmin || Boolean(viewer?.id && task.ownerAccountId === viewer.id));
   // 产出隔离：普通账号只看自己名下的任务（产出、附件、事件都挂在任务上）；
   // 管理员 / 主 Token 看全部。没有归属的存量任务不再对所有人可见，
   // 否则等于把别人的历史产出摊给全公司看。
@@ -188,7 +190,7 @@ function selectTasks(manager, params, viewer = null, isAdmin = false, collabApi 
 function buildStats(manager, scope = null) {
   // scope = { accountId, isAdmin }：普通账号只统计自己名下的任务
   const visible = (task) => !scope || scope.isAdmin || !scope.accountId || task.ownerAccountId === scope.accountId;
-  const all = manager.list().filter((task) => task.status !== "archived" && visible(task));
+  const all = manager.list().filter((task) => task.status !== "archived" && visible(task) && inDashboard(task));
   const week = Date.now() - 7 * 24 * 3600 * 1000;
   const recent = all.filter((task) => new Date(task.createdAt || 0).getTime() >= week);
   const done = recent.filter((task) => task.status === "completed");

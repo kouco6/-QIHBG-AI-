@@ -35,6 +35,8 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
   const sseClients = new Set();
 
   const broadcast = (event, data) => {
+    // 停用的记录只有历史读取，不进入协作广播。
+    if (isLegacyResearch(manager?.tasks.get(data?.taskId))) return;
     const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     for (const res of sseClients) {
       const task = manager?.tasks.get(data?.taskId);
@@ -61,6 +63,25 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
     return { account, isAdmin: Boolean(authorized(req) || account?.role === "admin") };
   };
   const isAdmin = (req) => viewer(req).isAdmin;
+  // 任务归属来自历史任务本身，不从推送人、项目成员或同名账号推断。
+  const historyReader = req => {
+    const { account, isAdmin: admin } = viewer(req);
+    const member = service.memberByToken(bearer(req));
+    const id = account?.id ?? member?.id;
+    return task => {
+      if (!isLegacyResearch(task) || admin) return true;
+      if (!id || id === "service" || (member && member.id !== id)) return false;
+      if (task.research?.transport === "local-pull") return ownsHistory(task, member);
+      if (task.research?.ownerId && task.research.ownerId !== ownerId) return false;
+      return Boolean(task.ownerAccountId && task.ownerAccountId === id);
+    };
+  };
+  const hiddenHistory = req => {
+    const canRead = historyReader(req);
+    const hidden = [];
+    for (const task of manager.tasks.values()) if (!canRead(task)) hidden.push(task.id);
+    return hidden;
+  };
   /** 非 admin 会话的可视项目集合；admin/主 Token 为 null（不限定）。 */
   const visibleIdsFor = (req) => {
     const { account, isAdmin: admin } = viewer(req);
@@ -150,7 +171,12 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
     if (path === "/api/collab/tasks" && method === "GET") {
       if (!service.memberByToken(bearer(req)) && !viewer(req).account && !isAdmin(req)) return fail(res, 401, "Unauthorized");
       const member = service.memberByToken(bearer(req));
-      const items = (taskLabel?.() ?? []).filter(item => !member || manager?.tasks.get(item.id)?.research?.transport !== "local-pull" || ownsHistory(manager.tasks.get(item.id), member));
+      const items = (taskLabel?.() ?? []).filter(item => {
+        const task = manager?.tasks.get(item.id);
+        if (member && task?.research?.transport === "local-pull" && !ownsHistory(task, member)) return false;
+        // 即使本人可以查阅历史，也不能向只读任务推送。
+        return Boolean(task) && !isLegacyResearch(task);
+      });
       return json(res, 200, { items });
     }
 
@@ -161,7 +187,7 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
       if (!account && !admin && !byPush) return fail(res, 401, "Unauthorized");
       const items = admin
         ? service.listProjects()
-        : service.listProjects({ visibleIds: byPush ? null : service.visibleProjectIds(account) });
+        : service.listProjects({ visibleIds: byPush ? null : service.visibleProjectIds(account), hiddenTaskIds: hiddenHistory(req) });
       const slim = !account && !admin; // 推送端只要 id/name/status
       return json(res, 200, {
         items: slim ? items.map((p) => ({ id: p.id, name: p.name, status: p.status })) : items,
@@ -191,17 +217,16 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
     const fileMatch = path.match(/^\/api\/collab\/files\/([\w-]+)$/);
     if (fileMatch && method === "GET") {
       if (!viewer(req).account && !service.memberByToken(bearer(req)) && !isAdmin(req)) return fail(res, 401, "Unauthorized");
-      const got = service.readFile(fileMatch[1]);
-      if (!got) return fail(res, 404, "附件不存在");
       const push = service.getPush(fileMatch[1]);
       const task = manager?.tasks.get(push?.taskId);
-      if (task?.research?.transport === "local-pull" && !isAdmin(req) &&
-          !ownsHistory(task, service.memberByToken(bearer(req)))) return fail(res, 403, "无权读取研究附件");
+      if (!historyReader(req)(task)) return fail(res, 403, "无权读取研究附件");
+      const got = service.readFile(fileMatch[1]);
+      if (!got) return fail(res, 404, "附件不存在");
 
       res.writeHead(200, {
         "content-type": got.mime || "application/octet-stream",
         "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(got.name || "file")}`,
-        "cache-control": "private, max-age=3600",
+        "cache-control": isLegacyResearch(task) ? "private, no-store" : "private, max-age=3600",
       });
       res.end(got.data);
       return true;
@@ -213,6 +238,7 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
       if (!account && !admin && !service.memberByToken(bearer(req))) return fail(res, 401, "Unauthorized");
       const visibleIds = visibleIdsFor(req);
       const data = service.overview({
+        hiddenTaskIds: hiddenHistory(req),
         memberId: url.searchParams.get("member") || undefined,
         agent: url.searchParams.get("agent") || undefined,
         kind: url.searchParams.get("kind") || undefined,
@@ -240,7 +266,7 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
         project,
         agents: service.listProjectAgents(projectMatch[1]),
         members: service.listProjectMembers(projectMatch[1]),
-        pushes: service.listPushes({ projectId: projectMatch[1], limit: url.searchParams.get("limit") }),
+        pushes: service.listPushes({ projectId: projectMatch[1], hiddenTaskIds: hiddenHistory(req), limit: url.searchParams.get("limit") }),
       });
     }
     if (projectMatch && method === "GET" && projectMatch[2] === "/members") {
@@ -248,10 +274,11 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
       return json(res, 200, { items: service.listProjectMembers(projectMatch[1]) });
     }
 
-    // ---------- 任务推送读取（任务页一期对登录用户全可见） ----------
+    // ---------- 普通任务沿用共享读取，旧研究推送按归属只读 ----------
     const pushesMatch = path.match(/^\/api\/collab\/tasks\/([\w-]+)\/pushes$/);
     if (pushesMatch && method === "GET") {
       if (!viewer(req).account && !isAdmin(req) && !service.memberByToken(bearer(req))) return fail(res, 401, "Unauthorized");
+      if (!historyReader(req)(manager?.tasks.get(pushesMatch[1]))) return fail(res, 403, "无权读取研究推送");
       const kind = url.searchParams.get("kind") || undefined;
       const items = service.listPushes({ taskId: pushesMatch[1], kind, limit: url.searchParams.get("limit") });
       return json(res, 200, { items, counts: service.countByTask(pushesMatch[1]) });
