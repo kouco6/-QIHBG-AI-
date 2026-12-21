@@ -11,8 +11,7 @@
 import { extname } from "node:path";
 import { CollabService, KIND_NAME } from "./service.mjs";
 
-import { LocalResearch } from "../local-research.mjs";
-import { researchView } from "../research.mjs";
+import { isLegacyResearch, researchView, retired } from "../research.mjs";
 
 const MAX_UPLOAD = 40 * 1024 * 1024;
 
@@ -26,10 +25,12 @@ const MIME = {
   ".zip": "application/zip",
 };
 
-export function createCollabApi({ stateDir, authorized, taskLabel, accounts, accountsApi, manager, config, ownerId, nativeEvidenceVerifier }) {
+export function createCollabApi({ stateDir, authorized, taskLabel, accounts, accountsApi, manager, ownerId }) {
   const service = new CollabService({ stateDir, accounts });
   service.boot();
-  const research = manager && config && ownerId ? new LocalResearch({manager,collab:service,config,ownerId,nativeEvidenceVerifier}) : null;
+  const ownsHistory = (task, member) => Boolean(ownerId && member?.id &&
+    task?.research?.transport === "local-pull" && task.research.ownerId === ownerId &&
+    task.research.memberId === member.id);
 
   const sseClients = new Set();
 
@@ -87,47 +88,23 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
   const handle = async (req, res, path, url) => {
     const method = req.method || "GET";
     if (path.startsWith("/api/collab/research/")) {
-      if (!research) return json(res,503,{code:"LOCAL_RESEARCH_NOT_CONFIGURED",error:"本地研究领取未配置"});
       const member = service.memberByToken(bearer(req));
-      if (!member) return json(res,401,{code:"COLLAB_MEMBER_REQUIRED",error:"协作成员身份无效"});
-      try {
-        if (path === "/api/collab/research/pending" && method === "GET")
-          return json(res,200,research.pending(member));
-        if (path === "/api/collab/research/info" && method === "GET")
-          return json(res,200,research.info());
-        const match=path.match(/^\/api\/collab\/research\/tasks\/([A-Za-z0-9._-]{1,120})\/(claim|heartbeat|status|complete|files\/md|files\/json)$/);
-        if (!match) return json(res,404,{code:"ENDPOINT_NOT_FOUND",error:"研究领取接口不存在"});
-        const [,id,action]=match;
-        if (method === "GET" && action === "status") {
-          const task=research.requireTask(id,member);research.expire(task);
-          return json(res,200,{...researchView(task),phase:task.research.localPull.phase});
-        }
-        if (method !== "POST") return json(res,405,{code:"METHOD_NOT_ALLOWED",error:"操作方法无效"});
-        if (action.startsWith("files/"))
-          return json(res,200,research.upload(id,member,req.headers,action.slice(6),await readRaw(req,8*1024*1024)));
-        if (!(req.headers["content-type"]??"").startsWith("application/json"))
-          return json(res,415,{code:"JSON_REQUIRED",error:"控制请求须使用 JSON"});
-        const body=JSON.parse((await readRaw(req,65536)).toString("utf8"));
-        if (!body || typeof body !== "object" || Array.isArray(body))
-          return json(res,422,{code:"INVALID_REQUEST",error:"请求字段无效"});
-        if(action === "claim") return json(res,200,research.claim(id,member,body));
-        if(action === "heartbeat") return json(res,200,research.heartbeat(id,member,req.headers));
-        if(action === "status") return json(res,200,research.report(id,member,req.headers,body));
-        const value=await research.complete(id,member,req.headers,body);
-        return json(res,value.verificationRequired?202:200,value);
-      } catch(error) {
-        return json(res,error.status??422,{code:error.code??"RESEARCH_REQUEST_INVALID",error:error.code?error.message:"研究请求无法处理"});
+      if (!member) return fail(res, 401, "协作成员身份无效");
+      // Historical status is a snapshot. Reading it must not renew or expire a lease.
+      const match = path.match(/^\/api\/collab\/research\/tasks\/([A-Za-z0-9._-]{1,120})\/status$/);
+      if (method === "GET" && match) {
+        const task = manager?.tasks.get(match[1]);
+        if (!ownsHistory(task, member)) return fail(res, 404, "当前成员没有此研究任务权限");
+        return json(res, 200, researchView(task));
       }
+      return json(res, 410, retired);
     }
-
-
 
     // ---------- 成员推送（成员 Token） ----------
     if (path === "/api/collab/push" && method === "POST") {
       const member = service.memberByToken(bearer(req));
       if (!member) return fail(res, 401, "无效的成员 Token");
-      if (manager?.tasks.get(url.searchParams.get("task"))?.research?.transport === "local-pull")
-        return json(res,409,{code:"RESEARCH_UPLOAD_REQUIRES_LEASE",error:"研究原件须经租约绑定的文件接口上传"});
+      if (isLegacyResearch(manager?.tasks.get(url.searchParams.get("task")?.trim()))) return json(res, 410, retired);
       const contentType = req.headers["content-type"] || "";
       let body = "";
       let file = null;
@@ -173,7 +150,7 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
     if (path === "/api/collab/tasks" && method === "GET") {
       if (!service.memberByToken(bearer(req)) && !viewer(req).account && !isAdmin(req)) return fail(res, 401, "Unauthorized");
       const member = service.memberByToken(bearer(req));
-      const items = (taskLabel?.() ?? []).filter(item => !member || manager?.tasks.get(item.id)?.research?.transport !== "local-pull" || research?.owned(manager.tasks.get(item.id), member));
+      const items = (taskLabel?.() ?? []).filter(item => !member || manager?.tasks.get(item.id)?.research?.transport !== "local-pull" || ownsHistory(manager.tasks.get(item.id), member));
       return json(res, 200, { items });
     }
 
@@ -219,7 +196,7 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
       const push = service.getPush(fileMatch[1]);
       const task = manager?.tasks.get(push?.taskId);
       if (task?.research?.transport === "local-pull" && !isAdmin(req) &&
-          !research?.owned(task, service.memberByToken(bearer(req)))) return fail(res, 403, "无权读取研究附件");
+          !ownsHistory(task, service.memberByToken(bearer(req)))) return fail(res, 403, "无权读取研究附件");
 
       res.writeHead(200, {
         "content-type": got.mime || "application/octet-stream",
@@ -374,13 +351,13 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
     }
 
     const pushMatch = path.match(/^\/api\/collab\/pushes\/([\w-]+)$/);
-    if(pushMatch && ["POST","DELETE"].includes(method) &&
-      manager?.tasks.get(service.getPush(pushMatch[1])?.taskId)?.research?.transport==="local-pull")
-      return fail(res,409,"研究原件不能移动或删除");
+    if (pushMatch && ["POST", "DELETE"].includes(method) &&
+        isLegacyResearch(manager?.tasks.get(service.getPush(pushMatch[1])?.taskId))) return json(res, 410, retired);
     if (pushMatch && method === "POST") {
       let body = {};
       try { body = JSON.parse((await readRaw(req, 65536)).toString("utf8") || "{}"); } catch { /* 空体 */ }
       try {
+        if (isLegacyResearch(manager?.tasks.get(String(body.task ?? "").trim()))) return json(res, 410, retired);
         const moved = service.movePush(pushMatch[1], body.task);
         if (!moved) return fail(res, 404, "推送记录不存在");
         broadcast("push", moved);
@@ -396,5 +373,5 @@ export function createCollabApi({ stateDir, authorized, taskLabel, accounts, acc
     return false;
   };
 
-  return { handle, service, research, broadcast, KIND_NAME };
+  return { handle, service, broadcast, KIND_NAME };
 }

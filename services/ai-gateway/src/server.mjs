@@ -27,10 +27,7 @@ import { skillStoreFor } from "./workbench/skill-mount.mjs";
 import { Updater } from "./workbench/updater.mjs";
 import { agentName, listAgents } from "./workbench/agents.mjs";
 
-import { bindResearchService, bindLocalResearch, bindCodexResearch, researchOwner, prepareResearch, researchRunner, ResearchFailure } from "./workbench/research.mjs";
-import { CodexResearch } from "./workbench/codex-research.mjs";
-import { ExecutorError } from "./workbench/research-executors.mjs";
-import { WorkBuddyError } from "./workbench/workbuddy-client.mjs";
+import { isLegacyResearch, bindResearchService, researchOwner, rejectResearchRequest, ResearchFailure } from "./workbench/research.mjs";
 
 // Consume the bootstrap input before CLI probes or any other child processes.
 let initialPassword = process.env.WORKBUDDY_INITIAL_ADMIN_PASSWORD;
@@ -94,14 +91,13 @@ const store = new TaskStore({ file: config.stateFile, eventFile: config.eventFil
 const manager = new TaskManager({
   concurrency: config.maxConcurrency,
   timeoutMs: config.taskTimeoutMs,
-  runner: researchRunner(config, selectedRunner),
+  runner: selectedRunner,
   persist: (task, idempotencyKey) => store.append(task, idempotencyKey),
   persistEvent: (taskId, event) => store.appendEvent(taskId, event),
   approvalResolver: (taskId, approvalId, decision) => appRunner.resolveApproval(taskId, approvalId, decision),
 });
 
 const persisted = store.load();
-bindCodexResearch(config,new CodexResearch({config,manager,client:appServer,runner:appRunner,ownerId:researchOwner(config)}));
 const recovery = manager.restore(persisted.latest, persisted.idempotency, persisted.eventsByTask);
 // 流程模板与运行实例；任务先恢复完再恢复流程，重启恢复为暂停（决策 10）。
 const flowStore = new FlowStore({ file: join(dirname(config.stateFile), "flows.json") });
@@ -135,7 +131,7 @@ function resolveIntegrationAccount(req) {
     role: req.headers["x-integration-admin"] === "1" ? "admin" : "other" });
   // Old private instances implicitly belonged to their portal owner. Preserve that ownership.
   if (platformManaged) for (const task of manager.tasks.values()) {
-    if (!task.ownerAccountId) {
+    if (!isLegacyResearch(task) && !task.ownerAccountId) {
       task.ownerAccountId = account.id; task.ownerName = account.name;
       store.append(task, task.idempotencyKey);
     }
@@ -158,12 +154,11 @@ const collabApi = createCollabApi({
   authorized: (req) => administratorToken(req),
   accounts: accountsService,
   accountsApi,
-  manager, config, ownerId: researchOwner(config),
+  manager, ownerId: researchOwner(config),
   taskLabel: () => manager.list()
     .filter((t) => t.status !== "archived")
     .map((t) => ({ id: t.id, label: t.label || "未命名任务", status: t.status })),
 });
-bindLocalResearch(config, collabApi.research);
 // 服务器侧推送 Token：用于任务产物自动归档（TaskManager 在任务完成时投递到协作项目）
 const serverCollabToken = accountsService.issueServiceToken();
 manager.collab = collabApi.service;
@@ -423,8 +418,8 @@ const server = createServer(async (req, res) => {
         codexVersion,
         runnerMode: config.runnerMode,
         runtime,
-        queue: manager.list().filter((task) => task.status === "queued").length,
-        running: manager.list().filter((task) => ["running", "waiting_approval"].includes(task.status)).length,
+        queue: manager.list().filter((task) => !task.readonly && task.status === "queued").length,
+        running: manager.list().filter((task) => !task.readonly && ["running", "waiting_approval"].includes(task.status)).length,
         agents: publicAgents(),
       });
     }
@@ -479,7 +474,7 @@ const server = createServer(async (req, res) => {
         json,
         codexVersion,
         // AI 查价等旁路动作要直接指挥员工，复用同一条执行器路由
-        runner: researchRunner(config, selectedRunner),
+        runner: selectedRunner,
         flowStore,
         flowRunner,
         flowEvents,
@@ -511,8 +506,8 @@ const server = createServer(async (req, res) => {
         runnerMode: config.runnerMode,
         runtime: config.runnerMode === "exec" ? { state: "exec" } : appRunner.status(),
         maxPromptChars: config.maxPromptChars,
-        queue: tasks.filter((task) => task.status === "queued").length,
-        running: tasks.filter((task) => ["running", "waiting_approval"].includes(task.status)).length,
+        queue: tasks.filter((task) => !task.readonly && task.status === "queued").length,
+        running: tasks.filter((task) => !task.readonly && ["running", "waiting_approval"].includes(task.status)).length,
         total: tasks.length,
         recovered: recovery.restored,
         interrupted: recovery.interrupted,
@@ -526,8 +521,7 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "POST" && path === "/v1/tasks") {
       const body = await readJson(req);
-      if (Object.hasOwn(body, "research") || body.taskType === "planning_research")
-        { const result = await prepareResearch(req, body, config, manager); return json(res, result.status, result.value); }
+      rejectResearchRequest(req, body, config);
       const input = validateTaskInput(body, config);
       if (!selectedRunner.has(input.agent)) {
         throw new Error(`AI 员工 ${input.agent} 尚未配置 API Key 或已被禁用`);
@@ -613,7 +607,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && serveStatic(path, res)) return;
     json(res, 404, { error: "Not found" });
   } catch (error) {
-    if (error instanceof ResearchFailure || error instanceof WorkBuddyError || error instanceof ExecutorError)
+    if (error instanceof ResearchFailure)
       return json(res, error.status, { code: error.code, error: error.message });
     console.log("[req-error]", req.method, path, "->", error instanceof Error ? (error.stack || error.message) : String(error));
     if (!res.headersSent) json(res, 400, { error: error instanceof Error ? error.message : String(error) });

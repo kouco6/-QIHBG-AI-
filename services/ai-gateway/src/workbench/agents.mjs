@@ -35,13 +35,6 @@ export const AGENTS = [
     available: false,
   },
   {
-    id: "workbuddy", name: "WorkBuddy", provider: "workbuddy-localassistant",
-    transport: "workbuddy-localassistant-oauth",
-    summary: "员工本地原生 Skill 专业研究；需独立 OAuth 接入",
-    capabilities: [], strengths: "原生专业 Skill 与真实研究",
-    limits: "须核实授权、在线、指定 Skill 执行与完整双成果回传", available: false,
-  },
-  {
     id: "doubao",
     name: "豆包",
     summary: "中文长文与文档归纳",

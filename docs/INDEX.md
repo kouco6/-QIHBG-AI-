@@ -153,27 +153,22 @@
 | [services/ai-gateway/src/workbench/artifact-writer.mjs](../services/ai-gateway/src/workbench/artifact-writer.mjs) | classifyArtifact、confinePath、describeArtifact、parseFileBlocks、readArtifact、writeRunManifest、writeStepArtifacts |
 | [services/ai-gateway/src/workbench/artifacts.mjs](../services/ai-gateway/src/workbench/artifacts.mjs) | collectArtifacts |
 | [services/ai-gateway/src/workbench/avatars.mjs](../services/ai-gateway/src/workbench/avatars.mjs) | AVATAR_PRESETS、isAvatarKey、normalizeAvatar、resolveAvatar |
-| [services/ai-gateway/src/workbench/codex-research.mjs](../services/ai-gateway/src/workbench/codex-research.mjs) | CodexResearch |
 | [services/ai-gateway/src/workbench/flow-events.mjs](../services/ai-gateway/src/workbench/flow-events.mjs) | FLOW_EVENT_TYPES、FlowEventBus、stepPayload |
 | [services/ai-gateway/src/workbench/flow-runner.mjs](../services/ai-gateway/src/workbench/flow-runner.mjs) | FlowRunner、readCheckIssues、readCheckVerdict、readConditionOption、readConditionVerdict、taskProgressText |
 | [services/ai-gateway/src/workbench/flows.mjs](../services/ai-gateway/src/workbench/flows.mjs) | DEFAULT_CHECK_CRITERIA、DEFAULT_CONDITION_OPTIONS、FlowStore、chainEdges、checkReferences、collectReferences、normalizeFlowPayload、resolvePrompt |
 | [services/ai-gateway/src/workbench/hub-client.mjs](../services/ai-gateway/src/workbench/hub-client.mjs) | HubClient、HubError、parseDetailPage、parseListPage |
 | [services/ai-gateway/src/workbench/hub-settings.mjs](../services/ai-gateway/src/workbench/hub-settings.mjs) | describeHubSettings、loadHubSettings、saveHubSettings |
-| [services/ai-gateway/src/workbench/local-research.mjs](../services/ai-gateway/src/workbench/local-research.mjs) | LocalResearch |
 | [services/ai-gateway/src/workbench/model-presets.mjs](../services/ai-gateway/src/workbench/model-presets.mjs) | LOCAL_CLI_PRESETS、MODEL_PRESETS、PRESET_VIEWS、findPreset |
 | [services/ai-gateway/src/workbench/parse.mjs](../services/ai-gateway/src/workbench/parse.mjs) | parseResult、summarize |
 | [services/ai-gateway/src/workbench/pricing-fetcher.mjs](../services/ai-gateway/src/workbench/pricing-fetcher.mjs) | buildPricingPrompt、parsePricingReply |
 | [services/ai-gateway/src/workbench/pricing.mjs](../services/ai-gateway/src/workbench/pricing.mjs) | MAX_PRICING_RATE、costOf、hasPricing、mergeUsage、normalizePricing、normalizeUsage |
-| [services/ai-gateway/src/workbench/research-executors.mjs](../services/ai-gateway/src/workbench/research-executors.mjs) | EXECUTOR_IDS、ExecutorError、executorCatalog、loadResearchSkill、selectExecutor、sha256 |
-| [services/ai-gateway/src/workbench/research.mjs](../services/ai-gateway/src/workbench/research.mjs) | ResearchFailure、bindCodexResearch、bindLocalResearch、bindResearchService、digest、finishResearch、finishResearchFiles、prepareResearch、researchOwner、researchResult、researchRunner、researchView、runtimeResearch、trustedResearch、validDim03、workbuddyConnection |
+| [services/ai-gateway/src/workbench/research.mjs](../services/ai-gateway/src/workbench/research.mjs) | ResearchFailure、bindResearchService、isLegacyResearch、rejectResearchRequest、requireWritable、researchOwner、researchResult、researchView、retired、trustedResearch |
 | [services/ai-gateway/src/workbench/run-workspace.mjs](../services/ai-gateway/src/workbench/run-workspace.mjs) | WORKSPACE_MODES、WORKSPACE_ROOT、applyChanges、diffPath、isManagedWorkspace、prepareWorkspace、removeWorkspace、summarizeChanges、workspaceMode、workspacePathFor、workspaceRelative |
 | [services/ai-gateway/src/workbench/skill-mount.mjs](../services/ai-gateway/src/workbench/skill-mount.mjs) | applySkills、autoSkillNames、skillStoreFor |
 | [services/ai-gateway/src/workbench/skill-store.mjs](../services/ai-gateway/src/workbench/skill-store.mjs) | SkillStore、SkillStoreError、parseFrontmatter |
 | [services/ai-gateway/src/workbench/stats.mjs](../services/ai-gateway/src/workbench/stats.mjs) | computeArtifactStats、computeFlowStats、computeStats、localDate |
 | [services/ai-gateway/src/workbench/templates.mjs](../services/ai-gateway/src/workbench/templates.mjs) | DOMAINS、OUTPUT_CONTRACT、TEMPLATES、buildPrompt、domainName、findTemplate |
 | [services/ai-gateway/src/workbench/updater.mjs](../services/ai-gateway/src/workbench/updater.mjs) | UpdateError、Updater、compareVersions、defaultManifestUrl、normalizeManifest、updateInternals |
-| [services/ai-gateway/src/workbench/workbuddy-client.mjs](../services/ai-gateway/src/workbench/workbuddy-client.mjs) | WORKBUDDY_ORIGIN、WORKBUDDY_SCOPES、WorkBuddyClient、WorkBuddyError、WorkBuddyOAuth、validateApp、validateGrant |
-| [services/ai-gateway/src/workbench/workbuddy-connection.mjs](../services/ai-gateway/src/workbench/workbuddy-connection.mjs) | WorkBuddyConnection、WorkBuddyGrantFile、workbuddySkills |
 
 ## services/ai-gateway/src/workbench/accounts/
 

@@ -22,7 +22,7 @@ import { describeHubSettings, saveHubSettings } from "./hub-settings.mjs";
 import { applySkills, autoSkillNames, skillStoreFor } from "./skill-mount.mjs";
 
 import { buildPricingPrompt, parsePricingReply } from "./pricing-fetcher.mjs";
-import { prepareResearch, researchResult, researchView, runtimeResearch, trustedResearch, researchOwner, workbuddyConnection, ResearchFailure } from "./research.mjs";
+import { rejectResearchRequest, researchResult, researchView, trustedResearch, researchOwner, ResearchFailure, retired } from "./research.mjs";
 
 const MAX_BODY = 2 * 1024 * 1024;
 
@@ -205,7 +205,7 @@ function buildStats(manager, scope = null) {
     total: recent.length,
     completed: done.length,
     failed: failed.length,
-    running: recent.filter((task) => ["queued", "running"].includes(task.status)).length,
+    running: recent.filter((task) => !task.readonly && ["queued", "running"].includes(task.status)).length,
     averageDurationSeconds: avg,
     byDomain,
     artifacts: recent.reduce((sum, task) => sum + (task.artifacts?.length ?? 0), 0),
@@ -257,23 +257,9 @@ export async function handleWorkbenchApi(req, res, path, url, ctx) {
 
   if (path.startsWith("/api/research/")) {
     trustedResearch(req, config);
-    const connection = workbuddyConnection(config);
-    if (path === "/api/research/workbuddy" && method === "GET") {
-      json(res, 200, connection.info()); return true;
+    if (method !== "GET" || path === "/api/research/runtime" || path.startsWith("/api/research/workbuddy")) {
+      json(res, 410, retired); return true;
     }
-    if (method === "POST" && ["authorization", "callback", "online", "refresh"].some(action =>
-      path === "/api/research/workbuddy/" + action)) {
-      const body = await readJson(req), action = path.split("/").pop();
-      const allowed = action === "callback" ? ["state", "code"] : [];
-      if (!body || Array.isArray(body) || Object.keys(body).some(k => !allowed.includes(k)))
-        throw new ResearchFailure("INVALID_REQUEST", "WorkBuddy 接入请求字段无效", 422);
-      const value = action === "authorization" ? connection.begin() :
-        action === "callback" ? await connection.complete(body) :
-        action === "refresh" ? await connection.refresh() : await connection.checkOnline();
-      json(res, 200, value); return true;
-    }
-    if (method !== "GET") throw new ResearchFailure("METHOD_NOT_ALLOWED", "研究查询只读", 405);
-    if (path === "/api/research/runtime") { json(res, 200, runtimeResearch(config)); return true; }
     const projectId = params.get("projectId");
     if (!projectId || !/^[A-Za-z0-9._-]{1,120}$/.test(projectId))
       throw new ResearchFailure("INVALID_REQUEST", "必须指定 projectId", 422);
@@ -1030,8 +1016,7 @@ export async function handleWorkbenchApi(req, res, path, url, ctx) {
 
   if (method === "POST" && path === "/api/tasks") {
     const body = await readJson(req);
-    if (Object.hasOwn(body, "research") || body.taskType === "planning_research")
-      { const result = await prepareResearch(req, body, config, manager); json(res, result.status, result.value); return true; }
+    rejectResearchRequest(req, body, config);
     // 个人员工：任务发往执行器本机执行，cwd 是执行器电脑上的目录，服务器只透传
     let userAgent = null;
     if (body.userAgentId) {

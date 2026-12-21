@@ -16,22 +16,27 @@ const fixture = fn => {
 };
 test('research originals, ownership, project and model survive persistent restart',()=>fixture(root=>{
  const store=new TaskStore({file:join(root,'tasks.jsonl')});
- const manager=new TaskManager({concurrency:1,timeoutMs:500,runner:async()=>{throw Error('must not execute')},persist:(t,k)=>store.append(t,k)});
+ let writes=0;
  const research={transport:'local-pull',memberId:'legacy-id',localPull:{phase:'queued'}};
  const input={prompt:'原始输入'.repeat(20000),research,skills:['original'],ownerAccountId:'owner',modelId:'model',modelName:'模型',projectId:'project'};
- const {task}=manager.create(input,'research-key',{draft:true});
- manager.researchTransition(task.id,{status:'queued',finalResponse:'原始输出'.repeat(20000)});
- const loaded=store.load();const fresh=new TaskManager({concurrency:1,timeoutMs:500,runner:async()=>{},persist:(t,k)=>store.append(t,k),maxTasks:0});
+ const task={...input,id:'past',status:'queued',finalResponse:'原始输出'.repeat(20000)};
+ store.append(task,'research-key');
+ const loaded=store.load();const fresh=new TaskManager({concurrency:1,timeoutMs:500,runner:async()=>assert.fail(),persist:()=>writes++,maxTasks:0});
  fresh.restore(loaded.latest,loaded.idempotency,loaded.eventsByTask);
  const restored=fresh.get(task.id);assert.equal(restored.status,'queued');assert.equal(restored.prompt,input.prompt);
  assert.equal(restored.finalResponse,'原始输出'.repeat(20000));assert.equal(restored.ownerAccountId,'owner');assert.equal(restored.projectId,'project');assert.equal(restored.modelId,'model');assert.deepEqual(restored.research,research);
- assert.deepEqual(restored.skills,['original']);assert.ok(fresh.queue.includes(task.id));
- assert.throws(()=>fresh.dispatch(task.id),/本地领取/);assert.throws(()=>fresh.update(task.id,{label:'bad'}),/只读/);assert.throws(()=>fresh.rerun(task.id),/新任务版本/);
- fresh.archive(task.id);assert.equal(fresh.get(task.id).status,'queued');
+ assert.deepEqual(restored.skills,['original']);assert.deepEqual(fresh.queue,[]);
+ for(const action of ['dispatch','update','rerun','archive','markRead','cancel','resolveApproval'])
+   assert.throws(()=>fresh[action](task.id),{status:410});
+ assert.throws(()=>fresh.create({prompt:'other'},'research-key'),{status:410});
+ assert.equal(writes,0);
+ assert.deepEqual(store.load().latest,loaded.latest);
 }));
-test('research persistence fails closed before dispatch',()=>{
- const manager=new TaskManager({concurrency:1,timeoutMs:500,runner:async()=>{},persist:()=>{throw Error('disk full')}});
- assert.throws(()=>manager.create({prompt:'research',research:{transport:'local-pull'}},null,{draft:true}),/disk full/);assert.equal(manager.tasks.size,0);
+test('retired research cannot create drafts or dispatch even with persistence',()=>{
+ const manager=new TaskManager({concurrency:1,timeoutMs:500,runner:async()=>assert.fail(),persist:()=>assert.fail()});
+ for(const input of [{research:{transport:'local-pull'}},{taskType:'planning_research'}])
+   for(const draft of [true,false]) assert.throws(()=>manager.create(input,null,{draft}),{status:410});
+ assert.equal(manager.tasks.size,0);
  const store=new TaskStore({file:null});assert.throws(()=>store.append({research:{}}),/persistence/);
 });
 test('remote claim, completion and ordinary task metadata survive restart',()=>fixture(root=>{

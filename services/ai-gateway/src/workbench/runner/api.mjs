@@ -12,6 +12,7 @@
  *   不落日志、不进任务记录。
  */
 
+import { retired } from "../research.mjs";
 import { serverAddressForCode } from "../accounts/api.mjs";
 import { probeChatEndpoint, listModelsFromEndpoint } from "../agent-probe.mjs";
 
@@ -125,7 +126,7 @@ export function createRunnerApi({ manager, userAgents, accounts, accountsApi, au
       // 先数一遍当前跑着的任务，再按最老优先挑第一个「模型不忙」的活。
       const load = new Map();
       for (const item of manager.list()) {
-        if (item.runner !== "remote" || item.status !== "running" || !item.modelId) continue;
+        if (item.readonly || item.runner !== "remote" || item.status !== "running" || !item.modelId) continue;
         load.set(item.modelId, (load.get(item.modelId) ?? 0) + 1);
       }
       const limits = new Map();
@@ -174,6 +175,7 @@ export function createRunnerApi({ manager, userAgents, accounts, accountsApi, au
         const owned = manager.get(String(body.taskId));
         if (!owned || owned.runner !== "remote" || owned.ownerAccountId !== account.id)
           return json(res, 404, { error: "任务不存在或不属于当前执行器" });
+        if (owned.readonly) return json(res, 410, retired);
       }
       const entry = touch(account, req, body);
       let cancel = false;
@@ -191,10 +193,14 @@ export function createRunnerApi({ manager, userAgents, accounts, accountsApi, au
       const account = accountOf(req);
       if (!account) return json(res, 401, { error: "无效的执行器 Token" });
       const body = await readRaw(req);
+      // Completion always needs a task. An idle heartbeat can omit it.
+      if (typeof body.taskId !== "string" || !body.taskId.trim())
+        return json(res, 404, { error: "任务不存在或不属于当前执行器" });
       if (body.taskId) {
         const owned = manager.get(String(body.taskId));
         if (!owned || owned.runner !== "remote" || owned.ownerAccountId !== account.id)
           return json(res, 404, { error: "任务不存在或不属于当前执行器" });
+        if (owned.readonly) return json(res, 410, retired);
       }
       const entry = touch(account, req, body);
       const task = manager.finishRemote(String(body.taskId ?? ""), {

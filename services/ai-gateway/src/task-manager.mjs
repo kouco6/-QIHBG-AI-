@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isLegacyResearch, requireWritable } from "./workbench/research.mjs";
 import { readFileSync } from "node:fs";
 import { collectArtifacts } from "./workbench/artifacts.mjs";
 import { parseResult, summarize } from "./workbench/parse.mjs";
@@ -41,7 +42,7 @@ const COLUMN_BY_STATUS = {
   archived: "history",
 };
 
-const columnOf = (task) => COLUMN_BY_STATUS[task.status] ?? "history";
+const columnOf = (task) => isLegacyResearch(task) ? "history" : COLUMN_BY_STATUS[task.status] ?? "history";
 
 
 const TAG_LIMIT = 8;
@@ -86,7 +87,8 @@ const percentile = (values, fraction) => {
 const publicTask = (task, includeEvents = false) => {
   const result = Object.fromEntries(PUBLIC_FIELDS.map((key) => [key, task[key] ?? null]));
   result.column = columnOf(task);
-  result.unread = task.status === "completed" && !task.readAt;
+  if (isLegacyResearch(task)) result.readonly = true;
+  result.unread = !result.readonly && task.status === "completed" && !task.readAt;
   result.metrics = taskMetrics(task);
   if (includeEvents) result.events = task.events;
   return result;
@@ -120,7 +122,7 @@ export class TaskManager {
    * sitting in the UI as "running" forever.
    */
   restore(records = [], idempotency = new Map(), eventsByTask = new Map()) {
-    const protectedRecord = record => record?.research || ["draft", "queued", "running", "waiting_approval"].includes(record?.status);
+    const protectedRecord = record => isLegacyResearch(record) || ["draft", "queued", "running", "waiting_approval"].includes(record?.status);
     const protectedIds = new Set(records.filter(protectedRecord).map(record => record.id));
     const remaining = Math.max(0, this.maxTasks - protectedIds.size);
     const terminalIds = new Set((remaining ? records.filter(record => !protectedRecord(record)).slice(-remaining) : []).map(record => record.id));
@@ -190,8 +192,8 @@ export class TaskManager {
         controller: new AbortController(),
         restored: true,
       };
-      if (["queued", "running", "waiting_approval"].includes(task.status) &&
-          !(task.status === "queued" && task.research?.transport === "local-pull")) {
+      // Keep the recorded state of retired tasks, without restarting them.
+      if (!isLegacyResearch(task) && ["queued", "running", "waiting_approval"].includes(task.status)) {
         if (task.runner === "remote") {
           // 远程任务：还没被领走的继续排队（执行器重启后会来领）；
           // 已经在执行器上跑的只能算失败——本机进程跟着重启没了。
@@ -213,7 +215,6 @@ export class TaskManager {
         }
       }
       this.tasks.set(task.id, task);
-      if (task.status === "queued" && task.research?.transport === "local-pull") this.queue.push(task.id);
       if (task.idempotencyKey) this.idempotency.set(task.idempotencyKey, task.id);
       restored += 1;
     }
@@ -224,8 +225,10 @@ export class TaskManager {
   }
 
   create(input, idempotencyKey = null, options = {}) {
+    requireWritable(input);
     if (idempotencyKey && this.idempotency.has(idempotencyKey)) {
       const existing = this.tasks.get(this.idempotency.get(idempotencyKey));
+      requireWritable(existing);
       if (existing) return { task: publicTask(existing), duplicate: true };
     }
     const draft = options.draft === true;
@@ -283,11 +286,6 @@ export class TaskManager {
       subscribers: new Set(),
       controller: new AbortController(),
     };
-    // Research must have a durable draft before it is visible or dispatched.
-    if (task.research) {
-      if (!draft || !this.persist) throw new Error("Research requires a persistent draft");
-      this.persist(task, idempotencyKey);
-    }
     this.tasks.set(task.id, task);
     if (options?.toolContext) this.toolContexts.set(task.id, options.toolContext);
     if (idempotencyKey) this.idempotency.set(idempotencyKey, task.id);
@@ -317,30 +315,6 @@ export class TaskManager {
     return [...this.tasks.values()].reverse().map((task) => publicTask(task));
   }
 
-  // Internal WorkBuddy transport journal, stored on the existing research task.
-  // Fail closed before any dispatch; never hide a failed durable checkpoint.
-  researchCheckpoint(id, transport) {
-    const task = this.tasks.get(id);
-    if (!task?.research || !this.persist) throw new Error("Durable research task required");
-    const previous = task.research.workbuddy;
-    task.research.workbuddy = { ...transport };
-    try { this.persist(task, task.idempotencyKey); }
-    catch (error) { task.research.workbuddy = previous; throw error; }
-  }
-
-  /** External executors share this task record and queue; persist before exposing a transition. */
-  researchTransition(id, patch) {
-    const task = this.tasks.get(id);
-    if (!task?.research || !this.persist) throw new Error("Durable research task required");
-    const candidate = { ...task, ...patch, updatedAt: new Date().toISOString() };
-    this.persist(candidate, candidate.idempotencyKey);
-    Object.assign(task, candidate);
-    if (task.status !== "queued") this.queue = this.queue.filter(value => value !== id);
-    else if (!this.queue.includes(id)) this.queue.push(id);
-    this.#event(task, "gateway", { status: task.status, executor: task.research.executor });
-    return publicTask(task);
-  }
-
   get(id, includeEvents = false) {
     const task = this.tasks.get(id);
     return task ? publicTask(task, includeEvents) : null;
@@ -349,12 +323,7 @@ export class TaskManager {
   cancel(id) {
     const task = this.tasks.get(id);
     if (!task) return null;
-    if (task.research?.transport === "local-pull" && task.research.localPull?.claim)
-      throw new Error("已领取研究须确认执行端停止，不能仅在平台取消或释放租约");
-    if (task.research?.transport === "local-pull" && ["draft","queued"].includes(task.status))
-      return this.researchTransition(id,{status:"cancelled",terminationReason:"cancelled",finishedAt:new Date().toISOString()});
-    if (task.research?.workbuddy?.dispatchPhase)
-      throw new Error("WorkBuddy 原生取消未核实，不能把本地取消当作研究已停止");
+    requireWritable(task);
     if (task.status === "draft") {
       task.status = "cancelled";
       task.terminationReason = "cancelled";
@@ -393,7 +362,7 @@ export class TaskManager {
   update(id, patch = {}) {
     const task = this.tasks.get(id);
     if (!task) return null;
-    if (task.research) throw new Error("研究任务关联及执行配置只读；重新研究须创建新版本");
+    requireWritable(task);
     if (typeof patch.label === "string") task.label = patch.label.trim().slice(0, 120);
     if (typeof patch.title === "string") task.label = patch.title.trim().slice(0, 120);
     if (patch.tags !== undefined) task.tags = normalizeTags(patch.tags);
@@ -410,6 +379,7 @@ export class TaskManager {
   markRead(id, read = true) {
     const task = this.tasks.get(id);
     if (!task) return null;
+    requireWritable(task);
     task.readAt = read ? new Date().toISOString() : null;
     this.#save(task);
     return publicTask(task);
@@ -418,11 +388,7 @@ export class TaskManager {
   archive(id, archived = true) {
     const task = this.tasks.get(id);
     if (!task) return null;
-    if (task.research) {
-      task.archivedAt = archived ? new Date().toISOString() : null;
-      this.#save(task);
-      return publicTask(task);
-    }
+    requireWritable(task);
     if (archived) {
       task.archivedAt = new Date().toISOString();
       task.status = "archived";
@@ -441,7 +407,7 @@ export class TaskManager {
   dispatch(id) {
     const task = this.tasks.get(id);
     if (!task) return null;
-    if (task.research?.transport === "local-pull") throw new Error("本地领取任务不能派给通用 Runner");
+    requireWritable(task);
     if (task.status !== "draft") return publicTask(task);
     task.status = "queued";
     task.updatedAt = new Date().toISOString();
@@ -461,7 +427,7 @@ export class TaskManager {
   rerun(id, { resume = false } = {}) {
     const task = this.tasks.get(id);
     if (!task) return null;
-    if (task.research) throw new Error("研究重试须经受理端创建新任务版本，不能覆盖原始版本");
+    requireWritable(task);
     if (["queued", "running", "waiting_approval"].includes(task.status)) return publicTask(task);
     if (!resume) task.threadId = null;
     task.status = "queued";
@@ -522,7 +488,7 @@ export class TaskManager {
    */
   claimRemote(accountId, { canRun = null } = {}) {
     const candidates = [...this.tasks.values()]
-      .filter((item) => item.runner === "remote" && item.ownerAccountId === accountId && item.status === "queued")
+      .filter((item) => !isLegacyResearch(item) && item.runner === "remote" && item.ownerAccountId === accountId && item.status === "queued")
       .sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
     const task = typeof canRun === "function" ? candidates.find((item) => canRun(item)) : candidates[0];
     if (!task) return null;
@@ -540,7 +506,7 @@ export class TaskManager {
   /** 执行器流式回传输出：只追加 stdout 事件，让任务卡实时长出内容。 */
   remoteProgress(id, text) {
     const task = this.tasks.get(id);
-    if (!task || task.runner !== "remote") return false;
+    if (!task || isLegacyResearch(task) || task.runner !== "remote") return false;
     if (!["running", "waiting_approval"].includes(task.status)) return false;
     this.#event(task, "stdout", { text: String(text ?? "").slice(0, 4000) });
     this.#save(task);
@@ -550,7 +516,7 @@ export class TaskManager {
   /** 执行器完工：走与本地执行相同的结果解析，前端看到的就是同一个任务卡。 */
   finishRemote(id, result = {}) {
     const task = this.tasks.get(id);
-    if (!task || task.runner !== "remote") return null;
+    if (!task || isLegacyResearch(task) || task.runner !== "remote") return null;
     // 已终态（比如执行器跑完前任务被取消）：不再覆盖结果，只确认收尾
     if (!["running", "waiting_approval"].includes(task.status)) return publicTask(task);
     const runId = task.runId || `${task.id.slice(0, 8)}-r${task.runs.length + 1}`;
@@ -714,6 +680,7 @@ export class TaskManager {
   resolveApproval(id, approvalId, decision) {
     const task = this.tasks.get(id);
     if (!task) return null;
+    requireWritable(task);
     const pending = (task.pendingApprovals ?? []).find((item) => item.approvalId === approvalId);
     if (!pending) throw new Error("Approval not found or already resolved");
     if (!this.approvalResolver?.(id, approvalId, decision)) {
@@ -727,7 +694,7 @@ export class TaskManager {
   }
 
   metrics() {
-    const tasks = [...this.tasks.values()];
+    const tasks = [...this.tasks.values()].filter(task => !isLegacyResearch(task));
     const now = new Date().toISOString();
     const snapshots = tasks.map((task) => taskMetrics(task, now));
     const byStatus = {};
@@ -752,11 +719,6 @@ export class TaskManager {
     try {
       this.persist(task, task.idempotencyKey);
     } catch (error) {
-      if (task.research) {
-        task.status = "interrupted";
-        task.terminationReason = "research_persistence_failed";
-        task.error = "RESEARCH_PERSISTENCE_FAILED";
-      }
       process.stderr.write(`[task-manager] persist failed: ${error?.message || error}\n`);
     }
   }
@@ -810,11 +772,8 @@ export class TaskManager {
 
   #schedule() {
     while (this.running < this.concurrency && this.queue.length) {
-      const index = this.queue.findIndex(id => this.tasks.get(id)?.research?.transport !== "local-pull");
-      if (index < 0) break;
-      const [id] = this.queue.splice(index, 1);
-      const task = this.tasks.get(id);
-      if (!task || task.status !== "queued") continue;
+      const task = this.tasks.get(this.queue.shift());
+      if (!task || isLegacyResearch(task) || task.status !== "queued") continue;
       if (task.runner === "remote") continue; // 远程任务等执行器领走，本地不执行
       this.#run(task);
     }
@@ -829,9 +788,6 @@ export class TaskManager {
     task.currentRunId = runId;
     this.#event(task, "gateway", { status: "running", runId });
     this.#save(task);
-    if (task.research && task.status !== "running") {
-      this.running -= 1; this.#schedule(); return;
-    }
     try {
       const result = await this.runner(task, {
         signal: task.controller.signal,
@@ -911,9 +867,8 @@ export class TaskManager {
           artifactIds: (task.artifacts ?? []).map((item) => item.id),
         },
       ].slice(-20);
-      if (task.research) this.#save(task);
       this.#event(task, "gateway", { status: task.status, error: task.error, runId });
-      if (!task.research) this.#save(task);
+      this.#save(task);
       this.toolContexts.delete(task.id);
       this.running -= 1;
       this.#schedule();
@@ -923,7 +878,7 @@ export class TaskManager {
   #trim() {
     if (this.tasks.size <= this.maxTasks) return;
     for (const [id, task] of this.tasks) {
-      if (task.research) continue;
+      if (isLegacyResearch(task)) continue;
       if (["queued", "running", "waiting_approval"].includes(task.status)) continue;
       this.tasks.delete(id);
       if (this.tasks.size <= this.maxTasks) break;

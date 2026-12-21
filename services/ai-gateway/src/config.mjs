@@ -199,7 +199,6 @@ export function loadConfig(env = process.env) {
       modelEnv: env.WORKBUDDY_KIMI_MODEL?.trim(),
       tokensEnv: env.WORKBUDDY_KIMI_MAX_OUTPUT_TOKENS,
     },
-    // Native WorkBuddy remains a dedicated research adapter below, without a cloud API-key preset.
   };
 
   const agents = {};
@@ -208,6 +207,7 @@ export function loadConfig(env = process.env) {
   for (const id of [...new Set([...Object.keys(presets), ...Object.keys(fileAgents)])]) {
     if (id.startsWith("_")) continue;
     const raw = fileAgents[id] && typeof fileAgents[id] === "object" ? fileAgents[id] : {};
+    if (id === "workbuddy" || raw.provider === "workbuddy-localassistant") continue;
     const preset = presets[id] ?? {};
     const apiKey = keys[id] ?? "";
     const enabled = bool(preset.enabledEnv ?? raw.enabled, true);
@@ -301,14 +301,6 @@ export function loadConfig(env = process.env) {
     };
   }
 
-  // Native WorkBuddy is represented in the existing employee registry, but
-  // cannot become a generic model runner, even if legacy keys are present.
-  agents.workbuddy = { id: "workbuddy", provider: "workbuddy-localassistant", name: "WorkBuddy",
-    enabled: fileConfig.workbuddy?.enabled === true,
-    configured: Boolean(fileConfig.workbuddy?.clientId && fileConfig.workbuddy?.redirectUri),
-    available: false, availabilityReason: "workbuddy_authorization_required",
-    apiKey: "", baseUrl: "", model: "", maxOutputTokens: 0 };
-
   const rootsSource = env.WORKBUDDY_ALLOWED_ROOTS
     ?? (Array.isArray(fileConfig.allowedRoots) ? fileConfig.allowedRoots.join(process.platform === "win32" ? ";" : delimiter) : "");
   const allowedRoots = splitRoots(rootsSource).map(canonicalDirectory);
@@ -365,8 +357,6 @@ export function loadConfig(env = process.env) {
     hub: loadHubSettings(configPath, fileConfig, env),
     skillDir: resolve(dirname(configPath), env.WORKBUDDY_SKILL_DIR ?? fileConfig.skillDir ?? "skills"),
     // Nonsecret operator configuration only; no environment credential discovery.
-    workbuddy: fileConfig.workbuddy && typeof fileConfig.workbuddy === "object" ? fileConfig.workbuddy : {},
-    workbuddyCredentialRoot: env.WORKBUDDY_RESEARCH_AUTH_DIR ?? fileConfig.workbuddyCredentialRoot ?? null,
   };
 }
 

@@ -1,5 +1,5 @@
 # AI 网关
-> 工程 ｜ 2026-12-18 ｜ 独立运行、配置、鉴权及接口边界
+> 工程 ｜ 2026-12-21 ｜ 独立运行、配置、鉴权及接口边界
 
 网关接收任务，管理队列、执行与审批，并提供工作台接口。本说明适用于独立网关。
 
@@ -11,11 +11,17 @@
 | [src/config.mjs](src/config.mjs) · [src/task-manager.mjs](src/task-manager.mjs) | 配置与任务输入校验、任务队列与幂等处理 |
 | [src/workbench/](src/workbench/) · [public/](public/) | 工作台服务与前端静态资源 |
 | [runner-agent.mjs](runner-agent.mjs) · [push-agent.mjs](push-agent.mjs) | 成员设备上的执行器与协作推送端 |
-| [research-skills/](research-skills/) · [test/](test/) | 调研技能与网关测试，运行方式见[隔离验证](../../tests/README.md#单独运行-python-或-node) |
+| [test/](test/) | 网关测试，运行方式见[隔离验证](../../tests/README.md#单独运行-python-或-node) |
 
 ## V2 托管已停用
 
-[平台运行时](../../backend/runtime.py)不再准备网关副本或创建账号子进程。[平台入口](../../backend/http_server.py)对调度与执行器路径返回 410。原控制器、[适配器](../../backend/ai_adapter.py)、研究技能及按账号隔离的历史数据保留。另行运行的独立实例不受 V2 升级影响。
+[平台运行时](../../backend/runtime.py)不再准备网关副本或创建账号子进程。[平台入口](../../backend/http_server.py)对调度与执行器路径返回 410。原控制器、[适配器](../../backend/ai_adapter.py)及按账号隔离的历史数据保留。另行运行的独立实例须单独升级。
+
+## 十二维自动研究已停用
+
+- 旧研究请求通过原有鉴权后，创建、领取、回传和重试均返回 410。旧队列记录保留原状态，仅供历史查询，重启后不会派发。普通任务和行业调研继续独立使用。
+- 保留 `GET /api/research/tasks`、`GET /api/research/tasks/{id}` 和 `GET /api/research/results/{id}`。沿用原服务鉴权、账号和项目范围，读取原件仍校验完整性。原协作成员可通过 `GET /api/collab/research/tasks/{id}/status` 查询本人历史状态，不续期、不变更记录。
+- 升级前核对在途任务并备份独立实例的历史数据和授权记录。停用不会终止已经在外部执行的进程。不得以清理旧功能为由删除历史数据。
 
 ## 独立运行
 
