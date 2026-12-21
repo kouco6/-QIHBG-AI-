@@ -23,10 +23,11 @@ const gates = {
   python: [python, "-B", "scripts/check_python.py"],
 };
 const rows = [];
+const preflightEnv = { ...process.env, QIHBG_REVIEW_SCOPE: "" };
 const sourceEnv = { ...process.env, GIT_INDEX_FILE: join(temp, "source-index") };
 function verify(label, gate, expected, ...markers) {
   const [program, ...args] = gates[gate];
-  const env = gate === "source" ? sourceEnv : process.env;
+  const env = gate === "source" ? sourceEnv : gate === "preflight" ? preflightEnv : process.env;
   const result = spawnSync(program, args, { cwd, env, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
   const output = result.stdout + "\n" + result.stderr;
   const ok = result.status === expected && markers.every(text => output.includes(text)) &&
@@ -36,6 +37,7 @@ function verify(label, gate, expected, ...markers) {
     console.error(label, gate === "secrets" ? "凭据检查状态或脱敏不符合要求" : result.error?.message ?? output);
     process.exitCode = 1;
   }
+  return output;
 }
 
 function fixture(label, gate, file, content, marker, expected = 1) {
@@ -56,6 +58,48 @@ try {
   if (spawnSync("git", ["rev-parse", "--verify", "refs/heads/governance/baseline"], { cwd }).status !== 0) {
     execFileSync("git", ["branch", "governance/baseline", "origin/governance/baseline"], { cwd });
   }
+  // Parsers only. No npm install, no link to the working node_modules or runtime data.
+  const require = createRequire(join(root, "web/package.json"));
+  const parser = resolve(require.resolve("@babel/parser"), "../..");
+  const modules = join(cwd, "web/node_modules/@babel");
+  mkdirSync(modules, { recursive: true });
+  cpSync(parser, join(modules, "parser"), { recursive: true });
+
+  cpSync(join(root, "web/node_modules/marked"), join(cwd, "web/node_modules/marked"), { recursive: true });
+
+  // Exercise the caller's preflight against the unmodified disposable checkout.
+  gates.preflight = [node, join(root, "scripts/check_preflight.mjs")];
+  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8" });
+  git("config", "core.hooksPath", ".invalid-hooks");
+  verify("钩子和依赖缺失", "preflight", 1, "install-hooks.mjs", "前端依赖缺失");
+  git("config", "core.hooksPath", ".githooks");
+  const bin = join(cwd, "web/node_modules/.bin");
+  mkdirSync(bin, { recursive: true });
+  for (const name of ["tsc", "vite", "oxlint"]) {
+    writeFileSync(join(bin, name + (process.platform === "win32" ? ".cmd" : "")), "", { mode: 0o755 });
+  }
+  verify("预检环境齐全", "preflight", 0, "受保护文件检查通过");
+  git("branch", "-m", "governance/baseline", "saved-comparison");
+  verify("对比分支缺失", "preflight", 1, "refs/heads/governance/baseline");
+  git("branch", "-m", "saved-comparison", "governance/baseline");
+  const locked = "services/ai-gateway/research-skills/dim03-cert-completeness/SKILL.md";
+  temporarily(locked, s => s + "\n", () => verify("锁定技能", "preflight", 1, "禁止修改 DIM-03"));
+  const frozenTable = "web/src/components/planning-center-wps-table.tsx";
+  temporarily(frozenTable, s => s + "\n", () => verify("冻结文件", "preflight", 1, frozenTable));
+  const checker = "scripts/check.mjs";
+  temporarily(checker, s => s + "\n// test\n", () => {
+    git("add", "--", checker);
+    const blocked = verify("检查脚本缺专项授权", "preflight", 1, "须用户专项授权", checker);
+    preflightEnv.QIHBG_REVIEW_SCOPE = blocked.match(/本次范围 ([a-f0-9]{64})/)?.[1] ?? "";
+    verify("专项范围一致", "preflight", 0, "仍须用户审阅");
+    temporarily(checker, s => s + "\n", () => {
+      git("add", "--", checker);
+      verify("重新暂存后旧范围无效", "preflight", 1, "须用户专项授权");
+    });
+  });
+  git("add", "--", checker);
+  delete gates.preflight;
+
   for (const entry of ["check.mjs", "check.selftest.mjs", "check_baselines.mjs", "check_secrets.py",
       "check_source.py", "check_source_tokens.mjs", "check_addresses.py", "check_duplicates.py", "check_spacing.py",
       "audit_ui_tokens.mjs", "check_native.mjs", "check_docs.mjs", "check_doc_refs.mjs", "check_generated_docs.mjs", "check_python.py"]) {
@@ -81,15 +125,6 @@ try {
   execFileSync("git", ["read-tree", "HEAD"], { cwd, env: sourceEnv });
   const retired = frozen.filter(path => !existsSync(join(root, path)));
   if (retired.length) execFileSync("git", ["update-index", "--force-remove", "--", ...retired], { cwd, env: sourceEnv });
-  // Parsers only. No npm install, no link to the working node_modules or runtime data.
-  const require = createRequire(join(root, "web/package.json"));
-  const parser = resolve(require.resolve("@babel/parser"), "../..");
-  const modules = join(cwd, "web/node_modules/@babel");
-  mkdirSync(modules, { recursive: true });
-  cpSync(parser, join(modules, "parser"), { recursive: true });
-
-  cpSync(join(root, "web/node_modules/marked"), join(cwd, "web/node_modules/marked"), { recursive: true });
-
   const clean = phase => {
     for (const gate of Object.keys(gates)) verify(phase + " " + gate, gate, 0);
   };
@@ -239,6 +274,12 @@ try {
   const css = "web/src/components/work-overview.css";
   const appPath = "web/src/App.tsx";
   const config = "services/ai-gateway/src/config.mjs";
+  temporarily(css, s => "\n" + s,
+    () => verify("存量间距只移动行号", "source", 0, "新增 0"));
+  temporarily(css, s => s.replace("gap: 18px", "gap: 137px"),
+    () => verify("同文件等量换间距", "source", 1, css, "gap: 137px", "新增 1，减少 1"));
+  temporarily(config, s => s.replace("https://ark.cn-beijing.volces.com/api/v3", "https://example.invalid/" + synthetic),
+    () => verify("同文件等量换地址且脱敏", "source", 1, config, "[写死地址] 网址", "新增 1，减少 1"));
   temporarily(css, s => ".probe { padding: 137px; }\n" + s,
     () => verify("新增固定间距", "source", 1, css + ":1", "padding: 137px",
       "请使用共享间距规范；确有必要须用户批准后由用户本人更新基线"));
@@ -254,7 +295,12 @@ try {
   temporarily(appPath, s => s + "\n" + duplicateBlock, () =>
     temporarily(mobile, s => s + "\n" + duplicateBlock.replaceAll(" = ", "  = /* probe */ "),
       () => verify("新增跨文件重复", "source", 1, appPath + ":", mobile + ":", "↔", "[重复代码]")));
-  temporarily("底层能力/交互组件/src/ui/native-retained-dialog.tsx", s => s.replaceAll("previous", "probePrevious"),
+  const renameBoth = s => s.replaceAll("previous", "probePrevious");
+  const retained = "底层能力/交互组件/src/ui/native-retained-dialog.tsx";
+  temporarily(retained, renameBoth, () =>
+    temporarily("底层能力/交互组件/src/ui/native-surfaces.tsx", renameBoth,
+      () => verify("等量替换重复片段", "source", 1, "[重复代码]", "新增 2，减少 2")));
+  temporarily(retained, renameBoth,
     () => verify("减少重复片段", "source", 0, "duplicates 减少 2"));
   temporarily(appPath, s => s + "\n" + duplicateBlock + "\n" + duplicateBlock,
     () => verify("同文件重复计一次", "source", 1, appPath + ":", "↔", "[重复代码]"));
@@ -330,7 +376,7 @@ try {
   temporarily("scripts/baselines/python-known-failures.txt", s => s + "test_probe.Example.test_new\n",
     () => verify("增加失败名单", "guard", 1, rejection));
   temporarily("scripts/check_docs.mjs", s => s + "\n// probe\n",
-    () => verify("检查脚本修改仅警告", "guard", 0, "检查脚本被修改，需用户审阅", "scripts/check_docs.mjs"));
+    () => verify("历史标签差异仍提示审阅", "guard", 0, "检查脚本被修改，需用户审阅", "scripts/check_docs.mjs"));
   temporarily("web/src/index.css", s => s + "\n.probe { color: #c0ffee; }\n",
     () => verify("豁免文件超额", "tokens", 1, "web/src/index.css", "豁免文件总数"));
 
@@ -362,6 +408,19 @@ try {
   } finally {
     writeFileSync(knownFile, known);
   }
+
+  // Isolate discovery so --full only sees these synthetic tests.
+  const regression = join(temp, "regression");
+  mkdirSync(join(regression, "scripts/baselines"), { recursive: true });
+  mkdirSync(join(regression, "tests"));
+  cpSync(join(root, "scripts/check_python.py"), join(regression, "scripts/check_python.py"));
+  writeFileSync(join(regression, "scripts/baselines/python-known-failures.txt"),
+    "test_sample.Example.test_known\ntest_sample.Example.test_missing\n");
+  writeFileSync(join(regression, "tests/test_sample.py"),
+    "import unittest\nclass Example(unittest.TestCase):\n    def test_known(self): pass\n");
+  gates.regression = [python, "-B", join(regression, "scripts/check_python.py"), "--full"];
+  verify("已知失败消失不算修复", "regression", 1, "已知项转绿 1，未确认 1", "test_missing 未确认通过");
+  delete gates.regression;
 
   const shell = join(cwd, "web/src/App.tsx");
   const app = readFileSync(shell, "utf8");
@@ -402,6 +461,7 @@ try {
   fixture("共享组件硬编码颜色", "tokens", sharedProbe, 'const color = "#c0ffee";', "no-hardcoded-hex");
   fixture("共享组件任意值", "tokens", sharedProbe, 'const el = <div className="w-[137px]" />;', "no-tailwind-arbitrary-value");
   console.table(rows);
+  console.log("隔离自测", rows.filter(row => row.结果 === "通过").length + "/" + rows.length);
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

@@ -37,7 +37,7 @@ def hits(code, literals, numbers):
                 except ValueError:
                     continue
             matched = True
-            yield line + text.count("\n", 0, match.start()), "网址" if match["url"] else "主机"
+            yield line + text.count("\n", 0, match.start()), "网址" if match["url"] else "主机", match[0]
         if matched or line > len(lines):
             continue
         # A dotted filename is not a hostname. Check bare names in connection fields.
@@ -45,14 +45,14 @@ def hits(code, literals, numbers):
         named = any(m[0].lower().startswith(("host", "server")) for m in fields)
         if (HOST.fullmatch(text) and (fields or DNS.search(text))
                 or named and re.fullmatch(r"[a-z0-9-]+", text, re.I)):
-            yield line, "主机"
+            yield line, "主机", text
         elif ":" in text:
             try:
                 if ip_address(text).version == 6:
-                    yield line, "主机"
+                    yield line, "主机", text
             except ValueError:
                 pass
     for line, number in numbers:
         if ports.get((line, number), 0):
             ports[line, number] -= 1
-            yield line, "端口"
+            yield line, "端口", number

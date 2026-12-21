@@ -2,7 +2,7 @@
 """Read tracked sources, or the trusted tree for the first set of ceilings. No cache or checkout."""
 import argparse
 import ast
-from collections import defaultdict
+from collections import Counter, defaultdict
 import io
 import json
 from pathlib import Path
@@ -126,13 +126,17 @@ def measure(ref):
         blocks[file] = lang, lines
         if file.startswith(SPACING):
             for line, match in check_spacing.hits(code):
-                hits["spacing"][file].append((line, match))
-        for line, kind in check_addresses.hits(code, literals, numbers):
-            hits["addresses"][file].append((line, kind))
+                hits["spacing"][file].append((line, match, match))
+        for line, kind, value in check_addresses.hits(code, literals, numbers):
+            hits["addresses"][file].append((line, kind, (kind, value)))
     pairs = list(check_duplicates.pairs(blocks))
     for a, b in pairs:
+        # Compare normalized windows so trimming an old block or moving its line numbers is safe.
+        tokens = [tuple(t) for n, t in blocks[a[0]][1] if a[1] <= n <= a[2]]
+        width = check_duplicates.MIN_LINES
+        windows = tuple((a[0], b[0], tuple(tokens[i:i + width])) for i in range(len(tokens) - width + 1))
         for left, right in [(a, b)] if a[0] == b[0] else [(a, b), (b, a)]:
-            hits["duplicates"][left[0]].append((left[1], (left, right)))
+            hits["duplicates"][left[0]].append((left[1], (left, right), windows))
     return hits, len(pairs), len(blocks)
 
 
@@ -149,7 +153,24 @@ def changed_lines(file):
     return result
 
 
-def verify(hits, pairs, files, baseline):
+def _new_rows(key, rows, previous):
+    # Keep endpoint values in memory only. Counts include repeated occurrences in one file.
+    def identities(row):
+        return row[2] if key == "duplicates" else (row[2],)
+
+    remaining = Counter(identity for row in previous for identity in identities(row))
+    for row in rows:
+        added = False
+        for identity in identities(row):
+            if remaining[identity]:
+                remaining[identity] -= 1
+            else:
+                added = True
+        if added:
+            yield row
+
+
+def verify(hits, pairs, files, baseline, previous):
     failed = False
     reported = set()
     totals = {}
@@ -162,13 +183,19 @@ def verify(hits, pairs, files, baseline):
         totals[key] = f"{count}/{cap}"
         if count < cap:
             print(key, "减少", cap - count, "可收紧基线")
+        new_count = 0
         for file, rows in group.items():
+            new_rows = list(_new_rows(key, rows, previous[key].get(file, ())))
+            new_count += len(new_rows)
             excess = len(rows) - limits.get(file, 0)
-            if excess <= 0:
-                continue
-            failed = True
-            added = changed_lines(file)
-            for line, match in sorted(rows, key=lambda r: (r[0] in added, r[0]), reverse=True)[:excess]:
+            if excess > len(new_rows):
+                # The per-file baseline remains binding even if HEAD already exceeds it.
+                added = changed_lines(file)
+                old = [row for row in rows if row not in new_rows]
+                old.sort(key=lambda r: (r[0] in added, r[0]), reverse=True)
+                new_rows.extend(old[:excess - len(new_rows)])
+            for line, match, _ in new_rows:
+                failed = True
                 if key == "duplicates":
                     pair = tuple(sorted(match))
                     if pair not in reported:
@@ -179,6 +206,8 @@ def verify(hits, pairs, files, baseline):
                     print(f"{file}:{line} [写死间距] {match}", check_spacing.HINT)
                 else:
                     print(f"{file}:{line} [写死地址] {match}，请使用现有配置或经用户批准的集中登记位置。")
+        before = sum(map(len, previous[key].values()))
+        print(f"{key} 对比 HEAD {before} → {count}，新增 {new_count}，减少 {before + new_count - count}")
     print(f"源码 {files}，间距 {totals['spacing']}，重复 {pairs} 对（文件计次 {totals['duplicates']}），"
           f"地址 {totals['addresses']}")
     return int(failed)
@@ -193,7 +222,9 @@ def main():
         print(json.dumps(counts(hits), ensure_ascii=False, indent=2))
         return 0
     baseline = json.loads((ROOT / BASELINE).read_text(encoding="utf8"))
-    return verify(hits, pairs, files, baseline)
+    changed = git("diff", "--no-ext-diff", "--name-only", "-z", "HEAD", "--", *ROOTS)
+    previous = measure("HEAD")[0] if changed else hits
+    return verify(hits, pairs, files, baseline, previous)
 
 
 if __name__ == "__main__":

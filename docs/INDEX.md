@@ -87,6 +87,7 @@
 | [scripts/check_duplicates.py](../scripts/check_duplicates.py) | Greedy disjoint pairs, ordered by token count then stable path and offset. · pairs |
 | [scripts/check_generated_docs.mjs](../scripts/check_generated_docs.mjs) | 从受跟踪源码静态生成组件与文件索引，默认只校验。 |
 | [scripts/check_native.mjs](../scripts/check_native.mjs) | 检查原生控件与放行次数 |
+| [scripts/check_preflight.mjs](../scripts/check_preflight.mjs) | 从仓库根目录检查环境和本次受保护文件的变动。只读，不安装依赖或修复引用。 |
 | [scripts/check_python.py](../scripts/check_python.py) | Run the smoke or full suite, comparing unittest IDs without parsing tracebacks. · Result、main |
 | [scripts/check_secrets.py](../scripts/check_secrets.py) | Scan source files locally. Diagnostics must never include matched text. · literal、main、suspicious |
 | [scripts/check_source.py](../scripts/check_source.py) | Read tracked sources, or the trusted tree for the first set of ceilings. No cache or checkout. · changed_lines、counts、git、main、measure、parsed、python_data、sources、verify |

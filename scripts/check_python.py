@@ -39,7 +39,10 @@ def main():
     if args.full:
         remaining = {test.id() for test, _ in failures} & known
         print(f"命中已知失败 {len(remaining)}/{len(known)}")
-        for name in sorted(known - remaining - result.passed):
+        missing = known - remaining - result.passed
+        print(f"已知项转绿 {len(known & result.passed)}，未确认 {len(missing)}")
+        new += len(missing)
+        for name in sorted(missing):
             print(f"{name} 未确认通过，请检查是否跳过、删除或改名。")
     for test, trace in failures:
         if test.id() not in known:
@@ -49,7 +52,7 @@ def main():
         new += 1
         print(f"{test.id()} 意外通过，请核对 expectedFailure 标记。")
     for name in sorted(known & result.passed):
-        print(f"{name} 已通过，请从 {BASELINE} 移除。")
+        print(f"{name} 已通过，请用户核对后从 {BASELINE} 移除。")
     if not result.testsRun:
         print("tests/test_*.py 未运行任何测试，请检查发现路径和筛选条件。")
     print(f"运行 {result.testsRun}，通过 {len(result.passed)}，跳过 {len(result.skipped)}，"

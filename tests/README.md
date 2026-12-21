@@ -17,10 +17,18 @@
 
 ## 选择检查范围
 
-- `node scripts/check.mjs` 运行 16 项检查，包括基线、源码、凭据、Lint、构建、UI、文档、Node 专项和 Python 冒烟。
-- `node scripts/check.mjs --full` 在默认检查后追加全量 Python 回归，按[已知失败名单](../scripts/baselines/python-known-failures.txt)区分新增异常。
+- `node scripts/check.mjs` 运行 17 项检查，包括[本地预检](../README.md#受保护改动)、基线、源码、凭据、Lint、构建、UI、文档、Node 专项和 Python 冒烟。
+- `node scripts/check.mjs --full` 在默认检查后追加全量 Python 回归，按[已知失败名单](../scripts/baselines/python-known-failures.txt)区分新增异常。已知项缺失或跳过也会阻断全量检查。
 - `node scripts/check.selftest.mjs` 在临时副本构造场景，验证相关检查能否放行或拦截，须单独运行。合并前的要求见[提交钩子与合并](../README.md#提交钩子可信标签与分支合并)。
 - [默认检查和全量检查](../scripts/check.mjs)都不运行浏览器专项。按[模块索引](../docs/MODULES.md)选择相关脚本。
+
+## 源码增量检查
+
+[源码检查](../scripts/check_source.py)保留每个文件的历史上限，同时比较 HEAD 和当前受跟踪源码。新文件须先按路径暂存。提交钩子有未暂存改动时检查暂存快照。
+
+- 分文件按间距属性和值、地址类别和实际值、重复片段所在文件对和规范化代码比较，重复出现按次数计算。地址只报类型与位置。
+- 同一文件等量替换为不同违规也会拦截。只改变行号不算新增。同文件同值等量移动无法区分。重复片段沿用现有匹配阈值，变更后的匹配关系可能需要人工核对。
+- 「对比 HEAD」表示本次变化，「可收紧基线」表示与历史上限的差距。提交后再跑只比较新的工作树差异，不能反推整条分支没有新增违规。
 
 ## 如何判定与记录
 

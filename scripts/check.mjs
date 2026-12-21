@@ -59,7 +59,15 @@ async function run([name, [program, ...argv], hint]) {
   let ok = !(result instanceof Error);
   let summary = output.split("\n").at(-1) || "";
   const maxWarnings = limits[name];
-  if (Object.hasOwn(scopes, name)) {
+  // Warnings go to stderr and can otherwise replace the actual summary in the table.
+  if (ok && name === "基线防篡改") {
+    summary = result.stdout.trim().split("\n").at(-1);
+  } else if (ok && name === "文档") {
+    const manual = output.match(/^人工复核 /gm)?.length ?? 0;
+    summary = result.stdout.trim().split("\n").at(-1) + "，人工复核 " + manual;
+  } else if (name === "Python 全量") {
+    summary = output.split("\n").filter(line => /^(命中已知失败 |已知项转绿 |运行 \d+)/.test(line)).join("，") || summary;
+  } else if (Object.hasOwn(scopes, name)) {
     try {
       const { diagnostics, number_of_files: files } = JSON.parse(result.stdout);
       const warnings = diagnostics.filter(item => item.severity === "warning").length;
@@ -96,9 +104,22 @@ async function run([name, [program, ...argv], hint]) {
 }
 
 // Run independent gates concurrently. Avoid running two unittest suites on the same fixtures.
-const rows = await Promise.all(jobs.map(run));
+const preflight = await run(["本地预检", [node, "scripts/check_preflight.mjs"]]);
+if (preflight.结果 !== "通过") {
+  console.error("本地预检失败，后续检查未运行。");
+  process.exit(1);
+}
+const rows = [preflight, ...await Promise.all(jobs.map(run))];
 if (args.includes("--full")) rows.push(await run(["Python 全量", [...smoke, "--full"]]));
 console.table(rows);
 const failed = rows.filter(row => row.结果 === "失败");
 console.log(`总用时 ${elapsed(start)}，${rows.length - failed.length}/${rows.length} 项通过`);
+console.log("质量摘要", failed.length ? "未通过 " + failed.map(row => row.检查).join("、") : "自动检查通过");
+for (const row of rows) {
+  if (["基线防篡改", "间距/重复/地址", "lint", "Python 全量"].includes(row.检查)) {
+    console.log(row.检查, row.结果, row.摘要);
+  }
+}
+if (!args.includes("--full")) console.log("未运行 Python 全量回归");
+console.log("检查范围不含浏览器、独立审查和用户验收");
 process.exitCode = failed.length ? 1 : 0;

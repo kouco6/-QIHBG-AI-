@@ -46,7 +46,7 @@ python3.12 scripts/run.py --port 8780
 
 在已装依赖、只使用合成数据的独立工作树中验证。新文件先用 `git add` 按路径纳入跟踪。源码索引或组件目录过期时运行 `node scripts/check_generated_docs.mjs --write`，核对并暂存生成结果，再运行最终检查 `node scripts/check.mjs`。
 
-默认检查基线、间距、重复代码、固定地址、凭据、Lint、构建、令牌、原生控件、文档白名单、文档引用、生成文档同步、Node 专项和 Python 冒烟。查看汇总并记录退出码。凭据命中只记录路径和行号，不复制命中内容（扫描器命中返回 1，读取失败返回 2）。
+默认先运行[本地预检](scripts/check_preflight.mjs)，失败会列出原因并停止，后续项目均未运行。通过后检查基线、间距、重复代码、固定地址、凭据、Lint、构建、令牌、原生控件、文档白名单、文档引用、生成文档同步、Node 专项和 Python 冒烟。查看汇总并记录退出码。凭据命中只记录路径和行号，不复制命中内容（扫描器命中返回 1，读取失败返回 2）。
 
 ### 提交钩子、可信标签与分支合并
 
@@ -54,6 +54,13 @@ python3.12 scripts/run.py --port 8780
 2. **保存与恢复可信标签。** `governance-baselines-20261216` 锁定基线和检查脚本的存档点，仅由项目负责人审阅差异后移动。本地标签不会随普通提交自动跨机同步。换机、重新克隆或清理前，记录 `git rev-parse governance-baselines-20261216^{commit}` 输出的提交哈希，或用 `git bundle` 备份。标签缺失时由负责人核对哈希后恢复。
 3. **核对令牌对比分支。** 运行 `git rev-parse --verify 'refs/heads/governance/baseline^{commit}'`，它与可信标签用途不同。新克隆可能只有远端跟踪分支。请负责人核对来源和提交后，用 `git branch governance/baseline origin/governance/baseline` 建立缺失的本地分支。缺少可信来源时先报告，禁止用当前提交代替或覆盖已有引用。
 4. **合并前后检查。** 源分支与目标工作树的 `git status --short` 均须无输出。合并前在源分支跑通 `node scripts/check.mjs --full` 和 `node scripts/check.selftest.mjs`。合并后立即在目标工作树运行 `node scripts/install-hooks.mjs`，核对钩子路径和可信标签指向，再运行 `node scripts/check.mjs`。未经负责人明确要求禁止 `git push`。
+
+### 受保护改动
+
+- 在仓库根目录运行 `node scripts/check_preflight.mjs`，核对运行环境、前端工具、提交钩子、可信标签与本地对比分支能否解析。脚本不会安装依赖、修复引用或确认引用来源可信。
+- 预检按当前提交（HEAD）与本次暂存内容、工作树的差异检查企划 WPS 冻结表格、DIM-03 正式技能、提交钩子、安装脚本、检查脚本及前端 Lint 入口。DIM-03 始终禁止改动。其他受保护改动须事先取得用户专项授权，未暂存或未核对的改动默认拦截。
+- 已获专项授权后，按路径暂存并核对 `git diff --cached`。运行预检，核对所列文件，把输出的「本次范围」值仅作为本次检查和提交命令的环境变量 `QIHBG_REVIEW_SCOPE` 传入。禁止长期配置。受保护的暂存内容或 HEAD 改变后须重新核对。提交说明写明用户授权范围，单独送审。
+- 范围值只用于防止误提交，不能证明用户身份或授权。提交后相对可信标签的检查脚本差异仍会提示审阅。独立审查须看完整分支差异。跳过钩子或改动检查入口可能绕过本地检查，当前未增加远程 CI。
 
 ### 独立 Node 网关首次启用
 
