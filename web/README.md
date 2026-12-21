@@ -21,14 +21,14 @@
 4. **搜索** 同步 [search-command.tsx](src/components/search-command.tsx) 的 `entries`。当前仅检索静态页面名称，选中后只关闭弹窗，不跳转，也不按权限过滤。
 5. **离开保护** 有未保存内容时接入 `leaveGuard`，验证切页、切模块和修改 Hash 时取消离开能保留原页与输入。
 6. **接口与权限** 对照[后端分发](../backend/http_server.py)核对会话、角色和模块授权。检查 [Vite 代理](vite.config.ts) 的 `/platform` 和 `/api/auth/dingtalk` 是否覆盖所用前缀。
-7. **地图与台账** 更新[模块索引](../docs/MODULES.md)的路由、源码、接口和测试。多页任务增量维护 [SITE.md](../.stitch/SITE.md)。以平台路由为屏幕名，选稿后立即在[台账](../.stitch/metadata.json)登记对应条目，验证后更新屏幕 ID 和状态。
+7. **地图与台账** 更新[模块索引](../docs/MODULES.md)的路由、源码、接口和测试。多页任务增量维护 [SITE.md](../.stitch/SITE.md)。以平台路由为屏幕名，按[项目技能](../.agents/skills/v2-stitch-ui/SKILL.md#流程补充)处理选稿与例外，只登记真实的[台账](../.stitch/metadata.json)条目。
 8. **回归** 在 [tests](../tests/) 补相关用例，覆盖菜单点击、深链接刷新、无权限直达、保存与取消离开，再按下节验收。
 
 ## 页面开发与验收
 
-1. 修改前运行 `npm --prefix web run build`，页面任务按[项目技能](../.agents/skills/v2-stitch-ui/SKILL.md)选择技能组合并遵守前端约束。
-2. 出稿查 [DESIGN](../.stitch/DESIGN.md) 和[交互规范](../.stitch/UPGRADE-PATTERNS.md)。
+1. 先按[任务分级](../AGENTS.md#任务分级)确定是否出稿和独立点击。修改前运行 `npm --prefix web run build`，页面任务按[项目技能](../.agents/skills/v2-stitch-ui/SKILL.md)选择技能组合并遵守前端约束。
+2. 工具不可用按[中断处理](../.agents/skills/v2-stitch-ui/SKILL.md#stitch-不可用时)执行。出稿查 [DESIGN](../.stitch/DESIGN.md) 和[交互规范](../.stitch/UPGRADE-PATTERNS.md)。
 3. 改后从根目录运行 `node scripts/check.mjs`，用临时账号和隔离数据验证键盘焦点、溢出、权限、保存与异常路径。夹具与专项命令见[测试与隔离验证](../tests/README.md)。
-4. 从选稿到卡点 3 用户验收，按[三卡点执行规范](../.agents/skills/v2-stitch-ui/SKILL.md#三卡点执行规范)执行。
+4. 需要选稿或独立点击时，按[三卡点执行规范](../.agents/skills/v2-stitch-ui/SKILL.md#三卡点执行规范)执行。权限页须分别验证允许、拒绝和撤权后的行为。
 
 进度更新与交接见 [AGENTS.md 的文档与收尾](../AGENTS.md#文档与收尾)。

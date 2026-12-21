@@ -36,7 +36,7 @@ python3.12 scripts/run.py --port 8780
 
 ## 文档分工
 
-根目录放入口、协作规则和现状。`docs/` 放长期业务、工程与运维规范，子目录 README 就近说明。`.agents/` 放技能，`.stitch/` 放设计规范和台账。
+根目录放入口、协作规则和现状。`docs/` 放长期业务、工程与运维规范，子目录 README 就近说明。`.agents/` 放技能，`.stitch/` 放设计规范和台账。带日期的文档在实质核对内容时更新日期，核对范围见提交说明。历史草案只作兼容参考，不作为现行业务要求。
 
 ## 验证和源码交付
 
@@ -52,7 +52,8 @@ python3.12 scripts/run.py --port 8780
 
 1. **按工作树启用提交钩子。** [提交前检查](.githooks/pre-commit) 通过 `extensions.worktreeConfig` 按工作树独立生效。主工作树（原目录）、新克隆或新工作树首次开发前，在该目录运行 `node scripts/install-hooks.mjs`，确认 `git config --get core.hooksPath` 输出 `.githooks`。
 2. **保存与恢复可信标签。** `governance-baselines-20261216` 锁定基线和检查脚本的存档点，仅由项目负责人审阅差异后移动。本地标签不会随普通提交自动跨机同步。换机、重新克隆或清理前，记录 `git rev-parse governance-baselines-20261216^{commit}` 输出的提交哈希，或用 `git bundle` 备份。标签缺失时由负责人核对哈希后恢复。
-3. **合并前后检查。** 源分支与目标工作树的 `git status --short` 均须无输出。合并前在源分支跑通 `node scripts/check.mjs --full` 和 `node scripts/check.selftest.mjs`。合并后立即在目标工作树运行 `node scripts/install-hooks.mjs`，核对钩子路径和可信标签指向，再运行 `node scripts/check.mjs`。未经负责人明确要求禁止 `git push`。
+3. **核对令牌对比分支。** 运行 `git rev-parse --verify 'refs/heads/governance/baseline^{commit}'`，它与可信标签用途不同。新克隆可能只有远端跟踪分支。请负责人核对来源和提交后，用 `git branch governance/baseline origin/governance/baseline` 建立缺失的本地分支。缺少可信来源时先报告，禁止用当前提交代替或覆盖已有引用。
+4. **合并前后检查。** 源分支与目标工作树的 `git status --short` 均须无输出。合并前在源分支跑通 `node scripts/check.mjs --full` 和 `node scripts/check.selftest.mjs`。合并后立即在目标工作树运行 `node scripts/install-hooks.mjs`，核对钩子路径和可信标签指向，再运行 `node scripts/check.mjs`。未经负责人明确要求禁止 `git push`。
 
 ### 独立 Node 网关首次启用
 
