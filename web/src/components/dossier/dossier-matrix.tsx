@@ -1,9 +1,10 @@
 import {Input} from "@capability-ui/input"
 import {Checkbox} from "@capability-ui/checkbox"
 import {Textarea} from "@capability-ui/textarea"
+import {Photo} from "./dossier-lightbox"
 import {Editor} from "./dossier-editor"
 import {searchReport} from "./outline"
-import {useState,type KeyboardEvent,type ClipboardEvent} from "react"
+import {useState,useLayoutEffect,useRef,type KeyboardEvent,type ClipboardEvent} from "react"
 import {ArrowUp,ArrowDown,X,ImagePlus} from "lucide-react"
 import {Switch} from "@capability-ui/switch"
 import {Button} from "@capability-ui/button"
@@ -13,7 +14,7 @@ import type {Asset,Of} from "@/lib/dossier-schema"
 import {assetUrl} from "@/lib/dossier-api"
 import s from "./dossier.module.css"
 
-type MatrixProps=Readonly<{block:Of<"table">;open:(index:number)=>void;editable:boolean;active:boolean;start:()=>void
+type MatrixProps=Readonly<{heading:boolean;block:Of<"table">;open:(index:number)=>void;editable:boolean;active:boolean;start:()=>void
   upload:(file:File)=>Promise<Asset>;update:(b:Of<"table">)=>void}>
 type Cell=Of<"table">["rows"][number][number]
 const value=(cell:Cell)=>typeof cell==="string"?cell:cell.text
@@ -40,7 +41,25 @@ function parseGrid(raw:string){
   return quoted?data.split("\n").map(row=>row.split("\t")):rows
 }
 
-export function Matrix({block:b,open,editable,active,start,upload,update}:MatrixProps){
+export function Matrix({heading,block:b,open,editable,active,start,upload,update}:MatrixProps){
+  const root=useRef<HTMLDivElement>(null)
+  // The shared table scrolls horizontally. In reading mode its header follows
+  // the outer document instead of trapping vertical scrolling inside the grid.
+  useLayoutEffect(()=>{
+    const el=root.current!,pane=el.closest("[data-reader]"),table=el.querySelector("table")!
+    const head=table.tHead!
+    if(editable||!pane)return
+    const pin=()=>{
+      const rect=table.getBoundingClientRect()
+      const top=Math.max(0,Math.min(pane.getBoundingClientRect().top-rect.top,rect.height-head.offsetHeight))
+      head.style.transform="translateY("+top+"px)"
+    }
+    const observer=new ResizeObserver(pin)
+    observer.observe(table)
+    observer.observe(pane.firstElementChild!)
+    pane.addEventListener("scroll",pin)
+    return ()=>{observer.disconnect();pane.removeEventListener("scroll",pin);head.style.transform=""}
+  },[editable])
   const [pasteError,notify]=useState('')
   const [diff,set]=useState(false)
   const [hidden,hide]=useState<number[]>([])
@@ -116,23 +135,24 @@ export function Matrix({block:b,open,editable,active,start,upload,update}:Matrix
   const diffSwitch=b.diffToggle&&<label className="flex items-center gap-2">仅看差异行<Switch checked={diff} onCheckedChange={set}/>
     {diff&&<span>显示 {rows.length} / {b.rows.length} 行</span>}</label>
   const actionWidth=editable?21:0
-  return <div className={s.matrix+" group/matrix relative"}>
+  return <div ref={root} className={s.matrix+" group/matrix relative"}>
     <div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
-      <strong className="mr-auto text-sm">{input("caption","表格标题",b.caption??"",caption=>patch({caption}))}</strong>
+      {heading?<h2 className="mr-auto">{b.caption}</h2>:
+        <strong className="mr-auto text-sm">{input("caption","表格标题",b.caption??"",caption=>patch({caption}))}</strong>}
+      {!editable&&diffSwitch}
       {editable&&<><div className={controls+" flex items-center gap-2"}>
         <label>允许排序 <Switch checked={!!b.sortable} onCheckedChange={sortable=>{reset();patch({sortable})}}/></label>
         <label>差异开关 <Switch checked={!!b.diffToggle} onCheckedChange={diffToggle=>{reset();patch({diffToggle})}}/></label>
       </div>{diffSwitch}</>}
     </div>
-    {!editable&&<div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-muted/50 p-2 text-xs">
-      <strong className="mr-auto">{cols.length-1} 列 × {rows.length} 行</strong>
+    {!editable&&<div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+      <strong className="order-last text-muted-foreground">{cols.length-1} 列 × {rows.length} 行</strong>
       {b.columns.length>2&&<div className="mr-auto flex flex-wrap gap-2">{b.columns.map((c,j)=>j>0&&
         <label key={j} className="flex items-center gap-1"><Checkbox className="size-4" aria-label={c||"列 "+j} checked={cols.includes(j)}
           disabled={cols.length===2&&cols.includes(j)} onCheckedChange={checked=>{
             hide(checked?hidden.filter(x=>x!==j):[...hidden,j])
             if(column===j)order({column:-1,dir:1})
           }}/>{c||"列 "+j}</label>)}</div>}
-      {diffSwitch}
     </div>}
     <div className="relative flex min-w-0">
       <Table className="table-fixed border-separate border-spacing-0" style={{minWidth:"calc(var(--spacing) * "+(cols.length*29+actionWidth)+")"}}>
@@ -154,7 +174,7 @@ export function Matrix({block:b,open,editable,active,start,upload,update}:Matrix
             </div>
           </TableHead>
         })}{editable&&<TableHead className="w-21 bg-muted"><span className="sr-only">行操作</span></TableHead>}</TableRow></TableHeader>
-        <TableBody>{rows.map(({row,i})=><TableRow key={i} className="group/row">{cols.map(j=>{
+        <TableBody>{rows.map(({row,i})=><TableRow data-nav-anchor={"block:"+b.id+":"+i} key={i} className="group/row">{cols.map(j=>{
           const cell=row[j],val=typeof cell==="string"?{text:cell}:cell
           function change(next:Cell){patch({rows:b.rows.map((r,k)=>k===i?r.map((x,l)=>l===j?next:x):r)})}
           return <TableCell key={j} data-cell={i+":"+j} onClick={e=>{
@@ -162,9 +182,9 @@ export function Matrix({block:b,open,editable,active,start,upload,update}:Matrix
           }} data-tone={/^[√✓]$/.test(val.text)?"success":undefined}
             className={"group/cell border-b "+(!j?frozen+" z-2 bg-card font-medium":"relative "+(val.text.length>54?"text-left":"text-center"))+
               (/^[×—]$/.test(val.text)?" text-muted-foreground":/^[√✓]$/.test(val.text)?" font-bold":"")}>
-            {val.assetId&&<Button variant="ghost" size="content" className="w-full cursor-zoom-in border-0" onClick={()=>open(
-              b.rows.slice(0,i+1).flatMap((r,k)=>k===i?r.slice(0,j):r).filter(c=>typeof c==="object"&&c.assetId).length)}>
-              <img alt={val.text} className="h-22 w-full object-contain" src={assetUrl(val.assetId)}/></Button>}
+            {val.assetId&&<Photo preview={()=>open(
+              b.rows.slice(0,i+1).flatMap((r,k)=>k===i?r.slice(0,j):r).filter(c=>typeof c==="object"&&c.assetId).length)}
+              alt={val.text||b.columns[j]} className="h-22 w-full object-contain" src={assetUrl(val.assetId)}/>}
             {input(i+":"+j,"单元格",val.text,text=>change(write(cell,text)),i,j)}
             {val.badge&&<Badge data-tone={val.badgeTone} variant="secondary">{val.badge}</Badge>}
             {editable&&<span className={reveal+" absolute right-0 rounded bg-card "+(val.assetId?"bottom-0":"top-0")}>

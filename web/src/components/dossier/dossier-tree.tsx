@@ -1,23 +1,74 @@
 import {useEffectEvent,useEffect,useRef,useState} from "react"
-import {MoreHorizontal,Plus,ChevronDown,ChevronRight,Flag,Focus,ImageIcon,PanelLeftClose,Table2} from "lucide-react"
+import {FileText,Layers,ChartNoAxesColumn,ArrowLeftRight,Building2,Files,Link2,Network,Search,MoreHorizontal,Plus,ChevronDown,ChevronRight,Flag,Focus,ImageIcon,PanelLeftClose,Table2} from "lucide-react"
 import {Popover,PopoverContent,PopoverTrigger} from "@capability-ui/popover"
 import {Input} from "@capability-ui/input"
 import {Button} from "@capability-ui/button"
-import {searchReport,type Hit,type outline} from "./outline"
+import {type Hit,type outline} from "./outline"
 import s from "./dossier.module.css"
 
-type TreeProps=Readonly<{all:ReturnType<typeof outline>;rows:ReturnType<typeof outline>;active:string;progress:number;project:string;flags:boolean;filter:(v:boolean)=>void;width:number;resize:(n:number)=>void
-  result:(hit:Hit)=>void;jump:(id:string,point?:string)=>void;focus:(id:string)=>void;hide:()=>void;editable:boolean;onAddRoot:()=>void
+type TreeProps=Readonly<{hidden:boolean;query:string;search:(q:string)=>void;matches:Hit[];rows:ReturnType<typeof outline>;active:string;progress:number;flags:boolean;filter:(v:boolean)=>void;width:number;resize:(n:number)=>void
+  jump:(id:string,point?:ReturnType<typeof outline>[number]["points"][number])=>void;focus:(id:string)=>void;hide:()=>void;editable:boolean;onAddRoot:()=>void
   onAddSibling:(id:string)=>void;onAddChild:(id:string)=>void;onToggleFlag:(id:string)=>void
   onMove:(id:string,delta:number)=>void;onDelete:(id:string)=>void}>
-export function Tree({all,progress,project,flags,filter,width,resize,result,rows,active,jump,focus,hide,editable,onAddRoot,onAddSibling,onAddChild,onToggleFlag,onMove,onDelete}:TreeProps){
+type SearchProps=Pick<TreeProps,"query"|"search"|"matches"|"flags"|"rows">&Readonly<{result:(hit:Hit)=>void}>
+export function ReportSearch({query,search,matches,flags,rows,result}:SearchProps){
+  const [choice,choose]=useState(0)
+  const [list,display]=useState(false)
+  const panel=useRef<HTMLDivElement>(null)
+  const term=query.trim()
+  const selected=Math.min(choice,matches.length-1)
+  function pick(hit:Hit){search("");display(false);panel.current?.querySelector("input")?.blur();result(hit)}
+  const popup=!!term&&list
+  useEffect(()=>{
+    if(popup)panel.current?.querySelector('[aria-selected=true]')?.scrollIntoView({block:"nearest"})
+  },[selected,popup])
+  function excerpt(text:string){
+    const i=text.toLocaleLowerCase().indexOf(term.toLocaleLowerCase())
+    return <>{i>14?"…":""}{text.slice(Math.max(0,i-14),i)}<mark>{text.slice(i,i+term.length)}</mark>{text.slice(i+term.length,i+32)}</>
+  }
+  return <div ref={panel} className={s.finder}>
+        <Search aria-hidden className="absolute left-3 size-4 text-muted-foreground"/>
+        {!query&&<kbd className="absolute right-3 rounded border bg-card px-1 text-xs text-muted-foreground">/</kbd>}
+        <Input className="bg-muted/40 px-9" type="search" role="combobox" aria-label="搜索目录或正文" aria-expanded={popup} aria-controls="dossier-results"
+          aria-activedescendant={popup&&selected>=0?"match-"+selected:undefined} placeholder="搜索目录或正文" value={query}
+          onFocus={()=>display(true)} onBlur={()=>display(false)} onChange={e=>{search(e.target.value);display(true);choose(0)}}
+          onKeyDown={e=>{
+            if(e.nativeEvent.isComposing)return
+            if(e.key==="Escape"){search("");display(false);e.currentTarget.blur()}
+            if(e.key==="Enter"&&matches[selected]){e.preventDefault();pick(matches[selected]);e.currentTarget.blur()}
+            if(matches.length&&["ArrowUp","ArrowDown"].includes(e.key)){
+              e.preventDefault();display(true);choose((selected+(e.key==="ArrowDown"?1:-1)+matches.length)%matches.length)
+            }
+          }}/>
+        {popup&&<div id="dossier-results" role="listbox" className={s.results} onMouseDown={e=>e.preventDefault()}>
+          {matches.length>0&&<p className="p-2 text-xs text-muted-foreground">{matches.length} 个匹配结果</p>}
+          {!matches.length&&<p className="p-3 text-sm">无匹配内容</p>}
+          {matches.map((hit,i)=><Button key={i} size="content" variant="ghost" role="option" id={"match-"+i} aria-selected={selected===i}
+            className="block w-full border-0 p-2 text-left whitespace-normal aria-selected:bg-muted" onClick={()=>pick(hit)}>
+            <span className="block text-xs text-muted-foreground">{hit.path}</span>{excerpt(hit.text)}{flags&&!rows.some(r=>r.node.id===hit.id)&&<small className="block text-destructive">定位时退出红旗筛选</small>}
+          </Button>)}
+        </div>}
+      </div>
+}
+
+function chapterIcon(title:string){
+  if(/竞品|对比/.test(title))return ArrowLeftRight
+  if(/行业|分类/.test(title))return Layers
+  if(/市场|销售/.test(title))return ChartNoAxesColumn
+  if(/公司|企业/.test(title))return Building2
+  if(/标书|采购/.test(title))return Files
+  if(/资料|来源/.test(title))return Link2
+  return FileText
+}
+
+export function Tree({hidden,query,search,matches,progress,flags,filter,width,resize,rows,active,jump,focus,hide,editable,onAddRoot,onAddSibling,onAddChild,onToggleFlag,onMove,onDelete}:TreeProps){
   const [menu,show]=useState("")
   function create(fn:()=>void){filter(false);search("");fn()}
-  const [query,search]=useState("")
-  const [choice,choose]=useState(0)
-  const [level,setLevel]=useState(3)
-  const [list,display]=useState(false)
-  const [open,set]=useState(()=>new Set(rows.filter(r=>r.parents.length<2).map(r=>r.node.id)))
+  const [level,setLevel]=useState(0)
+  const [open,set]=useState(()=>{
+    const comparison=rows.find(r=>r.matrix&&r.parents.length&&r.node.blocks.some(b=>b.type==="table"&&b.rows.some(row=>row.some(c=>typeof c==="object"&&c.assetId))))
+    return new Set([rows[0]?.node.id,...comparison?.parents.map(p=>p.id)??[]])
+  })
   const panel=useRef<HTMLElement>(null)
   const current=rows.find(r=>r.node.id===active||r.points.some(p=>p.id===active))
   const point=current?.points.find(p=>p.id===active)
@@ -36,7 +87,7 @@ export function Tree({all,progress,project,flags,filter,width,resize,result,rows
     return ()=>clearTimeout(timer)
   },[flags])
   useEffect(()=>{
-    if(query)return
+    if(query||hidden)return
     const timer=setTimeout(()=>{set(old=>new Set([...old,...JSON.parse(path)]))},0)
     const frame=setTimeout(()=>{
       const el=panel.current?.querySelector('[aria-current="true"]')
@@ -44,10 +95,10 @@ export function Tree({all,progress,project,flags,filter,width,resize,result,rows
       if(!el||!nav)return
       const bounds=nav.getBoundingClientRect(),row=el.getBoundingClientRect()
       const distance=row.top-bounds.top-(bounds.height-row.height)*.38
-      if(distance)nav.scrollBy({top:distance,behavior:"smooth"})
+      if(row.top<bounds.top||row.bottom>bounds.bottom)nav.scrollBy({top:distance,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"})
     },32)
     return ()=>{clearTimeout(frame);clearTimeout(timer)}
-  },[active,path,query])
+  },[active,path,query,hidden])
   const first=new Map<string|null,string>(),last=new Map<string|null,string>()
   for(const {node} of rows){
     if(!first.has(node.parent))first.set(node.parent,node.id)
@@ -55,51 +106,20 @@ export function Tree({all,progress,project,flags,filter,width,resize,result,rows
   }
   const keep=new Set<string>()
   const term=query.trim()
-  const matches=searchReport(all,project,term)
   const byId=new Map(rows.map(r=>[r.node.id,r]))
   for(const hit of matches){
     keep.add(hit.id)
     for(const parent of byId.get(hit.id)?.parents??[])keep.add(parent.id)
   }
-  const selected=Math.min(choice,matches.length-1)
-  function pick(hit:Hit){search("");display(false);panel.current?.querySelector("input")?.blur();result(hit)}
-  const popup=!!term&&list
-  useEffect(()=>{
-    if(popup)panel.current?.querySelector('[aria-selected=true]')?.scrollIntoView({block:"nearest"})
-  },[selected,popup])
-  function excerpt(text:string){
-    const i=text.toLocaleLowerCase().indexOf(term.toLocaleLowerCase())
-    return <>{i>14?"…":""}{text.slice(Math.max(0,i-14),i)}<mark>{text.slice(i,i+term.length)}</mark>{text.slice(i+term.length,i+32)}</>
-  }
-  return <aside className={s.tree} ref={panel} style={{width}}>
+  return <aside hidden={hidden} className={s.tree} ref={panel} style={{width}}>
     <div className="grid gap-3 border-b p-3">
-      <div className="flex items-center justify-between"><strong>分支目录</strong><span className="ml-auto text-xs text-muted-foreground tabular-nums">{progress}%</span>
+      <div className="flex items-center justify-between"><strong className="flex items-center gap-2 text-sm"><Network className="size-4 text-primary"/>调研分支</strong><span className="ml-auto text-xs text-muted-foreground tabular-nums">{progress}%</span>
         <Button size="icon-sm" variant="ghost" aria-label="收起目录" onClick={hide}><PanelLeftClose/></Button></div>
-      <div className="h-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="阅读进度" aria-valuenow={progress}>
+      <div className="order-last h-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="阅读进度" aria-valuenow={progress}>
         <div className="h-full bg-primary" style={{width:progress+"%"}}/>
       </div>
-      <div className="relative">
-        <Input type="search" role="combobox" aria-label="搜索目录或正文" aria-expanded={popup} aria-controls="dossier-results"
-          aria-activedescendant={popup&&selected>=0?"match-"+selected:undefined} placeholder="搜索目录或正文" value={query}
-          onFocus={()=>display(true)} onBlur={()=>display(false)} onChange={e=>{search(e.target.value);display(true);choose(0)}}
-          onKeyDown={e=>{
-            if(e.nativeEvent.isComposing)return
-            if(e.key==="Escape"){search("");display(false);e.currentTarget.blur()}
-            if(e.key==="Enter"&&matches[selected]){e.preventDefault();pick(matches[selected]);e.currentTarget.blur()}
-            if(matches.length&&["ArrowUp","ArrowDown"].includes(e.key)){
-              e.preventDefault();display(true);choose((selected+(e.key==="ArrowDown"?1:-1)+matches.length)%matches.length)
-            }
-          }}/>
-        {popup&&<div id="dossier-results" role="listbox" className={s.results} onMouseDown={e=>e.preventDefault()}>
-          {!matches.length&&<p className="p-3 text-sm">无匹配内容</p>}
-          {matches.map((hit,i)=><Button key={i} size="content" variant="ghost" role="option" id={"match-"+i} aria-selected={selected===i}
-            className="block w-full border-0 p-2 text-left whitespace-normal aria-selected:bg-muted" onClick={()=>pick(hit)}>
-            <span className="block text-xs text-muted-foreground">{hit.path}</span>{excerpt(hit.text)}{flags&&!byId.has(hit.id)&&<small className="block text-destructive">定位时退出红旗筛选</small>}
-          </Button>)}
-        </div>}
-      </div>
       <div className={s.levels+" flex flex-wrap items-center gap-1"}>{[2,3,Infinity].map(d=>
-        <Button key={d} aria-pressed={level===d} variant={level===d?"secondary":"ghost"} size="xs" onClick={()=>{search("");expand(d)}}>{d===Infinity?"全部":d+"层"}</Button>)}
+        <Button key={d} aria-label={d===Infinity?"全部":d+"层"} aria-pressed={level===d} variant={level===d?"secondary":"ghost"} size="xs" onClick={()=>{search("");expand(d)}}>{d===Infinity?"全部展开":d+" 层"}</Button>)}
         <Button size="xs" variant={flags?"secondary":"ghost"} aria-pressed={flags} onClick={()=>{
           search("")
           filter(!flags)
@@ -111,17 +131,18 @@ export function Tree({all,progress,project,flags,filter,width,resize,result,rows
       {rows.map(({node:n,parents,points,children,images,matrix})=>{
         if(term?!keep.has(n.id):parents.some(p=>!open.has(p.id)))return null
         const expanded=!!(term||open.has(n.id))
+        const Icon=chapterIcon(n.title)
         const canFocus=children||!!n.blocks.length||!!n.sources.length
-        return <div key={n.id}><div data-menu={menu===n.id} className={s.branch+" group"} aria-current={active===n.id} data-node={n.id} data-edit={editable}>
+        return <div key={n.id}><div data-menu={menu===n.id} className={s.branch+" group"} aria-current={active===n.id} data-root={!parents.length} data-node={n.id} data-edit={editable}>
           {parents.slice(-6).map(p=>{
             const next=parents[parents.indexOf(p)+1]??n
             return <i key={p.id} data-last={last.get(next.parent)===next.id}/>
           })}
           {children||points.length?<Button size="icon-xs" variant="ghost" aria-label={"展开或折叠"+n.title} aria-expanded={expanded}
             onClick={()=>{const next=new Set(open);if(expanded)next.delete(n.id);else next.add(n.id);set(next);setLevel(0);search("")}}>
-            {expanded?<ChevronDown/>:<ChevronRight/>}</Button>:<span className="w-6 shrink-0"/>}
+            {expanded?<ChevronDown/>:<ChevronRight/>}</Button>:<span className={s.dot}/>}
           <Button variant="ghost" className="min-w-0 flex-1 shrink justify-start gap-1 px-1 text-left" title={n.title} onClick={()=>jump(n.id)}>
-            {n.flag&&<Flag className="size-3 shrink-0 fill-destructive text-destructive"/>}<span className="truncate">{n.title||"未命名"}</span>
+            {!n.flag&&!parents.length&&<Icon className="size-3 shrink-0 text-primary"/>}{n.flag&&<Flag className="size-3 shrink-0 fill-destructive text-destructive"/>}<span className="truncate">{n.title||"未命名"}</span>
             {(matrix||images>0)&&<small className="ml-auto flex items-center gap-1 tabular-nums">
               {matrix&&<span className={s.pill}><Table2 className="size-3"/>{matrix}</span>}{images>0&&<><ImageIcon className="size-3"/>{images}</>}
             </small>}
@@ -152,8 +173,8 @@ export function Tree({all,progress,project,flags,filter,width,resize,result,rows
             {pt.children?<Button size="icon-xs" variant="ghost" aria-label={"展开或折叠"+pt.label} aria-expanded={opened}
               onClick={()=>{const next=new Set(open);if(opened)next.delete(pt.id);else next.add(pt.id);set(next);setLevel(0);search("")}}>
               {opened?<ChevronDown/>:<ChevronRight/>}</Button>:<span className={s.dot}/>}
-            <Button variant="ghost" size="xs" title={pt.label} className="min-w-0 flex-1 justify-start px-1" onClick={()=>jump(n.id,pt.id)}>
-              <span className="truncate">{pt.label||(editable&&<span className={s.placeholder}>输入要点…</span>)}</span>
+            <Button variant="ghost" size="xs" title={pt.label} className="min-w-0 flex-1 justify-start px-1" onClick={()=>jump(n.id,pt)}>
+              <span className="truncate">{pt.label||(editable&&<span className={s.placeholder}>输入要点…</span>)}</span>{!!pt.images&&<small className="ml-auto flex items-center gap-1"><ImageIcon className="size-3"/>{pt.images}</small>}
             </Button>
           </div>
         })}
@@ -161,8 +182,9 @@ export function Tree({all,progress,project,flags,filter,width,resize,result,rows
       })}
     </nav>
     {editable&&<Button variant="ghost" className="m-2 border border-dashed text-muted-foreground" onClick={()=>create(onAddRoot)}><Plus/>新建一级章节</Button>}
-    <div role="separator" aria-label="调整目录宽度" aria-orientation="vertical" className={s.resize}
+    <div role="separator" aria-label="调整目录宽度" aria-orientation="vertical" className={s.resize} tabIndex={0} aria-valuemin={260} aria-valuemax={580} aria-valuenow={width}
+      onKeyDown={e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();resize(Math.min(580,Math.max(260,width+(e.key==="ArrowLeft"?-16:16))))}}}
       onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
-      onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))resize(Math.max(240,Math.min(560,e.clientX-panel.current!.getBoundingClientRect().left)))}}/>
+      onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))resize(Math.max(260,Math.min(580,e.clientX-panel.current!.getBoundingClientRect().left)))}}/>
   </aside>
 }

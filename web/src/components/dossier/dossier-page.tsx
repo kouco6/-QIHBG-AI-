@@ -1,14 +1,14 @@
 import {useEffect,useRef,useState,useMemo,useLayoutEffect} from "react"
-import {Maximize,Minimize,ArrowLeft,Download,Trash2,Undo2,Redo2,PanelLeftOpen,Plus,Sparkles,Upload} from "lucide-react"
+import {BookOpen,ChartNoAxesCombined,PencilLine,Maximize,Minimize,ArrowLeft,Download,Trash2,Undo2,Redo2,PanelLeftOpen,Plus,Sparkles,Upload} from "lucide-react"
 import {Button} from "@capability-ui/button"
 import {Input} from "@capability-ui/input"
 import {Badge} from "@capability-ui/badge"
 import {ConfirmDialog} from "@capability-ui/confirm-dialog"
 import {api,route,exportUrl} from "@/lib/dossier-api"
-import {dossier,type Chapter,type Meta,type Project} from "@/lib/dossier-schema"
+import {dossier,flatten,pictures,type Chapter,type Meta,type Project} from "@/lib/dossier-schema"
 import type {LeaveGuard} from "../templates-page"
 import {outline,locate,searchReport,type Hit} from "./outline"
-import {Tree} from "./dossier-tree"
+import {Tree,ReportSearch} from "./dossier-tree"
 import {PlatformApiError} from "@/lib/platform-api"
 import {Reader} from "./dossier-reader"
 import {Lightbox,type Album} from "./dossier-lightbox"
@@ -112,38 +112,76 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     media.addEventListener("change",changed)
     return ()=>media.removeEventListener("change",changed)
   },[])
-  const [full,fullscreen]=useState(false)
+  const [full,fullscreen]=useState(!fresh)
+  const [enhanced,enhance]=useState(false)
+  const [query,search]=useState("")
   const [width,resize]=useState(304)
   const [flags,filter]=useState(false)
   const [progress,measure]=useState(0)
   const [target,go]=useState<{id:string;hit?:Hit;instant?:boolean}>()
   const stop=useRef(0)
   const panel=useRef<HTMLDivElement>(null)
-  const anchor=useRef<{el:HTMLElement;y:number}|null>(null)
+  const anchor=useRef<{el:HTMLElement;y:number;block?:string}|null>(null)
   function reflow(change:()=>void){
     stop.current=0
     const area=panel.current
-    if(area&&area.scrollTop>0&&!anchor.current){
+    if(area&&area.scrollTop>0){
       const top=area.getBoundingClientRect().top
-      const el=Array.from(area.querySelectorAll<HTMLElement>("h2,[data-content]")).find(el=>el.getBoundingClientRect().bottom>top)
-      if(el)anchor.current={el,y:el.getBoundingClientRect().top}
+      const el=Array.from(area.querySelectorAll<HTMLElement>("[data-point],h2,[data-content]:not([data-content=bullets])")).find(el=>el.getBoundingClientRect().bottom>top)
+      if(el)anchor.current={el,y:el.getBoundingClientRect().top-top,block:el.closest<HTMLElement>("[data-block]")?.dataset.block}
     }
     change()
+    const snapshot=anchor.current
+    requestAnimationFrame(()=>{if(anchor.current===snapshot)anchor.current=null})
   }
   useLayoutEffect(()=>{
     const point=anchor.current
-    if(point&&panel.current&&point.el.isConnected)panel.current.scrollTop+=point.el.getBoundingClientRect().top-point.y
+    const area=panel.current
+    if(point&&area){
+      const el=point.el.isConnected?point.el:point.block?
+        area.querySelector<HTMLElement>('[data-block="'+CSS.escape(point.block)+'"]'):null
+      if(el?.getClientRects().length)area.scrollTop+=el.getBoundingClientRect().top-area.getBoundingClientRect().top-point.y
+    }
     anchor.current=null
   })
+  // Measure after layout changes. During scrolling only look up the nearest
+  // visible heading, point or matrix row, even in a long illustrated report.
   useEffect(()=>{
-    const area=panel.current!
-    const update=()=>measure(Math.round(Math.max(0,Math.min(1,area.scrollTop/Math.max(1,area.scrollHeight-area.clientHeight)))*100))
-    const observer=new ResizeObserver(update)
-    observer.observe(area);observer.observe(area.firstElementChild!)
+    const area=panel.current!,article=area.firstElementChild!
+    let anchors:{id:string;top:number}[]=[]
+    const update=()=>{
+      const y=area.scrollTop
+      measure(Math.round(Math.max(0,Math.min(1,y/Math.max(1,area.scrollHeight-area.clientHeight)))*100))
+      if(performance.now()<stop.current||!anchors.length)return
+      let lo=0,hi=anchors.length
+      while(lo<hi){
+        const mid=(lo+hi)>>1
+        if(anchors[mid].top<=y+84)lo=mid+1
+        else hi=mid
+      }
+      select(anchors[Math.max(0,lo-1)].id)
+    }
+    const refresh=()=>{
+      const start=area.getBoundingClientRect().top-area.scrollTop
+      anchors=[]
+      for(const el of article.querySelectorAll<HTMLElement>("section[data-chapter],[data-point],[data-nav-anchor]")){
+        if(!el.getClientRects().length)continue
+        anchors.push({id:el.dataset.point??el.dataset.navAnchor??el.dataset.chapter!,top:el.getBoundingClientRect().top-start})
+      }
+      update()
+    }
+    const observer=new ResizeObserver(refresh)
+    observer.observe(article);observer.observe(area)
     area.addEventListener("scroll",update)
-    return ()=>{observer.disconnect();area.removeEventListener("scroll",update);CSS.highlights?.delete("dossier-match")}
-  },[])
+    return ()=>{observer.disconnect();area.removeEventListener("scroll",update)}
+  },[p.nodes,flags,scope,edit,enhanced])
+  useEffect(()=>()=>{CSS.highlights?.delete("dossier-match")},[])
   const rows=useMemo(()=>outline(p.nodes),[p.nodes])
+  const matches=useMemo(()=>searchReport(rows,p.name,query.trim()),[rows,p.name,query])
+  const imageCount=useMemo(()=>{
+    const hashes=new Map(p.assets.map(a=>[a.id,a.sha256]))
+    return new Set(p.nodes.flatMap(n=>flatten(n.blocks).flatMap(pictures).map(i=>hashes.get(i.assetId)))).size
+  },[p.assets,p.nodes])
   const flagged=useMemo(()=>{
     const keep=new Set<string>()
     for(const {node,parents} of rows)if(node.flag){
@@ -157,6 +195,23 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
   const current=rows.find(r=>r.node.id===scope)
   const treeRows=flags?flagged:rows
   const chapterId=rows.find(r=>r.points.some(pt=>pt.id===active))?.node.id??active
+  const memory="dossier:position:"+p.owner+":"+p.id
+  useLayoutEffect(()=>{
+    if(edit||flags||scope)return
+    const area=panel.current!
+    let y=area.scrollTop,timer:ReturnType<typeof setTimeout>|undefined
+    const save=()=>{
+      clearTimeout(timer)
+      try{localStorage.setItem(memory,String(y))}catch{/* Storage may be disabled. */}
+    }
+    const scroll=()=>{y=area.scrollTop;clearTimeout(timer);timer=setTimeout(save,200)}
+    area.addEventListener("scroll",scroll)
+    window.addEventListener("pagehide",save)
+    return ()=>{save();area.removeEventListener("scroll",scroll);window.removeEventListener("pagehide",save)}
+  },[edit,flags,scope,memory])
+  useLayoutEffect(()=>{
+    try{if(!fresh)panel.current!.scrollTop=Number(localStorage.getItem(memory))||0}catch{/* Private browsing. */}
+  },[memory,fresh])
   function toggleFlags(v:boolean){
     filter(v);focus("");activate("")
     const id=v?rows.find(r=>r.node.flag)?.node.id:chapterId
@@ -187,16 +242,36 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     if(!el)return
     CSS.highlights?.delete("dossier-match")
     const dest=locate(el,target.hit)
-    stop.current=performance.now()+(target.instant?80:900)
-    const align=()=>{
-      if(target.hit)dest.scrollIntoView({block:"center",inline:"center",behavior:target.instant?"instant":"smooth"})
-      else area.scrollTo({top:area.scrollTop+el.getBoundingClientRect().top-area.getBoundingClientRect().top,
-        behavior:target.instant||matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"})
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches
+    const flash=()=>{
+      if(!reduced)dest.animate([{backgroundColor:"color-mix(in srgb,var(--primary) 19%,var(--card))"},{backgroundColor:"transparent"}],1500)
     }
+    const align=()=>{
+      if(target.hit?.cell||target.hit?.term)dest.scrollIntoView({block:"center",inline:"center",behavior:"instant"})
+      else area.scrollTop=position()
+    }
+    const heading=target.hit?dest:el
+    const position=()=>area.scrollTop+heading.getBoundingClientRect().top-area.getBoundingClientRect().top-
+      (target.hit?heading.dataset.content==="table"?24:60:0)
+    if(!target.instant&&!reduced&&!target.hit?.cell){
+      const from=area.scrollTop,to=Math.max(0,Math.min(position(),area.scrollHeight-area.clientHeight))
+      const duration=Math.min(650,200+Math.sqrt(Math.abs(to-from))*4),start=performance.now()
+      let frame=0
+      stop.current=Infinity
+      const tick=(now:number)=>{
+        if(!stop.current)return
+        const t=Math.max(0,Math.min(1,(now-start)/duration))
+        area.scrollTop=from+(to-from)*(1-(1-t)**3)
+        if(t<1)frame=requestAnimationFrame(tick)
+        else{stop.current=performance.now()+80;flash()}
+      }
+      frame=requestAnimationFrame(tick)
+      return ()=>{cancelAnimationFrame(frame);stop.current=0}
+    }
+    stop.current=performance.now()+80
     align()
-    dest.animate([{backgroundColor:"color-mix(in srgb,var(--primary) 19%,var(--card))"},{backgroundColor:"transparent"}],1500)
+    flash()
     // Earlier chapters can change height as charts and diagrams mount on return.
-    if(!target.instant)return
     const observer=new ResizeObserver(()=>{if(stop.current)align()})
     observer.observe(area.firstElementChild!)
     const timer=setTimeout(()=>observer.disconnect(),900)
@@ -230,13 +305,15 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     }).catch(e=>{report(e);return undefined}).finally(()=>{pending.current=null;lock(false)})
   }
   useLayoutEffect(()=>{
-    const key=(e:KeyboardEvent)=>{
-      if(e.key==="/"&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.isComposing&&!album&&!question&&
+    const shortcut=(e:KeyboardEvent)=>{
+      if((e.key==="/"&&!e.metaKey&&!e.ctrlKey||full&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k")&&!e.altKey&&!e.isComposing&&!album&&!question&&
         !(e.target as Element)?.closest?.("input,textarea,[contenteditable=true],[role=dialog]")){
         e.preventDefault()
-        if(hidden)reflow(()=>hide(false))
+        e.stopPropagation()
         requestAnimationFrame(()=>panel.current?.closest("."+s.work)?.querySelector<HTMLInputElement>('input[type="search"]')?.focus())
       }
+    }
+    const key=(e:KeyboardEvent)=>{
       if(e.isComposing||e.keyCode===229)return
       if(edit&&!album&&!question&&!uploading&&(e.ctrlKey||e.metaKey)&&!e.altKey&&
         !(e.target as Element)?.closest?.('input[type="search"],[role=dialog]')&&["z","y"].includes(e.key.toLowerCase())){
@@ -245,11 +322,12 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();save()}
       if(e.key==="Escape"&&!e.isComposing&&!album&&!question&&!e.defaultPrevented)activate("")
     }
+    addEventListener("keydown",shortcut,true)
     addEventListener("keydown",key)
     const elapsed=Date.now()-lastChange.current
     const timer=dirty&&!busy&&!blocked&&!error&&!invalid&&!question&&!uploading
       ?setTimeout(save,flush.current?0:Math.max(0,1200-elapsed)):undefined
-    return ()=>{removeEventListener("keydown",key);clearTimeout(timer)}
+    return ()=>{removeEventListener("keydown",shortcut,true);removeEventListener("keydown",key);clearTimeout(timer)}
   })
   async function batch(files:File[]){
     stage("上传中…")
@@ -311,22 +389,34 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     if(!blocked)fail("")
     if(!last.nodes.some(n=>n.id===active))select(last.nodes[0]?.id??"")
   }
-  return <div className={s.work+(full?" "+s.full:"")} inert={!!uploading} onInputCapture={e=>{
+  function switchMode(next:"original"|"enhanced"|"edit"){
+    if(edit===(next==="edit")&&(edit||enhanced===(next==="enhanced"))){activate("");return}
+    reflow(()=>{
+      mode(next==="edit")
+      if(next!=="edit")enhance(next==="enhanced")
+      activate("")
+    })
+  }
+  return <div data-mode={edit?"edit":enhanced?"enhanced":"original"} className={s.work+(full?" "+s.full:"")} inert={!!uploading} onInputCapture={e=>{
     inputEvent.current=e.target
     queueMicrotask(()=>{inputEvent.current=null})
   }} onPointerDown={e=>{
     if(!(e.target as Element).closest("button,a,input,textarea,label,dialog,[data-inline],[data-slot=popover-content],[role=dialog],[role=listbox],[role=switch]"))activate("")
   }}>
     <div className={s.toolbar}>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={()=>location.hash=route}><ArrowLeft/>项目列表</Button>
-      <h1 className="min-w-0 flex-1 truncate border-l pl-3 font-semibold">{p.name}</h1>
-      <span role="status" title={invalid} className={"text-xs "+(invalid||error?"text-destructive":"text-muted-foreground")}>
-        {invalid?"待修正，暂未保存":uploading?uploading:busy?"保存中…":dirty?"未保存…":"已保存 ✓"}</span>
-      <Reader.FlagFilter flags={flags} toggleFlags={toggleFlags}/>
-      <div className="flex rounded-lg bg-muted p-1">
-        {["阅读","编辑"].map((name,i)=><Button key={name} size="xs" aria-pressed={edit===!!i}
-          variant={edit===!!i?edit?"default":"outline":"ghost"} onClick={()=>{mode(!!i);activate("")}}>{name}</Button>)}
+      <Button size="icon" title="项目列表" aria-label="项目列表" disabled={busy} onClick={()=>location.hash=route}><ArrowLeft/></Button>
+      <h1 className="min-w-0 flex-1 truncate font-semibold" title={p.name}>{p.name}</h1>
+      <div className={s.viewTabs}>
+        <Button variant="ghost" aria-pressed={!edit&&!enhanced} aria-label="阅读" onClick={()=>switchMode("original")}><BookOpen/>原文长卷</Button>
+        <Button variant="ghost" aria-pressed={!edit&&enhanced} onClick={()=>switchMode("enhanced")}><ChartNoAxesCombined/>增强阅读</Button>
+        <Button variant="ghost" aria-pressed={edit} onClick={()=>switchMode("edit")}><PencilLine/>编辑</Button>
       </div>
+      <ReportSearch query={query} search={search} matches={matches} flags={flags} rows={treeRows}
+        result={hit=>jump(hit.id,flags&&visible.some(r=>r.node.id===hit.id)?undefined:"",{...hit,reset:performance.now()})}/>
+      <Reader.FlagFilter flags={flags} toggleFlags={toggleFlags}/>
+      {!edit&&<span className={s.stats}>{rows.length} 章节 · {imageCount} 原图</span>}
+      <span role="status" title={invalid} className={"text-xs "+(invalid||error?"text-destructive":"text-muted-foreground")}>
+        {invalid?"待修正，暂未保存":uploading?uploading:busy?"保存中…":dirty?"未保存…":edit?"已保存 ✓":""}</span>
       {edit&&[false,true].map(forward=>{
         const title=forward?"重做":"撤销",empty=!(forward?future:history).length
         return <span key={title} title={empty?"暂无可"+title+"的操作":title+(forward?" (Ctrl/⌘ Shift Z)":" (Ctrl/⌘ Z)")}>
@@ -338,35 +428,24 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     </div>
     {error&&<div role="alert" className="p-2 text-sm text-destructive">{error}
       {!blocked&&dirty&&<Button size="xs" variant="ghost" onClick={save}>重试保存</Button>}</div>}
-    <div className="relative flex min-h-0 flex-1">
-      {hidden?<Button className={s.rail} aria-label="展开目录" variant="ghost" size="icon-sm" onClick={()=>reflow(()=>hide(false))}><PanelLeftOpen/></Button>:
-        <Tree all={rows} rows={treeRows} project={p.name} progress={progress} flags={flags} filter={toggleFlags} width={width}
-          resize={v=>reflow(()=>resize(v))} result={hit=>jump(hit.id,flags&&visible.some(r=>r.node.id===hit.id)?undefined:"",{...hit,reset:performance.now()})} active={active}
-          jump={(id,point)=>jump(id,undefined,point?{id,point,path:"",term:"",text:""}:undefined)} focus={id=>jump(id,id)} hide={()=>reflow(()=>hide(true))}
+    <div className={s.split+" relative flex min-h-0 flex-1"}>
+      {hidden&&<Button className={s.rail} aria-label="展开目录" variant="ghost" size="icon-sm" onClick={()=>reflow(()=>hide(false))}><PanelLeftOpen/><span>调研分支</span></Button>}
+      <Tree hidden={hidden} query={query} search={search} matches={matches} rows={treeRows} progress={progress} flags={flags} filter={toggleFlags} width={width}
+          resize={v=>reflow(()=>resize(v))} active={active}
+          jump={(id,point)=>jump(id,undefined,point?{id,point:point.id,block:point.block,cell:point.cell,reset:performance.now(),path:"",term:"",text:""}:undefined)} focus={id=>jump(id,id)} hide={()=>reflow(()=>hide(true))}
           editable={edit} onAddRoot={()=>add(null)} onAddSibling={id=>add(find(id).parent,find(id))}
-          onAddChild={id=>add(id)} onToggleFlag={id=>update(id,{flag:!find(id).flag})} onMove={move} onDelete={removeChapter}/>}
+          onAddChild={id=>add(id)} onToggleFlag={id=>update(id,{flag:!find(id).flag})} onMove={move} onDelete={removeChapter}/>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {(flags||current)&&<div className="flex items-center gap-2 border-b bg-muted/60 px-4 py-2 text-sm">
         <span className="min-w-0 flex-1 truncate">{flags?"仅看红旗 · "+visible.filter(r=>r.node.flag).length+" 个重点章节":[p.name,...(current?.parents??[]).map(n=>n.title),current?.node.title].join(" / ")}</span>
         <Button variant="outline" size="xs" onClick={()=>jump(scope||chapterId,"")}>返回全篇长卷</Button>
       </div>}
-      <div className={s.pane} ref={panel} data-reader="" onWheel={()=>stop.current=0} onPointerDown={()=>stop.current=0}
-        onScroll={e=>{
-          if(performance.now()<stop.current)return
-          const area=e.currentTarget
-          let id=visible[0]?.node.id
-          const edge=area.getBoundingClientRect().top+60
-          for(const el of area.querySelectorAll<HTMLElement>("section[data-chapter],[data-point]")){
-            if(!el.getClientRects().length)continue
-            if(el.getBoundingClientRect().top>edge)break
-            id=el.dataset.point??el.dataset.chapter!
-          }
-          select(id??"")
-        }}>
+      <div className={s.pane} ref={panel} data-reader="" tabIndex={0} aria-label="专题长卷" onWheel={()=>stop.current=0} onPointerDown={()=>stop.current=0}
+        onKeyDown={()=>stop.current=0}>
         <article className={s.report}>
           {flags&&!visible.length&&<p className="text-muted-foreground">暂无红旗章节</p>}
-          <Reader sibling={n=>add(n.parent,n)} batch={batch} hit={target?.hit} project={p} visible={visible} scope={scope} editable={edit} activeTarget={activeTarget} activate={activate}
+          <Reader flags={flags} original={!enhanced&&!edit} sibling={n=>add(n.parent,n)} batch={batch} hit={target?.hit} project={p} visible={visible} scope={scope} editable={edit} activeTarget={activeTarget} activate={activate}
             change={change} update={update} show={show} upload={upload} start={()=>{mode(true);add(null)}}/>
         </article>
       </div>

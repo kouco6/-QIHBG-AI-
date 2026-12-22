@@ -15,12 +15,29 @@ searchReport.runs=(raw:string)=>{
   return parts
 }
 searchReport.plain=(raw:string)=>searchReport.runs(raw).map(r=>r.text).join("").replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/gi,"$1")
-function points(items:Point[],prefix:string,ancestors:string[]=[]):{id:string;ancestors:string[];label:string;children:boolean}[]{
+type Branch={id:string;ancestors:string[];label:string;children:boolean;block?:string;cell?:string;images?:number}
+function points(items:Point[],prefix:string,ancestors:string[]=[]):Branch[]{
   return items.flatMap((p,i)=>{
     const id=prefix+i
     const label=searchReport.plain((p.lead?p.lead+"：":"")+p.text)
     return [{id,label,ancestors,children:!!p.children?.length},...points(p.children??[],id+".",[...ancestors,id])]
   })
+}
+function branches(b:Parameters<typeof pictures>[0]):Branch[]{
+  if(b.type==="bullets")return points(b.items,"point:"+b.id+":")
+  const id="block:"+b.id,block=b.id
+  if(b.type==="gallery"&&b.caption)return [{id,block,label:b.caption,ancestors:[],images:b.items.length,children:false}]
+  if(b.type!=="table")return []
+  const title=(c:typeof b.rows[number][number])=>searchReport.plain(typeof c==="string"?c:c.text)
+  const items:Branch[]=[{id,block,label:b.caption||"表格",children:!!b.rows.length,ancestors:[]}]
+  b.rows.forEach((row,i)=>{
+    const parent=id+":"+i
+    items.push({id:parent,block,cell:i+":0",label:title(row[0])||"第 "+(i+1)+" 行",ancestors:[id],children:row.length>1})
+    row.forEach((c,j)=>{
+      if(j)items.push({id:parent+":"+j,block,cell:i+":"+j,label:[b.columns[j],title(c)].filter(Boolean).join(" · ")||"第 "+(j+1)+" 列",ancestors:[id,parent],children:false})
+    })
+  })
+  return items
 }
 export function outline(nodes:Chapter[]){
   const groups=new Map<string|null,Chapter[]>()
@@ -38,7 +55,7 @@ export function outline(nodes:Chapter[]){
     const blocks=flatten(node.blocks)
     if(!parents.length)number++
     const table=blocks.find(b=>b.type==="table")
-    rows.push({node,parents,number,points:blocks.flatMap(b=>b.type==="bullets"?points(b.items,"point:"+b.id+":"):[]),
+    rows.push({node,parents,number,points:blocks.flatMap(branches),
       images:blocks.flatMap(pictures).length,matrix:table?(table.columns.length-1)+"×"+table.rows.length:"",children:!!next.length})
     for(let i=next.length-1;i>=0;i--)stack.push({node:next[i],parents:[...parents,node]})
   }
@@ -84,7 +101,7 @@ export function searchReport(rows:ReturnType<typeof outline>,name:string,term:st
 export function locate(section:HTMLElement,hit?:Hit){
   const heading=section.querySelector("h2")!
   if(!hit)return heading
-  if(hit.point){
+  if(hit.point&&!hit.block){
     const point=section.querySelector<HTMLElement>('[data-point="'+CSS.escape(hit.point)+'"]')
     if(point){for(const box of section.querySelectorAll("details"))if(box.contains(point))box.open=true}
     return point??heading
@@ -92,6 +109,10 @@ export function locate(section:HTMLElement,hit?:Hit){
   const block=hit.block?section.querySelector<HTMLElement>('[data-block="'+CSS.escape(hit.block)+'"]'):section
   if(!block)return heading
   const target=hit.cell?block.querySelector<HTMLElement>('[data-cell="'+hit.cell+'"]')??block:block
+  for(let parent:HTMLElement|null=target;parent&&parent!==section;parent=parent.parentElement){
+    if(parent instanceof HTMLDetailsElement)parent.open=true
+  }
+  if(!hit.term)return target
   const walker=document.createTreeWalker(target,NodeFilter.SHOW_TEXT)
   const ranges:Range[]=[]
   let focus:HTMLElement|undefined

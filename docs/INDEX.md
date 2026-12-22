@@ -333,11 +333,11 @@
 | 文件 | 主要导出或职责 |
 | --- | --- |
 | [web/src/components/dossier/dossier-editor.tsx](../web/src/components/dossier/dossier-editor.tsx) | Editor |
-| [web/src/components/dossier/dossier-lightbox.tsx](../web/src/components/dossier/dossier-lightbox.tsx) | Album、Lightbox |
+| [web/src/components/dossier/dossier-lightbox.tsx](../web/src/components/dossier/dossier-lightbox.tsx) | Album、Lightbox、Photo |
 | [web/src/components/dossier/dossier-matrix.tsx](../web/src/components/dossier/dossier-matrix.tsx) | Matrix |
 | [web/src/components/dossier/dossier-page.tsx](../web/src/components/dossier/dossier-page.tsx) | default DossierPage |
 | [web/src/components/dossier/dossier-reader.tsx](../web/src/components/dossier/dossier-reader.tsx) | Reader |
-| [web/src/components/dossier/dossier-tree.tsx](../web/src/components/dossier/dossier-tree.tsx) | Tree |
+| [web/src/components/dossier/dossier-tree.tsx](../web/src/components/dossier/dossier-tree.tsx) | ReportSearch、Tree |
 | [web/src/components/dossier/outline.ts](../web/src/components/dossier/outline.ts) | Hit、locate、outline、searchReport |
 
 ## web/src/components/ui/

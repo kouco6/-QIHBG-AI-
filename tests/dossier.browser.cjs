@@ -355,6 +355,16 @@ async function exercise(){
     await entry.getByRole("link",{name:"导出"}).click()
     await zipEntry;assert.equal(page.url(),frozenUrl)
     await entry.locator("time").click();await ready()
+    assert.equal(await btn("阅读").getAttribute("aria-pressed"),"true")
+    await click("增强阅读")
+    assert.equal(await btn("增强阅读").getAttribute("aria-pressed"),"true")
+    await click("阅读")
+    const splitter=page.getByRole("separator",{name:"调整目录宽度"})
+    const widthBefore=Number(await splitter.getAttribute("aria-valuenow"))
+    await splitter.press("ArrowRight")
+    assert.equal(Number(await splitter.getAttribute("aria-valuenow")),widthBefore+16)
+    await splitter.press("ArrowLeft")
+    await click("退出全屏")
     await click("全屏")
     assert(await btn("退出全屏").evaluate(b=>b.closest("h1")===null&&b.parentElement.parentElement.clientWidth===innerWidth))
     await press("/")
@@ -462,6 +472,21 @@ async function exercise(){
       await shot((dark?"dark":"light")+width)
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       assert.equal(await page.locator("h1:visible").count(),1)
+      const pane=page.locator("[data-reader]")
+      assert(await pane.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.clientHeight<innerHeight&&el.scrollHeight>el.clientHeight))
+      if(width===390){
+        await click("展开目录")
+        await tree("市场分析").getByText("市场分析",{exact:true}).click()
+        await btn("展开目录").waitFor()
+        await page.waitForFunction(()=>document.querySelector("[data-reader]").scrollTop>0)
+        await wait(750)
+        assert(await pane.evaluate(el=>{
+          const top=el.getBoundingClientRect().top
+          const chapter=[...el.querySelectorAll("h2")].find(h=>h.textContent==="市场分析")
+          return el.closest("[data-mode]").scrollTop===0&&chapter.getBoundingClientRect().top>=top-1&&chapter.getBoundingClientRect().top<top+el.clientHeight
+        }))
+        await pane.evaluate(el=>el.scrollTop=0)
+      }
     }
     await page.setViewportSize({width:1440,height:900})
     const zipEvent=page.waitForEvent("download")
