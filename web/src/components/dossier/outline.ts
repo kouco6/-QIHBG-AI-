@@ -32,7 +32,7 @@ function describe(blocks:Chapter["blocks"]){
   return {
     points:branches,
     assets:all.flatMap(pictures).map(item=>item.assetId),
-    matrix:table?(table.columns.length-1)+"×"+table.rows.length:"",
+    matrix:table?Math.max(1,table.columns.length-1)+"×"+table.rows.length:"",
     ids,structure:JSON.stringify([ids,branches.map(pt=>pt.id)])
   }
 }

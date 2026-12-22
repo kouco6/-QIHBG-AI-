@@ -1,5 +1,5 @@
 import {ChevronLeft,ChevronRight,X,Minus,Plus} from "lucide-react"
-import {memo,useEffect,useRef,useState,type ComponentProps} from "react"
+import {memo,useCallback,useEffect,useRef,useState,type ComponentProps} from "react"
 import {useAction} from "./use-action"
 import {createPortal} from "react-dom"
 import {Button} from "@capability-ui/button"
@@ -28,29 +28,40 @@ export function Lightbox({album,close}:LightboxProps){
   const {offset,count}=whole?{offset:0,count:album.items.length}:group
   const [ratio,measure]=useState(1)
   const [view,move]=useState(origin)
-  const drag=useRef<{id:number;x:number;y:number}|null>(null)
+  const contacts=useRef(new Map<number,{x:number;y:number}>())
+  const stage=useRef<HTMLDivElement>(null)
   const dialog=useRef<HTMLDialogElement>(null)
   const photo=useRef<HTMLImageElement>(null)
   useEffect(()=>{dialog.current?.showModal()},[])
-  useEffect(()=>{
-    const el=photo.current
+  const observe=useCallback((el:HTMLImageElement|null)=>{
     if(!el)return
+    photo.current=el
     const observer=new ResizeObserver(()=>{
       if(el.naturalWidth&&el.width)measure(el.width/el.naturalWidth)
     })
     observer.observe(el)
-    return ()=>observer.disconnect()
-  },[index])
+    return ()=>{observer.disconnect();photo.current=null;contacts.current.clear()}
+  },[])
+  useEffect(()=>{
+    const el=stage.current!
+    function wheel(e:WheelEvent){
+      e.preventDefault()
+      const r=el.getBoundingClientRect()
+      zoom(Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)
+    }
+    el.addEventListener("wheel",wheel,{passive:false})
+    return ()=>el.removeEventListener("wheel",wheel)
+  },[])
   const item=album.items[index]
   function step(delta:number){
     if(count<=1)return
     set(i=>offset+(i-offset+delta+count)%count)
     move(origin)
   }
-  function zoom(factor:number,x=0,y=0){
+  function zoom(factor:number,x=0,y=0,dx=0,dy=0){
     move(v=>{
       const zoom=Math.max(.25,Math.min(24,v.zoom*factor)),ratio=zoom/v.zoom
-      return {zoom,x:x+(v.x-x)*ratio,y:y+(v.y-y)*ratio}
+      return {zoom,x:x+(v.x-x)*ratio+dx,y:y+(v.y-y)*ratio+dy}
     })
   }
   const icon="rounded-full text-inherit hover:bg-sidebar-foreground/15 hover:text-inherit"
@@ -63,27 +74,34 @@ export function Lightbox({album,close}:LightboxProps){
     className={s.lightbox+" fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden text-sidebar-foreground backdrop-blur-sm backdrop:bg-transparent"}
     onKeyDown={e=>{if(e.key==="ArrowLeft")step(-1);if(e.key==="ArrowRight")step(1)}}>
     <div className="flex items-center gap-3 bg-sidebar/50 px-5 py-3 text-sm" onClick={e=>e.stopPropagation()}>
-      <span className="min-w-0 flex-1 truncate">{[album.path,group.caption].filter(Boolean).join(" / ")}</span>
+      <div className="min-w-0 flex-1">
+        <div className="truncate">{[album.path,group.caption].filter(Boolean).join(" / ")}</div>
+        {item.caption&&item.caption!==group.caption&&<div className="truncate text-xs opacity-80" title={item.caption}>{item.caption}</div>}
+      </div>
       {group.count<album.items.length&&<Button variant="ghost" size="sm" className={icon} aria-pressed={whole} onClick={()=>toggle(!whole)}>{whole?"仅看本组":"浏览整章"}</Button>}
       <Button variant="ghost" className={icon+" bg-sidebar-foreground/10"} size="icon-sm" aria-label="关闭" onClick={close}><X/></Button>
     </div>
-    <div data-stage="" className="relative mx-12 my-2 flex min-h-0 items-center justify-center overflow-hidden max-sm:mx-3"
-      onWheel={e=>{
-        const r=e.currentTarget.getBoundingClientRect()
-        zoom(Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)
-      }}>
-      <Photo key={item.assetId} ref={photo} onLoad={e=>measure(e.currentTarget.width/e.currentTarget.naturalWidth)} draggable={false} onClick={e=>e.stopPropagation()}
+    <div ref={stage} data-stage="" className="relative mx-12 my-2 flex min-h-0 items-center justify-center overflow-hidden max-sm:mx-3">
+      <Photo key={index+":"+item.assetId} ref={observe} draggable={false} onClick={e=>e.stopPropagation()}
         onPointerDown={e=>{
-          if(!e.isPrimary||e.button!==0)return
-          drag.current={id:e.pointerId,x:e.clientX-view.x,y:e.clientY-view.y}
+          if(e.button!==0||contacts.current.size>=2)return
+          contacts.current.set(e.pointerId,{x:e.clientX,y:e.clientY})
           e.currentTarget.setPointerCapture(e.pointerId)
         }}
-        onLostPointerCapture={()=>{drag.current=null}}
+        onLostPointerCapture={e=>{contacts.current.delete(e.pointerId)}}
         onPointerMove={e=>{
-          const start=drag.current
-          if(!start||start.id!==e.pointerId)return
-          const x=e.clientX-start.x,y=e.clientY-start.y
-          move(v=>({...v,x,y}))
+          const points=contacts.current,prev=points.get(e.pointerId)
+          if(!prev)return
+          const x=e.clientX,y=e.clientY,dx=x-prev.x,dy=y-prev.y
+          points.set(e.pointerId,{x,y})
+          const other=Array.from(points.values()).find(point=>point!==points.get(e.pointerId))
+          if(!other){move(v=>({...v,x:v.x+dx,y:v.y+dy}));return}
+          // Scale around the old midpoint, then translate to the new one.
+          const before=Math.hypot(prev.x-other.x,prev.y-other.y)
+          if(!before)return
+          const rect=stage.current!.getBoundingClientRect()
+          zoom(Math.hypot(x-other.x,y-other.y)/before,
+            (prev.x+other.x-rect.left-rect.right)/2,(prev.y+other.y-rect.top-rect.bottom)/2,dx/2,dy/2)
         }}
         style={{transform:"translate("+view.x+"px, "+view.y+"px) scale("+view.zoom+")"}} className="max-h-full max-w-full cursor-grab touch-none select-none active:cursor-grabbing" src={assetUrl(item.assetId)} alt={item.alt??item.caption??""}/>
     </div>

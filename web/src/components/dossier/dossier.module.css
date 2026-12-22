@@ -71,10 +71,8 @@
  .head{display:none}
  .record>:last-child{min-width:0}
 }
-@media(max-width:760px){
+@container (max-width:760px){
  .tree{position:absolute;inset:0 auto 0 0;z-index:12;max-width:90%;box-shadow:var(--shadow-lg)}
- .record{grid-template-columns:1fr}
- .record>:last-child{justify-content:start}
  .toolbar h1{min-width:6rem}
  .branch i{width:calc(2 * var(--u))}
 }
@@ -164,7 +162,8 @@
 .report h2{margin:0;font-weight:650;line-height:1.55}
 .report header h2{font-size:2.25rem;line-height:1.3}
 .report [data-summary]>[data-blank]{position:absolute;inset-inline:0;top:100%}
-.report [data-point]>div[data-point-tools]{bottom:calc(100% - var(--u))}
+.report [data-point]>div[data-point-tools][data-compact=false]{bottom:calc(100% - var(--u))}
+.report [data-sources]{margin-top:var(--block-gap)}
 .report [data-heading]{padding-inline-end:calc(8 * var(--u))}
 .report [data-heading]>button[aria-label="红旗"]{position:absolute;right:0;top:var(--u)}
 .report [data-children]:empty{display:none}
@@ -200,6 +199,12 @@ li[data-group=false]>[data-point]::before{content:"";position:absolute;top:.8em;
 .matrix td:first-child{background:color-mix(in srgb,var(--muted) 36%,var(--card));font-weight:600;box-shadow:none}
 .matrix td[data-tone=success]{font-size:1rem;line-height:1.3}
 .matrix th button{font-size:inherit}
+.matrix [data-wide-text]{container-type:inline-size}
+@container (min-width:34rem){
+  .matrix [data-wide-text] th:not(:last-child){width:22%}
+  .matrix [data-wide-text] th:first-child:nth-last-child(2){width:30%}
+  .matrix [data-wide-text] td:last-child{text-align:left}
+}
 .matrix :is([data-photo-tools],.rowTools,[aria-label="删除列"]){pointer-events:none}
 .matrix :is(td,th):is(:hover,:focus-within) :is([data-photo-tools],.rowTools,[aria-label="删除列"]){pointer-events:auto}
 
@@ -232,7 +237,7 @@ li[data-group=false]>[data-point]::before{content:"";position:absolute;top:.8em;
   .finder input{padding-inline:calc(2 * var(--u))}
   .results{right:3%;width:94%}
 }
-@media(max-width:760px){
+@container (max-width:760px){
   .split{flex-direction:column}
   .tree .resize{display:none}
   .work .rail{width:100%;height:calc(9 * var(--u));align-items:center;justify-content:flex-start;padding:0 calc(4 * var(--u));gap:calc(2 * var(--u));border:0;border-bottom:1px solid var(--paper-line);color:var(--primary)}
@@ -244,21 +249,26 @@ li[data-group=false]>[data-point]::before{content:"";position:absolute;top:.8em;
   .viewTabs button{height:calc(12 * var(--u))}
   .report{--indent:calc(2.5 * var(--u));--block-gap:calc(4 * var(--u));--item-gap:calc(3 * var(--u));--chapter-gap:calc(8 * var(--u));--section-gap:calc(6 * var(--u))}
   .gallery[data-many=false] img{height:clamp(calc(42 * var(--u)),32dvh,calc(77.5 * var(--u)))}
-  .lightbox>div:first-child{gap:var(--spacing);padding-inline:calc(2 * var(--spacing))}
-  .lightbox [data-light-controls]{margin-inline:var(--spacing);justify-self:center}
   .empty{gap:calc(2 * var(--u))}
   .report [data-heading] h2{min-width:0}
 }
-@media(pointer:coarse){
-  .report [data-point]:not(:focus-within)>[data-point-tools],
-  .report [data-content=bullets]:not(:focus-within)>[data-block-tools]{opacity:0;pointer-events:none}
-  .report [data-content=bullets]:focus-within>[data-block-tools]{opacity:1}
-  .report [data-point]:focus-within>[data-point-tools]{bottom:100%}
-  .report [data-block-tools]{bottom:calc(100% - var(--u))}
-  .report [data-point-tools],.report [data-block-tools]{background:var(--popover)}
-  .report .empty button,.report .blocks [data-picker] button{height:var(--block-gap);font-size:var(--text-xs)}
-  .matrix .rowTools button{height:calc(5 * var(--u))}
+@media(max-width:760px){
+  .record{grid-template-columns:1fr}
+  .record>:last-child{justify-content:start}
+  .lightbox>div:first-child{gap:var(--spacing);padding-inline:calc(2 * var(--spacing))}
+  .lightbox [data-light-controls]{margin-inline:var(--spacing);justify-self:center}
 }
+/* Use opposite ends of the insertion gap for the block and active point. */
+.report [data-block-tools][data-compact=true]{height:var(--block-gap)}
+.report [data-point-tools][data-compact=true]{height:var(--item-gap);bottom:100%}
+.report [data-content=bullets]>ul>li:first-child>[data-point]>[data-compact=true]{height:var(--block-gap)}
+.report [data-compact=true]>button{height:100%;min-height:0;padding-block:0}
+.report .empty button,.report .blocks [data-picker] button{height:var(--block-gap);font-size:var(--text-xs)}
+.cellActions :is(button,label){display:flex;align-items:center;justify-content:center;min-height:calc(9 * var(--spacing));min-width:calc(9 * var(--spacing))}
+.cellActions :is(button,span,svg,div){position:static;opacity:1}
+.cellActions label svg{width:var(--text-base);height:var(--text-base)}
+.matrix[data-compact=true] :is([data-photo-tools],.rowTools,[aria-label="删除列"],th:has([aria-label="列名"]) [aria-label^="排序 "]){display:none}
+.matrix[data-compact=true] :is(td,th):has([aria-label="单元格操作"]) textarea{padding-inline-end:calc(5 * var(--u))}
 @container (max-width:39rem){
   .toolbar{gap:var(--u);padding:calc(2 * var(--u))}
   .toolbar h1{position:absolute;width:1px;height:1px;clip-path:inset(50%)}

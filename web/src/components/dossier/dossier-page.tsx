@@ -110,11 +110,21 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
   const [hidden,hide]=useState(mobile)
   const drawer=mobile&&!hidden
   const rail=useRef<HTMLButtonElement>(null)
-  useEffect(()=>{
-    const media=matchMedia("(max-width: 760px)")
-    const changed=()=>{setMobile(media.matches);hide(media.matches)}
+  const work=useRef<HTMLDivElement>(null)
+  const [coarse,setCoarse]=useState(()=>matchMedia("(pointer: coarse)").matches)
+  useLayoutEffect(()=>{
+    const el=work.current!,media=matchMedia("(pointer: coarse)")
+    const changed=()=>setCoarse(media.matches)
+    let previous:boolean|undefined
+    const update=(width:number)=>{
+      const narrow=width<=760
+      if(previous!==narrow){previous=narrow;setMobile(narrow);hide(narrow)}
+    }
+    update(el.clientWidth)
+    const observer=new ResizeObserver(([entry])=>update(entry.contentRect.width))
+    observer.observe(el)
     media.addEventListener("change",changed)
-    return ()=>media.removeEventListener("change",changed)
+    return ()=>{observer.disconnect();media.removeEventListener("change",changed)}
   },[])
   useLayoutEffect(()=>{
     if(!drawer)return
@@ -156,6 +166,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     const snapshot=anchor.current
     requestAnimationFrame(()=>{if(anchor.current===snapshot)anchor.current=null})
   }
+  const previousMode=useRef(edit)
   useLayoutEffect(()=>{
     const point=anchor.current
     const area=panel.current
@@ -164,7 +175,9 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
         area.querySelector<HTMLElement>('[data-block="'+CSS.escape(point.block)+'"]'):null
       if(el?.getClientRects().length)area.scrollTop+=el.getBoundingClientRect().top-area.getBoundingClientRect().top-point.y
     }
-    if(point&&area&&target?.hit?.term){
+    const switched=previousMode.current!==edit
+    previousMode.current=edit
+    if((switched||point)&&area&&target?.hit?.term){
       const section=document.getElementById("chapter-"+target.id)
       if(section){
         locate(section,target.hit)
@@ -178,7 +191,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
   const imageCount=useMemo(()=>{
     if(edit)return 0
     const hashes=new Map(p.assets.map(a=>[a.id,a.sha256]))
-    return new Set(rows.flatMap(r=>r.assets.map(id=>hashes.get(id)))).size
+    return new Set(rows.flatMap(r=>r.assets.map(id=>hashes.get(id))).filter(Boolean)).size
   },[p.assets,rows,edit])
   const treeRows=useMemo(()=>flags?flaggedRows(rows):rows,[flags,rows])
   const visible=useMemo(()=>scope?treeRows.filter(r=>r.node.id===scope||r.parents.some(n=>n.id===scope)):treeRows,[treeRows,scope])
@@ -199,7 +212,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
       for(const table of tables){
         const offset=Math.max(0,Math.min(y-table.top,table.limit))
         if(offset!==table.offset){
-          table.head.style.transform=offset?"translateY("+offset+"px)":""
+          table.head.style.top=offset?offset+"px":""
           table.offset=offset
         }
       }
@@ -247,19 +260,6 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
   useLayoutEffect(()=>{
     try{if(!fresh)panel.current!.scrollTop=Number(localStorage.getItem(memory))||0}catch{/* Private browsing. */}
   },[memory,fresh])
-  useLayoutEffect(()=>{
-    if(edit||flags||scope)return
-    const area=panel.current!
-    let y=area.scrollTop,timer:ReturnType<typeof setTimeout>|undefined
-    const save=()=>{
-      clearTimeout(timer)
-      try{localStorage.setItem(memory,String(y))}catch{/* Storage may be disabled. */}
-    }
-    const scroll=()=>{y=area.scrollTop;clearTimeout(timer);timer=setTimeout(save,200)}
-    area.addEventListener("scroll",scroll)
-    window.addEventListener("pagehide",save)
-    return ()=>{save();area.removeEventListener("scroll",scroll);window.removeEventListener("pagehide",save)}
-  },[edit,flags,scope,memory])
   function toggleFlags(v:boolean){
     const area=panel.current!
     if(v&&!flags&&!scope){
@@ -345,6 +345,19 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     const timer=setTimeout(()=>observer.disconnect(),900)
     return ()=>{clearTimeout(timer);observer.disconnect()}
   },[target])
+  useLayoutEffect(()=>{
+    if(edit||flags||scope)return
+    const area=panel.current!
+    let y=area.scrollTop,timer:ReturnType<typeof setTimeout>|undefined
+    const save=()=>{
+      clearTimeout(timer)
+      try{localStorage.setItem(memory,String(y))}catch{/* Storage may be disabled. */}
+    }
+    const scroll=()=>{y=area.scrollTop;clearTimeout(timer);timer=setTimeout(save,200)}
+    area.addEventListener("scroll",scroll)
+    window.addEventListener("pagehide",save)
+    return ()=>{save();area.removeEventListener("scroll",scroll);window.removeEventListener("pagehide",save)}
+  },[edit,flags,scope,memory])
   useEffect(()=>{
     registerGuard(async()=>{
       if(busy||uploading)return false
@@ -475,7 +488,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     if(edit===next){activate("");return}
     reflow(()=>{mode(next);activate("")})
   }
-  return <div data-mode={edit?"edit":"read"} className={s.work+(full?" "+s.full:"")} inert={!!uploading} onInputCapture={e=>{
+  return <div ref={work} data-mode={edit?"edit":"read"} className={s.work+(full?" "+s.full:"")} inert={!!uploading} onInputCapture={e=>{
     inputEvent.current=e.target
     queueMicrotask(()=>{inputEvent.current=null})
   }} onPointerDown={e=>{
@@ -523,7 +536,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
         onKeyDown={()=>stop.current=0}>
         <article className={s.report}>
           {flags&&!visible.length&&<p className="text-muted-foreground">暂无红旗章节</p>}
-          <Reader {...actions} flags={flags} hit={target?.hit} project={p} visible={visible} scope={scope}
+          <Reader {...actions} compact={coarse||mobile} flags={flags} hit={target?.hit} project={p} visible={visible} scope={scope}
             editable={edit} activeTarget={activeTarget} activate={activate} show={show}/>
         </article>
       </div>

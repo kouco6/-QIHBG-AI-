@@ -4,6 +4,7 @@ import {Popover,PopoverContent,PopoverTrigger} from "@capability-ui/popover"
 import {Input} from "@capability-ui/input"
 import {Button} from "@capability-ui/button"
 import {type Hit,type outline} from "./outline"
+import {flatten} from "@/lib/dossier-schema"
 import {useAction} from "./use-action"
 import s from "./dossier.module.css"
 
@@ -87,8 +88,8 @@ export function Tree({hidden,query,search,matches,measure,flags,filter,width,res
   const [flagLevel,setFlagLevel]=useState<number|null>(null)
   const level=flags?flagLevel:normalLevel,setLevel=flags?setFlagLevel:setNormalLevel
   const [normalOpen,setNormal]=useState(()=>{
-    const comparison=rows.find(r=>r.matrix&&r.parents.length&&r.node.blocks.some(b=>b.type==="table"&&b.rows.some(row=>row.some(c=>typeof c==="object"&&c.assetId))))
-    return new Set([rows[0]?.node.id,...comparison?.parents.map(p=>p.id)??[]])
+    const comparison=rows.find(r=>r.matrix&&r.parents.length&&flatten(r.node.blocks).some(b=>b.type==="table"&&b.rows.some(row=>row.some(c=>typeof c==="object"&&c.assetId))))
+    return new Set([...rows.slice(0,1).map(r=>r.node.id),...comparison?.parents.map(p=>p.id)??[]])
   })
   const [flagOpen,setFlagOpen]=useState(()=>new Set<string>())
   const expandedAll=useMemo(()=>level===null||level===Infinity?new Set(rows.flatMap(r=>[r.node.id,...r.points.map(p=>p.id)])):null,[level,rows])
@@ -231,7 +232,7 @@ export function Tree({hidden,query,search,matches,measure,flags,filter,width,res
       }}
       onPointerMove={e=>{
         if(!drag.current||!e.currentTarget.hasPointerCapture(e.pointerId))return
-        const next=Math.max(260,Math.min(580,e.clientX-drag.current.left))
+        const next=Math.max(260,Math.min(580,Math.round(e.clientX-drag.current.left)))
         e.currentTarget.style.transform="translateX("+(next-drag.current.width)+"px)"
       }}
       onLostPointerCapture={e=>{drag.current=null;e.currentTarget.style.transform=""}}

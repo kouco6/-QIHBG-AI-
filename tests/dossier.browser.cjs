@@ -50,7 +50,53 @@ async function exercise(){
   const pause=async()=>{await page.mouse.move(2,2);await wait(350)}
   const file=(buffer,name)=>({name:name+".png",mimeType:"image/png",buffer})
   const light=page.getByRole("dialog",{name:"图片预览"})
+  async function touchTest(){
+    const phone=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:360,height:800},storageState:await page.context().storageState()})
+    phone.setDefaultTimeout(6000)
+    phone.on("pageerror",e=>errors.push(e.message))
+    try{
+      await phone.goto(page.url())
+      await btn("编辑",phone).tap()
+      const table=phone.locator("[data-matrix]").filter({hasText:"合并表题"})
+      const tools=phone.locator('[data-slot=popover-content][data-state=open]')
+      for(const width of [360,390]){
+        await phone.setViewportSize({width,height:800})
+        await table.locator("th").first().scrollIntoViewIfNeeded()
+        assert(await table.evaluate(m=>{
+          const pane=m.closest("[data-reader]"),rect=m.getBoundingClientRect()
+          return pane.clientWidth===pane.scrollWidth&&["添加列","添加一行","表格设置"].every(name=>{
+            const r=m.querySelector('[aria-label="'+name+'"]').getBoundingClientRect()
+            return r.width>0&&r.left>=rect.left&&r.right<=rect.right&&r.bottom<=rect.bottom
+          })
+        }))
+      }
+      for(const [key,label,tool] of [["head:1","列名","删除列"],["1:0","单元格","下移行"]]){
+        await table.evaluate(m=>{
+          const pane=m.closest("[data-reader]")
+          pane.scrollTop+=m.getBoundingClientRect().top-pane.getBoundingClientRect().top
+        })
+        await phone.waitForTimeout(180)
+        const cell=table.locator('[data-cell="'+key+'"]')
+        await btn(label,cell).tap()
+        await cell.locator("textarea").evaluate(el=>el.blur())
+        await btn("单元格操作",cell).tap()
+        assert(await btn(tool,tools).isEnabled())
+        if(key==="1:0")assert.equal(await tools.locator("input[type=file]").count(),1)
+        await phone.keyboard.press("Escape")
+        await tools.waitFor({state:"hidden"})
+      }
+      await phone.locator("[data-point] [role=button]").first().tap()
+      await btn("要点操作",phone).waitFor()
+      assert(await phone.locator("[data-content=bullets]").first().evaluate(block=>{
+        const heading=block.closest("section").querySelector("[data-heading]")
+        const bar=block.querySelector("[data-block-tools]").getBoundingClientRect()
+        const picker=block.parentElement.parentElement.querySelector("[data-picker] button").getBoundingClientRect()
+        return bar.top>=heading.getBoundingClientRect().bottom-1&&bar.bottom<=block.getBoundingClientRect().top+1&&bar.right<=picker.left
+      }))
+    }finally{await phone.close()}
+  }
   async function lightTest(){
+    assert(await light.locator("[data-stage]").evaluate(el=>!el.dispatchEvent(new WheelEvent("wheel",{ctrlKey:true,cancelable:true}))))
     const old=await light.locator("img").getAttribute("src")
     await press("ArrowRight");await wait(150)
     assert.notEqual(await light.locator("img").getAttribute("src"),old)
@@ -630,6 +676,8 @@ sys.stdout.buffer.write(data.getvalue())
       pane.scrollTop+=cell.getBoundingClientRect().top-pane.getBoundingClientRect().top-head.offsetHeight-4
     })
     await wait(120)
+    assert(await merged.locator("thead").evaluate(head=>getComputedStyle(head).transform==="none"&&
+      Math.abs(head.getBoundingClientRect().top-head.closest("[data-reader]").getBoundingClientRect().top)<1))
     await click("列名",merged)
     assert(await active("列名").evaluate(el=>document.activeElement===el))
     await press("Escape")
@@ -651,6 +699,7 @@ sys.stdout.buffer.write(data.getvalue())
     await click("删除块",block("details"));await click("撤销")
     await saved();await click("阅读")
     assert.deepEqual(normalize(await get()),normalize(reimported))
+    await touchTest()
     const legacyExport=page.waitForEvent("download")
     await page.getByRole("link",{name:"导出",exact:true}).click()
     const savedLegacy=await legacyExport
