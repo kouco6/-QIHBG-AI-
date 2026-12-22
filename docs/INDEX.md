@@ -38,6 +38,8 @@
 | [backend/research_template.py](../backend/research_template.py) | blank、builtin_nodes、chapter、instruction_callout、metrics、seed、seed_blank、seed_nodes、table |
 | [backend/research_templates.py](../backend/research_templates.py) | ResearchTemplateError、ResearchTemplates、new_id、normalize_nodes、stamp |
 | [backend/research_transfer.py](../backend/research_transfer.py) | export_archive、import_archive |
+| [backend/research_v2.py](../backend/research_v2.py) | DossierError、Dossiers、array、asset、blocks、bullets、chart、decode、demo、encode、fields、integer、require、stamp、string、uid、validate |
+| [backend/research_v2_import.py](../backend/research_v2_import.py) | export_archive、import_archive、remap |
 | [backend/review_schema.py](../backend/review_schema.py) | guard、metadata、schema、subject |
 | [backend/reviews.py](../backend/reviews.py) | ReviewError、Reviews、required、summary |
 | [backend/runtime.py](../backend/runtime.py) | Settings、workspace_lock |
@@ -56,6 +58,7 @@
 | [backend/planning_directory_templates_http.py](../backend/planning_directory_templates_http.py) | handle |
 | [backend/research_http.py](../backend/research_http.py) | handle |
 | [backend/research_templates_http.py](../backend/research_templates_http.py) | handle |
+| [backend/research_v2_http.py](../backend/research_v2_http.py) | handle |
 | [backend/reviews_http.py](../backend/reviews_http.py) | handle、planning_factory |
 
 ## backend/template-contract/
@@ -106,6 +109,15 @@
 | [scripts/research_compliance.py](../scripts/research_compliance.py) | Verify Docmost provenance and collect exact installed third-party license notices. · check_provenance、collect_notices、sha |
 | [scripts/research_font_metadata.cjs](../scripts/research_font_metadata.cjs) | 读取调研字体元数据 |
 | [scripts/run.py](../scripts/run.py) | Start the independent V2 server without original portal or experience services. · main |
+
+## scripts/uat/
+
+| 文件 | 主要导出或职责 |
+| --- | --- |
+| [scripts/uat/dossier-full-soundcard-uat.cjs](../scripts/uat/dossier-full-soundcard-uat.cjs) | 从空项目实录。仅用页面控件写入，下载的两个包只读核对。 |
+| [scripts/uat/dossier-slow-review-uat.cjs](../scripts/uat/dossier-slow-review-uat.cjs) | 慢速审片：在保留实例的隔离副本演示编辑，再只读巡览全量报告。 |
+| [scripts/uat/dossier-soundcard-uat.cjs](../scripts/uat/dossier-soundcard-uat.cjs) | 声卡调研从空白创建至导出的隔离走查 |
+| [scripts/uat/recorder.cjs](../scripts/uat/recorder.cjs) | 通用浏览器走查录制、耗时打点与离线复盘 |
 
 ## services/ai-gateway/
 
@@ -210,6 +222,7 @@
 | --- | --- |
 | [web/src/components/approval-center.css](../web/src/components/approval-center.css) | approval-center 样式 |
 | [web/src/components/data-control/data-control.css](../web/src/components/data-control/data-control.css) | data-control 样式 |
+| [web/src/components/dossier/dossier.module.css](../web/src/components/dossier/dossier.module.css) | dossier.module 样式 |
 | [web/src/components/personnel-page.css](../web/src/components/personnel-page.css) | personnel-page 样式 |
 | [web/src/components/planning-center.css](../web/src/components/planning-center.css) | planning-center 样式 |
 | [web/src/components/planning-pages.css](../web/src/components/planning-pages.css) | planning-pages 样式 |
@@ -315,6 +328,18 @@
 | [web/src/components/data-control/task-list.tsx](../web/src/components/data-control/task-list.tsx) | DataControlTaskList、DataControlTaskListProps |
 | [web/src/components/data-control/trash-list.tsx](../web/src/components/data-control/trash-list.tsx) | DataControlTrashList、DataControlTrashListProps |
 
+## web/src/components/dossier/
+
+| 文件 | 主要导出或职责 |
+| --- | --- |
+| [web/src/components/dossier/dossier-editor.tsx](../web/src/components/dossier/dossier-editor.tsx) | Editor |
+| [web/src/components/dossier/dossier-lightbox.tsx](../web/src/components/dossier/dossier-lightbox.tsx) | Album、Lightbox |
+| [web/src/components/dossier/dossier-matrix.tsx](../web/src/components/dossier/dossier-matrix.tsx) | Matrix |
+| [web/src/components/dossier/dossier-page.tsx](../web/src/components/dossier/dossier-page.tsx) | default DossierPage |
+| [web/src/components/dossier/dossier-reader.tsx](../web/src/components/dossier/dossier-reader.tsx) | Reader |
+| [web/src/components/dossier/dossier-tree.tsx](../web/src/components/dossier/dossier-tree.tsx) | Tree |
+| [web/src/components/dossier/outline.ts](../web/src/components/dossier/outline.ts) | Hit、locate、outline、searchReport |
+
 ## web/src/components/ui/
 
 | 文件 | 主要导出或职责 |
@@ -349,6 +374,8 @@
 | [web/src/lib/data-control-demo-data.ts](../web/src/lib/data-control-demo-data.ts) | DEMO_DEFAULT_SAVED_VIEWS、DEMO_OWNERS、createInitialDemoEvents、createInitialDemoExecutions、createInitialDemoOutputs、createInitialDemoReviews、createInitialDemoTasks、createInitialDemoTrash |
 | [web/src/lib/data-control-types.ts](../web/src/lib/data-control-types.ts) | DataControlAccountStatus、DataControlActionType、DataControlAuditEvent、DataControlBusinessKind、DataControlCapabilityGap、DataControlCategory、DataControlContentOverview、DataControlContentOverviewItem、DataControlExecutionItemResult、DataControlExecutionRecord、DataControlExecutionStatus、DataControlMode、DataControlOutputFormat、DataControlOutputPartition、DataControlOutputRecord、DataControlOutputReference、DataControlOutputRevisionEntry、DataControlOutputValidity、DataControlOwnerRef、DataControlPersonWorkload、DataControlPreflightResult、DataControlPreflightTarget、DataControlPurgeCarrierItem、DataControlReviewDisposition、DataControlReviewLevel、DataControlReviewRecord、DataControlReviewRevision、DataControlReviewStatus、DataControlRouteView、DataControlSavedView、DataControlSelectionScope、DataControlSlidePreview、DataControlSnapshot、DataControlTaskRecord、DataControlTaskStage、DataControlTaskTab、DataControlTaskVersionSnapshot、DataControlTopMode、DataControlTrashRecord、DataControlUserPreferences |
 | [web/src/lib/data-control-workbench.ts](../web/src/lib/data-control-workbench.ts) | ManagementWorkbench、closeManagementWorkbench、managementRequestPath、managementWorkbench、openManagementWorkbench |
+| [web/src/lib/dossier-api.ts](../web/src/lib/dossier-api.ts) | api、assetUrl、exportUrl、route |
+| [web/src/lib/dossier-schema.ts](../web/src/lib/dossier-schema.ts) | Asset、Block、Chapter、Kind、Meta、Of、Point、Project、assetSchema、dossier、flatten、meta、pictures |
 | [web/src/lib/download.ts](../web/src/lib/download.ts) | downloadBlob、downloadJson、downloadText、safeFileName |
 | [web/src/lib/format-time.ts](../web/src/lib/format-time.ts) | currentShanghaiDay、formatClock、formatDate、formatDateTime、formatDateTimeFull、formatHistoryTime、formatListDate、formatListTime、formatMonthDayTime、formatRelativeTime |
 | [web/src/lib/planning-center-divider.ts](../web/src/lib/planning-center-divider.ts) | DerivedDividerMeta、LAYOUT_CATEGORY_OPTIONS、LayoutStructureCategory、classifyLayoutCategory、deriveDividerDefaults、filterAndRankLayouts、getLayoutChapterTags、isCoverSectionRef、isDividerLayout、isDividerSection、isFrameLayout、isFrameSectionRef、resolveEffectiveDividerContent |

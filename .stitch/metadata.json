@@ -1017,8 +1017,38 @@
         }
       },
       "implementationDoc": "docs/业务-任务与数据管控.md"
+    },
+    {
+      "route": "/planning/dossier",
+      "title": "/planning/dossier",
+      "label": "调研工作台（内测）",
+      "selected": "L2",
+      "userConfirmed": true,
+      "screenId": "2678c3dbb35e4b48b8ba43bbc4ff17f1",
+      "baselineScreenId": "2fdf47fb84864ccb8a07a9df8742ffeb",
+      "status": "selected",
+      "scope": "整行进入与悬停操作",
+      "artifacts": [
+        "artifacts/stitch-tmp/dossier-refine/L2.png"
+      ]
+    },
+    {
+      "route": "/planning/dossier/{id}",
+      "title": "/planning/dossier/{id}",
+      "label": "专题长卷与轻编辑",
+      "selected": "A 正文 + B 紧凑表格工具条",
+      "userConfirmed": true,
+      "screenId": "2dd767d615cf422891604720b351a3a3",
+      "matrixScreenId": "c5d6b9ea2518489483dde04f0e0c4b0e",
+      "baselineScreenId": "b3dcf9b4fb2744e7ad27bf0bda60ba81",
+      "status": "implemented",
+      "scope": "全屏长卷、分支树、对照表和图集",
+      "artifacts": [
+        "artifacts/stitch-tmp/dossier-q01-q32/A.png",
+        "artifacts/stitch-tmp/dossier-q01-q32/B.png"
+      ]
     }
   ],
-  "lastSyncTime": "2026-12-14T10:05:00+08:00",
+  "lastSyncTime": "2026-12-22T14:32:22+08:00",
   "recordScope": "屏幕状态及日期子项记录当时的设计与专项验证。运行入口见 docs/MODULES.md，当前服务范围见 docs/工程-数据与兼容边界.md。"
 }

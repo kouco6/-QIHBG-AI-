@@ -1,0 +1,189 @@
+import {createPortal} from "react-dom"
+import {searchReport} from "./outline"
+import {useState,type ComponentProps,useLayoutEffect,useRef} from "react"
+import {Select} from "@capability-ui/select"
+import {Table} from "@capability-ui/table"
+import {ArrowDown,ArrowUp,Trash2} from "lucide-react"
+import {Button} from "@capability-ui/button"
+import {Input} from "@capability-ui/input"
+import {Textarea} from "@capability-ui/textarea"
+import type {Block,Of} from "@/lib/dossier-schema"
+import s from "./dossier.module.css"
+
+const charts = {bar:"柱形",grouped_bar:"分组柱形",hbar:"条形",pie:"饼图",line:"折线"}
+const id=()=>crypto.randomUUID()
+const series=()=>({key:id(),label:"系列"})
+type SetValue<T>=(value:T)=>void
+function field(label:string,value:string|number|undefined,set:SetValue<string>,multi=false){
+  const Control=multi?Textarea:Input
+  return <Control aria-label={label} placeholder={label} value={value??""} onChange={e=>set(e.target.value)}/>
+}
+function select<T extends string>(label:string,value:T,values:Record<T,string>,set:SetValue<T>){
+  return <Select label={label} value={value} onValueChange={v=>set(v as T)}
+    options={Object.entries(values).map(([key,name])=>({value:key,label:String(name)}))}/>
+
+}
+function actions<T>(label:string,list:T[],i:number,set:SetValue<T[]>,min=0){
+  function move(delta:number){
+    const next=list.slice()
+    const [removed]=next.splice(i,1)
+    if(delta)next.splice(i+delta,0,removed)
+    set(next)
+  }
+  return <span className="flex gap-1">{[ArrowUp,ArrowDown,Trash2].map((Icon,k)=>
+    <Button key={k} variant="ghost" size="icon-xs" aria-label={["上移","下移","删除"][k]+label}
+      disabled={[i===0,i===list.length-1,list.length<=min][k]} onClick={()=>move([-1,1,0][k])}><Icon/></Button>)}</span>
+}
+function replace<T>(list:T[],index:number,item:T){return list.map((v,i)=>i===index?item:v)}
+function editChart(b:Of<"chart">,set:SetValue<Block>){
+  const keys=[b.xKey,...b.series.map(x=>x.key)]
+  return <>
+    <div className={s.row}>{field("图表标题",b.title,title=>set({...b,title}))}{field("单位",b.unit,unit=>set({...b,unit}))}
+      {select("图表类型",b.chartType,charts,chartType=>set({...b,chartType}))}</div>
+    <div className={s.grid}><Table><thead><tr><th>类别</th>{b.series.map((v,i)=><th key={v.key}>
+      {field("系列名称",v.label,label=>set({...b,series:replace(b.series,i,{...v,label})}))}
+      {actions("系列",b.series,i,next=>set({...b,series:next,data:b.data.map(r=>Object.fromEntries(Object.entries(r).filter(([k])=>!keys.slice(1).includes(k)||next.some(x=>x.key===k))))}),1)}</th>)}</tr></thead>
+      <tbody>{b.data.map((row,i)=><tr key={i}>{keys.map((key,j)=><td key={key}>
+        {field(j?"数值":"类别",row[key],v=>set({...b,data:replace(b.data,i,{...row,[key]:j&&v!==""&&String(Number(v))===v&&Number.isFinite(Number(v))?Number(v):v})}))}</td>)}
+        <td>{actions("数据行",b.data,i,data=>set({...b,data}))}</td></tr>)}</tbody></Table></div>
+    <div className={s.row}><Button variant="outline" onClick={()=>set({...b,data:[...b.data,Object.fromEntries(keys.map((k,j)=>[k,j?0:""]))]})}>添加一项</Button>
+      <Button variant="outline" onClick={()=>{const v=series();set({...b,series:[...b.series,v],data:b.data.map(r=>({...r,[v.key]:0}))})}}>添加系列</Button></div>
+  </>
+}
+type EditorProps=Readonly<{block:Of<"chart"|"mermaid"|"math">;set:SetValue<Block>;close:()=>void}>
+export function Editor({block:b,set,close}:EditorProps){
+  const ref=useRef<HTMLDivElement>(null)
+  useLayoutEffect(()=>{
+    const config=ref.current!,pane=config.closest("[data-reader]")!
+    const bounds=pane.getBoundingClientRect(),content=config.parentElement!.getBoundingClientRect()
+    const overflow=Math.max(0,content.bottom-bounds.bottom)
+    if(overflow)pane.scrollBy({top:Math.min(overflow,content.top-bounds.top),behavior:"smooth"})
+  },[])
+  return <div ref={ref} data-config={b.type} className="mt-3 grid min-w-0 gap-3 rounded-xl border bg-muted/30 p-3 text-sm">
+    {b.type==="chart"?editChart(b,set):<>
+      {field("题注",b.caption,caption=>set({...b,caption}))}
+      {b.type==="math"?field("LaTeX 公式",b.latex,latex=>set({...b,latex}),true):field("Mermaid 源码",b.code,code=>set({...b,code}),true)}
+    </>}
+    <Button size="sm" className="justify-self-end" onClick={close}>完成</Button>
+  </div>
+}
+
+const palette={normal:"默认色",primary:"主色",danger:"警示红",warning:"提醒橙",success:"成功绿",muted:"弱化灰"}
+function links(text:string){
+  const pattern=/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>"'，。；！？、（）【】]+/gi
+  const result=[]
+  let last=0
+  for(const match of text.matchAll(pattern)){
+    const url=match[2]??match[0].replace(/[.,;:!?）)]+$/,"")
+    try{new URL(url)}catch{continue}
+    result.push(text.slice(last,match.index),<a key={match.index} href={url} target="_blank" rel="noopener noreferrer">{match[1]??url}</a>)
+    last=match.index+(match[2]?match[0].length:url.length)
+  }
+  return [...result,text.slice(last)]
+}
+Editor.Text=function RichText({value,edit=false}:Readonly<{value:string;edit?:boolean}>){
+  return searchReport.runs(value).map(({text,bold,color},i)=>{
+    const body=edit?text:links(text)
+    return <span key={i} data-ink={color||undefined}>{bold?<strong>{body}</strong>:body}</span>
+  })
+}
+type Run=ReturnType<typeof searchReport.runs>[number]
+function encode(runs:Run[]){
+  const merged:Run[]=[]
+  for(const r of runs){
+    if(!r.text)continue
+    const prev=merged.at(-1)
+    if(prev&&prev.bold===r.bold&&prev.color===r.color)prev.text+=r.text
+    else merged.push({...r})
+  }
+  return merged.map(r=>{
+    const value=r.color?"{"+r.color+":"+r.text+"}":r.text
+    return r.bold?"**"+value+"**":value
+  }).join("")
+}
+function slice(runs:Run[],start:number,end=Infinity){
+  let cursor=0
+  return runs.flatMap(r=>{
+    const text=r.text.slice(Math.max(0,start-cursor),Math.max(0,end-cursor))
+    cursor+=r.text.length
+    return text?[{...r,text}]:[]
+  })
+}
+// Measure a native selection with the field's actual wrapping and font.
+function selectionBox(el:HTMLTextAreaElement){
+  const box=el.getBoundingClientRect(),style=getComputedStyle(el)
+  const mirror=document.createElement("div")
+  Object.assign(mirror.style,{position:"fixed",visibility:"hidden",whiteSpace:"pre-wrap",overflowWrap:"anywhere",
+    left:box.left-el.scrollLeft+"px",top:box.top-el.scrollTop+"px",font:style.font,lineHeight:style.lineHeight,
+    textAlign:style.textAlign,width:el.clientWidth+"px",padding:style.padding,letterSpacing:style.letterSpacing})
+  mirror.textContent=el.value
+  document.body.append(mirror)
+  const range=new Range()
+  range.setStart(mirror.firstChild!,el.selectionStart)
+  range.setEnd(mirror.firstChild!,el.selectionEnd)
+  const rect=range.getBoundingClientRect()
+  mirror.remove()
+  return {start:el.selectionStart,end:el.selectionEnd,left:Math.max(132,Math.min(innerWidth-132,rect.left+rect.width/2)),top:rect.top<54?rect.bottom+8:rect.top-48}
+}
+type FieldProps=Omit<ComponentProps<typeof Textarea>,"value"|"onChange"|"ref">&{raw:string;save:(v:string)=>void}
+Editor.Field=function RichField({raw,save,...props}:FieldProps){
+  const runs=searchReport.runs(raw)
+  const value=runs.map(r=>r.text).join("")
+  const el=useRef<HTMLTextAreaElement>(null)
+  const [pos,show]=useState<{left:number;top:number;start:number;end:number}>()
+  useLayoutEffect(()=>{
+    const input=el.current!
+    const pane=input.closest("[data-reader]")
+    function refresh(){
+      if(document.activeElement!==input||input.selectionStart===input.selectionEnd){show(undefined);return}
+      const bounds=pane?.getBoundingClientRect(),box=input.getBoundingClientRect()
+      if(bounds&&(box.bottom<bounds.top||box.top>bounds.bottom)){show(undefined);return}
+      show(selectionBox(input))
+    }
+    document.addEventListener("selectionchange",refresh)
+    pane?.addEventListener("scroll",refresh)
+    input.addEventListener("select",refresh)
+    window.addEventListener("resize",refresh)
+    return ()=>{
+      document.removeEventListener("selectionchange",refresh)
+      pane?.removeEventListener("scroll",refresh)
+      input.removeEventListener("select",refresh)
+      window.removeEventListener("resize",refresh)
+    }
+  },[])
+  function format(action:string){
+    const input=el.current!,a=input.selectionStart,b=input.selectionEnd
+    if(a===b)return
+    const part=slice(runs,a,b),bold=!part.every(r=>r.bold)
+    const next=part.map(r=>({...r,bold:action==="bold"?bold:action!=="clear"&&r.bold,
+      color:action==="bold"?r.color:action==="clear"||action==="normal"?"":action}))
+    save(encode([...slice(runs,0,a),...next,...slice(runs,b)]))
+    input.setSelectionRange(a,b)
+    show(selectionBox(input))
+  }
+  function change(text:string){
+    if(value===raw){save(text);return}
+    let a=0,b=0
+    while(a<Math.min(value.length,text.length)&&value[a]===text[a])a++
+    while(b<Math.min(value.length,text.length)-a&&value.at(-1-b)===text.at(-1-b))b++
+    const left=slice(runs,0,a),right=slice(runs,value.length-b)
+    const style=slice(runs,a,value.length-b)[0]??left.at(-1)??{bold:false,color:""}
+    save(encode([...left,{...style,text:text.slice(a,text.length-b)},...right]))
+  }
+  const selected=pos?slice(runs,pos.start,pos.end):[]
+  return <>
+    <Textarea {...props} ref={el} rows={1} value={value} onChange={e=>change(e.target.value)}
+      onBlur={e=>{show(undefined);props.onBlur?.(e)}}
+      onKeyDown={e=>{
+        if(!e.nativeEvent.isComposing&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="b"){
+          e.preventDefault();format("bold")
+        }else props.onKeyDown?.(e)
+      }}/>
+    {pos&&createPortal(<div style={{top:pos.top,left:pos.left}} className={s.format} role="toolbar" aria-label="文字格式" data-inline="" onMouseDown={e=>e.preventDefault()}>
+      <Button variant="ghost" size="icon-xs" title="加粗" aria-label="加粗" aria-pressed={selected.length>0&&selected.every(r=>r.bold)} onClick={()=>format("bold")}><b>B</b></Button>
+      {Object.entries(palette).map(([key,label])=><Button key={key} variant="ghost" size="icon-xs" title={label} aria-label={label} aria-pressed={selected.length>0&&selected.every(r=>(r.color||"normal")===key)} onClick={()=>format(key)}>
+        <span className="size-3 rounded-full bg-current" data-ink={key}/></Button>)}
+      <Button variant="ghost" size="xs" onClick={()=>format("clear")}>清除格式</Button>
+    </div>,document.body)}
+  </>
+}

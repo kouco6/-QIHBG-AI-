@@ -23,7 +23,7 @@ const entries = [
   "产出管理",
 ]
 
-export function SearchCommand() {
+export function SearchCommand({ dossier }: { dossier?: () => void }) {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -56,6 +56,7 @@ export function SearchCommand() {
           <CommandList>
             <CommandEmpty>没有匹配结果</CommandEmpty>
             <CommandGroup heading="页面">
+              {dossier && <CommandItem value="调研工作台（内测）" onSelect={() => { setOpen(false); dossier() }}>调研工作台（内测）</CommandItem>}
               {entries.map((entry) => (
                 <CommandItem key={entry} value={entry} onSelect={() => setOpen(false)}>
                   {entry}
