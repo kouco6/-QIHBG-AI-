@@ -1,6 +1,6 @@
 import {createPortal} from "react-dom"
 import {searchReport} from "./outline"
-import {useState,type ComponentProps,useLayoutEffect,useRef} from "react"
+import {useMemo,useState,type ComponentProps,useLayoutEffect,useRef} from "react"
 import {Select} from "@capability-ui/select"
 import {Table} from "@capability-ui/table"
 import {ArrowDown,ArrowUp,Trash2} from "lucide-react"
@@ -109,46 +109,59 @@ function slice(runs:Run[],start:number,end=Infinity){
     return text?[{...r,text}]:[]
   })
 }
-// Measure a native selection with the field's actual wrapping and font.
-function selectionBox(el:HTMLTextAreaElement){
-  const box=el.getBoundingClientRect(),style=getComputedStyle(el)
-  const mirror=document.createElement("div")
-  Object.assign(mirror.style,{position:"fixed",visibility:"hidden",whiteSpace:"pre-wrap",overflowWrap:"anywhere",
-    left:box.left-el.scrollLeft+"px",top:box.top-el.scrollTop+"px",font:style.font,lineHeight:style.lineHeight,
-    textAlign:style.textAlign,width:el.clientWidth+"px",padding:style.padding,letterSpacing:style.letterSpacing})
-  mirror.textContent=el.value
-  document.body.append(mirror)
+// The persistent preview shares the textarea's line wrapping, so positioning
+// the toolbar only reads a Range and never inserts a document-level mirror.
+function selectionBox(preview:HTMLElement,start:number,end:number){
+  const walker=document.createTreeWalker(preview,NodeFilter.SHOW_TEXT)
   const range=new Range()
-  range.setStart(mirror.firstChild!,el.selectionStart)
-  range.setEnd(mirror.firstChild!,el.selectionEnd)
-  const rect=range.getBoundingClientRect()
-  mirror.remove()
-  return {start:el.selectionStart,end:el.selectionEnd,left:Math.max(132,Math.min(innerWidth-132,rect.left+rect.width/2)),top:rect.top<54?rect.bottom+8:rect.top-48}
+  let offset=0
+  for(let node=walker.nextNode();node;node=walker.nextNode()){
+    const next=offset+node.textContent!.length
+    if(start>=offset&&start<next)range.setStart(node,start-offset)
+    if(end<=next){
+      range.setEnd(node,end-offset)
+      const rect=range.getBoundingClientRect()
+      return {start,end,left:Math.max(132,Math.min(innerWidth-132,rect.left+rect.width/2)),top:rect.top<54?rect.bottom+8:rect.top-48}
+    }
+    offset=next
+  }
 }
-type FieldProps=Omit<ComponentProps<typeof Textarea>,"value"|"onChange"|"ref">&{raw:string;save:(v:string)=>void}
-Editor.Field=function RichField({raw,save,...props}:FieldProps){
-  const runs=searchReport.runs(raw)
+type FieldProps=Omit<ComponentProps<typeof Textarea>,"value"|"onChange"|"ref">&{raw:string;lead?:string;save:(v:string)=>void}
+Editor.Field=function RichField({raw,lead,save,...props}:FieldProps){
+  const runs=useMemo(()=>searchReport.runs(raw),[raw])
   const value=runs.map(r=>r.text).join("")
   const el=useRef<HTMLTextAreaElement>(null)
-  const [pos,show]=useState<{left:number;top:number;start:number;end:number}>()
+  const preview=useRef<HTMLSpanElement>(null)
+  const [pos,show]=useState<ReturnType<typeof selectionBox>>()
   useLayoutEffect(()=>{
-    const input=el.current!
+    const input=el.current!,layer=preview.current!
     const pane=input.closest("[data-reader]")
+    let frame=0
     function refresh(){
+      frame=0
       if(document.activeElement!==input||input.selectionStart===input.selectionEnd){show(undefined);return}
       const bounds=pane?.getBoundingClientRect(),box=input.getBoundingClientRect()
       if(bounds&&(box.bottom<bounds.top||box.top>bounds.bottom)){show(undefined);return}
-      show(selectionBox(input))
+      show(selectionBox(layer,input.selectionStart,input.selectionEnd))
     }
-    document.addEventListener("selectionchange",refresh)
-    pane?.addEventListener("scroll",refresh)
-    input.addEventListener("select",refresh)
-    window.addEventListener("resize",refresh)
+    function schedule(){if(!frame)frame=requestAnimationFrame(refresh)}
+    function sync(){
+      layer.scrollTop=input.scrollTop
+      layer.scrollLeft=input.scrollLeft
+      schedule()
+    }
+    input.addEventListener("selectionchange",schedule)
+    input.addEventListener("select",schedule)
+    input.addEventListener("scroll",sync)
+    pane?.addEventListener("scroll",schedule,true)
+    window.addEventListener("resize",schedule)
     return ()=>{
-      document.removeEventListener("selectionchange",refresh)
-      pane?.removeEventListener("scroll",refresh)
-      input.removeEventListener("select",refresh)
-      window.removeEventListener("resize",refresh)
+      cancelAnimationFrame(frame)
+      input.removeEventListener("selectionchange",schedule)
+      input.removeEventListener("select",schedule)
+      input.removeEventListener("scroll",sync)
+      pane?.removeEventListener("scroll",schedule,true)
+      window.removeEventListener("resize",schedule)
     }
   },[])
   function format(action:string){
@@ -158,8 +171,7 @@ Editor.Field=function RichField({raw,save,...props}:FieldProps){
     const next=part.map(r=>({...r,bold:action==="bold"?bold:action!=="clear"&&r.bold,
       color:action==="bold"?r.color:action==="clear"||action==="normal"?"":action}))
     save(encode([...slice(runs,0,a),...next,...slice(runs,b)]))
-    input.setSelectionRange(a,b)
-    show(selectionBox(input))
+
   }
   function change(text:string){
     if(value===raw){save(text);return}
@@ -171,7 +183,11 @@ Editor.Field=function RichField({raw,save,...props}:FieldProps){
     save(encode([...left,{...style,text:text.slice(a,text.length-b)},...right]))
   }
   const selected=pos?slice(runs,pos.start,pos.end):[]
-  return <>
+  const prefix=lead&&value.startsWith(lead+"：")?lead.length+1:0
+  const display=prefix?[...slice(runs,0,prefix).map(r=>({...r,bold:true})),...slice(runs,prefix)]:runs
+  return <span className={s.rich}>
+    <span aria-hidden ref={preview} data-preview="">{display.map((r,i)=>
+      <span key={i} data-ink={r.color||undefined} data-bold={r.bold}>{r.text}</span>)}</span>
     <Textarea {...props} ref={el} rows={1} value={value} onChange={e=>change(e.target.value)}
       onBlur={e=>{show(undefined);props.onBlur?.(e)}}
       onKeyDown={e=>{
@@ -185,5 +201,5 @@ Editor.Field=function RichField({raw,save,...props}:FieldProps){
         <span className="size-3 rounded-full bg-current" data-ink={key}/></Button>)}
       <Button variant="ghost" size="xs" onClick={()=>format("clear")}>清除格式</Button>
     </div>,document.body)}
-  </>
+  </span>
 }

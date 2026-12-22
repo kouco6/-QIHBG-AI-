@@ -15,7 +15,7 @@ searchReport.runs=(raw:string)=>{
   return parts
 }
 searchReport.plain=(raw:string)=>searchReport.runs(raw).map(r=>r.text).join("").replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/gi,"$1")
-type Branch={id:string;ancestors:string[];label:string;children:boolean;block?:string;cell?:string;images?:number}
+type Branch={id:string;ancestors:string[];label:string;children:boolean}
 function points(items:Point[],prefix:string,ancestors:string[]=[]):Branch[]{
   return items.flatMap((p,i)=>{
     const id=prefix+i
@@ -23,22 +23,19 @@ function points(items:Point[],prefix:string,ancestors:string[]=[]):Branch[]{
     return [{id,label,ancestors,children:!!p.children?.length},...points(p.children??[],id+".",[...ancestors,id])]
   })
 }
-function branches(b:Parameters<typeof pictures>[0]):Branch[]{
-  if(b.type==="bullets")return points(b.items,"point:"+b.id+":")
-  const id="block:"+b.id,block=b.id
-  if(b.type==="gallery"&&b.caption)return [{id,block,label:b.caption,ancestors:[],images:b.items.length,children:false}]
-  if(b.type!=="table")return []
-  const title=(c:typeof b.rows[number][number])=>searchReport.plain(typeof c==="string"?c:c.text)
-  const items:Branch[]=[{id,block,label:b.caption||"表格",children:!!b.rows.length,ancestors:[]}]
-  b.rows.forEach((row,i)=>{
-    const parent=id+":"+i
-    items.push({id:parent,block,cell:i+":0",label:title(row[0])||"第 "+(i+1)+" 行",ancestors:[id],children:row.length>1})
-    row.forEach((c,j)=>{
-      if(j)items.push({id:parent+":"+j,block,cell:i+":"+j,label:[b.columns[j],title(c)].filter(Boolean).join(" · ")||"第 "+(j+1)+" 列",ancestors:[id,parent],children:false})
-    })
-  })
-  return items
+// Blocks are immutable. Only rescan a chapter whose blocks have changed.
+function describe(blocks:Chapter["blocks"]){
+  const all=flatten(blocks)
+  const table=all.find(b=>b.type==="table")
+  return {
+    points:all.flatMap(b=>b.type==="bullets"?points(b.items,"point:"+b.id+":"):[]),
+    assets:all.flatMap(pictures).map(item=>item.assetId),
+    matrix:table?(table.columns.length-1)+"×"+table.rows.length:"",
+    ids:all.map(b=>b.id)
+  }
 }
+const summaries=new WeakMap<Chapter["blocks"],ReturnType<typeof describe>>()
+type Row=ReturnType<typeof describe>&{node:Chapter;parents:Chapter[];images:number;children:boolean;number:number}
 export function outline(nodes:Chapter[]){
   const groups=new Map<string|null,Chapter[]>()
   for(const n of nodes){
@@ -46,25 +43,38 @@ export function outline(nodes:Chapter[]){
     groups.get(n.parent)!.push(n)
   }
   for(const list of groups.values())list.sort((a,b)=>a.position-b.position)
-  const rows:{node:Chapter;parents:Chapter[];images:number;matrix:string;children:boolean;number:number;points:ReturnType<typeof points>}[]=[]
+  const rows:Row[]=[]
   const stack=(groups.get(null)??[]).map(node=>({node,parents:[] as Chapter[]})).reverse()
   let number=0
   while(stack.length){
     const {node,parents}=stack.pop()!
     const next=groups.get(node.id)??[]
-    const blocks=flatten(node.blocks)
+    const detail=summaries.get(node.blocks)??describe(node.blocks)
+    summaries.set(node.blocks,detail)
     if(!parents.length)number++
-    const table=blocks.find(b=>b.type==="table")
-    rows.push({node,parents,number,points:blocks.flatMap(branches),
-      images:blocks.flatMap(pictures).length,matrix:table?(table.columns.length-1)+"×"+table.rows.length:"",children:!!next.length})
+    rows.push({node,parents,number,...detail,images:detail.assets.length,children:!!next.length})
     for(let i=next.length-1;i>=0;i--)stack.push({node:next[i],parents:[...parents,node]})
   }
+  return counts(rows)
+}
+function counts(rows:Row[]){
   const byId=new Map(rows.map(r=>[r.node.id,r]))
   for(let i=rows.length-1;i>=0;i--){
     const r=rows[i],parent=byId.get(r.node.parent??"")
     if(parent)parent.images+=r.images
   }
   return rows
+}
+
+export function flaggedRows(rows:Row[]){
+  const keep=new Set<string>()
+  for(const {node,parents} of rows)if(node.flag){
+    keep.add(node.id)
+    for(const n of parents)keep.add(n.id)
+  }
+  const subset=rows.filter(r=>keep.has(r.node.id)||r.parents.some(n=>n.flag))
+  const parents=new Set(subset.map(r=>r.node.parent))
+  return counts(subset.map(r=>({...r,children:parents.has(r.node.id),images:r.assets.length})))
 }
 
 export type Hit={id:string;path:string;term:string;text:string;block?:string;cell?:string;point?:string;reset?:number}
@@ -121,7 +131,7 @@ export function locate(section:HTMLElement,hit?:Hit){
   let buffer=""
   const texts:{node:Node;offset:number}[]=[]
   for(let n=walker.nextNode();n;n=walker.nextNode()){
-    if(!hit.block&&n.parentElement?.closest("[data-block], [data-crumb]"))continue
+    if(!hit.block&&n.parentElement?.closest("[data-block], [data-crumb]")&&!n.parentElement.closest("h2"))continue
     texts.push({node:n,offset:buffer.length})
     buffer+=n.textContent
   }

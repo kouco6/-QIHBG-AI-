@@ -1,5 +1,6 @@
 import {ChevronLeft,ChevronRight,X,Minus,Plus} from "lucide-react"
-import {useEffect,useRef,useState,type ComponentProps} from "react"
+import {memo,useEffect,useRef,useState,type ComponentProps} from "react"
+import {useAction} from "./use-action"
 import {createPortal} from "react-dom"
 import {Button} from "@capability-ui/button"
 import {assetUrl} from "@/lib/dossier-api"
@@ -7,12 +8,17 @@ import type {Of} from "@/lib/dossier-schema"
 import s from "./dossier.module.css"
 
 export type Album={path:string;items:Of<"gallery">["items"];index:number;groups:{offset:number;count:number;caption?:string}[]}
-export function Photo({alt,preview,...props}:Readonly<ComponentProps<"img">&{preview?:()=>void}>){
+type PhotoProps=Readonly<ComponentProps<"img">&{preview?:()=>void}>
+export function Photo(props:PhotoProps){
+  const preview=useAction(()=>props.preview?.())
+  return <PhotoView {...props} preview={props.preview?preview:undefined}/>
+}
+const PhotoView=memo(function PhotoView({alt,preview,...props}:PhotoProps){
   const [failed,fail]=useState("")
   if(failed&&failed===props.src)return <Button variant="outline" onClick={e=>{e.stopPropagation();fail("")}}>图片加载失败，重试</Button>
   const image=<img {...props} alt={alt} onError={()=>fail(props.src??"")}/>
   return preview?<Button variant="ghost" size="content" className="w-full cursor-zoom-in border-0" onClick={preview}>{image}</Button>:image
-}
+})
 type LightboxProps=Readonly<{album:Album;close:()=>void}>
 const origin={x:0,y:0,zoom:1}
 export function Lightbox({album,close}:LightboxProps){
@@ -22,6 +28,7 @@ export function Lightbox({album,close}:LightboxProps){
   const {offset,count}=whole?{offset:0,count:album.items.length}:group
   const [ratio,measure]=useState(1)
   const [view,move]=useState(origin)
+  const drag=useRef<{id:number;x:number;y:number}|null>(null)
   const dialog=useRef<HTMLDialogElement>(null)
   const photo=useRef<HTMLImageElement>(null)
   useEffect(()=>{dialog.current?.showModal()},[])
@@ -36,6 +43,7 @@ export function Lightbox({album,close}:LightboxProps){
   },[index])
   const item=album.items[index]
   function step(delta:number){
+    if(count<=1)return
     set(i=>offset+(i-offset+delta+count)%count)
     move(origin)
   }
@@ -65,8 +73,18 @@ export function Lightbox({album,close}:LightboxProps){
         zoom(Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)
       }}>
       <Photo key={item.assetId} ref={photo} onLoad={e=>measure(e.currentTarget.width/e.currentTarget.naturalWidth)} draggable={false} onClick={e=>e.stopPropagation()}
-        onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
-        onPointerMove={e=>{if(e.buttons&&e.currentTarget.hasPointerCapture(e.pointerId))move(v=>({...v,x:v.x+e.movementX,y:v.y+e.movementY}))}}
+        onPointerDown={e=>{
+          if(!e.isPrimary||e.button!==0)return
+          drag.current={id:e.pointerId,x:e.clientX-view.x,y:e.clientY-view.y}
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onLostPointerCapture={()=>{drag.current=null}}
+        onPointerMove={e=>{
+          const start=drag.current
+          if(!start||start.id!==e.pointerId)return
+          const x=e.clientX-start.x,y=e.clientY-start.y
+          move(v=>({...v,x,y}))
+        }}
         style={{transform:"translate("+view.x+"px, "+view.y+"px) scale("+view.zoom+")"}} className="max-h-full max-w-full cursor-grab touch-none select-none active:cursor-grabbing" src={assetUrl(item.assetId)} alt={item.alt??item.caption??""}/>
     </div>
     {count>1&&<>{arrow(-1,true)}{arrow(1,true)}</>}

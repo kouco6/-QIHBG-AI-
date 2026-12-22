@@ -2,9 +2,10 @@ import {Input} from "@capability-ui/input"
 import {Checkbox} from "@capability-ui/checkbox"
 import {Textarea} from "@capability-ui/textarea"
 import {Photo} from "./dossier-lightbox"
+import {useAction} from "./use-action"
 import {Editor} from "./dossier-editor"
 import {searchReport} from "./outline"
-import {useState,useLayoutEffect,useRef,type KeyboardEvent,type ClipboardEvent} from "react"
+import {memo,useState,type KeyboardEvent,type ClipboardEvent} from "react"
 import {ArrowUp,ArrowDown,X,ImagePlus} from "lucide-react"
 import {Switch} from "@capability-ui/switch"
 import {Button} from "@capability-ui/button"
@@ -41,25 +42,11 @@ function parseGrid(raw:string){
   return quoted?data.split("\n").map(row=>row.split("\t")):rows
 }
 
-export function Matrix({heading,block:b,open,editable,active,start,upload,update}:MatrixProps){
-  const root=useRef<HTMLDivElement>(null)
-  // The shared table scrolls horizontally. In reading mode its header follows
-  // the outer document instead of trapping vertical scrolling inside the grid.
-  useLayoutEffect(()=>{
-    const el=root.current!,pane=el.closest("[data-reader]"),table=el.querySelector("table")!
-    const head=table.tHead!
-    if(editable||!pane)return
-    const pin=()=>{
-      const rect=table.getBoundingClientRect()
-      const top=Math.max(0,Math.min(pane.getBoundingClientRect().top-rect.top,rect.height-head.offsetHeight))
-      head.style.transform="translateY("+top+"px)"
-    }
-    const observer=new ResizeObserver(pin)
-    observer.observe(table)
-    observer.observe(pane.firstElementChild!)
-    pane.addEventListener("scroll",pin)
-    return ()=>{observer.disconnect();pane.removeEventListener("scroll",pin);head.style.transform=""}
-  },[editable])
+export function Matrix(props:MatrixProps){
+  const open=useAction(props.open),start=useAction(props.start),update=useAction(props.update)
+  return <MatrixView {...props} open={open} start={start} update={update}/>
+}
+const MatrixView=memo(function MatrixView({heading,block:b,open,editable,active,start,upload,update}:MatrixProps){
   const [pasteError,notify]=useState('')
   const [diff,set]=useState(false)
   const [hidden,hide]=useState<number[]>([])
@@ -135,7 +122,7 @@ export function Matrix({heading,block:b,open,editable,active,start,upload,update
   const diffSwitch=b.diffToggle&&<label className="flex items-center gap-2">仅看差异行<Switch checked={diff} onCheckedChange={set}/>
     {diff&&<span>显示 {rows.length} / {b.rows.length} 行</span>}</label>
   const actionWidth=editable?21:0
-  return <div ref={root} className={s.matrix+" group/matrix relative"}>
+  return <div data-matrix="" className={s.matrix+" group/matrix relative"}>
     <div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
       {heading?<h2 className="mr-auto">{b.caption}</h2>:
         <strong className="mr-auto text-sm">{input("caption","表格标题",b.caption??"",caption=>patch({caption}))}</strong>}
@@ -174,7 +161,7 @@ export function Matrix({heading,block:b,open,editable,active,start,upload,update
             </div>
           </TableHead>
         })}{editable&&<TableHead className="w-21 bg-muted"><span className="sr-only">行操作</span></TableHead>}</TableRow></TableHeader>
-        <TableBody>{rows.map(({row,i})=><TableRow data-nav-anchor={"block:"+b.id+":"+i} key={i} className="group/row">{cols.map(j=>{
+        <TableBody>{rows.map(({row,i})=><TableRow key={i} className="group/row">{cols.map(j=>{
           const cell=row[j],val=typeof cell==="string"?{text:cell}:cell
           function change(next:Cell){patch({rows:b.rows.map((r,k)=>k===i?r.map((x,l)=>l===j?next:x):r)})}
           return <TableCell key={j} data-cell={i+":"+j} onClick={e=>{
@@ -210,4 +197,4 @@ export function Matrix({heading,block:b,open,editable,active,start,upload,update
     {editable&&<Button variant="ghost" size="content" className={controls+" w-full cursor-pointer rounded-none border border-dashed border-border py-1 text-xs text-muted-foreground"} aria-label="添加一行"
       onClick={()=>{reset();patch({rows:[...b.rows,b.columns.map(()=>"")]})}}>+ 添加一行</Button>}
   </div>
-}
+})

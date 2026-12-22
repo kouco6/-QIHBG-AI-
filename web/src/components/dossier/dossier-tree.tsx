@@ -1,4 +1,4 @@
-import {useEffectEvent,useEffect,useRef,useState} from "react"
+import {useEffectEvent,useEffect,useMemo,useRef,useState} from "react"
 import {FileText,Layers,ChartNoAxesColumn,ArrowLeftRight,Building2,Files,Link2,Network,Search,MoreHorizontal,Plus,ChevronDown,ChevronRight,Flag,Focus,ImageIcon,PanelLeftClose,Table2} from "lucide-react"
 import {Popover,PopoverContent,PopoverTrigger} from "@capability-ui/popover"
 import {Input} from "@capability-ui/input"
@@ -63,32 +63,44 @@ function chapterIcon(title:string){
 
 export function Tree({hidden,query,search,matches,progress,flags,filter,width,resize,rows,active,jump,focus,hide,editable,onAddRoot,onAddSibling,onAddChild,onToggleFlag,onMove,onDelete}:TreeProps){
   const [menu,show]=useState("")
-  function create(fn:()=>void){filter(false);search("");fn()}
-  const [level,setLevel]=useState(0)
-  const [open,set]=useState(()=>{
+  function create(fn:()=>void,parents:string[]=[]){
+    if(flags)filter(false)
+    search("")
+    if(parents.length)setNormal(old=>new Set([...old,...parents]))
+    fn()
+  }
+  const [normalLevel,setNormalLevel]=useState(0)
+  // The filtered tree starts open without pressing a depth preset for the user.
+  const [flagLevel,setFlagLevel]=useState<number|null>(null)
+  const level=flags?flagLevel:normalLevel,setLevel=flags?setFlagLevel:setNormalLevel
+  const [normalOpen,setNormal]=useState(()=>{
     const comparison=rows.find(r=>r.matrix&&r.parents.length&&r.node.blocks.some(b=>b.type==="table"&&b.rows.some(row=>row.some(c=>typeof c==="object"&&c.assetId))))
     return new Set([rows[0]?.node.id,...comparison?.parents.map(p=>p.id)??[]])
   })
+  const [flagOpen,setFlagOpen]=useState(()=>new Set<string>())
+  const expandedAll=useMemo(()=>level===null||level===Infinity?new Set(rows.flatMap(r=>[r.node.id,...r.points.map(p=>p.id)])):null,[level,rows])
+  const open=expandedAll??(flags?flagOpen:normalOpen),set=flags?setFlagOpen:setNormal
   const panel=useRef<HTMLElement>(null)
+  const drag=useRef<{left:number;width:number}|null>(null)
   const current=rows.find(r=>r.node.id===active||r.points.some(p=>p.id===active))
   const point=current?.points.find(p=>p.id===active)
   const path=JSON.stringify(current?[...current.parents.map(n=>n.id),...point?[current.node.id,...point.ancestors]:[]]:[])
   function expand(d:number){
     setLevel(d)
+    if(d===Infinity)return
     set(new Set(rows.flatMap(r=>[
       ...r.parents.length<d-1?[r.node.id]:[],
       ...r.points.filter(p=>r.parents.length+p.ancestors.length+1<d-1).map(p=>p.id)
     ])))
   }
-  const expandFlags=useEffectEvent(()=>expand(Infinity))
-  useEffect(()=>{
-    if(!flags)return
-    const timer=setTimeout(()=>expandFlags(),0)
-    return ()=>clearTimeout(timer)
-  },[flags])
+  const revealCurrent=useEffectEvent(()=>{
+    if(level===null||level===Infinity)return
+    const ids:string[]=JSON.parse(path)
+    set(old=>ids.every(k=>old.has(k))?old:new Set([...old,...ids]))
+  })
   useEffect(()=>{
     if(query||hidden)return
-    const timer=setTimeout(()=>{set(old=>new Set([...old,...JSON.parse(path)]))},0)
+    const timer=setTimeout(()=>revealCurrent(),0)
     const frame=setTimeout(()=>{
       const el=panel.current?.querySelector('[aria-current="true"]')
       const nav=panel.current?.querySelector("nav")
@@ -98,16 +110,17 @@ export function Tree({hidden,query,search,matches,progress,flags,filter,width,re
       if(row.top<bounds.top||row.bottom>bounds.bottom)nav.scrollBy({top:distance,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"})
     },32)
     return ()=>{clearTimeout(frame);clearTimeout(timer)}
-  },[active,path,query,hidden])
+  },[active,path,query,hidden,flags])
   const first=new Map<string|null,string>(),last=new Map<string|null,string>()
   for(const {node} of rows){
     if(!first.has(node.parent))first.set(node.parent,node.id)
     last.set(node.parent,node.id)
   }
   const keep=new Set<string>()
-  const term=query.trim()
+  const term=query.trim().toLocaleLowerCase()
   const byId=new Map(rows.map(r=>[r.node.id,r]))
   for(const hit of matches){
+    if(!byId.has(hit.id))continue
     keep.add(hit.id)
     for(const parent of byId.get(hit.id)?.parents??[])keep.add(parent.id)
   }
@@ -119,7 +132,7 @@ export function Tree({hidden,query,search,matches,progress,flags,filter,width,re
         <div className="h-full bg-primary" style={{width:progress+"%"}}/>
       </div>
       <div className={s.levels+" flex flex-wrap items-center gap-1"}>{[2,3,Infinity].map(d=>
-        <Button key={d} aria-label={d===Infinity?"全部":d+"层"} aria-pressed={level===d} variant={level===d?"secondary":"ghost"} size="xs" onClick={()=>{search("");expand(d)}}>{d===Infinity?"全部展开":d+" 层"}</Button>)}
+        <Button key={d} aria-pressed={level===d} variant={level===d?"secondary":"ghost"} size="xs" onClick={()=>{search("");expand(d)}}>{d===Infinity?"全部展开":d+" 层"}</Button>)}
         <Button size="xs" variant={flags?"secondary":"ghost"} aria-pressed={flags} onClick={()=>{
           search("")
           filter(!flags)
@@ -130,6 +143,11 @@ export function Tree({hidden,query,search,matches,progress,flags,filter,width,re
       {term&&!keep.size&&<p className="p-2 text-muted-foreground">无匹配章节</p>}
       {rows.map(({node:n,parents,points,children,images,matrix})=>{
         if(term?!keep.has(n.id):parents.some(p=>!open.has(p.id)))return null
+        const matching=new Set<string>()
+        if(term)for(const pt of points)if(pt.label.toLocaleLowerCase().includes(term)){
+          matching.add(pt.id)
+          for(const id of pt.ancestors)matching.add(id)
+        }
         const expanded=!!(term||open.has(n.id))
         const Icon=chapterIcon(n.title)
         const canFocus=children||!!n.blocks.length||!!n.sources.length
@@ -150,7 +168,7 @@ export function Tree({hidden,query,search,matches,progress,flags,filter,width,re
           <div className="absolute right-0 flex rounded-md bg-card opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto pointer-coarse:pointer-events-auto">
             {canFocus&&<Button variant="ghost" size="icon-xs" title="只看此分支" aria-label={"只看此分支 "+n.title} onClick={()=>{set(new Set([...open,n.id]));focus(n.id)}}><Focus/></Button>}
             {editable&&<>
-              <Button size="icon-xs" variant="ghost" title="新建子章节" aria-label="新建子章节" onClick={()=>create(()=>onAddChild(n.id))}><Plus/></Button>
+              <Button size="icon-xs" variant="ghost" title="新建子章节" aria-label="新建子章节" onClick={()=>create(()=>onAddChild(n.id),[...parents.map(p=>p.id),n.id])}><Plus/></Button>
               <Popover open={menu===n.id} onOpenChange={v=>show(v?n.id:"")}>
                 <PopoverTrigger asChild><Button size="icon-xs" variant="ghost" aria-label="章节操作"><MoreHorizontal/></Button></PopoverTrigger>
                 <PopoverContent align="end" className="grid w-36 gap-1 p-1" onCloseAutoFocus={e=>e.preventDefault()}>
@@ -158,7 +176,7 @@ export function Tree({hidden,query,search,matches,progress,flags,filter,width,re
                     const delta=i===2?-1:1
                     return <Button key={name} size="sm" variant="ghost" className={"justify-start "+(i===4?"text-destructive":"")}
                       disabled={(i===2&&first.get(n.parent)===n.id)||(i===3&&last.get(n.parent)===n.id)}
-                      onClick={()=>{show("");if(!i)create(()=>onAddSibling(n.id));else if(i===1)onToggleFlag(n.id);else if(i===4)onDelete(n.id);else onMove(n.id,delta)}}>{name}</Button>
+                      onClick={()=>{show("");if(!i)create(()=>onAddSibling(n.id),parents.map(p=>p.id));else if(i===1)onToggleFlag(n.id);else if(i===4)onDelete(n.id);else onMove(n.id,delta)}}>{name}</Button>
                   })}
                 </PopoverContent>
               </Popover>
@@ -166,7 +184,7 @@ export function Tree({hidden,query,search,matches,progress,flags,filter,width,re
           </div>
         </div>
         {expanded&&points.map(pt=>{
-          if(!term&&pt.ancestors.some(k=>!open.has(k)))return null
+          if(term?!matching.has(pt.id):pt.ancestors.some(k=>!open.has(k)))return null
           const opened=!!term||open.has(pt.id)
           return <div key={pt.id} data-nav-point={pt.id} className={s.branch+" text-xs text-muted-foreground"} aria-current={pt.id===active}>
             {Array.from({length:Math.min(6,parents.length+1+pt.ancestors.length)},(_,i)=><i key={i}/>)}
@@ -174,7 +192,7 @@ export function Tree({hidden,query,search,matches,progress,flags,filter,width,re
               onClick={()=>{const next=new Set(open);if(opened)next.delete(pt.id);else next.add(pt.id);set(next);setLevel(0);search("")}}>
               {opened?<ChevronDown/>:<ChevronRight/>}</Button>:<span className={s.dot}/>}
             <Button variant="ghost" size="xs" title={pt.label} className="min-w-0 flex-1 justify-start px-1" onClick={()=>jump(n.id,pt)}>
-              <span className="truncate">{pt.label||(editable&&<span className={s.placeholder}>输入要点…</span>)}</span>{!!pt.images&&<small className="ml-auto flex items-center gap-1"><ImageIcon className="size-3"/>{pt.images}</small>}
+              <span className="truncate">{pt.label||(editable&&<span className={s.placeholder}>输入要点…</span>)}</span>
             </Button>
           </div>
         })}
@@ -184,7 +202,19 @@ export function Tree({hidden,query,search,matches,progress,flags,filter,width,re
     {editable&&<Button variant="ghost" className="m-2 border border-dashed text-muted-foreground" onClick={()=>create(onAddRoot)}><Plus/>新建一级章节</Button>}
     <div role="separator" aria-label="调整目录宽度" aria-orientation="vertical" className={s.resize} tabIndex={0} aria-valuemin={260} aria-valuemax={580} aria-valuenow={width}
       onKeyDown={e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();resize(Math.min(580,Math.max(260,width+(e.key==="ArrowLeft"?-16:16))))}}}
-      onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
-      onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))resize(Math.max(260,Math.min(580,e.clientX-panel.current!.getBoundingClientRect().left)))}}/>
+      onPointerDown={e=>{
+        const bounds=panel.current!.getBoundingClientRect()
+        drag.current={left:bounds.left,width:bounds.width}
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={e=>{
+        if(!drag.current||!e.currentTarget.hasPointerCapture(e.pointerId))return
+        const next=Math.max(260,Math.min(580,e.clientX-drag.current.left))
+        e.currentTarget.style.transform="translateX("+(next-drag.current.width)+"px)"
+      }}
+      onLostPointerCapture={e=>{drag.current=null;e.currentTarget.style.transform=""}}
+      onPointerUp={e=>{
+        if(drag.current)resize(Math.max(260,Math.min(580,e.clientX-drag.current.left)))
+      }}/>
   </aside>
 }
