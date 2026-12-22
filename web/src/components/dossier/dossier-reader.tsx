@@ -96,7 +96,7 @@ function Inline({control:c,target,label,value,set,required=false,enter}:Readonly
   const caret=useRef<number|null>(null)
   const active=c.editable&&target===c.activeTarget
   const invalid=required&&!validTitle(value)&&(!active||touched)
-  return <span className="block min-w-0 flex-1">
+  return <span data-blank={!value&&!active||undefined} className="block min-w-0 flex-1">
     {active?<Input style={{font:"inherit"}} autoFocus onFocus={e=>{
         if(caret.current!==null)e.target.setSelectionRange(caret.current,caret.current)
         caret.current=null
@@ -117,8 +117,8 @@ function Body({text,label,set}:Readonly<{text:string;label:string;set:(v:string)
 }
 function Picker({insert,empty}:Readonly<{insert:(b:Block)=>void;empty:boolean}>){
   const [open,toggle]=useState(false)
-  return <div data-picker="" className={"flex h-6 items-center gap-2 text-primary transition-opacity "+(open||empty?"":"opacity-0 hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100")}>
-    <i className="h-px flex-1 bg-border"/>
+  return <div data-picker="" data-empty={empty} className={"flex h-6 items-center gap-2 text-primary transition-opacity "+(open||empty?"":"opacity-0 hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100")}>
+    {!empty&&<i className="h-px flex-1 bg-border"/>}
     <Popover open={open} onOpenChange={toggle}>
       <PopoverTrigger asChild><Button variant="outline" className="h-6 rounded-full text-xs" aria-label="添加内容">+ 添加内容</Button></PopoverTrigger>
       <PopoverContent collisionPadding={12} onCloseAutoFocus={e=>e.preventDefault()} className="grid w-65 grid-cols-2 gap-1 p-2">
@@ -126,7 +126,7 @@ function Picker({insert,empty}:Readonly<{insert:(b:Block)=>void;empty:boolean}>)
           onClick={()=>{toggle(false);insert(create(k))}}><Icon className="text-muted-foreground"/>{names[k]}</Button>})}
       </PopoverContent>
     </Popover>
-    <i className="h-px flex-1 bg-border"/>
+    {!empty&&<i className="h-px flex-1 bg-border"/>}
   </div>
 }
 type LinkEntry={title:string;url:string;note?:string}
@@ -179,20 +179,20 @@ function Points({b,set,control:c}:Readonly<{b:Of<"bullets">;set:(v:Block)=>void;
     show("");set({...b,items});c.activate(next.length?target(next):"")
   }
   function render(list:Point[],parents:number[],update:(v:Point[])=>void):ReactNode{
-    return <ul className={s.points}>{list.map((p,i)=>{
+    return <ul className={s.points+(parents.length?" "+s.nest:"")}>{list.map((p,i)=>{
       const path=[...parents,i],key=target(path),active=c.editable&&c.activeTarget===key
       const patch=(v:Partial<Point>)=>update(replace(list,i,{...p,...v}))
       const value=p.lead?p.lead+"："+p.text:p.text
       return <li key={i} data-group={!!p.children?.length}><div data-point={key} className="group/item relative flex items-center gap-2">
-        {active?<Editor.Field style={{font:"inherit",height:"auto"}} lead={p.lead} key={key} className={field+" min-h-6 flex-1 resize-none"} aria-label="要点正文" placeholder="输入要点…" autoFocus raw={value}
-          save={v=>patch(p.lead&&v.startsWith(p.lead+"：")?{text:v.slice(p.lead.length+1)}:{lead:undefined,text:v})}
+        {active?<Editor.Field style={{font:"inherit",height:"auto"}} lead={p.lead} key={key} className={field+" min-h-6 flex-1 resize-none"} aria-label="要点正文" placeholder="输入要点…" autoFocus raw={p.text}
+          save={(text,lead)=>patch({text,lead})}
           onKeyDown={e=>{
             if(e.nativeEvent.isComposing||e.keyCode===229)return
             if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();act(path,"add")}
             if(e.key==="Backspace"&&!value){e.preventDefault();act(path,"remove")}
             if(e.key==="Tab"){e.preventDefault();act(path,e.shiftKey?"out":"in")}
           }}/>:<span role={c.editable?"button":undefined} tabIndex={c.editable?0:undefined} className="min-w-0 flex-1" onKeyDown={e=>{if(e.key==="Enter"&&c.editable)c.activate(key)}} onClick={()=>{if(c.editable)c.activate(key)}}>
-          {p.lead&&<strong>{p.lead}：</strong>}{p.text?<Editor.Text value={p.text} edit={c.editable}/>:c.editable&&<span className={s.placeholder}>输入要点…</span>}</span>}
+          {p.lead&&<strong><Editor.Text value={p.lead} edit/>：</strong>}{p.text?<Editor.Text value={p.text} edit={c.editable}/>:c.editable&&<span className={s.placeholder}>输入要点…</span>}</span>}
         {active&&badge===key?<Input style={{font:"inherit"}} autoFocus aria-label="要点徽标" className="w-20 rounded bg-muted px-1 text-xs" value={p.badge??""} onChange={e=>patch({badge:e.target.value})}
           onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing)show("")}}/>:p.badge&&<Badge variant="secondary" data-tone={p.badgeTone}>{p.badge}</Badge>}
         {c.editable&&<div data-point-tools="" className={reveal+" absolute right-0 bottom-full z-10 flex rounded-md bg-card shadow-sm"}>
@@ -211,7 +211,8 @@ function Metrics({b,set,control:c,active}:Readonly<{b:Of<"metrics">;set:(v:Block
     <div key={i} className={"group/item relative min-w-32 flex-1 rounded-lg text-xs text-muted-foreground "+(active?"border bg-muted/30 p-3":"py-1")}>
       {(["label","value","note"] as const).map((k,j)=>{
         const label=["指标名","指标值","可选备注"][j]
-        return <div key={k} data-tone={j===1?v.tone:undefined} className={j===1?"my-1 text-2xl font-bold text-foreground tabular-nums":k==="note"?s.metricNote:""}>
+        if(k==="note"&&!v.note&&!active)return null
+        return <div key={k} data-tone={j===1?v.tone:undefined} className={j===1?"mt-1 text-2xl font-bold text-foreground tabular-nums":k==="note"?"mt-1":""}>
           {active&&k==="note"?<Editor.Field style={{font:"inherit"}} className={field+" resize-none"} aria-label={label} placeholder={label} raw={v.note??""} autoFocus={focus===i+k}
             save={note=>set({...b,items:replace(b.items,i,{...v,note})})}/>:active?<Input style={{font:"inherit"}} className={field} aria-label={label} placeholder={label} value={v[k]??""} autoFocus={focus===i+k}
             onChange={e=>set({...b,items:replace(b.items,i,{...v,[k]:e.target.value})})}/>:
@@ -250,11 +251,13 @@ function Gallery({block:b,control:c,active,set,open}:GalleryProps){
       requestAnimationFrame(()=>rail.current?.scrollTo({left:rail.current.scrollWidth,behavior:"instant"}))
     },()=>{})
   }
+  const titled=b.caption||active||c.activeTarget==="gallery:"+b.id
   return <>
+    {titled&&<strong className="block min-w-0">
+      <Inline control={c} target={"gallery:"+b.id} label="画廊标题" value={b.caption??""} set={caption=>set({...b,caption})}/>
+    </strong>}
+    <div className={titled?s.nest:undefined}>
     <div className="flex items-center gap-2">
-      {(b.caption||active||c.activeTarget==="gallery:"+b.id)&&<strong className="min-w-0 flex-1">
-        <Inline control={c} target={"gallery:"+b.id} label="画廊标题" value={b.caption??""} set={caption=>set({...b,caption})}/>
-      </strong>}
       {many&&<>
         <span className="mr-auto text-xs text-muted-foreground">{b.items.length} 张原图</span>
         <Button variant="outline" size="icon-xs" aria-label="上一张原图" onClick={()=>step(-1)}><ArrowLeft/></Button>
@@ -276,7 +279,7 @@ function Gallery({block:b,control:c,active,set,open}:GalleryProps){
           add(Array.from(e.target.files??[]));e.target.value=""
         }}/>
       </label>}
-    </div>
+    </div></div>
   </>
 }
 type ChapterControl=Pick<ReaderProps,"editable"|"activate"|"activeTarget"|"sibling"|"upload"|"batch"|"hit"|"update"|"show">
@@ -339,7 +342,7 @@ const ChapterView=memo(function ChapterView(c:ChapterProps){
           {editable&&<span className="float-right flex items-center gap-2 text-xs font-normal text-muted-foreground opacity-0 group-hover/block:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
             默认展开<Switch aria-label="默认展开" checked={!!b.defaultOpen} onCheckedChange={defaultOpen=>set({...b,defaultOpen})}/></span>}
         </summary>
-        <div className="border-l pl-3">{blocks(b.blocks,children=>set({...b,blocks:children}))}</div>
+        <div className={s.nest}>{blocks(b.blocks,children=>set({...b,blocks:children}))}</div>
       </details>}
       case "gallery":return <Gallery block={b} control={c} active={active} set={set} open={open}/>
     }
@@ -349,29 +352,32 @@ const ChapterView=memo(function ChapterView(c:ChapterProps){
       return editable?<Picker empty={!list.length} insert={b=>{
         const next=list.slice();next.splice(i,0,b);set(next)
         activate(b.type==="bullets"?"point:"+b.id+":0":b.id)
-      }}/>:<div aria-hidden className="h-6"/>
+      }}/>:null
     }
-    return <>{picker(0)}{list.map((b,i)=><div key={b.id}>
+    if(!list.length)return editable?<div className={s.empty}>
+      <Button variant="ghost" size="content" className={s.placeholder+" cursor-text text-xs"} onClick={()=>{
+        const b=create("bullets");set([b]);activate("point:"+b.id+":0")
+      }}>输入要点…</Button>{picker(0)}
+    </div>:null
+    return <div className={s.blocks}>{picker(0)}{list.map((b,i)=><div className="relative min-w-0" key={b.id}>
       <div className="group/block relative min-w-0" data-block={b.id} data-content={b.type} data-inline={editable?"":undefined}>
-        {editable&&<div className={"absolute bottom-full z-10 flex rounded-md border bg-card opacity-0 shadow-sm transition-opacity group-hover/block:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 "+(b.type==="bullets"?"left-0":"right-0")}>
+        {editable&&<div data-block-tools="" className={"absolute bottom-full z-10 flex rounded-md border bg-card opacity-0 shadow-sm transition-opacity group-hover/block:opacity-100 focus-within:opacity-100 "+(b.type==="bullets"?"left-0":"right-0 pointer-coarse:opacity-100")}>
           {["math","mermaid","chart"].includes(b.type)&&<Button size="xs" variant="ghost" aria-label="编辑块" onClick={()=>activate(b.id)}><Pencil/>编辑</Button>}
           <Tools label="块" index={i} length={list.length} move={d=>{set(swap(list,i,d));activate("")}}/>
         </div>}
         {render(b,v=>set(replace(list,i,v)))}
       </div>{picker(i+1)}
-    </div>)}</>
+    </div>)}</div>
   }
   const trail=useCaption?[]:depth<2?[...crumbs,n.title]:all.some(b=>b.type==="gallery"||b.type==="table")?[...crumbs.slice(1),n.title]:[]
   const body=blocks(n.blocks,v=>update({blocks:v}))
-  const indent=Math.min(4,Math.max(0,depth-1))
-  return <section style={indent?{paddingInlineStart:"calc(var(--indent) * "+indent+")"}:undefined} className="group/section relative" id={"chapter-"+n.id} data-chapter={n.id} data-depth={Math.min(4,depth+1)}>
-    {Array.from({length:indent},(_,i)=><i aria-hidden key={i} className={s.guide} style={{left:"calc(var(--indent) * "+i+")"}}/>)}
+  return <section className="group/section relative" id={"chapter-"+n.id} data-chapter={n.id} data-depth={Math.min(4,depth+1)} data-merged={useCaption}>
     {!!trail.length&&<div data-crumb="" className="mb-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
       {!depth&&<strong className="tracking-widest text-primary">CHAPTER {String(number).padStart(2,"0")}</strong>}
       {trail.map((item,i)=><span key={i}>{i>0&&<span className="mr-2 opacity-50">/</span>}{item}</span>)}
     </div>}
-    {!useCaption&&<div className="group/item relative flex flex-wrap items-center gap-2">
-      {(editable||n.flag)&&<Button variant="ghost" size="content" className={"absolute -left-5 top-1 cursor-pointer border-0 py-1 disabled:opacity-100 "+(n.flag?"text-destructive":reveal+" text-destructive/50")}
+    {!useCaption&&<div data-heading="" className="group/item relative flex flex-wrap items-center gap-2">
+      {(editable||n.flag)&&<Button variant="ghost" size="content" className={"order-last size-6 cursor-pointer border-0 disabled:opacity-100 "+(n.flag?"text-destructive":reveal+" text-destructive/50")}
         disabled={!editable} aria-label="红旗" aria-pressed={n.flag} onClick={()=>update({flag:!n.flag})}><Flag className={"size-4 "+(n.flag?"fill-current":"")}/></Button>}
       <h2 className="min-w-36 flex-1">
         <Inline control={c} target={"title:"+n.id} label="章节标题" value={n.title} enter={()=>c.sibling(n)} required set={title=>update({title})}/>
@@ -379,32 +385,39 @@ const ChapterView=memo(function ChapterView(c:ChapterProps){
       {n.tags.map((v,i)=><Badge key={i} variant="secondary">{v}{editable&&<Button variant="ghost" size="content" aria-label="删除标签" onClick={()=>update({tags:swap(n.tags,i,0)})}><X className="size-3"/></Button>}</Badge>)}
       {editable&&(activeTarget===tagKey?<Input style={{font:"inherit"}} className="w-24 border-b text-xs outline-none" autoFocus aria-label="标签" onBlur={()=>activate("")}
         onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&e.currentTarget.value.trim()){update({tags:[...n.tags,e.currentTarget.value.trim()]});activate("")}}}/>:
-        <Button variant="ghost" size="content" className={reveal+" absolute right-0 bg-card text-xs text-muted-foreground"} aria-label="添加标签" onClick={()=>activate(tagKey)}>+ 标签</Button>)}
+        <Button variant="ghost" size="content" className={reveal+" absolute right-8 bg-card text-xs text-muted-foreground"} aria-label="添加标签" onClick={()=>activate(tagKey)}>+ 标签</Button>)}
     </div>}
-    {editable&&!n.blocks.length&&<Button variant="ghost" size="content" className={s.placeholder+" absolute z-10 block cursor-text text-left text-xs"} onClick={()=>{
-      const b=create("bullets");update({blocks:[b]});activate("point:"+b.id+":0")
-    }}>输入要点…</Button>}
     {body}
     <References source entries={n.sources}/>
   </section>
 })
 export const Reader=memo(function Reader(props:ReaderProps){
   const {project:p,scope,visible,change,start}=props
-  return <>
-    {!scope&&<header>
-      <div className="mb-4 text-xs font-semibold tracking-widest text-primary">研究报告　/　{props.flags?"红旗重点":"专题长卷"}</div>
-      <h2><Inline control={props} label="项目名称" target="name" required value={p.name} set={name=>change({name})}/></h2>
-      <div className="text-muted-foreground"><Inline control={props} label="项目摘要" target="summary" value={props.editable?p.summary:searchReport.plain(p.summary)} set={summary=>change({summary})}/></div>
-      {!p.nodes.length&&<Button className="mt-6" onClick={start}>创建首个章节</Button>}</header>}
-    {visible.map(({node,parents,number,ids})=>{
-      const target=props.activeTarget
-      const owns=target&&([ "title:"+node.id,"tags:"+node.id ].includes(target)||ids.some(id=>
-        target===id||target==="gallery:"+id||target.startsWith("caption:"+id+":")||target.startsWith("point:"+id+":")))
-      return <ChapterView key={node.id} node={node} number={number} pathTitles={JSON.stringify([p.name,...parents.map(n=>n.title)])}
+  // A single rail spans the visible children of one parent, never its heading.
+  const groups=new Map<string,ReactNode[]>()
+  const chapters:ReactNode[]=[]
+  for(const {node,parents,number,ids} of visible){
+    const target=props.activeTarget
+    const owns=target&&(["title:"+node.id,"tags:"+node.id].includes(target)||ids.some(id=>
+      target===id||target==="gallery:"+id||target.startsWith("caption:"+id+":")||target.startsWith("point:"+id+":")))
+    const children:ReactNode[]=[]
+    groups.set(node.id,children)
+    const siblings=node.parent?groups.get(node.parent)??chapters:chapters
+    siblings.push(<div key={node.id} data-chapter-group={Math.min(4,parents.length+1)}>
+      <ChapterView node={node} number={number} pathTitles={JSON.stringify([p.name,...parents.map(n=>n.title)])}
         activeTarget={owns?target:""} hit={props.hit?.id===node.id?props.hit:undefined}
         editable={props.editable} activate={props.activate} update={props.update} show={props.show}
         upload={props.upload} batch={props.batch} sibling={props.sibling}/>
-    })}
+      <div className={parents.length>=1&&parents.length<5?s.nest:undefined} data-children="">{children}</div>
+    </div>)
+  }
+  return <>
+    {!scope&&<header className="relative">
+      <div className="mb-4 text-xs font-semibold tracking-widest text-primary">研究报告　/　{props.flags?"红旗重点":"专题长卷"}</div>
+      <h2><Inline control={props} label="项目名称" target="name" required value={p.name} set={name=>change({name})}/></h2>
+      <div data-summary="" className="text-muted-foreground"><Inline control={props} label="项目摘要" target="summary" value={props.editable?p.summary:searchReport.plain(p.summary)} set={summary=>change({summary})}/></div>
+      {!p.nodes.length&&<Button className="mt-6" onClick={start}>创建首个章节</Button>}</header>}
+    {chapters}
   </>
 })
 

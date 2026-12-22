@@ -27,15 +27,17 @@ function points(items:Point[],prefix:string,ancestors:string[]=[]):Branch[]{
 function describe(blocks:Chapter["blocks"]){
   const all=flatten(blocks)
   const table=all.find(b=>b.type==="table")
+  const branches=all.flatMap(b=>b.type==="bullets"?points(b.items,"point:"+b.id+":"):[])
+  const ids=all.map(b=>b.id)
   return {
-    points:all.flatMap(b=>b.type==="bullets"?points(b.items,"point:"+b.id+":"):[]),
+    points:branches,
     assets:all.flatMap(pictures).map(item=>item.assetId),
     matrix:table?(table.columns.length-1)+"×"+table.rows.length:"",
-    ids:all.map(b=>b.id)
+    ids,structure:JSON.stringify([ids,branches.map(pt=>pt.id)])
   }
 }
 const summaries=new WeakMap<Chapter["blocks"],ReturnType<typeof describe>>()
-type Row=ReturnType<typeof describe>&{node:Chapter;parents:Chapter[];images:number;children:boolean;number:number}
+type Row=ReturnType<typeof describe>&{layoutKey:string;node:Chapter;parents:Chapter[];images:number;children:boolean;number:number}
 export function outline(nodes:Chapter[]){
   const groups=new Map<string|null,Chapter[]>()
   for(const n of nodes){
@@ -52,7 +54,7 @@ export function outline(nodes:Chapter[]){
     const detail=summaries.get(node.blocks)??describe(node.blocks)
     summaries.set(node.blocks,detail)
     if(!parents.length)number++
-    rows.push({node,parents,number,...detail,images:detail.assets.length,children:!!next.length})
+    rows.push({node,parents,number,...detail,layoutKey:JSON.stringify([node.id,node.parent])+detail.structure,images:detail.assets.length,children:!!next.length})
     for(let i=next.length-1;i>=0;i--)stack.push({node:next[i],parents:[...parents,node]})
   }
   return counts(rows)
@@ -96,6 +98,19 @@ export function searchReport(rows:ReturnType<typeof outline>,name:string,term:st
     }
     visit([node.title,node.tags,node.sources])
     for(const b of flatten(node.blocks)){
+      if(b.type==="bullets"){
+        function collect(items:Point[],prefix:string){
+          items.forEach((p,i)=>{
+            const point=prefix+i
+            const text=searchReport.plain((p.lead?p.lead+"：":"")+p.text)
+            for(const part of [text,p.badge])if(part?.toLocaleLowerCase().includes(query))
+              hits.push({term,text:part,path,id:node.id,block:b.id,point})
+            if(p.children)collect(p.children,point+".")
+          })
+        }
+        collect(b.items,"point:"+b.id+":")
+        continue
+      }
       if(b.type!=="table"){visit(b,b.id);continue}
       visit(b.caption,b.id)
       b.columns.forEach((c,j)=>match(c,b.id,"head:"+j))
@@ -118,7 +133,8 @@ export function locate(section:HTMLElement,hit?:Hit){
   }
   const block=hit.block?section.querySelector<HTMLElement>('[data-block="'+CSS.escape(hit.block)+'"]'):section
   if(!block)return heading
-  const target=hit.cell?block.querySelector<HTMLElement>('[data-cell="'+hit.cell+'"]')??block:block
+  const point=hit.point?block.querySelector<HTMLElement>('[data-point="'+CSS.escape(hit.point)+'"]'):null
+  const target=point??(hit.cell?block.querySelector<HTMLElement>('[data-cell="'+hit.cell+'"]')??block:block)
   for(let parent:HTMLElement|null=target;parent&&parent!==section;parent=parent.parentElement){
     if(parent instanceof HTMLDetailsElement)parent.open=true
   }

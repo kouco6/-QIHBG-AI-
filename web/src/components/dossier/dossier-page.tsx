@@ -126,8 +126,11 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
   const [query,search]=useState("")
   const [width,resize]=useState(304)
   const [flags,filter]=useState(false)
-  const [progress,measure]=useState(0)
-  const [target,go]=useState<{id:string;hit?:Hit;instant?:boolean}>()
+  const measure=useRef<(value:number)=>void>(null)
+  type ReadingPlace={id:string;offset:number;y:number;active:string}
+  const previous=useRef<ReadingPlace|null>(null)
+  const [target,go]=useState<{id:string;hit?:Hit;instant?:boolean;restore?:ReadingPlace}>()
+  const pinnedY=useRef<number|null>(null)
   const stop=useRef(0)
   const panel=useRef<HTMLDivElement>(null)
   const anchor=useRef<{el:HTMLElement;y:number;block?:string}|null>(null)
@@ -140,8 +143,13 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
       // persistent block when the user is looking at the search result.
       const table=target&&document.getElementById("chapter-"+target.id)?.querySelector<HTMLElement>('[data-content="table"]')
       const y=table?.getBoundingClientRect().top
-      const el=table&&y!==undefined&&y>=top&&y<bottom?table:
-        Array.from(area.querySelectorAll<HTMLElement>("[data-point],h2,[data-content]:not([data-content=bullets])")).find(el=>el.getBoundingClientRect().bottom>top)
+      const row=Array.from(area.querySelectorAll<HTMLTableElement>("[data-matrix] table")).find(t=>{
+        const rect=t.getBoundingClientRect()
+        return rect.top<top&&rect.bottom>top
+      })
+      const visibleRow=row&&Array.from(row.tBodies[0].rows).find(tr=>tr.getBoundingClientRect().bottom>top+row.tHead!.offsetHeight)
+      const el=visibleRow??(table&&y!==undefined&&y>=top&&y<bottom?table:
+        Array.from(area.querySelectorAll<HTMLElement>("[data-point],h2,[data-content]:not([data-content=bullets])")).find(el=>el.getBoundingClientRect().bottom>top))
       if(el)anchor.current={el,y:el.getBoundingClientRect().top-top,block:el.closest<HTMLElement>("[data-block]")?.dataset.block}
     }
     change()
@@ -156,8 +164,15 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
         area.querySelector<HTMLElement>('[data-block="'+CSS.escape(point.block)+'"]'):null
       if(el?.getClientRects().length)area.scrollTop+=el.getBoundingClientRect().top-area.getBoundingClientRect().top-point.y
     }
+    if(point&&area&&target?.hit?.term){
+      const section=document.getElementById("chapter-"+target.id)
+      if(section){
+        locate(section,target.hit)
+        pinnedY.current=area.scrollTop
+      }
+    }
     anchor.current=null
-  })
+  },[edit,full,width,hidden,target])
   const rows=useMemo(()=>outline(p.nodes),[p.nodes])
   const matches=useMemo(()=>searchReport(rows,p.name,query.trim()),[rows,p.name,query])
   const imageCount=useMemo(()=>{
@@ -168,7 +183,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
   const treeRows=useMemo(()=>flags?flaggedRows(rows):rows,[flags,rows])
   const visible=useMemo(()=>scope?treeRows.filter(r=>r.node.id===scope||r.parents.some(n=>n.id===scope)):treeRows,[treeRows,scope])
   const current=rows.find(r=>r.node.id===scope)
-  const layout=useMemo(()=>JSON.stringify(visible.map(r=>[r.node.id,r.ids,r.points.map(pt=>pt.id)])),[visible])
+  const layout=useMemo(()=>visible.map(r=>r.layoutKey).join(""),[visible])
   const refreshLayout=useRef<()=>void>(undefined)
   useLayoutEffect(()=>{
     const area=panel.current!,article=area.firstElementChild!
@@ -179,7 +194,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
       frame=0
       const y=area.scrollTop
       const max=Math.max(1,area.scrollHeight-area.clientHeight)
-      measure(Math.round(Math.max(0,Math.min(1,y/max))*100))
+      measure.current?.(Math.round(Math.max(0,Math.min(1,y/max))*100))
       // All geometry is cached. Only the table crossing the viewport needs writes.
       for(const table of tables){
         const offset=Math.max(0,Math.min(y-table.top,table.limit))
@@ -188,7 +203,8 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
           table.offset=offset
         }
       }
-      if(performance.now()<stop.current||!anchors.length)return
+      if(performance.now()<stop.current||!anchors.length||pinnedY.current===y)return
+      pinnedY.current=null
       let lo=0,hi=anchors.length
       while(lo<hi){
         const mid=(lo+hi)>>1
@@ -245,9 +261,22 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     return ()=>{save();area.removeEventListener("scroll",scroll);window.removeEventListener("pagehide",save)}
   },[edit,flags,scope,memory])
   function toggleFlags(v:boolean){
+    const area=panel.current!
+    if(v&&!flags&&!scope){
+      const section=document.getElementById("chapter-"+chapterId)
+      previous.current={id:chapterId,active,y:area.scrollTop,offset:section?section.getBoundingClientRect().top-area.getBoundingClientRect().top:0}
+    }
     filter(v);focus("");activate("");search("")
+    const restore=v?null:previous.current
+    if(!v)previous.current=null
+    const returning=restore&&rows.find(r=>r.node.id===restore.id)
+    if(restore&&returning){
+      select(returning.points.some(pt=>pt.id===restore.active)?restore.active:restore.id);go({id:restore.id,instant:true,restore})
+      return
+    }
     const id=v?rows.find(r=>r.node.flag)?.node.id:chapterId
     if(id){select(id);go({id,instant:true})}
+    else go(undefined)
   }
   function change(data:Partial<Project>){
     lastChange.current=Date.now()
@@ -261,26 +290,33 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     set(old=>({...old,...data}))
   }
   function jump(id:string,root?:string,hit?:Hit){
-    if(root!==undefined||!visible.some(r=>r.node.id===id))filter(false)
+    if(root!==undefined||!visible.some(r=>r.node.id===id)){
+      filter(false);previous.current=null;search("")
+    }
     activate("")
     if(mobile)hide(true)
     focus(root??(visible.some(r=>r.node.id===id)?scope:""))
     select(hit?.point??id);go({id,hit,instant:root===""||!!hit&&!hit.point})
   }
   useLayoutEffect(()=>{
+    pinnedY.current=null
+    CSS.highlights?.delete("dossier-match")
     if(!target)return
     const area=panel.current!
     const el=document.getElementById("chapter-"+target.id)
     if(!el)return
-    CSS.highlights?.delete("dossier-match")
     const dest=locate(el,target.hit)
     const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches
     const flash=()=>{
-      if(!reduced)dest.animate([{backgroundColor:"color-mix(in srgb,var(--primary) 19%,var(--card))"},{backgroundColor:"transparent"}],1500)
+      if(!reduced&&!target.restore)dest.animate([{backgroundColor:"color-mix(in srgb,var(--primary) 19%,var(--card))"},{backgroundColor:"transparent"}],1500)
     }
     const align=()=>{
-      if(target.hit?.cell||target.hit?.term)dest.scrollIntoView({block:"center",inline:"center",behavior:"instant"})
+      if(target.restore){
+        const {offset,y}=target.restore
+        area.scrollTop=y===0?0:area.scrollTop+el.getBoundingClientRect().top-area.getBoundingClientRect().top-offset
+      }else if(target.hit?.cell||target.hit?.term)dest.scrollIntoView({block:"center",inline:"center",behavior:"instant"})
       else area.scrollTop=position()
+      if(target.hit?.term||target.restore)pinnedY.current=area.scrollTop
     }
     const heading=target.hit?dest:el
     const position=()=>area.scrollTop+heading.getBoundingClientRect().top-area.getBoundingClientRect().top-
@@ -339,8 +375,8 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
       return saved
     }).catch(e=>{report(e);return undefined}).finally(()=>{pending.current=null;lock(false)})
   }
-  useLayoutEffect(()=>{
-    const shortcut=(e:KeyboardEvent)=>{
+  const saveLatest=useAction(save)
+  const shortcut=useAction((e:KeyboardEvent)=>{
       const chord=full&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"
       const slash=e.key==="/"&&!e.metaKey&&!e.ctrlKey&&!(e.target as Element)?.closest?.("input,textarea,[contenteditable=true]")
       if(!chord&&!slash)return
@@ -350,8 +386,8 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
       e.stopPropagation()
       if(drawer)hide(true)
       requestAnimationFrame(()=>panel.current?.closest("."+s.work)?.querySelector<HTMLInputElement>('input[type="search"]')?.focus())
-    }
-    const key=(e:KeyboardEvent)=>{
+  })
+  const key=useAction((e:KeyboardEvent)=>{
       if(e.isComposing||e.keyCode===229)return
       if(edit&&!album&&!question&&!uploading&&(e.ctrlKey||e.metaKey)&&!e.altKey&&
         !(e.target as Element)?.closest?.('input[type="search"],[role=dialog]')&&["z","y"].includes(e.key.toLowerCase())){
@@ -359,14 +395,18 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
       }
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();save()}
       if(e.key==="Escape"&&!e.isComposing&&!album&&!question&&!e.defaultPrevented){if(drawer)hide(true);else activate("")}
-    }
+  })
+  useLayoutEffect(()=>{
     addEventListener("keydown",shortcut,true)
     addEventListener("keydown",key)
+    return ()=>{removeEventListener("keydown",shortcut,true);removeEventListener("keydown",key)}
+  },[shortcut,key])
+  useEffect(()=>{
+    if(!dirty||busy||blocked||error||invalid||question||uploading)return
     const elapsed=Date.now()-lastChange.current
-    const timer=dirty&&!busy&&!blocked&&!error&&!invalid&&!question&&!uploading
-      ?setTimeout(save,flush.current?0:Math.max(0,1200-elapsed)):undefined
-    return ()=>{removeEventListener("keydown",shortcut,true);removeEventListener("keydown",key);clearTimeout(timer)}
-  })
+    const timer=setTimeout(saveLatest,flush.current?0:Math.max(0,1200-elapsed))
+    return ()=>clearTimeout(timer)
+  },[p,dirty,busy,blocked,error,invalid,question,uploading,saveLatest])
   async function batch(files:File[]){
     stage("上传中…")
     try{
@@ -448,8 +488,8 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
         <Button variant="ghost" aria-pressed={!edit} onClick={()=>switchMode(false)}><BookOpen/>阅读</Button>
         <Button variant="ghost" aria-pressed={edit} onClick={()=>switchMode(true)}><PencilLine/>编辑</Button>
       </div>
-      <ReportSearch query={query} search={search} matches={matches} flags={flags} rows={treeRows}
-        result={hit=>jump(hit.id,flags&&visible.some(r=>r.node.id===hit.id)?undefined:"",{...hit,reset:performance.now()})}/>
+      <ReportSearch query={query} search={search} matches={matches} flags={flags}
+        result={hit=>jump(hit.id,"",{...hit,reset:performance.now()})}/>
       <FlagFilter flags={flags} toggleFlags={toggleFlags}/>
       {!edit&&<span className={s.stats}>{rows.length} 章节 · {imageCount} 原图</span>}
       <span role="status" title={invalid} className={"text-xs "+(invalid||error?"text-destructive":"text-muted-foreground")}>
@@ -468,7 +508,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     <div className={s.split+" relative flex min-h-0 flex-1"}>
       {(mobile||hidden)&&<Button ref={rail} className={s.rail} aria-expanded={!hidden} aria-label="展开目录" variant="ghost" size="icon-sm" onClick={()=>mobile?hide(false):reflow(()=>hide(false))}><PanelLeftOpen/><span>调研分支</span></Button>}
       {drawer&&<div className={s.scrim} aria-hidden onClick={()=>hide(true)}/>}
-      <Tree hidden={hidden} query={query} search={search} matches={matches} rows={treeRows} progress={progress} flags={flags} filter={toggleFlags} width={width}
+      <Tree hidden={hidden} query={query} search={search} matches={matches} rows={treeRows} measure={measure} flags={flags} filter={toggleFlags} width={width}
           resize={v=>reflow(()=>resize(v))} active={active}
           jump={(id,point)=>jump(id,undefined,point?{id,point:point.id,reset:performance.now(),path:"",term:"",text:""}:undefined)} focus={id=>jump(id,id)} hide={()=>mobile?hide(true):reflow(()=>hide(true))}
           editable={edit} onAddRoot={()=>add(null)} onAddSibling={id=>add(find(id).parent,find(id))}
@@ -477,7 +517,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
       <div inert={drawer} className="flex min-h-0 min-w-0 flex-1 flex-col">
       {(flags||current)&&<div className="flex items-center gap-2 border-b bg-muted/60 px-4 py-2 text-sm">
         <span className="min-w-0 flex-1 truncate">{flags?"仅看红旗 · "+visible.filter(r=>r.node.flag).length+" 个重点章节":[p.name,...(current?.parents??[]).map(n=>n.title),current?.node.title].join(" / ")}</span>
-        <Button variant="outline" size="xs" onClick={()=>jump(scope||chapterId,"")}>返回全篇长卷</Button>
+        <Button variant="outline" size="xs" onClick={()=>flags?toggleFlags(false):jump(scope||chapterId,"")}>返回全篇长卷</Button>
       </div>}
       <div className={s.pane} ref={panel} data-reader="" tabIndex={0} aria-label="专题长卷" onWheel={()=>stop.current=0} onPointerDown={()=>stop.current=0}
         onKeyDown={()=>stop.current=0}>

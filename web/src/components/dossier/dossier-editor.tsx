@@ -111,7 +111,7 @@ function slice(runs:Run[],start:number,end=Infinity){
 }
 // The persistent preview shares the textarea's line wrapping, so positioning
 // the toolbar only reads a Range and never inserts a document-level mirror.
-function selectionBox(preview:HTMLElement,start:number,end:number){
+function selectionBox(preview:HTMLElement,start:number,end:number,bounds?:DOMRect){
   const walker=document.createTreeWalker(preview,NodeFilter.SHOW_TEXT)
   const range=new Range()
   let offset=0
@@ -121,14 +121,20 @@ function selectionBox(preview:HTMLElement,start:number,end:number){
     if(end<=next){
       range.setEnd(node,end-offset)
       const rect=range.getBoundingClientRect()
-      return {start,end,left:Math.max(132,Math.min(innerWidth-132,rect.left+rect.width/2)),top:rect.top<54?rect.bottom+8:rect.top-48}
+      const top=bounds?.top??0,bottom=bounds?.bottom??innerHeight
+      if(rect.bottom<top||rect.top>bottom)return
+      const above=rect.top-48
+      return {start,end,left:Math.max(132,Math.min(innerWidth-132,rect.left+rect.width/2)),
+        top:above>=top?above:Math.max(top,Math.min(bottom-42,rect.bottom+8))}
     }
     offset=next
   }
 }
-type FieldProps=Omit<ComponentProps<typeof Textarea>,"value"|"onChange"|"ref">&{raw:string;lead?:string;save:(v:string)=>void}
+type FieldProps=Omit<ComponentProps<typeof Textarea>,"value"|"onChange"|"ref">&{raw:string;lead?:string;save:(v:string,lead?:string)=>void}
 Editor.Field=function RichField({raw,lead,save,...props}:FieldProps){
-  const runs=useMemo(()=>searchReport.runs(raw),[raw])
+  const leadRuns=useMemo(()=>lead?searchReport.runs(lead):[],[lead])
+  const prefix=lead?leadRuns.reduce((n,r)=>n+r.text.length,1):0
+  const runs=useMemo(()=>[...leadRuns,...searchReport.runs(lead?"："+raw:raw)],[leadRuns,lead,raw])
   const value=runs.map(r=>r.text).join("")
   const el=useRef<HTMLTextAreaElement>(null)
   const preview=useRef<HTMLSpanElement>(null)
@@ -142,7 +148,7 @@ Editor.Field=function RichField({raw,lead,save,...props}:FieldProps){
       if(document.activeElement!==input||input.selectionStart===input.selectionEnd){show(undefined);return}
       const bounds=pane?.getBoundingClientRect(),box=input.getBoundingClientRect()
       if(bounds&&(box.bottom<bounds.top||box.top>bounds.bottom)){show(undefined);return}
-      show(selectionBox(layer,input.selectionStart,input.selectionEnd))
+      show(selectionBox(layer,input.selectionStart,input.selectionEnd,bounds))
     }
     function schedule(){if(!frame)frame=requestAnimationFrame(refresh)}
     function sync(){
@@ -150,6 +156,11 @@ Editor.Field=function RichField({raw,lead,save,...props}:FieldProps){
       layer.scrollLeft=input.scrollLeft
       schedule()
     }
+    function fallback(){if(document.activeElement===input)schedule()}
+    const legacy=!("onselectionchange" in input)
+    if(legacy)document.addEventListener("selectionchange",fallback)
+    input.addEventListener("keyup",schedule)
+    input.addEventListener("pointerup",schedule)
     input.addEventListener("selectionchange",schedule)
     input.addEventListener("select",schedule)
     input.addEventListener("scroll",sync)
@@ -157,6 +168,9 @@ Editor.Field=function RichField({raw,lead,save,...props}:FieldProps){
     window.addEventListener("resize",schedule)
     return ()=>{
       cancelAnimationFrame(frame)
+      if(legacy)document.removeEventListener("selectionchange",fallback)
+      input.removeEventListener("keyup",schedule)
+      input.removeEventListener("pointerup",schedule)
       input.removeEventListener("selectionchange",schedule)
       input.removeEventListener("select",schedule)
       input.removeEventListener("scroll",sync)
@@ -164,27 +178,36 @@ Editor.Field=function RichField({raw,lead,save,...props}:FieldProps){
       window.removeEventListener("resize",schedule)
     }
   },[])
+  function persist(next:Run[],split=prefix){
+    // The separator belongs to the display. Keep the stored lead independent
+    // even when a colour selection crosses the separator.
+    if(lead&&split>1&&slice(next,split-1,split)[0]?.text==="："){
+      const name=encode(slice(next,0,split-1).map(r=>({...r,bold:false})))
+      save(encode(slice(next,split)),name)
+    }else save(encode(next))
+  }
   function format(action:string){
     const input=el.current!,a=input.selectionStart,b=input.selectionEnd
     if(a===b)return
-    const part=slice(runs,a,b),bold=!part.every(r=>r.bold)
+    const part=slice(display,a,b),bold=!part.every(r=>r.bold)
+    if(action==="bold"&&b<=prefix)return
     const next=part.map(r=>({...r,bold:action==="bold"?bold:action!=="clear"&&r.bold,
       color:action==="bold"?r.color:action==="clear"||action==="normal"?"":action}))
-    save(encode([...slice(runs,0,a),...next,...slice(runs,b)]))
+    persist([...slice(runs,0,a),...next,...slice(runs,b)])
 
   }
   function change(text:string){
-    if(value===raw){save(text);return}
+    if(!lead&&value===raw){save(text);return}
     let a=0,b=0
     while(a<Math.min(value.length,text.length)&&value[a]===text[a])a++
     while(b<Math.min(value.length,text.length)-a&&value.at(-1-b)===text.at(-1-b))b++
     const left=slice(runs,0,a),right=slice(runs,value.length-b)
     const style=slice(runs,a,value.length-b)[0]??left.at(-1)??{bold:false,color:""}
-    save(encode([...left,{...style,text:text.slice(a,text.length-b)},...right]))
+    const split=a>=prefix?prefix:prefix<=value.length-b?0:prefix+text.length-value.length
+    persist([...left,{...style,text:text.slice(a,text.length-b)},...right],split)
   }
-  const selected=pos?slice(runs,pos.start,pos.end):[]
-  const prefix=lead&&value.startsWith(lead+"：")?lead.length+1:0
   const display=prefix?[...slice(runs,0,prefix).map(r=>({...r,bold:true})),...slice(runs,prefix)]:runs
+  const selected=pos?slice(display,pos.start,pos.end):[]
   return <span className={s.rich}>
     <span aria-hidden ref={preview} data-preview="">{display.map((r,i)=>
       <span key={i} data-ink={r.color||undefined} data-bold={r.bold}>{r.text}</span>)}</span>
@@ -196,7 +219,7 @@ Editor.Field=function RichField({raw,lead,save,...props}:FieldProps){
         }else props.onKeyDown?.(e)
       }}/>
     {pos&&createPortal(<div style={{top:pos.top,left:pos.left}} className={s.format} role="toolbar" aria-label="文字格式" data-inline="" onMouseDown={e=>e.preventDefault()}>
-      <Button variant="ghost" size="icon-xs" title="加粗" aria-label="加粗" aria-pressed={selected.length>0&&selected.every(r=>r.bold)} onClick={()=>format("bold")}><b>B</b></Button>
+      <Button variant="ghost" size="icon-xs" title={pos.end<=prefix?"要点前缀默认加粗":"加粗"} aria-label="加粗" disabled={pos.end<=prefix} aria-pressed={selected.length>0&&selected.every(r=>r.bold)} onClick={()=>format("bold")}><b>B</b></Button>
       {Object.entries(palette).map(([key,label])=><Button key={key} variant="ghost" size="icon-xs" title={label} aria-label={label} aria-pressed={selected.length>0&&selected.every(r=>(r.color||"normal")===key)} onClick={()=>format(key)}>
         <span className="size-3 rounded-full bg-current" data-ink={key}/></Button>)}
       <Button variant="ghost" size="xs" onClick={()=>format("clear")}>清除格式</Button>
