@@ -127,6 +127,16 @@ def _truncate(text_val, limit=120):
 def summarize_content(raw, kind='research'):
     """Build clean structured overview + concise summaryText + clean full-text searchText."""
     if isinstance(raw, dict):
+        from research_v2 import FORMAT
+        if raw.get('kind') == 'dossier' or raw.get('format') == FORMAT:
+            from dossier_material import chapter_text
+            doc = raw.get('dossier', raw)
+            chapters = list(chapter_text(doc))
+            selected = next((f.get('name') for f in raw.get('attachments', [])
+                             if f.get('id') == raw.get('artifact')), None)
+            raw = dict(name=raw.get('name'), nodes=chapters)
+            if selected and not any(n['content'] for n in chapters):
+                raw['externalFile'] = dict(filename=selected)
         ext = raw.get('externalFile')
         if isinstance(ext, dict) and ext.get('filename'):
             fname = str(ext['filename'])
@@ -353,9 +363,7 @@ class DataControl:
             if not row:
                 raise ReviewError('调研正文缺失。')
             current = parse(row[0])
-            raw = {'name': p['name'], 'nodes': [
-                {'title': node['title'], 'content': _planning_value_text(node['blocks'])}
-                for node in current['nodes']]}
+            raw = dict(kind='dossier', name=p['name'], dossier=current)
         else:
             raw = self.content(db,s)
         cur_info = summarize_content(raw, s['kind'])
@@ -426,12 +434,16 @@ class DataControl:
             for pin in db.execute('SELECT * FROM dc_pins WHERE publication=?',(p['id'],)):
                 ref=tasks.get(pin['project'])
                 if ref: refs.append({'taskId':ref['id'],'taskTitle':ref['title'],'ownerName':ref['owner']['name'],'pinnedRevision':pin['number'],'hasNewerRevision':pin['number']<revision['number'],'sourceInvalidated':bool(state and state[0]),'sourceDeleted':pin['source_state']=='deleted'})
-            external=raw.get('externalFile') or {}
+            from dossier_material import frozen_output
+            external=frozen_output(db, revision['material'], raw) or raw.get('externalFile') or {}
             if not external and raw.get('file'):
                 match=re.search(r'/files/([a-f0-9]{32})/',raw['file'])
                 f=db.execute('SELECT * FROM wf_files WHERE id=? AND material=?',(match[1],revision['material'])).fetchone() if match else None
                 if f:external={'id':f['id'],'filename':f['filename'],'mime':f['mime'],'sizeBytes':len(f['payload'])}
-            fmt=Path(external.get('filename','')).suffix.lstrip('.') or ('platform_research' if t['kind']=='research' else 'platform_planning')
+            if external:
+                fmt = Path(external.get('filename', '')).suffix.lstrip('.').lower() or 'other'
+            else:
+                fmt = 'platform_research' if t['kind'] == 'research' else 'platform_planning'
             if fmt not in ('platform_research','platform_planning','pptx','pdf','docx','zip'):fmt='other'
             out_info = summarize_content(raw, t['kind'])
             result.append({'id':p['id'],'name':t['title'],'partition':'formal','kind':t['kind'],'taskId':t['id'],'taskTitle':t['title'],'owner':t['owner'],'format':fmt,'fileSizeLabel':str(external.get('sizeBytes','')),'businessVersion':f"V{p['major']}.{p['minor']}",'outputRevision':revision['number'],'concurrencyRevision':t['concurrencyRevision'],'validity':'invalidated' if state and state[0] else 'latest' if latest==p['id'] else 'historical','adminRevisedUnreviewed':not bool(revision['reviewed']),'publishedAt':p['created'],'updatedAt':revision['created'],'linkedReviewId':p['review'],'previewSummary':out_info['summaryText'],'contentOverview':out_info['overview'],'searchableText':out_info['searchText'],'revisionHistory':[{'revisionNumber':r['number'],'createdAt':r['created'],'actorName':accounts.get(r['actor'],{}).get('name','未记录'),'adminRevised':not bool(r['reviewed']),'reviewed':bool(r['reviewed']),'linkedReviewId':p['review'],'note':r['note']} for r in db.execute('SELECT * FROM dc_output_revisions WHERE publication=? ORDER BY number DESC',(p['id'],))],'references':refs,'snapshot':raw,'downloadUrl':PREFIX+'/outputs/'+p['id']+'/download'})

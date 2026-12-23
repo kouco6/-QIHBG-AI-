@@ -4,7 +4,7 @@ import json
 import re
 from urllib.parse import quote
 
-from research_v2 import encode, stamp, uid
+from research_v2 import FORMAT, encode, stamp, uid, validate
 from reviews import PREFIX, ReviewError
 
 
@@ -102,7 +102,11 @@ def version(db, pid, key):
     if not row:
         raise ReviewError('无法读取该历史版本。', 404)
     value = json.loads(row[0])
-    if value.get('kind') != 'dossier' or not value.get('material'):
+    if value.get('format') == FORMAT and value.get('id') == pid:
+        validate(value, stored_content=True)
+        return dict(kind='dossier', dossier=value, material='')
+    if (value.get('kind') != 'dossier' or not value.get('material')
+            or not isinstance(value.get('dossier'), dict) or value['dossier'].get('id') != pid):
         raise ReviewError('历史长卷缺失。', 404)
     return value
 
@@ -131,3 +135,62 @@ def freeze(store, db, s):
     db.execute('INSERT INTO wf_business_versions VALUES(?,?,?,?,?,?)',
                (pid, s['major'], s['minor'], s['round'], raw, now))
     return mid
+
+
+def current_title(snapshot, name):
+    """Update only the response, including early single-level dossier snapshots."""
+    snapshot['name'] = name
+    if isinstance(snapshot.get('dossier'), dict):
+        snapshot['dossier']['name'] = name
+
+
+def chapter_text(doc):
+    """Only emit visible content. Never stringify arbitrary block fields or asset IDs."""
+    def lines(value):
+        if isinstance(value, list):
+            for item in value:
+                yield from lines(item)
+        elif isinstance(value, dict):
+            if value.get('type') == 'chart':
+                yield value.get('title', '')
+                for point in value.get('data', []):
+                    yield ' '.join([str(point.get(value['xKey'], ''))] + [
+                        s['label'] + ' ' + str(point.get(s['key'], '')) for s in value['series']])
+                return
+            for key in ('summary', 'title', 'lead', 'label', 'value', 'note', 'text', 'badge', 'caption',
+                        'alt', 'latex', 'code', 'columns', 'rows', 'items', 'children', 'blocks'):
+                yield from lines(value.get(key))
+            if value.get('assetId') and not any(value.get(k) for k in ('alt', 'caption', 'text')):
+                yield '图片'
+        elif isinstance(value, str) and value.strip():
+            yield value.strip()
+    for node in doc['nodes']:
+        text = '\n'.join(lines(node['blocks']))
+        text = re.sub(r'\{(?:primary|danger|warning|success|muted):([^{}]+)\}', r'\1', text)
+        yield dict(id=node['id'], title=node['title'], content=re.sub(r'\*\*([^*]+)\*\*', r'\1', text))
+
+
+def frozen_output(db, mid, raw, *, download=False):
+    if raw.get('kind') != 'dossier' or raw.get('outputMode') != 'external':
+        return None
+    fields = 'payload' if download else 'length(payload) AS sizeBytes'
+    row = db.execute(f'SELECT id,filename,mime,{fields} FROM wf_files WHERE material=? AND id=?',
+                     (mid, raw.get('artifact'))).fetchone()
+    if not row and not download:
+        return dict(filename='', sizeBytes='文件缺失')
+    if not row or (download and hashlib.sha256(row['payload']).hexdigest() != raw.get('outputDigest')):
+        raise ReviewError('冻结成果文件缺失或损坏。', 409)
+    return dict(row)
+
+
+def discard_replaced(db, pid):
+    # Only staging materials have the same ID as their single file.
+    for fid, in db.execute("""SELECT m.id FROM wf_materials m JOIN wf_tasks t ON t.project=m.project
+            WHERE m.project=? AND t.engine='dossier' AND m.id<>t.artifact
+            AND json_extract(m.content,'$.kind')='dossier-file'
+            AND NOT EXISTS(SELECT 1 FROM wf_publications WHERE material=m.id)
+            AND NOT EXISTS(SELECT 1 FROM wf_reviews WHERE material=m.id)
+            AND NOT EXISTS(SELECT 1 FROM wf_business_versions v WHERE v.project=m.project
+                           AND json_extract(v.content,'$.material')=m.id)""", (pid,)).fetchall():
+        db.execute('DELETE FROM wf_files WHERE material=? AND id=?', (fid, fid))
+        db.execute('DELETE FROM wf_materials WHERE id=? AND project=?', (fid, pid))

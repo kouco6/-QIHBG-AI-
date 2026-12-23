@@ -2,7 +2,7 @@
 import json
 from datetime import datetime, timedelta
 
-from research_v2 import fields, require, stamp, uid
+from research_v2 import FORMAT, DossierError, asset, fields, require, stamp, uid, validate
 from reviews import required
 from task_dossiers import _check, _previous, _record, _request
 
@@ -37,6 +37,21 @@ def checkpoint(db, pid, revision, now):
         collect(db, pid, now)
 
 
+def check_restore(db, meta, raw):
+    try:
+        value = json.loads(raw)
+        fields(value, 'nodes summary assets')
+        project = {k: v for k, v in meta.items() if k != 'name_revision'}
+        validate(dict(project, format=FORMAT, **value), stored_content=True)
+        for item in value['assets']:
+            row = db.execute('SELECT metadata,sha256,payload FROM research_dossier_assets WHERE project=? AND id=?',
+                             (meta['id'], item['id'])).fetchone()
+            require(row and item == json.loads(row[0]) and row[1] == item['sha256']
+                    and dict(asset(item['filename'], item['mime'], row[2]), id=item['id']) == item)
+    except (DossierError, ValueError, KeyError, TypeError, RecursionError) as exc:
+        raise DossierError('历史节点内容或图片不完整，当前正文未变更。', 409) from exc
+
+
 def timeline(store, owner, pid, body=None):
     with store.store.db() as db:
         meta, _ = store._owned(db, owner, pid, write=body is not None)
@@ -67,6 +82,7 @@ def timeline(store, owner, pid, body=None):
                 db.execute('DELETE FROM research_dossier_history WHERE project=? AND id=?', (pid, sid))
             else:
                 require(body['action'] == 'restore')
+                check_restore(db, meta, row['content'])
                 snapshot(db, pid, rev, 'before-restore', '恢复前的正文', now)
                 rev += 1
                 db.execute('UPDATE research_dossiers SET content=?,checkpoint_revision=? WHERE project=?',

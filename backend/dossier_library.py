@@ -1,6 +1,7 @@
 """Independent personal examples, versioned templates and atomic dossier imports."""
 import hashlib
 import json
+from datetime import datetime, timedelta
 
 from research_v2 import FORMAT, asset, encode, fields, referenced_assets, require, stamp, uid, validate
 from research_v2_import import remap, unpack
@@ -135,7 +136,7 @@ def catalog(db, owner, admin):
     _ready(db)
     rows = db.execute("""SELECT id,name,kind,revision,state_revision,enabled,preferred,active,updated
                         FROM dossier_library WHERE (kind='example' AND owner=?) OR
-                        (kind='template' AND (? OR enabled=1)) ORDER BY preferred DESC,updated DESC""", (owner, admin))
+                        (kind='template' AND (? OR enabled=1)) ORDER BY preferred DESC,updated DESC,id""", (owner, admin))
     items = []
     for row in rows:
         item = dict(row)
@@ -149,6 +150,7 @@ def create_entry(store, owner, admin, body, package=None):
     fields(body, 'key kind', 'name project revision')
     kind = body['kind']
     require(kind == 'example' or kind == 'template' and admin, '仅管理员可以新建模板。', 403)
+    require(kind != 'example' or package is None, '个人示例只允许使用内置示例包。')
     request = _request('library', None, dict(body, digest=hashlib.sha256(package).hexdigest() if package else ''))
     with store.store.db() as db:
         _ready(db)
@@ -158,6 +160,10 @@ def create_entry(store, owner, admin, body, package=None):
             return old
         now, pid = stamp(), uid()
         if kind == 'example':
+            existing = db.execute("""SELECT id,revision FROM dossier_library WHERE kind='example' AND owner=?
+                                     ORDER BY updated DESC,id LIMIT 1""", (owner,)).fetchone()
+            if existing:
+                return _record(db, owner, request, existing['id'], RECEIPTS, revision=existing['revision'])
             path = store.store.path.parent / 'soundcard.dossier.zip'
             require(path.is_file(), '尚未安装声卡示例包，请联系管理员。', 503)
             with path.open('rb') as stream:
@@ -228,6 +234,15 @@ def manage(db, owner, admin, pid, body):
     return {}
 
 
+def collect_library_assets(db, pid, now):
+    cutoff = (datetime.fromisoformat(now) - timedelta(days=90)).isoformat()
+    db.execute("""DELETE FROM dossier_library_assets WHERE project=? AND created<? AND id NOT IN (
+        SELECT json_extract(a.value,'$.id') FROM (
+            SELECT content FROM dossier_library WHERE id=?
+            UNION ALL SELECT content FROM dossier_library_versions WHERE project=?
+        ) docs, json_each(docs.content,'$.assets') a)""", (pid, cutoff, pid, pid))
+
+
 def edit_entry(db, owner, admin, pid, body, image=None):
     row = entry(db, owner, pid, admin, True)
     doc = document(db, row, owner, True)
@@ -235,9 +250,12 @@ def edit_entry(db, owner, admin, pid, body, image=None):
     if image:
         _check(body, doc['revision'])
         item = asset(*image)
+        collect_library_assets(db, pid, stamp())
         saved = db.execute('SELECT metadata FROM dossier_library_assets WHERE project=? AND sha256=?',
                            (pid, item['sha256'])).fetchone()
         if saved:
+            db.execute('UPDATE dossier_library_assets SET created=? WHERE project=? AND sha256=?',
+                       (stamp(), pid, item['sha256']))
             return json.loads(saved[0])
         _budget(db, pid, meta, content(doc), item, ASSETS)
         db.execute('INSERT INTO dossier_library_assets VALUES(?,?,?,?,?,?)',
@@ -254,8 +272,11 @@ def edit_entry(db, owner, admin, pid, body, image=None):
         'SELECT id,metadata FROM dossier_library_assets WHERE project=? ORDER BY rowid', (pid,)) if r[0] in ids])
     validate(dict(meta, format=FORMAT, **value))
     if _canonical(value) != _canonical(content(doc)):
-        _budget(db, pid, meta, value, table=ASSETS)
         meta.update(revision=doc['revision'] + 1, updated_at=stamp())
+        db.executemany('UPDATE dossier_library_assets SET created=? WHERE project=? AND id=?',
+                       ((meta['updated_at'], pid, a['id']) for a in doc['assets'] if a['id'] not in ids))
         db.execute('UPDATE dossier_library SET content=?,revision=?,updated=? WHERE id=?',
                    (encode(value), meta['revision'], meta['updated_at'], pid))
+        collect_library_assets(db, pid, meta['updated_at'])
+        _budget(db, pid, meta, value, table=ASSETS)
     return _record(db, owner, request, pid, RECEIPTS, revision=meta['revision'], updated_at=meta['updated_at'])

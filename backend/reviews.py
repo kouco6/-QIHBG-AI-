@@ -150,8 +150,8 @@ class Reviews:
             task_row=db.execute('SELECT artifact,engine,link FROM wf_tasks WHERE project=?',(s['project'],)).fetchone()
             r['artifact']=r['snapshot'].get('artifact', task_row['artifact'] if task_row else None)
             if s.get('engine') == 'dossier':
-                r['snapshot']['name'] = r['name']
-                r['snapshot']['dossier']['name'] = r['name']
+                from dossier_material import current_title
+                current_title(r['snapshot'], r['name'])
             r['engine']=task_row['engine'] if task_row and 'engine' in task_row.keys() else ''
             if r['engine']=='planning_center':
                 r['pcExports']=[dict(e) for e in db.execute("SELECT id,kind,filename,theme_name,slide_count,size_bytes,note,created FROM pc_exports WHERE project_id=? AND kind='wps_final' ORDER BY created DESC",(s['project'],))]
@@ -430,6 +430,9 @@ class Reviews:
                             freeze_version(self,db,s)
                             default_art='document' if (s['kind']=='research' or s.get('engine')=='planning_center') else None
                             db.execute('UPDATE wf_tasks SET artifact=? WHERE project=?',(default_art,s['project']))
+                            if s.get('engine') == 'dossier':
+                                from dossier_material import discard_replaced
+                                discard_replaced(db, s['project'])
                         major=s['major']+1;minor=0
                         db.execute("UPDATE wf_subjects SET state='content',major=?,minor=?,last_rejection=?,revision=revision+1,updated=? WHERE project=?",(major,minor,r['level'],stamp(),s['project']))
                     elif r['level']=='internal':

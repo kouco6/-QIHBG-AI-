@@ -97,7 +97,8 @@ class Progress:
             if row['subject'].get('engine') == 'dossier':
                 row['files'] = [dict(f) for f in db.execute("""SELECT f.id,f.filename FROM wf_files f
                     JOIN wf_materials m ON m.id=f.material WHERE m.project=? AND f.id=f.material
-                    AND json_extract(m.content,'$.kind')='dossier-file' ORDER BY m.created DESC""", (fid,))]
+                    AND json_extract(m.content,'$.kind')='dossier-file'
+                    AND f.id=(SELECT artifact FROM wf_tasks WHERE project=m.project)""", (fid,))]
             elif row['subject']['kind']=='research':
                 row['files']=[dict(r) for r in db.execute('SELECT f.id,f.filename FROM research_files f JOIN research_nodes n ON n.id=f.node WHERE n.project=? AND n.deleted=0',(row['subject']['project'],))]
             elif row['subject'].get('engine')=='planning_center':

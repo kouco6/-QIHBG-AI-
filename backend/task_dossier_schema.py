@@ -153,8 +153,8 @@ def verify_storage(db, found):
         except (DossierError, KeyError, TypeError) as error:
             raise ValueError('长卷内容校验失败。') from error
     if library:
-        for pid, owner, name, raw, rev, created, updated, active, enabled, preferred in db.execute(
-                'SELECT id,owner,name,content,revision,created,updated,active,enabled,preferred FROM dossier_library'):
+        for pid, owner, name, raw, rev, created, updated, active, enabled, preferred, kind in db.execute(
+                'SELECT id,owner,name,content,revision,created,updated,active,enabled,preferred,kind FROM dossier_library'):
             files = {}
             try:
                 for aid, digest, metadata, data in db.execute(
@@ -173,8 +173,12 @@ def verify_storage(db, found):
                 check_library(raw)
                 numbers = {0}
                 for number, value in db.execute('SELECT number,content FROM dossier_library_versions WHERE project=?', (pid,)):
+                    if kind == 'example' or number < 1:
+                        raise ValueError('个人示例不可关联版本，模板版本号须为正数。')
                     numbers.add(number)
                     check_library(value)
+                if kind == 'example' and (active or enabled or preferred):
+                    raise ValueError('个人示例不可启用或设为默认模板。')
                 if active not in numbers or enabled and not active or preferred and not enabled:
                     raise ValueError('模板生效版本异常。')
             except (DossierError, KeyError, TypeError) as error:

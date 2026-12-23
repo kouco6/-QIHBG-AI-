@@ -42,7 +42,12 @@ export function DossierLibrary({owner}:{owner:string}){
     rememberResearchReturn(token)
     location.hash=researchDetailLink(token,id)+"&new=1"
   }
+  function openExample(id:string){
+    rememberResearchReturn(token)
+    location.hash=researchDetailLink(token,id)+"&example=1"
+  }
   async function example(row?:Entry){
+    if(!row&&examples.length){openExample(examples[0].id);return}
     working(true)
     try{
       if(row){await api.manage(owner,row,"delete");remove(undefined);await refresh()}
@@ -50,22 +55,21 @@ export function DossierLibrary({owner}:{owner:string}){
         exampleKey.current||=crypto.randomUUID()
         const result=await api.addEntry(owner,{kind:"example",key:exampleKey.current})
         exampleKey.current=""
-        rememberResearchReturn(token)
-        location.hash=researchDetailLink(token,result.project)+"&example=1"
+        openExample(result.project)
       }
     }catch(e){remove(undefined);fail((e as Error).message)}finally{working(false)}
   }
   return <section className={"capability-page "+s.library} aria-label="调研中心">
     <ProjectLibraryHeader icon={<Search/>} title="调研中心" description="查看当前调研项目及历史版本。" actions={<>
       <input ref={input} aria-label="选择调研项目包" type="file" hidden accept=".zip" onChange={e=>{pick(e.target.files?.[0]);e.target.value=""}}/>
-      <Button variant="outline" disabled={busy||pending} onClick={()=>void example()}><BookOpen/>{pending?"处理中…":"导入示例项目"}</Button>
+      <Button variant="outline" disabled={busy||pending} onClick={()=>void example()}><BookOpen/>{pending?"处理中…":examples.length?"打开示例项目":"导入示例项目"}</Button>
       <Button variant="outline" disabled={busy||pending} onClick={()=>input.current?.click()}><FileUp/>导入项目</Button>
       <Button variant="outline" onClick={()=>location.hash="planning/tasks"}>前往任务进度<ArrowRight/></Button>
       <Button disabled={busy||!!error} onClick={()=>open("create")}><Plus/>新建调研</Button>
     </>}/>
     {examples.length>0&&<div className="mb-4 grid gap-2">
       {examples.map(row=><div key={row.id} className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-4 py-2">
-        <Button variant="link" className="max-w-full truncate px-0" onClick={()=>{rememberResearchReturn(token);location.hash=researchDetailLink(token,row.id)+"&example=1"}}>{row.name}</Button>
+        <Button variant="link" className="max-w-full truncate px-0" onClick={()=>openExample(row.id)}>{row.name}</Button>
         <span className="text-xs text-muted-foreground">个人副本 · 不计入任务和评审</span>
         <Button className="ml-auto" variant="ghost" size="sm" disabled={pending} onClick={()=>remove(row)}>删除示例</Button>
       </div>)}

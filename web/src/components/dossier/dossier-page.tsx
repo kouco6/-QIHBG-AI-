@@ -3,7 +3,6 @@ import {BookOpen,PencilLine,Maximize,Minimize,ArrowLeft,Undo2,Redo2,PanelLeftOpe
 import {Button} from "@capability-ui/button"
 import {DossierTools} from "./dossier-tools"
 import {recoverable,recorder} from "@/lib/dossier-drafts"
-import {removeDraft} from "@capability-ui/draft-store"
 import {downloadJson} from "@/lib/download"
 import {DossierDetails} from "./dossier-details"
 import {DossierTaskDialog} from "./dossier-task-dialog"
@@ -44,7 +43,7 @@ export default function DossierPage({account,hash,registerGuard}:PageProps){
   if(path===route||path===route+"/")return <DossierLibrary owner={account.id}/>
   const list=params.get("list")
   const back=point?route+"/"+id:params.get("from")==="tasks"?"#planning/tasks":list?route+"?return="+encodeURIComponent(list):route
-  if(doc)return <AssetRoot.Provider value={doc.material?api.frozenRoot(doc.material):api.assetRoot(point?doc.project.id:docPath!)}>
+  if(doc)return <AssetRoot.Provider value={doc.material?api.frozenRoot(doc.material):api.assetRoot(point||version?doc.project.id:docPath!)}>
     <Workspace doc={doc} version={version} admin={account.role==="admin"} fresh={params.has("new")&&doc.writable&&doc.project.revision===1}
       ownerName={account.name} back={back} registerGuard={registerGuard}/>
   </AssetRoot.Provider>
@@ -64,7 +63,6 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
   const library=doc.kind==="example"||doc.kind==="template"
   const trial=doc.kind==="template"&&!writable
   const [local]=useState(()=>recorder(initial))
-  const recoveredKey=useRef("")
   const [copies,recover]=useState<Awaited<ReturnType<typeof recoverable>>>([])
   const [draftError,problem]=useState("")
   const [task,renamed]=useState({id:initial.id,name:initial.name,nameRevision:doc.nameRevision})
@@ -388,7 +386,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     registerGuard(async()=>{
       if(busy||uploading||question)return false
       if(!dirty)return true
-      return new Promise<boolean>(answer=>ask({title:"放弃未保存的修改？",description:trial?"试填内容不会写入模板，离开后将清空。":"离开后将丢失本次未保存的正文和分支修改。",answer:ok=>{if(ok){local.clear();if(recoveredKey.current)void removeDraft(recoveredKey.current)}answer(ok)}}))
+      return new Promise<boolean>(answer=>ask({title:"放弃未保存的修改？",description:trial?"试填内容不会写入模板，离开后将清空。":"离开后将丢失本次未保存的正文和分支修改。",answer:async ok=>{if(ok)await local.clear();answer(ok)}}))
     })
     const unload=(e:BeforeUnloadEvent)=>{if(dirty||busy||uploading){e.preventDefault();e.returnValue=true}}
     window.addEventListener("beforeunload",unload)
@@ -409,7 +407,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     pending.current=api.save(p,attempt.current.key,library).then(saved=>{
       const result={...p,revision:saved.revision,updated_at:saved.updated_at}
       attempt.current=null
-      if(recoveredKey.current){void removeDraft(recoveredKey.current);recoveredKey.current=""}
+      void local.release()
       problem("")
       commit(result)
       set(current=>current===p?result:{...current,revision:saved.revision,updated_at:saved.updated_at})
@@ -432,12 +430,20 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
   const ensureSaved=useAction(async():Promise<Project|undefined>=>{
     const before=p
     if(blocked||uploading||invalid||question||copies.length)return
-    if(!dirty)return p
+    if(!dirty&&!pending.current){
+      await local.clear()
+      if(currentProject()===before)return before
+      return
+    }
     if(!pending.current)save()
     if(!pending.current)return
     const target=attempt.current?.project
     const result=await pending.current
-    if(result&&target===before&&(currentProject()===before||currentProject()===result))return result
+    if(!result||target!==before)return
+    const unchanged=()=>currentProject()===before||currentProject()===result
+    if(!unchanged())return
+    await local.clear()
+    if(unchanged())return result
   })
   useEffect(()=>{
     if(!dirty||blocked||!error||!writable)return
@@ -528,7 +534,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     const last=(forward?future:history).at(-1)
     if(!last)return
     lastChange.current=Date.now()
-    set({...last,revision:baseline.revision,updated_at:baseline.updated_at})
+    set(last===baseline&&!pending.current?baseline:{...last,revision:baseline.revision,updated_at:baseline.updated_at})
     typing.current=undefined
     record(forward?[...history,p]:history.slice(0,-1))
     redo(forward?future.slice(0,-1):[...future,p])
@@ -571,7 +577,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
           <Button size="xs" variant="ghost" disabled={empty} onClick={()=>restore(forward)}>{forward?<Redo2/>:<Undo2/>}{title}</Button></span>
       })}
       {!embedded&&<DossierTools doc={{...doc,project:view}} admin={admin} version={version} dirty={dirty||busy||!!uploading||blocked||!!copies.length} flush={ensureSaved}/>}
-      {!doc.kind&&!embedded&&<DossierDetails owner={p.owner} ownerName={ownerName} task={task} renamed={renamed} flush={async()=>!!await ensureSaved()} revision={baseline.revision}/>}
+      {!doc.kind&&!embedded&&<DossierDetails owner={p.owner} ownerName={ownerName} task={task} renamed={renamed} flush={ensureSaved}/>}
       {!embedded&&<Button size="icon-sm" variant="ghost" aria-label={full?"退出全屏":"全屏"} title={full?"退出全屏":"全屏"}
         onClick={()=>reflow(()=>fullscreen(!full))}>{full?<Minimize/>:<Maximize/>}</Button>}
     </div>
@@ -582,10 +588,10 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
       <Button size="xs" disabled={dirty||blocked||copy.payload.revision!==baseline.revision} onClick={()=>{
         change({nodes:copy.payload.nodes,summary:copy.payload.summary,assets:copy.payload.assets})
         mode(true);recover(rows=>rows.filter(r=>r!==copy))
-        recoveredKey.current=copy.key
+        local.adopt(copy)
       }}>恢复草稿</Button>
       <Button size="xs" variant="ghost" onClick={()=>ask({title:"丢弃本机草稿？",description:"此操作只删除所选草稿，服务器正文保持不变。",answer:ok=>{
-        if(ok){void removeDraft(copy.key);recover(rows=>rows.filter(r=>r!==copy))}
+        if(ok){void local.discard(copy);recover(rows=>rows.filter(r=>r!==copy))}
       }})}>丢弃草稿</Button>
     </div>)}
     {error&&<div role="alert" className="p-2 text-sm text-destructive">{error}

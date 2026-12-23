@@ -70,6 +70,9 @@ class RoundTests(Isolated):
         body = dict(key=uid(), kind='example')
         pid = create_entry(self.store, 'a', False, body)['project']
         self.assertEqual(create_entry(self.store, 'a', False, body)['project'], pid)
+        self.assertEqual(create_entry(self.store, 'a', False, dict(body, key=uid()))['project'], pid)
+        with self.assertRaises(DossierError):
+            create_entry(self.store, 'a', False, body, b'unexpected')
         self.assertEqual(len(Tasks(self.r).publications('a')), 0)
         self.assertEqual(len(self.store.listing('a')), 1)
         with self.r.db() as db:
@@ -225,3 +228,131 @@ class RoundTests(Isolated):
             db.execute("UPDATE wf_files SET payload=? WHERE material=?", (b'changed', result['material']))
         with self.assertRaisesRegex(ValueError, '冻结成果文件'):
             verify(self.r.path)
+
+    def test_publication_pin_and_readable_content(self):
+        import json
+        from data_control import summarize_content
+        aid = self.save_image()
+        result = self.publish()
+        tasks = Tasks(self.r)
+        pub = tasks.publications('a')[0]['id']
+        project = tasks.create('a', dict(kind='planning', type='single', name='企划', preset='blank', link=pub))['project']
+        linked = self.r.pc.research_snippets(dict(id='a', role='user'), project)
+        self.assertFalse(linked['isExternalFile'])
+        self.assertIn('第一版', linked['items'][0]['excerpt'])
+        with self.r.db() as db:
+            raw = json.loads(db.execute('SELECT snapshot FROM dc_pins WHERE project=?', (project,)).fetchone()[0])
+        self.assertNotEqual(raw['material'], result['material'])
+        self.assertEqual(self.r.file('a', raw['material'], aid)['payload'], b'GIF89a')
+        summary = summarize_content(raw)
+        self.assertIn('第一版', summary['summaryText'])
+        self.assertNotIn('dossier', summary['searchText'])
+        self.assertNotIn(aid, summary['searchText'])
+
+    def test_gc_staging_never_frozen(self):
+        from dossier_material import frozen_output
+        from task_progress import Progress
+        def upload(name):
+            upload_output(self.store, 'a', self.pid, self.info()['revision'], name, 'application/pdf', b'%PDF-' + name.encode())
+        upload('one.pdf')
+        upload('two.pdf')
+        self.assertEqual([f['filename'] for f in Progress(self.r).detail('a', self.pid)['files']], ['two.pdf'])
+        self.r.manage('a', self.pid, dict(action='artifact', artifact='document', revision=self.info()['revision']))
+        upload('three.pdf')
+        result = self.submit()
+        self.decide(result, 'fail')
+        raw = self.r.get('a', result['id'])['snapshot']
+        with self.r.db() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM wf_materials WHERE json_extract(content,'$.kind')='dossier-file'").fetchone()[0], 0)
+            self.assertEqual(frozen_output(db, raw['material'], raw, download=True)['payload'], b'%PDF-three.pdf')
+            self.assertEqual(frozen_output(db, raw['material'], raw)['sizeBytes'], 14)
+            with self.assertRaises(ReviewError):
+                frozen_output(db, uid(), raw, download=True)
+        verify(self.r.path)
+
+    def test_history_corrupt_restore_is_atomic(self):
+        self.save_image()
+        sid = timeline(self.store, 'a', self.pid, dict(action='manual', revision=2, label='原稿', key=uid()))['id']
+        self.store.save('a', self.pid, draft(2, '新稿'))
+        for sql in ("UPDATE research_dossier_assets SET payload=x'00'", "DELETE FROM research_dossier_assets",
+                    "UPDATE research_dossier_history SET content='{}'", "UPDATE research_dossier_history SET content='x'"):
+            with self.r.db() as db:
+                db.execute(sql)
+            with self.assertRaisesRegex(DossierError, '不完整'):
+                timeline(self.store, 'a', self.pid, dict(action='restore', revision=3, key=uid(), id=sid))
+            self.assertEqual(self.store.read('a', self.pid)['project']['revision'], 3)
+            self.assertEqual(len(timeline(self.store, 'a', self.pid)), 1)
+
+    def test_library_assets_keep_versions_and_recent_detach(self):
+        pid = create_entry(self.store, 'a', True, dict(kind='template', key=uid(), name='图集'), self.archive())['project']
+        with self.r.db() as db:
+            manage(db, 'a', True, pid, dict(action='publish', revision=1, state_revision=1))
+            def image(suffix, rev):
+                return edit_entry(db, 'a', True, pid, rev, ('test.gif', 'image/gif', b'GIF89a'+suffix))['id']
+            old = image(b'old', 1)
+            edit_entry(db, 'a', True, pid, draft(picture=old))
+            db.execute("UPDATE dossier_library_assets SET created='2000-01-01'")
+            edit_entry(db, 'a', True, pid, draft(2, '删除'))
+            self.assertEqual(db.execute('SELECT count(*) FROM dossier_library_assets').fetchone()[0], 2)
+            db.execute("UPDATE dossier_library_assets SET created='2000-01-01'")
+            image(b'new', 3)
+            kept = {r[0] for r in db.execute('SELECT id FROM dossier_library_assets')}
+            self.assertNotIn(old, kept)
+            self.assertEqual(len(kept), 2)
+        verify(self.r.path)
+
+    def test_rename_preserves_frozen_json(self):
+        from research_management import ResearchManagement
+        self.save_image()
+        review = self.submit()
+        self.decide(review, 'fail')
+        self.store.rename('a', self.pid, dict(name='新名', nameRevision=1, key=uid()))
+        value = ResearchManagement(self.r).version('a', self.pid, 1, 0)['content']
+        self.assertEqual((value['name'], value['dossier']['name']), ('新名', '新名'))
+        with self.r.db() as db:
+            self.assertEqual(db.execute("SELECT json_extract(content,'$.name') FROM wf_business_versions").fetchone()[0], '测试')
+        verify(self.r.path)
+
+    def test_example_concurrent_requests_and_invalid_flags(self):
+        from concurrent.futures import ThreadPoolExecutor
+        (self.data / 'soundcard.dossier.zip').write_bytes(self.archive())
+        def create(owner):
+            return create_entry(self.store, owner, False, dict(key=uid(), kind='example'))['project']
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            first, second, third = list(pool.map(create, ['a','a','b']))
+        self.assertEqual(first, second)
+        self.assertNotEqual(first, third)
+        with self.r.db() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM dossier_library').fetchone()[0], 2)
+            db.execute('UPDATE dossier_library SET enabled=1')
+        with self.assertRaisesRegex(ValueError, '个人示例'):
+            verify(self.r.path)
+        with self.r.db() as db:
+            db.execute('UPDATE dossier_library SET enabled=0')
+            db.execute('INSERT INTO dossier_library_versions SELECT id,1,content,owner,created FROM dossier_library')
+        with self.assertRaisesRegex(ValueError, '个人示例'):
+            verify(self.r.path)
+
+    def test_template_upload_authorization_precedes_read(self):
+        from unittest.mock import Mock
+        from task_dossiers_http import handle_dossiers
+        h = Mock(command='POST', headers={'X-Account-Id': 'a'})
+        handle_dossiers(h, self.r, dict(id='a', role='user'), None, ['library', 'import'])
+        h._error.assert_called_once_with(403, '仅管理员可以导入模板。')
+        h._length.assert_not_called()
+        h.rfile.read.assert_not_called()
+
+    def test_early_snapshot_uses_existing_project_images_and_current_title(self):
+        aid = self.save_image()
+        original = self.store.read('a', self.pid)['project']
+        review = self.submit()
+        self.decide(review, 'fail')
+        with self.r.db() as db:
+            db.execute('UPDATE wf_business_versions SET content=? WHERE project=?', (encode(original), self.pid))
+        self.store.rename('a', self.pid, dict(name='现名', nameRevision=1, key=uid()))
+        self.assertEqual(self.r.get('a', review['id'])['snapshot']['name'], '现名')
+        old = historical(self.store, 'a', self.pid, '1.0', True)
+        self.assertEqual(old['project']['assets'][0]['id'], aid)
+        self.assertEqual(old['project']['name'], '现名')
+        self.assertFalse(old['material'])
+        verify(self.r.path)

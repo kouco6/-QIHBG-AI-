@@ -69,4 +69,8 @@ class ResearchManagement:
                              (pid, major, minor)).fetchone()
             if not row or (major, minor) == (s['major'], s['minor']):
                 raise ReviewError('历史版本不存在。', 404)
-            return {**dict(row), 'content': json.loads(row['content'])}
+            content = json.loads(row['content'])
+            if s.get('engine') == 'dossier':
+                from dossier_material import current_title
+                current_title(content, db.execute('SELECT name FROM research_projects WHERE id=?', (pid,)).fetchone()[0])
+            return {**dict(row), 'content': content}

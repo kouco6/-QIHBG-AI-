@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react"
+import {actionToast} from "@capability-ui/action-toast"
 import {History,MoreHorizontal} from "lucide-react"
 import {Button} from "@capability-ui/button"
 import {Input} from "@capability-ui/input"
@@ -63,7 +64,7 @@ export function DossierTools({doc,admin,version,dirty,flush}:Props){
     <Button data-copy="" size="sm" variant="outline" disabled={dirty} onClick={()=>open("copy")}>另存为新项目</Button>
     {mode==="copy"&&<DossierTaskDialog owner={p.owner} close={close} initialName={p.name}
       source={{kind,id:p.id,revision:version??p.revision}} created={id=>location.hash=route+"/"+id+"?new=1"}/>}
-    {doc.output?.map(file=><a className="text-sm text-primary underline" key={file.url} href={file.url}>下载成果文件</a>)}
+    {doc.output?.map(file=><a data-output="" className="max-w-40 truncate text-sm text-primary underline" title={file.name} key={file.url} href={file.url}>下载 · {file.name}</a>)}
   </>
   return <>
     <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="更多调研操作"><MoreHorizontal/></Button></DropdownMenuTrigger>
@@ -75,9 +76,11 @@ export function DossierTools({doc,admin,version,dirty,flush}:Props){
     </DropdownMenu>
     <input hidden type="file" ref={input} accept=".zip" aria-label="导入空白项目" onChange={e=>{
       const file=e.target.files?.[0];e.target.value=""
-      if(file)void run(async()=>{open("import");await api.importEmpty(p,file);location.reload()})
+      if(file)void run(async()=>{open("import")
+        try{await api.importEmpty(p,file);location.reload()}
+        catch(e){close();actionToast.error((e as Error).message)}})
     }}/>
-    {mode==="import"&&<span role="status" className="text-sm">{error||"正在导入…"}</span>}
+    {mode==="import"&&<span role="status" className="text-sm">正在导入…</span>}
     {mode==="template"&&<TemplateCreate owner={p.owner} project={p.id} revision={p.revision} close={close}
       created={id=>location.hash="planning/templates/research/"+id+"?mode=draft"}/>}
     <Sheet open={mode==="history"} onOpenChange={v=>{if(!v&&!busy)close()}}>

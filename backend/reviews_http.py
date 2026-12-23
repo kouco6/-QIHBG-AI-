@@ -76,8 +76,10 @@ def handle(h, parsed, cookie):
                     result=dict(row);result['material']=mid;result['outputRevision']=revision['number'] if revision else 1
                     result['adminRevisedUnreviewed']=bool(revision and not revision['reviewed'])
                     result['snapshot']=json.loads(db.execute('SELECT content FROM wf_materials WHERE id=?',(mid,)).fetchone()[0].replace('/platform/v2/data-control/materials/','/platform/v2/reviews/materials/'))
-                    if result['snapshot'].get('kind') == 'dossier':
-                        result['snapshot']['name'] = result['snapshot']['dossier']['name'] = result['name']
+                    from research_v2 import FORMAT
+                    if result['snapshot'].get('kind') == 'dossier' or result['snapshot'].get('format') == FORMAT:
+                        from dossier_material import current_title
+                        current_title(result['snapshot'], result['name'])
                     return h._json(200,result)
         if parts[0]=='requests':
             if current['role']!='admin': return h._error(403,'需要当前平台管理员权限。')

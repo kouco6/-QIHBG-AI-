@@ -20,21 +20,35 @@ export function recorder(p:Project){
   let timer:ReturnType<typeof setTimeout>|undefined
   let pending:Project|undefined
   let stored=false
+  let writes=Promise.resolve()
+  const adopted=new Map<string,number>()
+  function discard(copy:{key:string;updatedAt:number}){
+    writes=writes.then(()=>removeDraft(copy.key,copy.updatedAt))
+    return writes
+  }
+  function release(){
+    for(const [key,updatedAt] of adopted)discard({key,updatedAt})
+    adopted.clear()
+    return writes
+  }
   function cancel(){clearTimeout(timer);timer=undefined}
   function clear(){
     cancel()
     pending=undefined
-    if(stored)void removeDraft(key)
+    if(stored)writes=writes.then(()=>removeDraft(key))
     stored=false
+    return release()
   }
   function persist(onError:()=>void){
     cancel()
     if(!pending)return
     stored=true
-    void saveDraft(key,pending).then(ok=>{if(!ok)onError()})
+    const value=pending
+    writes=writes.then(async()=>{if(!await saveDraft(key,value))onError()})
   }
   return {
-    clear,
+    clear,release,discard,
+    adopt(copy:{key:string;updatedAt:number}){adopted.set(copy.key,copy.updatedAt)},
     persist,
     record(next:Project,onError:()=>void){
       pending=next

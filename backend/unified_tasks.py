@@ -28,6 +28,8 @@ def pin_publication(db, project, publication):
     copied=secrets.token_hex(16)
     raw=raw.replace('/materials/'+mid+'/','/materials/'+copied+'/')
     value=json.loads(raw)
+    if value.get('kind') == 'dossier':
+        value['material'] = copied
     value['sourcePublication']={'id':publication,'project':row['project'],'major':row['major'],'minor':row['minor'],'name':row['name'],'created':row['created']}
     db.execute('INSERT INTO wf_materials VALUES(?,?,?,?)',(copied,project,encode(value),stamp()))
     for f in db.execute('SELECT * FROM wf_files WHERE material=?',(mid,)).fetchall():db.execute('INSERT INTO wf_files VALUES(?,?,?,?,?)',(f['id'],copied,f['filename'],f['mime'],f['payload']))
@@ -269,6 +271,9 @@ class Tasks:
                         raise ReviewError('最终成果不可访问。',422)
                 db.execute('UPDATE wf_tasks SET artifact=? WHERE project=?',(artifact,pid))
                 db.execute('UPDATE wf_subjects SET revision=revision+1 WHERE project=?',(pid,))
+                if s.get('engine') == 'dossier':
+                    from dossier_material import discard_replaced
+                    discard_replaced(db, pid)
                 self.store.event(db,pid,action,{'artifact':artifact})
             elif action=='link':
                 if s['kind']!='planning' or s['state'] in TERMINAL or s['archived']: raise ReviewError('当前不能修改调研关联。')
@@ -335,6 +340,9 @@ class Tasks:
                 db.execute("UPDATE wf_subjects SET state='content',major=major+1,minor=0,last_rejection=NULL,revision=revision+1,updated=? WHERE project=?",(stamp(),s['project']))
                 default_art = 'document' if (s['kind']=='research' or s.get('engine')=='planning_center') else None
                 db.execute('UPDATE wf_tasks SET round=round+1,artifact=? WHERE project=?',(default_art,s['project']))
+                if s.get('engine') == 'dossier':
+                    from dossier_material import discard_replaced
+                    discard_replaced(db, s['project'])
                 self.store.event(db,s['project'],'reopen',{'request':rid,'actor':actor,'reason':r['reason']})
             db.execute('UPDATE wf_requests SET status=?,actor=?,decision=?,decided=? WHERE id=?',(decision,actor,str(body.get('note',''))[:2000],stamp(),rid))
         return {'status':decision}

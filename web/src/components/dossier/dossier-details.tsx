@@ -14,8 +14,8 @@ import {WorkflowActions} from "../workflow-actions"
 import {DossierOutput} from "./dossier-tools"
 import {DossierTaskDialog} from "./dossier-task-dialog"
 
-type Props={revision:number;flush:()=>Promise<boolean>;owner:string;ownerName:string;task:NamedTask;renamed:(task:NamedTask)=>void}
-export function DossierDetails({revision,flush,owner,ownerName,task,renamed}:Props){
+type Props={flush:()=>Promise<{revision:number}|undefined>;owner:string;ownerName:string;task:NamedTask;renamed:(task:NamedTask)=>void}
+export function DossierDetails({flush,owner,ownerName,task,renamed}:Props){
   const [opened,open]=useState(false)
   const [editing,edit]=useState(false)
   const [detail,display]=useState<ProgressDetail>()
@@ -59,7 +59,7 @@ export function DossierDetails({revision,flush,owner,ownerName,task,renamed}:Pro
             </div>
             {!detail.subject.archived&&<>
               <DossierOutput owner={owner} subject={detail.subject} artifact={detail.task?.artifact} onChanged={refresh}/>
-              <WorkflowActions compact workflow={detail.subject} owner={owner} pid={task.id} onChanged={refresh} projectRevision={revision} beforeAction={flush}/>
+              <WorkflowActions compact workflow={detail.subject} owner={owner} pid={task.id} onChanged={refresh} beforeAction={flush}/>
             </>}
             <TaskHistory detail={detail}
               versionsRef={versionsRef} reviewsRef={reviewsRef} busy={false}

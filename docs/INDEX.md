@@ -18,9 +18,9 @@
 | [backend/data_control_maintenance.py](../backend/data_control_maintenance.py) | Maintenance、scrub、tables |
 | [backend/dingtalk.py](../backend/dingtalk.py) | Config、DingTalk、DingTalkError、NoRedirect |
 | [backend/dingtalk_directory.py](../backend/dingtalk_directory.py) | Directory、avatar_url、member、migrate_logins、profile_for、read、save_profile、schema、sync、text、with_paths |
-| [backend/dossier_history.py](../backend/dossier_history.py) | checkpoint、collect、historical、snapshot、timeline |
-| [backend/dossier_library.py](../backend/dossier_library.py) | catalog、content、copy_content、create_entry、document、edit_entry、entry、import_empty、install_content、manage、put、seed_project |
-| [backend/dossier_material.py](../backend/dossier_material.py) | check_material、fingerprint、freeze、link、live_document、meaningful、output、upload_output、version |
+| [backend/dossier_history.py](../backend/dossier_history.py) | check_restore、checkpoint、collect、historical、snapshot、timeline |
+| [backend/dossier_library.py](../backend/dossier_library.py) | catalog、collect_library_assets、content、copy_content、create_entry、document、edit_entry、entry、import_empty、install_content、manage、put、seed_project |
+| [backend/dossier_material.py](../backend/dossier_material.py) | chapter_text、check_material、current_title、discard_replaced、fingerprint、freeze、frozen_output、link、live_document、meaningful、output、upload_output、version |
 | [backend/drawio_assets.py](../backend/drawio_assets.py) | DrawioAssets、digest、install、installed |
 | [backend/exhibitions.py](../backend/exhibitions.py) | ExhibitionError、Exhibitions、clean、date_range、import_website、read_xlsx、relationships、safe_url、scale_fields、signature、validate、warnings_for、xml_part |
 | [backend/http_server.py](../backend/http_server.py) | Handler、Server |

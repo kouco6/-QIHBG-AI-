@@ -4985,6 +4985,20 @@ class PlanningCenter:
         finally:
             conn.close()
 
+    @staticmethod
+    def _research_excerpts(snap):
+        if snap.get('kind') == 'dossier':
+            from dossier_material import chapter_text
+            return [dict(id=n['id'], title=n['title'], excerpt=n['content'][:800])
+                    for n in chapter_text(snap['dossier']) if n['content']][:60]
+        items = []
+        for node in snap.get('nodes') or []:
+            lines = tiptap_to_bullets(node.get('content') or {})
+            if lines:
+                items.append({'id': node.get('id') or '', 'title': node.get('title') or '章节',
+                              'excerpt': '\n'.join(lines)[:800]})
+        return items[:60]
+
     def research_snippets(self, account, pid):
         with self.db() as db:
             p = self._owned_project(db, account, pid)
@@ -4996,11 +5010,9 @@ class PlanningCenter:
         if wf_info and wf_info.get('linkedPublication',{}):
             pin=wf_info['linkedPublication'];snap=pin.get('snapshot')
             if isinstance(snap,dict):
-                items=[]
-                for node in snap.get('nodes') or []:
-                    lines=tiptap_to_bullets(node.get('content') or {})
-                    if lines:items.append({'id':node.get('id') or '', 'title':node.get('title') or '章节','excerpt':'\n'.join(lines)[:800]})
-                return {'linked':True,'publicationId':pin['id'],'researchName':pin['name'],'version':f"V{pin['major']}.{pin['minor']}",'publishedAt':pin.get('created'),'isExternalFile':snap.get('output')!='document','attachments':snap.get('attachments') or [],'items':items[:60],'outputRevision':pin.get('outputRevision'),'sourceDeleted':pin.get('sourceDeleted',False),'sourceInvalidated':pin.get('sourceInvalidated',False),'sourceUnavailable':pin.get('sourceUnavailable',False),'newRevisionAvailable':pin.get('newRevisionAvailable',False)}
+                items = self._research_excerpts(snap)
+                external = snap.get('outputMode') == 'external' if snap.get('kind') == 'dossier' else snap.get('output') != 'document'
+                return {'linked':True,'publicationId':pin['id'],'researchName':pin['name'],'version':f"V{pin['major']}.{pin['minor']}",'publishedAt':pin.get('created'),'isExternalFile':external,'attachments':snap.get('attachments') or [],'items':items[:60],'outputRevision':pin.get('outputRevision'),'sourceDeleted':pin.get('sourceDeleted',False),'sourceInvalidated':pin.get('sourceInvalidated',False),'sourceUnavailable':pin.get('sourceUnavailable',False),'newRevisionAvailable':pin.get('newRevisionAvailable',False)}
         r_db_path = self.data_dir / 'research.sqlite3'
         if pub_id:
             if not r_db_path.exists():
@@ -5020,11 +5032,7 @@ class PlanningCenter:
                 if not prow:
                     return {'linked': False, 'items': []}
                 snap = json.loads(prow['content'] or '{}')
-                items = []
-                for n in snap.get('nodes') or []:
-                    lines = tiptap_to_bullets(n.get('content') or {})
-                    if lines:
-                        items.append({'id': n.get('id') or '', 'title': n.get('title') or '章节', 'excerpt': '\n'.join(lines)[:800]})
+                items = self._research_excerpts(snap)
                 attachments = snap.get('attachments') or []
                 return {
                     'linked': True,

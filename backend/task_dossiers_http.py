@@ -52,12 +52,17 @@ def handle_dossiers(h, reviews, account, cookie, parts):
         if not read or 'assets' not in parts:
             require(h.headers.get('X-Account-Id') == owner, '账号已切换，请刷新页面。', 403)
         if h.command == 'POST' and parts and parts[-1] == 'import':
+            if parts[0] == 'library' and (not admin or len(parts) != 2):
+                h.close_connection = True
+                raise DossierError('仅管理员可以导入模板。', 403)
+            require(len(parts) <= 2, '调研操作不存在。', 404)
             options = decode(unquote(h.headers.get('X-Import', '')).encode())
+            if parts == ['library', 'import']:
+                require(isinstance(options, dict) and options.get('kind') == 'template')
             package = payload(ARCHIVE)
             if parts == ['import']:
                 return h._json(201, store.create(owner, options, account['name'], package))
             if parts == ['library', 'import']:
-                require(isinstance(options, dict) and options.get('kind') == 'template')
                 return h._json(201, create_entry(store, owner, admin, options, package))
             if len(parts) == 2:
                 return h._json(200, import_empty(store, owner, parts[0], options, package))

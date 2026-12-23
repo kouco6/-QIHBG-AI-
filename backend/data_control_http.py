@@ -194,6 +194,10 @@ def handle(h,parsed,cookie):
                     f=svc.research.file(s['owner'],oid[17:]) if oid.startswith('process:research:') else svc.store.pc.get_export_file({'id':s['owner'],'role':'user'},pid,oid[8:])
                     return binary(h,f['payload'],f['mime'],f['filename'],True)
                 p,rev,raw=svc.material(db,oid,int(query['revision'][0]) if 'revision' in query else None)
+                from dossier_material import frozen_output
+                frozen = frozen_output(db, rev['material'], raw, download=True)
+                if frozen:
+                    return binary(h, frozen['payload'], frozen['mime'], frozen['filename'], True)
                 file=raw.get('pptxFile') or raw.get('externalFile')
                 if not file and raw.get('file'):
                     import re

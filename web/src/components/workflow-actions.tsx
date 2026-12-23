@@ -10,7 +10,7 @@ import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogF
 import { platformApi } from '@/lib/platform-api'
 import { REVIEW_API,reviewPost,levelName,type Workflow,type WorkflowInfo,type Review,dimensionNames } from '@/lib/reviews'
 
-type Props={projectRevision?:number;workflow?:Workflow|null;pid:string;owner:string;onChanged:()=>Promise<unknown>;showNA?:boolean;entryOnly?:boolean;autoSubmit?:boolean;onClose?:()=>void;onSubmitted?:(review:Review)=>void;showPlan?:boolean;compact?:boolean;beforeAction?:()=>Promise<boolean>}
+type Props={projectRevision?:number;workflow?:Workflow|null;pid:string;owner:string;onChanged:()=>Promise<unknown>;showNA?:boolean;entryOnly?:boolean;autoSubmit?:boolean;onClose?:()=>void;onSubmitted?:(review:Review)=>void;showPlan?:boolean;compact?:boolean;beforeAction?:()=>Promise<boolean|{revision:number}|undefined>}
 export function WorkflowActions({projectRevision,workflow:s,pid,owner,onChanged,showNA=false,entryOnly=false,autoSubmit=false,onClose,onSubmitted,showPlan=true,compact=false,beforeAction}:Props){
  const [action,setAction]=useState(autoSubmit?'internal':''),[info,setInfo]=useState<WorkflowInfo|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[ready,setReady]=useState(false),[reason,setReason]=useState(''),[na,setNA]=useState<Record<string,string>>({})
  const run=async(fn:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setError('');try{await fn()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
@@ -20,11 +20,12 @@ export function WorkflowActions({projectRevision,workflow:s,pid,owner,onChanged,
  if(!s)return <span className="text-sm text-muted-foreground">独立项目</span>
  const submit=async()=>{
   if(!info)return
-  if(beforeAction&&!await beforeAction())throw Error('请先处理未完成保存的修改。')
+  const saved=beforeAction?await beforeAction():true
+  if(!saved)throw Error('请先处理未完成保存的修改。')
   let data:Record<string,unknown>
   if(s.engine==='dossier'){
    if((await pendingDrafts(owner,pid)).length)throw Error('仍有本机草稿，请先在工作台核对并保存。')
-   data={projectRevision,artifact:info.task?.artifact}
+   data={projectRevision:typeof saved==='object'?saved.revision:projectRevision,artifact:info.task?.artifact}
   }else if(s.kind==='research'){
    // Unconfirmed local copies must be reconciled before taking a review snapshot.
    if(Object.keys(localStorage).some(k=>k.startsWith(`qihbg:research:${owner}:${pid}:`)))throw Error('发现本机未确认的调研修改，请进入正文保存或核对恢复副本。')
@@ -42,7 +43,7 @@ export function WorkflowActions({projectRevision,workflow:s,pid,owner,onChanged,
  }
  return <div className="flex flex-wrap items-center gap-2" aria-label="项目评审流程">{!entryOnly&&<>
   {!compact&&<><Button size="sm" variant="link" onClick={()=>{location.hash=`planning/tasks/${s.flow}`}}>任务进度</Button>{showPlan&&<WorkflowPlan flow={s.flow} revision={s.revision}/>}<span className="text-sm">{s.version} · <StatusBadge domain="workflow" value={s.state}/>{!!s.archived&&<> <StatusBadge domain={s.unified?'task':'lifecycle'} value={s.unified?'paused':'archived'}/></>}</span>{s.remediation&&s.state==='content'&&<span className="w-full max-w-sm truncate text-sm text-muted-foreground" title={s.remediation}>整改：{s.remediation}</span>}</>}
-  {!s.archived&&s.entries.map(level=><Button key={level} disabled={busy} size="sm" variant="outline" onClick={()=>void (async()=>{if(!beforeAction||await beforeAction())open(level)})()}>{compact?'提交':'进入'}{levelName(level)}</Button>)}
+  {!s.archived&&s.entries.map(level=><Button key={level} disabled={busy} size="sm" variant="outline" onClick={()=>void (async()=>{if(!beforeAction||await beforeAction())open(level);else setError('请先处理本机草稿或未完成保存的修改。')})()}>{compact?'提交':'进入'}{levelName(level)}</Button>)}
   {(s.state==='internal'||s.state==='final'||s.state==='ended'||s.state==='transferred'||s.state==='established')&&<Button disabled={busy} size="sm" variant="link" onClick={()=>void run(async()=>{if(beforeAction&&!await beforeAction())return;const i=await platformApi<WorkflowInfo>(`${REVIEW_API}/subjects/${pid}`);if(i.reviews[0])location.hash=`planning/reviews/${i.reviews[0].id}`})}>{compact?`查看${levelName(s.state==='internal'?'internal':'final')}`:'查看评审'}</Button>}
   {!s.unified&&s.state==='ended'&&!s.archived&&<Button disabled={busy} size="sm" variant="outline" onClick={()=>open('reopen')}>重启</Button>}
   {!s.unified&&<Button disabled={busy} size="sm" variant="ghost" onClick={()=>open(s.archived?'unarchive':'archive')}>{s.archived?'恢复归档':'归档'}</Button>}

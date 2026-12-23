@@ -1,5 +1,5 @@
 # 测试与隔离验证
-> 工程 ｜ 2026-12-21 ｜ 测试发现、临时夹具与专项运行
+> 工程 ｜ 2026-12-23 ｜ 测试发现、临时夹具与专项运行
 
 以下命令从仓库根目录执行。使用 Python 3.12+、Node.js 22.18+ 和已安装的前端依赖。只用临时账号和隔离数据，HTTP 用例需要本机监听权限。
 
@@ -82,7 +82,7 @@ node tests/task-dossiers.browser.cjs "$FIXTURE" "$SHOTS"
 node tests/dossier.browser.cjs "$FIXTURE" "$SHOTS" --formal-editor
 ```
 
-运行全量长卷浏览器用例前，在工作树的 `.runtime` 目录准备经授权并人工核对内容与图片的全量声卡包。用 [示例准备脚本](../scripts/prepare_dossier_example.py) 重置标识、清理元数据并检查清单。脚本不会覆盖已有文件。启动 `--dossiers` 时复制该目录下的 `soundcard.dossier.zip` 到一次性数据目录。示例素材单独交付，不纳入源码包。模板用例会设置默认模板，须使用新的隔离夹具，不能与空白建项验证共用。
+运行全量长卷浏览器用例前，在工作树的 `.runtime` 目录准备经授权并人工核对内容与图片的全量声卡包。用 [示例准备脚本](../scripts/prepare_dossier_example.py) 重置标识、清理元数据并检查清单。脚本不会覆盖已有文件。启动 `--dossiers` 时复制该目录下的 `soundcard.dossier.zip` 到一次性数据目录。示例素材单独交付，不纳入源码包。恢复用例涵盖双窗口冲突、恢复后撤销、直接提审、撤回、退回、外部成果下载及重启审批。全量声卡用例包含企划固定引用、模板改名、搜索和普通用户试填。模板用例会设置默认模板，须使用新的隔离夹具，不能与空白建项验证共用。
 
 ```sh
 python3.12 -B scripts/prepare_dossier_example.py "$EXAMPLE" .runtime

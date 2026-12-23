@@ -119,7 +119,7 @@
 .toolbar{border-bottom:1px solid var(--paper-line);min-height:calc(18 * var(--u));padding:calc(3 * var(--u)) calc(6 * var(--u));gap:calc(3 * var(--u))}
 .toolbar h1{flex:0 1 auto;max-width:22%}
 .toolbar [role=status]:empty{display:none}
-.viewTabs{display:flex;gap:calc(3 * var(--u));margin-inline:auto}
+.viewTabs{display:flex;align-items:center;gap:calc(3 * var(--u));margin-inline:auto}
 .viewTabs button{height:calc(10 * var(--u));position:relative;color:var(--muted-foreground);font-weight:600}
 .viewTabs button[aria-pressed=true]{color:var(--primary)}
 .viewTabs button[aria-pressed=true]::after{content:"";position:absolute;bottom:calc(-4 * var(--u));height:calc(.75 * var(--u));border-radius:var(--radius);inset-inline:var(--u);background:currentColor}
@@ -281,6 +281,8 @@ li[data-group=false]>[data-point]::before{content:"";position:absolute;top:.8em;
 .preview{display:flex;flex-direction:column;min-width:0;height:65dvh}
 @container (max-width:39rem){
   .toolbar [data-copy]{order:5;margin-inline-start:auto}
+  .toolbar [data-output]{order:6;flex:1;min-width:0;text-align:center}
+  .toolbar:has([data-output]) .viewTabs{margin-inline:0}
   .toolbar:has([data-copy]) .viewTabs{width:auto}
   .toolbar:has([data-copy])::before{content:"";order:3;flex-basis:100%}
   .toolbar [data-embedded]{display:none}

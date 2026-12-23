@@ -13,7 +13,7 @@
 | 文件 | 登记名称与定位 | 导出或样式 | 引用文件数 |
 | --- | --- | --- | --- |
 | [底层能力/交互组件/src/ui/action-card.tsx](../底层能力/交互组件/src/ui/action-card.tsx) | 多行操作卡片 · 复用Button，标题和说明自适应换行与高度 | ActionCard | 0 |
-| [底层能力/交互组件/src/ui/action-toast.tsx](../底层能力/交互组件/src/ui/action-toast.tsx) | 全局操作反馈提示 · 复用 SwipeToast 与 StatusMark 封装统一轻提示，支持完成、报错与进行中动效 | ActionToastHost、ActionToastItem、ActionToastKind、actionToast | 16 |
+| [底层能力/交互组件/src/ui/action-toast.tsx](../底层能力/交互组件/src/ui/action-toast.tsx) | 全局操作反馈提示 · 复用 SwipeToast 与 StatusMark 封装统一轻提示，支持完成、报错与进行中动效 | ActionToastHost、ActionToastItem、ActionToastKind、actionToast | 17 |
 | [底层能力/交互组件/src/ui/alert-banner.tsx](../底层能力/交互组件/src/ui/alert-banner.tsx) | 页内提示 · 常驻说明、预检警告与错误重试 | AlertBanner、AlertBannerProps、AlertBannerTone | 1 |
 | [底层能力/交互组件/src/ui/avatar.tsx](../底层能力/交互组件/src/ui/avatar.tsx) | 头像 · 账号与成员展示 | Avatar、AvatarBadge、AvatarFallback、AvatarGroup、AvatarGroupCount、AvatarImage | 2 |
 | [底层能力/交互组件/src/ui/badge.tsx](../底层能力/交互组件/src/ui/badge.tsx) | 徽标 · 标签、状态和筛选摘要 | Badge | 21 |
@@ -29,8 +29,8 @@
 | [底层能力/交互组件/src/ui/document-content-frame.tsx](../底层能力/交互组件/src/ui/document-content-frame.tsx) | — | DocumentContentFrame | 2 |
 | [底层能力/交互组件/src/ui/document-directory-shortcuts.ts](../底层能力/交互组件/src/ui/document-directory-shortcuts.ts) | — | documentDirectoryShortcut | 2 |
 | [底层能力/交互组件/src/ui/document-workspace.tsx](../底层能力/交互组件/src/ui/document-workspace.tsx) | — | DocumentSection、DocumentWorkspace、DocumentWorkspaceProps | 3 |
-| [底层能力/交互组件/src/ui/draft-store.ts](../底层能力/交互组件/src/ui/draft-store.ts) | — | StoredDraft、businessDraftIdentifiers、draftKeys、eraseBusinessDrafts、loadDraft、pruneExpiredDrafts、removeDraft、saveDraft、saveDraftSyncFallback | 5 |
-| [底层能力/交互组件/src/ui/dropdown-menu.tsx](../底层能力/交互组件/src/ui/dropdown-menu.tsx) | 操作菜单 · 更多操作和低频功能 | DropdownMenu、DropdownMenuCheckboxItem、DropdownMenuContent、DropdownMenuGroup、DropdownMenuItem、DropdownMenuLabel、DropdownMenuPortal、DropdownMenuRadioGroup、DropdownMenuRadioItem、DropdownMenuSeparator、DropdownMenuShortcut、DropdownMenuSub、DropdownMenuSubContent、DropdownMenuSubTrigger、DropdownMenuTrigger | 17 |
+| [底层能力/交互组件/src/ui/draft-store.ts](../底层能力/交互组件/src/ui/draft-store.ts) | — | StoredDraft、businessDraftIdentifiers、draftKeys、eraseBusinessDrafts、loadDraft、pruneExpiredDrafts、removeDraft、saveDraft、saveDraftSyncFallback | 4 |
+| [底层能力/交互组件/src/ui/dropdown-menu.tsx](../底层能力/交互组件/src/ui/dropdown-menu.tsx) | 操作菜单 · 更多操作和低频功能 | DropdownMenu、DropdownMenuCheckboxItem、DropdownMenuContent、DropdownMenuGroup、DropdownMenuItem、DropdownMenuLabel、DropdownMenuPortal、DropdownMenuRadioGroup、DropdownMenuRadioItem、DropdownMenuSeparator、DropdownMenuShortcut、DropdownMenuSub、DropdownMenuSubContent、DropdownMenuSubTrigger、DropdownMenuTrigger | 18 |
 | [底层能力/交互组件/src/ui/empty-state.tsx](../底层能力/交互组件/src/ui/empty-state.tsx) | 空状态 · 区分暂无数据、筛选无匹配与加载失败 | EmptyState、EmptyStateProps | 1 |
 | [底层能力/交互组件/src/ui/faceted-filter.tsx](../底层能力/交互组件/src/ui/faceted-filter.tsx) | 多选筛选 · 可搜索选项、计数、选中摘要及重置 | FacetOption、FacetedFilter | 7 |
 | [底层能力/交互组件/src/ui/form-field.tsx](../底层能力/交互组件/src/ui/form-field.tsx) | 表单字段 · 关联标签、提示与校验错误，搭配 FormSection 分组排版 | FormField、FormFieldProps、FormSection、FormSectionProps | 1 |
