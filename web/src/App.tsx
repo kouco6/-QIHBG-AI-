@@ -150,10 +150,6 @@ export default function App() {
   }, [pageId, account, signedIn, dossierId, scorecardId])
 
   const permittedModules = modules.filter(item => !account || account.modules.includes(item.id === "planning" ? "bg" : item.id))
-  useEffect(() => {
-    if (signedIn) void platformApi<PlatformAccount>('/platform/session').then(setAccount).catch(() => setSignedIn(false))
-  }, [signedIn])
-
   if (!signedIn && pageId === "retired" && sessionError) {
     return <main className="grid gap-4 p-4"><p role="alert">{sessionError}</p><Button onClick={() => void refreshAccount()}>重试</Button></main>
   }

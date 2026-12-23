@@ -172,8 +172,9 @@ class Identity:
             row = self._current_row(db, token)
             if not row:
                 return None
-            from dingtalk_directory import profile_for
-            return self.public(row) | {'experience': row['experience'], 'profile': profile_for(db, row['id'])}
+            from dingtalk_directory import ProfileReader
+            value = self.public(row)
+            return value | {'experience': row['experience'], 'profile': ProfileReader(db).profile(row, value['profile'])}
 
     def _admin(self, db, token):
         row = self._current_row(db, token)
@@ -183,9 +184,16 @@ class Identity:
 
     def list_accounts(self, token):
         with self.db() as db:
+            db.execute('BEGIN')
             self._admin(db, token)
-            from dingtalk_directory import profile_for
-            return [self.public(row) | {'profile': profile_for(db, row['id'])} for row in db.execute('SELECT * FROM account ORDER BY rowid')]
+            from dingtalk_directory import ProfileReader
+            reader = ProfileReader(db, batch=True)
+            accounts = []
+            for row in db.execute('SELECT * FROM account ORDER BY rowid'):
+                account = self.public(row)
+                account['profile'] = reader.profile(row, account['profile'])
+                accounts.append(account)
+            return accounts
 
     def create_account(self, token, data, provision):
         if set(data) - {'login', 'name', 'role', 'tags', 'active', 'password'}:

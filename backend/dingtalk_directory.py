@@ -148,7 +148,9 @@ class Directory:
 
 
 def with_paths(memberships, departments):
-    lookup = {str(d['id']): d for d in departments}
+    if all(d.get('path') for d in memberships):
+        return memberships
+    lookup = departments if isinstance(departments, dict) else {str(d['id']): d for d in departments}
     result = []
     for department in memberships:
         if department.get('path'):
@@ -173,21 +175,46 @@ def schema(db):
         current TEXT NOT NULL, created INTEGER NOT NULL);''')
 
 
+class ProfileReader:
+    """Request-local indexes. No account, permission or profile survives this read."""
+    def __init__(self, db, *, batch=False):
+        self.db = db
+        self.departments = {}
+        self.links = None
+        if batch:
+            self.links = {}
+            for link in db.execute("SELECT account,corp,client FROM external_identity WHERE provider='dingtalk' ORDER BY rowid"):
+                self.links.setdefault(link['account'], (link['corp'], link['client']))
+
+    def profile(self, row, profile):
+        if profile and (row['deleted_at'] or row['departed_at']):
+            nodes = profile.get('departments', [])
+            return profile | {'departments': with_paths(nodes, nodes)}
+        if profile and all(d.get('path') for d in profile.get('departments', [])):
+            return profile
+        if self.links is None:
+            link = self.db.execute("SELECT corp,client FROM external_identity WHERE provider='dingtalk' "
+                                   "AND account=? ORDER BY rowid LIMIT 1", (row['id'],)).fetchone()
+            key = tuple(link) if link else None
+        else:
+            key = self.links.get(row['id'])
+        if not profile:
+            return {'source': 'dingtalk', 'avatar': '', 'title': '', 'departments': [], 'department_ids': []} if key else {}
+        if key and key not in self.departments:
+            cached = self.db.execute('SELECT snapshot FROM dingtalk_directory WHERE corp=? AND client=?', key).fetchone()
+            self.departments[key] = {str(d['id']): d for d in json.loads(cached['snapshot']).get('departments', [])} if cached else None
+        lookup = self.departments.get(key)
+        nodes = profile.get('departments', [])
+        return profile | {'departments': with_paths(nodes, lookup if lookup is not None else nodes)}
+
+
 def profile_for(db, account):
     row = db.execute('SELECT * FROM account WHERE id=?', (account,)).fetchone()
-    profile = json.loads(row['profile']) if row else {}
-    if not profile and db.execute("SELECT 1 FROM external_identity WHERE provider='dingtalk' AND account=?", (account,)).fetchone():
-        profile = {'source': 'dingtalk', 'avatar': '', 'title': '', 'departments': [], 'department_ids': []}
-    result = {k: v for k, v in profile.items() if k in {'source', 'avatar', 'title', 'department_ids', 'departments', 'synced'}}
-    departments = result.get('departments', [])
-    if row and not row['deleted_at'] and not row['departed_at']:
-        ext = db.execute("SELECT corp,client FROM external_identity WHERE provider='dingtalk' AND account=? LIMIT 1", (account,)).fetchone()
-        cached = db.execute('SELECT snapshot FROM dingtalk_directory WHERE corp=? AND client=?', tuple(ext)).fetchone() if ext else None
-        if cached:
-            departments = json.loads(cached['snapshot']).get('departments', [])
-    if result:
-        result['departments'] = with_paths(result.get('departments', []), departments)
-    return result
+    if not row:
+        return {}
+    profile = json.loads(row['profile'])
+    safe = {k: v for k, v in profile.items() if k in {'source', 'avatar', 'title', 'department_ids', 'departments', 'synced'}}
+    return ProfileReader(db).profile(row, safe)
 
 
 def save_profile(db, corp, client, person, *, pending_departments=False):
@@ -222,25 +249,33 @@ def migrate_logins(db):
 
 def read(identity, service, cookie):
     with identity.db() as db:
+        db.execute('BEGIN')
         identity._admin(db, cookie)
         c = service.config
         row = db.execute('SELECT * FROM dingtalk_directory WHERE corp=? AND client=?', (c.corp_id, c.client_id)).fetchone() if c else None
         result = json.loads(row['snapshot']) if row else {'departments': [], 'members': []}
-        from personnel import upsert_member, member_id
-        for person in result['members']:
-            mapped = db.execute("SELECT account FROM external_identity WHERE provider='dingtalk' AND corp=? AND client=? AND subject=?",
-                                (c.corp_id, c.client_id, person['subject'])).fetchone() if c else None
-            person['account_id'] = mapped['account'] if mapped else None
-            person['departments'] = with_paths(person.get('departments', []), result['departments'])
-            ledger = db.execute('SELECT * FROM personnel_member WHERE corp=? AND client=? AND subject=? AND (?!=\'\' OR userid=?) LIMIT 1', (c.corp_id, c.client_id, person.get('subject', ''), person.get('subject', ''), person['userid'])).fetchone() if c else None
-            person.update(member_id=ledger['id'] if ledger else '', revision=ledger['revision'] if ledger else 0, banned=bool(ledger['banned']) if ledger else False, directory_missing=bool(ledger['missing']) if ledger else False)
-            person.pop('subject', None)
-        present = {p['member_id'] for p in result['members']}
+        mapped, ledger_by_key = {}, {}
         if c:
-            for ledger in db.execute('SELECT * FROM personnel_member WHERE corp=? AND client=? AND missing=1', (c.corp_id, c.client_id)).fetchall():
-                if ledger['id'] not in present:
-                    mapped = db.execute("SELECT account FROM external_identity WHERE provider='dingtalk' AND corp=? AND client=? AND subject=?", (c.corp_id, c.client_id, ledger['subject'])).fetchone()
-                    result['members'].append({'userid': ledger['userid'], 'member_id': ledger['id'], 'name': ledger['name'], **json.loads(ledger['profile']), 'account_id': mapped['account'] if mapped else None, 'revision': ledger['revision'], 'banned': bool(ledger['banned']), 'directory_missing': True})
+            key = (c.corp_id, c.client_id)
+            mapped = {r['subject']: r['account'] for r in db.execute(
+                "SELECT subject,account FROM external_identity WHERE provider='dingtalk' AND corp=? AND client=?", key)}
+            for ledger in db.execute('SELECT * FROM personnel_member WHERE corp=? AND client=? ORDER BY rowid', key):
+                ledger_by_key.setdefault((ledger['subject'], '' if ledger['subject'] else ledger['userid']), ledger)
+        nodes = {str(d['id']): d for d in result['departments']}
+        present = set()
+        for person in result['members']:
+            subject = person.pop('subject', '')
+            person['account_id'] = mapped.get(subject) if subject else None
+            person['departments'] = with_paths(person.get('departments', []), nodes)
+            ledger = ledger_by_key.get((subject, '' if subject else person['userid']))
+            person.update(member_id=ledger['id'] if ledger else '', revision=ledger['revision'] if ledger else 0,
+                          banned=bool(ledger and ledger['banned']), directory_missing=bool(ledger and ledger['missing']))
+            present.add(person['member_id'])
+        for ledger in ledger_by_key.values():
+            if ledger['missing'] and ledger['id'] not in present:
+                result['members'].append({'userid': ledger['userid'], 'member_id': ledger['id'], 'name': ledger['name'],
+                    **json.loads(ledger['profile']), 'account_id': mapped.get(ledger['subject']) if ledger['subject'] else None,
+                    'revision': ledger['revision'], 'banned': bool(ledger['banned']), 'directory_missing': True})
         summary = db.execute('SELECT summary FROM personnel_sync WHERE corp=? AND client=?', (c.corp_id, c.client_id)).fetchone() if c else None
         result['summary'] = json.loads(summary['summary']) if summary else None
         return result | {'enabled': bool(c), 'synced': row['synced'] if row else None, 'error': row['error'] if row else ''}

@@ -239,6 +239,36 @@ class DirectoryTests(unittest.TestCase):
         with self.identity.db() as db:
             self.assertEqual(db.execute('SELECT count(*) FROM dingtalk_directory').fetchone()[0],0)
 
+    def test_account_list_reads_legacy_snapshot_once_per_app_and_preserves_frozen_profiles(self):
+        from contextlib import contextmanager
+        tokens = [self.login(subject='unique' + str(i)) for i in range(5)]
+        ids = [self.identity.current(token)['id'] for token in tokens]
+        with self.identity.db() as db:
+            db.execute("UPDATE external_identity SET client='other' WHERE account=?", (ids[-1],))
+            db.execute('UPDATE account SET departed_at=1 WHERE id=?', (ids[0],))
+            for app in ('client', 'other'):
+                tree = [{'id':'12', 'parent_id':'0', 'name':app}]
+                db.execute("INSERT INTO dingtalk_directory VALUES('corp',?,?,1,'')",
+                           (app, json.dumps({'departments':tree,'members':[]})))
+        original = self.identity.db
+        queries = []
+        @contextmanager
+        def traced():
+            with original() as db:
+                db.set_trace_callback(queries.append)
+                yield db
+        with patch.object(self.identity, 'db', traced):
+            rows = self.identity.list_accounts(self.cookie)
+        self.assertEqual(sum('SELECT snapshot FROM' in q for q in queries), 2)
+        self.assertEqual(sum('FROM external_identity' in q for q in queries), 1)
+        self.assertEqual([r['profile']['departments'][0]['path'] for r in rows[1:]],
+                         ['产品组', 'client', 'client', 'client', 'other'])
+        self.assertNotIn('corp', rows[-1]['profile'])
+        with self.identity.db() as db:
+            db.execute("UPDATE account SET role='user' WHERE id=?", (self.admin,))
+        with self.assertRaises(PermissionError):
+            self.identity.list_accounts(self.cookie)
+
     def test_provider_pagination_multi_roots_dedup_and_cycles(self):
         calls=[]
         def provider(token, endpoint, body=None):
