@@ -4,12 +4,13 @@ import {display,raw,score,vendorLabel,type ranking,type Metric,type Sheet} from 
 
 interface AnalysisProps {
   readonly scores:ReturnType<typeof ranking>
+  readonly report:()=>void
   readonly weights:Sheet["weights"]
   readonly current?:Metric
   readonly next?:()=>void
   readonly close:()=>void
 }
-export function Analysis({scores,weights,current,next,close}:AnalysisProps){
+export function Analysis({report,scores,weights,current,next,close}:AnalysisProps){
   const ours=scores.find(t=>t.vendor.ours)
   const leader=Math.max(...scores.map(t=>t.total))
   const firstPlace=scores.filter(t=>t.rank===1).length>1?"并列第 1":"当前领先"
@@ -44,5 +45,6 @@ export function Analysis({scores,weights,current,next,close}:AnalysisProps){
       </section>:<p>选择指标查看各家差距。</p>}
       <Button variant="outline" className="bg-card" disabled={!next} onClick={next}><Crosshair/>{next?"定位下一处差异":"当前范围没有差异"}</Button>
     </>}
+    <Button size="sm" variant="link" onClick={report}>查看完整分析</Button>
   </aside>
 }

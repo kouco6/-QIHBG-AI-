@@ -17,11 +17,11 @@
 | [底层能力/交互组件/src/ui/alert-banner.tsx](../底层能力/交互组件/src/ui/alert-banner.tsx) | 页内提示 · 常驻说明、预检警告与错误重试 | AlertBanner、AlertBannerProps、AlertBannerTone | 1 |
 | [底层能力/交互组件/src/ui/avatar.tsx](../底层能力/交互组件/src/ui/avatar.tsx) | 头像 · 账号与成员展示 | Avatar、AvatarBadge、AvatarFallback、AvatarGroup、AvatarGroupCount、AvatarImage | 2 |
 | [底层能力/交互组件/src/ui/badge.tsx](../底层能力/交互组件/src/ui/badge.tsx) | 徽标 · 标签、状态和筛选摘要 | Badge | 22 |
-| [底层能力/交互组件/src/ui/button.tsx](../底层能力/交互组件/src/ui/button.tsx) | 操作按钮 · 主操作、次操作、图标操作和禁用状态 | Button、buttonVariants | 87 |
-| [底层能力/交互组件/src/ui/card.tsx](../底层能力/交互组件/src/ui/card.tsx) | 卡片 · 内容分区与概览 | Card、CardAction、CardContent、CardDescription、CardFooter、CardHeader、CardTitle | 3 |
+| [底层能力/交互组件/src/ui/button.tsx](../底层能力/交互组件/src/ui/button.tsx) | 操作按钮 · 主操作、次操作、图标操作和禁用状态 | Button、buttonVariants | 92 |
+| [底层能力/交互组件/src/ui/card.tsx](../底层能力/交互组件/src/ui/card.tsx) | 卡片 · 内容分区与概览 | Card、CardAction、CardContent、CardDescription、CardFooter、CardHeader、CardTitle | 4 |
 | [底层能力/交互组件/src/ui/catalog.ts](../底层能力/交互组件/src/ui/catalog.ts) | — | foundationComponents | 1 |
 | [底层能力/交互组件/src/ui/chart.tsx](../底层能力/交互组件/src/ui/chart.tsx) | 图表 · 图表容器、图例和提示 | ChartConfig、ChartContainer、ChartLegend、ChartLegendContent、ChartStyle、ChartTooltip、ChartTooltipContent | 1 |
-| [底层能力/交互组件/src/ui/checkbox.tsx](../底层能力/交互组件/src/ui/checkbox.tsx) | 复选框 · 记录选择、全选与部分选中状态 | Checkbox | 17 |
+| [底层能力/交互组件/src/ui/checkbox.tsx](../底层能力/交互组件/src/ui/checkbox.tsx) | 复选框 · 记录选择、全选与部分选中状态 | Checkbox | 19 |
 | [底层能力/交互组件/src/ui/command.tsx](../底层能力/交互组件/src/ui/command.tsx) | 命令面板 · 搜索和快捷导航 | Command、CommandDialog、CommandEmpty、CommandGroup、CommandInput、CommandItem、CommandList、CommandSeparator、CommandShortcut | 1 |
 | [底层能力/交互组件/src/ui/confirm-dialog.tsx](../底层能力/交互组件/src/ui/confirm-dialog.tsx) | 操作确认 · 确认操作范围，异步提交期间阻止重复操作与误关 | ConfirmDialog、ConfirmDialogProps | 2 |
 | [底层能力/交互组件/src/ui/detail-drawer.tsx](../底层能力/交互组件/src/ui/detail-drawer.tsx) | 详情抽屉 · 固定标题、页签与操作栏，正文独立滚动，支持忙时锁定 | DetailDrawer、DetailDrawerProps | 1 |
@@ -36,7 +36,7 @@
 | [底层能力/交互组件/src/ui/form-field.tsx](../底层能力/交互组件/src/ui/form-field.tsx) | 表单字段 · 关联标签、提示与校验错误，搭配 FormSection 分组排版 | FormField、FormFieldProps、FormSection、FormSectionProps | 1 |
 | [底层能力/交互组件/src/ui/inline-name-form.tsx](../底层能力/交互组件/src/ui/inline-name-form.tsx) | — | InlineNameForm | 2 |
 | [底层能力/交互组件/src/ui/input-group.tsx](../底层能力/交互组件/src/ui/input-group.tsx) | 组合输入 · 带前后操作的表单输入 | InputGroup、InputGroupAddon、InputGroupButton、InputGroupInput、InputGroupText、InputGroupTextarea | 1 |
-| [底层能力/交互组件/src/ui/input.tsx](../底层能力/交互组件/src/ui/input.tsx) | 输入框 · 短文本和表单输入 | Input、inputClasses | 47 |
+| [底层能力/交互组件/src/ui/input.tsx](../底层能力/交互组件/src/ui/input.tsx) | 输入框 · 短文本和表单输入 | Input、inputClasses | 49 |
 | [底层能力/交互组件/src/ui/loading-indicator.tsx](../底层能力/交互组件/src/ui/loading-indicator.tsx) | 等待与结果动画 · 复用 StatusMark 运行／完成／失败状态，支持弹窗、按钮与减少动态效果偏好 | BusyLabel、BusyLabelProps、LoadingIndicator、LoadingIndicatorProps | 18 |
 | [底层能力/交互组件/src/ui/metric-card.tsx](../底层能力/交互组件/src/ui/metric-card.tsx) | 指标卡 · 搭配 MetricGrid 展示静态数值或可点击的筛选概览 | MetricCard、MetricCardProps、MetricGrid、MetricGridProps | 1 |
 | [底层能力/交互组件/src/ui/month-agenda-calendar.tsx](../底层能力/交互组件/src/ui/month-agenda-calendar.tsx) | — | MonthAgendaCalendar、MonthAgendaEvent | 1 |
@@ -52,7 +52,7 @@
 | [底层能力/交互组件/src/ui/save-status-pill.tsx](../底层能力/交互组件/src/ui/save-status-pill.tsx) | — | SavePillState、SaveStatusPill | 2 |
 | [底层能力/交互组件/src/ui/scroll-area.tsx](../底层能力/交互组件/src/ui/scroll-area.tsx) | 滚动容器 · 长版本列表和局部滚动内容 | ScrollArea、ScrollBar | 1 |
 | [底层能力/交互组件/src/ui/segmented-control.tsx](../底层能力/交互组件/src/ui/segmented-control.tsx) | — | SegmentedControl | 11 |
-| [底层能力/交互组件/src/ui/select.tsx](../底层能力/交互组件/src/ui/select.tsx) | 选择器 · 维度、章节和单项选择，支持键盘定位 | Select、SelectOption | 22 |
+| [底层能力/交互组件/src/ui/select.tsx](../底层能力/交互组件/src/ui/select.tsx) | 选择器 · 维度、章节和单项选择，支持键盘定位 | Select、SelectOption | 24 |
 | [底层能力/交互组件/src/ui/separator.tsx](../底层能力/交互组件/src/ui/separator.tsx) | 分隔线 · 工具栏与内容分组 | Separator | 1 |
 | [底层能力/交互组件/src/ui/sheet.tsx](../底层能力/交互组件/src/ui/sheet.tsx) | 侧边抽屉 · 版本记录、详情和辅助面板 | Sheet、SheetClose、SheetContent、SheetDescription、SheetFooter、SheetHeader、SheetTitle、SheetTrigger | 13 |
 | [底层能力/交互组件/src/ui/sidebar.tsx](../底层能力/交互组件/src/ui/sidebar.tsx) | 侧栏 · 平台导航与折叠布局 | Sidebar、SidebarContent、SidebarFooter、SidebarGroup、SidebarGroupAction、SidebarGroupContent、SidebarGroupLabel、SidebarHeader、SidebarInput、SidebarInset、SidebarMenu、SidebarMenuAction、SidebarMenuBadge、SidebarMenuButton、SidebarMenuItem、SidebarMenuSkeleton、SidebarMenuSub、SidebarMenuSubButton、SidebarMenuSubItem、SidebarProvider、SidebarRail、SidebarSeparator、SidebarTrigger、useSidebar | 1 |
@@ -61,7 +61,7 @@
 | [底层能力/交互组件/src/ui/status-badge.tsx](../底层能力/交互组件/src/ui/status-badge.tsx) | 状态栏 · 统一状态目录、语义样式及调度适配 | StatusBadge、StatusDot | 22 |
 | [底层能力/交互组件/src/ui/status-catalog.ts](../底层能力/交互组件/src/ui/status-catalog.ts) | — | StatusEntry、StatusTone、domainStatuses、getStatus、reviewStageClass、statusCatalog、statusLabel、statusToneClass、statusTones、toneNames | 8 |
 | [底层能力/交互组件/src/ui/switch.tsx](../底层能力/交互组件/src/ui/switch.tsx) | 开关 · 启用或停用单项设置，支持两种尺寸 | Switch、SwitchProps | 5 |
-| [底层能力/交互组件/src/ui/table.tsx](../底层能力/交互组件/src/ui/table.tsx) | 列表表格 · 语义表格、局部横向滚动和选择状态 | Table、TableBody、TableCaption、TableCell、TableHead、TableHeader、TableRow | 5 |
+| [底层能力/交互组件/src/ui/table.tsx](../底层能力/交互组件/src/ui/table.tsx) | 列表表格 · 语义表格、局部横向滚动和选择状态 | Table、TableBody、TableCaption、TableCell、TableHead、TableHeader、TableRow | 6 |
 | [底层能力/交互组件/src/ui/tabs.tsx](../底层能力/交互组件/src/ui/tabs.tsx) | — | Tabs、TabsContent、TabsList、TabsTrigger | 7 |
 | [底层能力/交互组件/src/ui/task-board.tsx](../底层能力/交互组件/src/ui/task-board.tsx) | — | SortableTask、TaskBoard、TaskColumn | 2 |
 | [底层能力/交互组件/src/ui/task-card.tsx](../底层能力/交互组件/src/ui/task-card.tsx) | — | TaskCard | 2 |

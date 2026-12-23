@@ -9,6 +9,7 @@ import {Tabs,TabsList,TabsTrigger} from "@capability-ui/tabs"
 import {DropdownMenu,DropdownMenuContent,DropdownMenuTrigger,DropdownMenuItem} from "@capability-ui/dropdown-menu"
 import {cards,route,uid,modes,dateLabel,options,type Meta} from "@/lib/scorecard"
 import {denied,isConflict,message,type SessionProps} from "@/hooks/use-scorecard"
+import {ImportForm} from "./transfer"
 import {Form} from "./form"
 
 interface LibraryProps {
@@ -22,6 +23,7 @@ const modeOptions=Object.entries(modes).map(([value,label])=>({value,label}))
 const go=(id:string)=>{location.hash=route+"/"+id}
 
 export function Library({items,session,update}:LibraryProps){
+  const [importing,upload]=useState(false)
   const [trash,setTrash]=useState(false)
   const [query,setQuery]=useState("")
   const [mode,setMode]=useState("all")
@@ -39,11 +41,11 @@ export function Library({items,session,update}:LibraryProps){
   useEffect(()=>{
     registerGuard(async()=>{
       if(navigating.current)return true
-      if(dialog)warn(true)
-      return !dialog
+      if(dialog||importing)warn(true)
+      return !dialog&&!importing
     })
     return ()=>registerGuard(null)
-  },[dialog,registerGuard])
+  },[dialog,importing,registerGuard])
   const start=(action:Action,row?:Meta)=>{
     setError("")
     warn(false)
@@ -112,7 +114,7 @@ export function Library({items,session,update}:LibraryProps){
     {id:"actions",title:"操作",cell:actions}
   ]
   return <>
-    <PageHeader title="竞品跑分表" icon={<ChartColumn/>} actions={<Button onClick={()=>start("create")}><Plus/>新建跑分表</Button>}/>
+    <PageHeader title="竞品跑分表" icon={<ChartColumn/>} actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>{warn(false);upload(true)}}>导入跑分表</Button><Button onClick={()=>start("create")}><Plus/>新建跑分表</Button></div>}/>
     <section className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 p-3">
         <Tabs value={trash?"trash":"mine"} onValueChange={v=>setTrash(v==="trash")}><TabsList className="border-0 px-1">
@@ -131,6 +133,7 @@ export function Library({items,session,update}:LibraryProps){
         renderCompactRow={r=><div className="flex items-center justify-between gap-2 border-b p-3 text-sm">
           <div className="min-w-0"><div className="truncate font-medium">{r.name}</div><p className="text-muted-foreground">{modes[r.mode]} · {r.vendors} 家 · {r.metrics} 项</p></div>{actions(r)}</div>}/>
     </section>
+    {importing&&<ImportForm close={()=>upload(false)} warning={leaving} refresh={session.refreshAccount} done={id=>{navigating.current=true;go(id)}}/>}
     {dialog&&<Form title={titles[dialog.action]} busy={busy} readOnly={stale} error={!stale&&leaving?"请先提交或取消当前操作。":error} cancel={()=>show(undefined)} confirm={()=>void submit()}>
       {["trash","restore"].includes(dialog.action)?<p className="break-all">{dialog.action==="trash"?"移入回收站后可以恢复":"恢复到我的跑分表"}，确认操作「{dialog.row?.name}」？</p>:
         <label className="grid gap-2">跑分表名称<Input autoFocus value={name} required maxLength={120} onChange={e=>setName(e.target.value)}/></label>}

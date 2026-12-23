@@ -29,6 +29,44 @@ class ScorecardTests(unittest.TestCase):
     def change(self, action, revision=1, version=None, **fields):
         return self.db.write('a', action, body(revision=revision, **fields), self.pid, version)
 
+    def test_images_atomic_import_copy_history_and_limits(self):
+        import base64
+        image = 'data:image/png;base64,' + base64.b64encode(
+            bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c02'
+                          '0000000b4944415478da6364f80f00010501012718e3660000000049454e44ae426082')).decode()
+        doc = blank('single')
+        vid = uuid4().hex
+        doc['single']['vendors'] = [dict(id=vid, name='厂商', model='', ours=True, logo=image, width=320)]
+        section = doc['single']['sections'][0]
+        section.update(profiles={vid: dict(image=image, cost='受限')}, levels={'性能': [1, 3]})
+        request = body(name='导入', document=doc)
+        result = self.db.write('a', 'import', request)
+        self.assertEqual(result, self.db.write('a', 'import', request))
+        self.change('import', document=dict(doc, system=self.db.read('a', self.pid)['document']['system']))
+        with self.db.connection() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM scorecard_assets WHERE project=?',
+                                        (self.pid,)).fetchone()[0], 1)
+        for structure in (False, True):
+            pid = self.change('copy', 2, name='副本', structure=structure)['id']
+            part = self.db.read('a', pid)['document']['single']
+            self.assertEqual(bool(part['sections'][0].get('profiles')), not structure)
+            if not structure:
+                self.assertEqual(part, doc['single'])
+            with self.assertRaises(ScorecardError):
+                self.db.read('b', pid)
+        with self.assertRaises(ScorecardError):
+            self.change('import', 2, document=doc)
+        for field, bad in [('profiles', {vid: {'image': 'data:image/png;base64,AAAA'}}),
+                           ('levels', {'性能': [6]}), ('levels', {'功能': []}), ('profiles', {'bad': {}})]:
+            original = section[field]
+            section[field] = bad
+            with self.assertRaises(ScorecardError):
+                self.change('save', 2, document=doc)
+            section[field] = original
+        self.change('save', 2, document=blank('system'))
+        self.change('revert', 3, 2)
+        self.assertEqual(self.db.read('a', self.pid)['document']['single'], doc['single'])
+
     def test_retry_and_concurrency(self):
         self.assertEqual(self.db.write('a', 'create', self.create)['id'], self.pid)
         with self.assertRaises(ScorecardError):
@@ -104,6 +142,13 @@ class ScorecardHttpTests(unittest.TestCase):
         code, raw, _ = self.req(PREFIX, 'POST', create)
         self.assertEqual(code, 201)
         url = PREFIX + '/' + json.loads(raw)['id']
+        incoming = body(name='文件', action='import', document=blank('system'))
+        code, result, _ = self.req(PREFIX, 'POST', incoming)
+        self.assertEqual(code, 201)
+        target = PREFIX + '/' + json.loads(result)['id']
+        payload = body(revision=1, action='import', document=incoming['document'])
+        self.assertEqual(self.req(target, 'PATCH', payload)[0], 200)
+        self.assertEqual(self.req(target, 'PATCH', dict(payload, requestId=uuid4().hex))[0], 409)
         other = dict(id='other', role='admin', modules=['bg'], must_change_password=False)
         for account in (dict(other, modules=[]), dict(other, must_change_password=True)):
             with patch.object(self.identity, 'current', return_value=account):
@@ -113,6 +158,7 @@ class ScorecardHttpTests(unittest.TestCase):
             for suffix in ('', '/revisions', '/revisions/1'):
                 self.assertEqual(self.req(url + suffix)[0], 404)
             self.assertEqual(self.req(url, 'DELETE', body(revision=1))[0], 404)
+            self.assertEqual(self.req(target, 'PATCH', dict(payload, requestId=uuid4().hex))[0], 404)
         self.assertEqual(self.req(url, 'PATCH', body(document=blank('single'), revision=True))[0], 409)
         self.assertEqual(self.req(url, 'PATCH', body(document=blank('single'), revision=1))[0], 200)
         self.assertEqual(self.req(url + '/revisions/1/restore', 'POST', body(revision=2))[0], 200)

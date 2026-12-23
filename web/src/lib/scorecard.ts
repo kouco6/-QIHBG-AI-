@@ -12,14 +12,25 @@ export const options = (values: readonly string[]) => values.map(value => ({valu
 export const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("")
 const id = z.string().regex(/^[a-f0-9]{32}$/)
 const mode = z.enum(["single","system"])
-const cell = z.object({value:z.union([z.enum(states),z.number(),z.null()]),score:z.number().nullable(),note:z.string()})
+const cell = z.object({value:z.union([z.enum(states),z.number(),z.null()]),score:z.number().nullable(),note:z.string(),category:z.enum(categories).optional(),evidence:z.string().optional()})
 const metric = z.object({
   id, name:z.string(), parent:id.nullable(), kind:z.enum(kinds), category:z.enum(categories),
   unit:z.string(), rule:z.enum(rules), low:z.number(), high:z.number(), cells:z.record(id,cell)
 })
-const vendor = z.object({id,name:z.string(),model:z.string(),ours:z.boolean()})
-const group = z.object({vendors:z.array(vendor),sections:z.array(z.object({id,name:z.string(),rows:z.array(metric)}))})
-const documentSchema = z.object({
+const photo = z.string().max(2800000).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/).optional()
+const vendor = z.object({id,name:z.string(),model:z.string(),ours:z.boolean(),logo:photo,width:z.number().optional()})
+const profile = z.object({
+  model:z.string().optional(),image:photo,bid:z.string().optional(),cost:z.string().optional(),
+  ecommerce:z.string().optional(),sales:z.string().optional(),technology:z.string().optional()
+})
+export type Profile = z.infer<typeof profile>
+export const depths=[1,2,3,4,5]
+const group = z.object({
+  treeWidth:z.number().optional(),defaultState:z.enum(states).optional(),vendors:z.array(vendor),
+  sections:z.array(z.object({id,name:z.string(),rows:z.array(metric),profiles:z.record(id,profile).optional(),
+    levels:z.partialRecord(z.enum(kinds),z.array(z.number().int().min(1).max(5)).nonempty()).optional()})).nonempty()
+})
+export const documentSchema = z.object({
   mode, single:group, system:group, weights:z.record(z.enum(categories),z.number())
 })
 const meta = z.object({
@@ -48,4 +59,4 @@ export const cards = {
   }
 }
 export const dateLabel = (time:string) => new Date(time).toLocaleString("zh-CN",{hour12:false})
-export {vendorLabel,display,raw,score,different,ranking,outline,subtree} from "./scorecard-math"
+export {vendorLabel,display,categoryFor,counted,moveBranch,raw,score,different,ranking,outline,subtree} from "./scorecard-math"

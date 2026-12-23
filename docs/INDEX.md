@@ -43,7 +43,8 @@
 | [backend/review_schema.py](../backend/review_schema.py) | guard、metadata、schema、subject |
 | [backend/reviews.py](../backend/reviews.py) | ReviewError、Reviews、required、summary |
 | [backend/runtime.py](../backend/runtime.py) | Settings、workspace_lock |
-| [backend/scorecard_document.py](../backend/scorecard_document.py) | ScorecardError、blank、check、entities、number、points、shape、text、validate、validate_row |
+| [backend/scorecard_assets.py](../backend/scorecard_assets.py) | extract、hydrate、images |
+| [backend/scorecard_document.py](../backend/scorecard_document.py) | ScorecardError、blank、check、entities、number、points、shape、text、validate、validate_row、validate_settings |
 | [backend/scorecards.py](../backend/scorecards.py) | Scorecards、encode、metadata |
 | [backend/task_progress.py](../backend/task_progress.py) | Progress、waiting_days |
 | [backend/unified_tasks.py](../backend/unified_tasks.py) | Tasks、freeze_version、is_task、live、pin_publication、writable_minutes |
@@ -350,11 +351,16 @@
 | 文件 | 主要导出或职责 |
 | --- | --- |
 | [web/src/components/scorecards/analysis.tsx](../web/src/components/scorecards/analysis.tsx) | Analysis |
+| [web/src/components/scorecards/arrange.tsx](../web/src/components/scorecards/arrange.tsx) | useArrange |
 | [web/src/components/scorecards/editor.tsx](../web/src/components/scorecards/editor.tsx) | Editor、Target |
 | [web/src/components/scorecards/form.tsx](../web/src/components/scorecards/form.tsx) | Form |
 | [web/src/components/scorecards/library.tsx](../web/src/components/scorecards/library.tsx) | Library |
 | [web/src/components/scorecards/matrix.tsx](../web/src/components/scorecards/matrix.tsx) | Matrix |
+| [web/src/components/scorecards/profile.tsx](../web/src/components/scorecards/profile.tsx) | Levels、Materials |
+| [web/src/components/scorecards/report.tsx](../web/src/components/scorecards/report.tsx) | Report |
+| [web/src/components/scorecards/resize.tsx](../web/src/components/scorecards/resize.tsx) | Resize |
 | [web/src/components/scorecards/scorecard-page.tsx](../web/src/components/scorecards/scorecard-page.tsx) | default ScorecardPage |
+| [web/src/components/scorecards/transfer.tsx](../web/src/components/scorecards/transfer.tsx) | ExportForm、ImportForm |
 | [web/src/components/scorecards/workspace.tsx](../web/src/components/scorecards/workspace.tsx) | Workspace |
 
 ## web/src/components/ui/
@@ -410,8 +416,12 @@
 | [web/src/lib/research-templates.ts](../web/src/lib/research-templates.ts) | ParsedImport、RESEARCH_TEMPLATE_API、TemplateCatalog、TemplateDetail、TemplateEvent、TemplateNode、TemplateSummary、TemplateVersionInfo、blankDoc、downloadText、exportResearchTemplateJson、exportResearchTemplateMarkdown、newTemplateId、orderedNodes、parseResearchTemplateImport、researchTemplateApi、safeFileName |
 | [web/src/lib/research-utils.ts](../web/src/lib/research-utils.ts) | LiveDraftPatch、NodeSaveState、RESEARCH_API、ResearchNode、ResearchProject、dateDividerInfo、downloadBlob、formatRelativeTime、formatShanghaiClock、formatShanghaiDateTime、isTransientNetworkError、researchPost、statusKindOf |
 | [web/src/lib/reviews.ts](../web/src/lib/reviews.ts) | Minutes、MinutesEdit、PlanningCenterSnapshot、PlanningCenterSnapshotFile、REVIEW_API、Review、ReviewRow、Workflow、WorkflowInfo、dimensionNames、levelName、reviewPost、stageName、statusName |
-| [web/src/lib/scorecard-math.ts](../web/src/lib/scorecard-math.ts) | different、display、outline、ranking、raw、score、subtree、vendorLabel |
-| [web/src/lib/scorecard.ts](../web/src/lib/scorecard.ts) | Cell、Edit、Meta、Metric、Project、Section、Sheet、Vendor、Version、cards、categories、dateLabel、different、display、kinds、modes、options、outline、ranking、raw、route、rules、score、states、subtree、uid、vendorLabel |
+| [web/src/lib/scorecard-excel.ts](../web/src/lib/scorecard-excel.ts) | fromBook、toBook |
+| [web/src/lib/scorecard-export.ts](../web/src/lib/scorecard-export.ts) | compatible、defaults、offline |
+| [web/src/lib/scorecard-import.ts](../web/src/lib/scorecard-import.ts) | ImportData、backupFormat、blank、combine、empty、mergeRows、metric、numberField、parseJson、validatePreview |
+| [web/src/lib/scorecard-math.ts](../web/src/lib/scorecard-math.ts) | categoryFor、counted、different、display、moveBranch、outline、ranking、raw、score、subtree、vendorLabel |
+| [web/src/lib/scorecard-report.ts](../web/src/lib/scorecard-report.ts) | ReportData、analyze、summaryText |
+| [web/src/lib/scorecard.ts](../web/src/lib/scorecard.ts) | Cell、Edit、Meta、Metric、Profile、Project、Section、Sheet、Vendor、Version、cards、categories、categoryFor、counted、dateLabel、depths、different、display、documentSchema、kinds、modes、moveBranch、options、outline、ranking、raw、route、rules、score、states、subtree、uid、vendorLabel |
 | [web/src/lib/task-progress.ts](../web/src/lib/task-progress.ts) | ProgressDetail、ProgressRow、Publication、dateText、pausedDays、progressGroup、progressStage、taskDate、taskOutcome、timingName |
 | [web/src/lib/work-overview.ts](../web/src/lib/work-overview.ts) | History、Period、Range、TimeSelection、ViewMode、WorkFacts、WorkProduction、WorkPublication、WorkTask、at、calculate、chartRanges、compareRanges、days、eventsIn、fromInput、initialSelection、inputValue、moveUnit、nextStep、periodLabel、selectedRange、shift、shortDate、stageColor、stageNames、unitRange |
 

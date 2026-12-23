@@ -21,8 +21,9 @@ def text(value, limit=120, optional=False):
     return value.strip()
 
 
-def shape(value, keys):
-    check(type(value) is dict and set(value) == set(keys.split()), '字段缺失或包含不支持的字段。')
+def shape(value, keys, optional=''):
+    required = set(keys.split())
+    check(type(value) is dict and required <= set(value) <= required.union(optional.split()), '字段缺失或包含不支持的字段。')
 
 
 def blank(mode):
@@ -65,7 +66,9 @@ def validate_row(row, vendors, weights):
     cells = row['cells']
     check(isinstance(cells, dict) and cells.keys() <= vendors, '竞品不存在。')
     for cell in cells.values():
-        shape(cell, 'value score note')
+        shape(cell, 'value score note', 'category evidence')
+        check(cell.get('category', row['category']) in tuple(weights))
+        text(cell.get('evidence', ''), 2000, True)
         text(cell['note'], 2000, True)
         v = cell['value']
         if kind == '性能':
@@ -74,7 +77,23 @@ def validate_row(row, vendors, weights):
             check(v in ('具备', '部分具备', '不具备', '不确定'))
         if cell['score'] is not None:
             check(kind == '性能' or v == '部分具备')
-            points(cell['score'], 10 if kind == '性能' else weights[row['category']])
+            points(cell['score'], 10 if kind == '性能' else weights[cell.get('category', row['category'])])
+
+
+def validate_settings(section, vendors):
+    shape(section, 'id name rows', 'profiles levels')
+    profiles = section.get('profiles', {})
+    check(isinstance(profiles, dict) and profiles.keys() <= vendors)
+    for profile in profiles.values():
+        shape(profile, '', 'model image bid cost ecommerce sales technology')
+        for key, value in profile.items():
+            text(value, 3000000 if key == 'image' else 100 if key == 'model' else 2000, key != 'image')
+    levels = section.get('levels', {})
+    check(isinstance(levels, dict) and levels.keys() <= {'功能', '性能', 'AI智慧力'})
+    for subset in levels.values():
+        check(type(subset) is list and 1 <= len(subset) <= 5
+              and all(type(i) is int and 1 <= i <= 5 for i in subset)
+              and len(set(subset)) == len(subset), '每个维度至少选择一个计分层级。')
 
 
 def validate(doc):
@@ -85,10 +104,17 @@ def validate(doc):
         points(value)
     for mode in ('single', 'system'):
         group = doc[mode]
-        shape(group, 'vendors sections')
+        shape(group, 'vendors sections', 'treeWidth defaultState')
+        if 'treeWidth' in group:
+            check(type(group['treeWidth']) is int and 200 <= group['treeWidth'] <= 600)
+        check(group.get('defaultState', '不确定') in ('具备', '部分具备', '不具备', '不确定'))
         vendors = entities(group['vendors'], 60)
         for item in group['vendors']:
-            shape(item, 'id name model ours')
+            shape(item, 'id name model ours', 'logo width')
+            if 'logo' in item:
+                text(item['logo'], 3000000)
+            if 'width' in item:
+                check(type(item['width']) is int and 144 <= item['width'] <= 600)
             text(item['model'], 100, True)
             check(type(item['ours']) is bool)
         check(sum(v['ours'] for v in group['vendors']) == int(bool(vendors)), '请选择一家作为我方。')
@@ -96,7 +122,7 @@ def validate(doc):
         check(entities(sections, 1 if mode == 'single' else 50), '请保留至少一个分组。')
         seen = set()
         for section in sections:
-            shape(section, 'id name rows')
+            validate_settings(section, vendors)
             ids = entities(section['rows'], 3000)
             check(not seen.intersection(ids))
             seen.update(ids)

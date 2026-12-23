@@ -16,7 +16,7 @@ interface FormProps {
 export function Form({title,description,children,error,busy,readOnly,submit="确定",cancel,confirm}:FormProps){
   const fields=useRef<HTMLFieldSetElement>(null)
   const submitValid=()=>{
-    if(busy||readOnly)return
+    if(busy||readOnly||fields.current?.querySelector('[aria-busy="true"]'))return
     const invalid=fields.current?.querySelector<HTMLInputElement|HTMLTextAreaElement>("input:invalid,textarea:invalid")
     if(invalid){invalid.reportValidity();return}
     confirm?.()

@@ -1,6 +1,8 @@
-import type {Metric,Sheet,Vendor} from "./scorecard"
+import type {Metric,Sheet,Vendor,Section} from "./scorecard"
 
 export const vendorLabel = (v:Vendor) => [v.name,v.model].filter(Boolean).join(" ")
+export const categoryFor=(row:Metric,v:Vendor)=>row.cells[v.id]?.category??row.category
+export const counted=(s:Section,r:Metric,depth:number)=>s.levels?.[r.kind]?.includes(depth)??true
 export const raw = (r:Metric, v:Vendor) => r.cells[v.id]?.value ?? (r.kind==="性能"?null:"不确定")
 export function display(r:Metric,v:Vendor){
   const value = raw(r,v)
@@ -17,7 +19,7 @@ export function score(r:Metric,v:Vendor, weights:Sheet["weights"]){
   const entry=r.cells[v.id], value=raw(r,v)
   if(entry?.score!=null) return entry.score
   if(r.kind!=="性能"){
-    const max=weights[r.category]
+    const max=weights[categoryFor(r,v)]
     return value==="具备"?max:value==="部分具备"?max/2:0
   }
   if(typeof value!=="number" || r.rule==="手动") return 0
@@ -30,8 +32,9 @@ export function ranking(group:Sheet["single"],weights:Sheet["weights"]){
   const totals=group.vendors.map(vendor=>{
     const points={控标:0,应标:0,常规:0,性能:0}
     for(const section of group.sections){
-      for(const row of section.rows){
-        points[row.kind==="性能"?"性能":row.category]+=score(row,vendor,weights)
+      for(const {row,depth} of outline(section.rows)){
+        if(!counted(section,row,depth))continue
+        points[row.kind==="性能"?"性能":categoryFor(row,vendor)]+=score(row,vendor,weights)
       }
     }
     const total=Number(Object.values(points).reduce((a,b)=>a+b,0).toFixed(2))
@@ -55,4 +58,19 @@ export function subtree(rows:Metric[],id:string){
   let end=start+1
   while(end<tree.length && tree[end].depth>tree[start].depth) end++
   return {start,end}
+}
+
+// Move a contiguous preorder span. Invalid drops leave the original array untouched.
+export function moveBranch(rows:Metric[],source:string,target:string,position:"before"|"child"|"after"){
+  const {start,end}=subtree(rows,source)
+  const anchor=rows.find(r=>r.id===target)
+  if(!anchor||anchor.kind!==rows[start].kind)throw Error("只能在同一维度内移动。")
+  const branch=rows.slice(start,end)
+  if(branch.includes(anchor))throw Error("不能移入自身或下级指标。")
+  const rest=rows.filter((_,i)=>i<start||i>=end)
+  const at=subtree(rest,target)
+  branch[0]={...branch[0],parent:position==="child"?target:anchor.parent}
+  rest.splice(position==="before"?at.start:at.end,0,...branch)
+  if(outline(rest).some(item=>item.depth>5))throw Error("移动后超过五级。")
+  return rest
 }
