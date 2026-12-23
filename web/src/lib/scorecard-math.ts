@@ -14,7 +14,8 @@ export function different(row:Metric, vendors:Vendor[], weights:Sheet["weights"]
   const value=raw(row,first), points=score(row,first,weights)
   return vendors.some(v=>raw(row,v)!==value || score(row,v,weights)!==points)
 }
-const round = (n:number) => Math.round(n*10)/10
+// Keep V2.79 operation order at half-tenth boundaries, especially MIN_BEST.
+const round = (n:number) => Math.round((n+Number.EPSILON)*10)/10
 export function score(r:Metric,v:Vendor, weights:Sheet["weights"]){
   const entry=r.cells[v.id], value=raw(r,v)
   if(entry?.score!=null) return entry.score
@@ -25,17 +26,16 @@ export function score(r:Metric,v:Vendor, weights:Sheet["weights"]){
   if(typeof value!=="number" || r.rule==="手动") return 0
   if(r.rule==="≥") return value>=r.low?10:0
   if(r.rule==="≤") return value<=r.low?10:0
-  const ratio=(value-r.low)/(r.high-r.low)
-  return round(10*Math.max(0,Math.min(1,r.rule==="越大越好"?ratio:1-ratio)))
+  const offset=r.rule==="越大越好"?value-r.low:r.high-value
+  return round(Math.max(0,Math.min(10,10*offset/(r.high-r.low))))
 }
 export function ranking(group:Sheet["single"],weights:Sheet["weights"]){
+  const included=group.sections.flatMap(section=>outline(section.rows)
+    .filter(({row,depth})=>counted(section,row,depth)))
   const totals=group.vendors.map(vendor=>{
     const points={控标:0,应标:0,常规:0,性能:0}
-    for(const section of group.sections){
-      for(const {row,depth} of outline(section.rows)){
-        if(!counted(section,row,depth))continue
-        points[row.kind==="性能"?"性能":categoryFor(row,vendor)]+=score(row,vendor,weights)
-      }
+    for(const {row} of included){
+      points[row.kind==="性能"?"性能":categoryFor(row,vendor)]+=score(row,vendor,weights)
     }
     const total=Number(Object.values(points).reduce((a,b)=>a+b,0).toFixed(2))
     return {vendor,total,points}

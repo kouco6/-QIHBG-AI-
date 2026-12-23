@@ -1,10 +1,11 @@
-import {useState} from "react"
-import {ArrowLeft,CheckCircle2,History,Pencil,Plus,Save,Settings} from "lucide-react"
+import {useMemo,useState} from "react"
+import {ArrowLeft,CheckCircle2,Clock3,Download,History,LoaderCircle,Pencil,Plus,Save,Settings,TriangleAlert,Upload} from "lucide-react"
 import {Button} from "@capability-ui/button"
 import {Select} from "@capability-ui/select"
 import {SegmentedControl} from "@capability-ui/segmented-control"
 import {cards,dateLabel,ranking,route,uid,type Project,type Version} from "@/lib/scorecard"
 import {denied,message,useScorecard,type SessionProps} from "@/hooks/use-scorecard"
+import styles from "./matrix.module.css"
 import {Report} from "./report"
 import {ImportForm,ExportForm} from "./transfer"
 import {Matrix} from "./matrix"
@@ -39,7 +40,10 @@ export function Workspace({initial,session}:WorkspaceProps){
   }
   const group=doc[doc.mode]
   const section=group.sections.find(s=>s.id===sectionId)??group.sections[0]
-  const scores=ranking(group,doc.weights)
+  const scores=useMemo(()=>ranking(group,doc.weights),[group,doc.weights])
+  const saving=work.status==="保存中…"
+  const saved=work.status==="已保存"
+  const StatusIcon=error?TriangleAlert:saving?LoaderCircle:saved?CheckCircle2:Clock3
   const open=(next:Target)=>{
     if(work.conflict)return
     work.modal(true)
@@ -72,27 +76,32 @@ export function Workspace({initial,session}:WorkspaceProps){
     }
   }
   return <>
-    <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-sm">
-      <Button variant="ghost" size="sm" aria-label="返回跑分表库" onClick={()=>location.hash=route}><ArrowLeft/><span className="hidden lg:inline">竞品跑分表 /</span></Button>
-      <h1 className="min-w-0 flex-1 truncate text-lg font-semibold" title={initial.name}>{initial.name}</h1>
-      <div className="flex flex-wrap items-center gap-2">
-        <span role="status" className="flex items-center gap-1 text-xs text-muted-foreground">{work.status==="已保存"&&<CheckCircle2 className="size-4"/>}{work.status} · v{revision}</span>
-        <Button size="sm" variant="outline" onClick={()=>void start("import")} disabled={busy||!!error}>导入</Button>
-        <Button size="sm" variant="outline" onClick={()=>void start("export")} disabled={busy||!!error}>导出</Button>
-        <Button size="sm" variant="outline" onClick={()=>void versions()} disabled={busy||!!error}><History/>历史</Button>
-        <Button size="sm" variant="outline" disabled={work.conflict||busy} onClick={()=>open({type:"weights"})}><Settings/>设置</Button>
-        <Button size="sm" onClick={()=>void save(true)} disabled={work.conflict||busy||work.status==="保存中…"}><Save/>保存</Button>
+    <header className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm">
+      <div className="flex min-w-0 grow items-center gap-2">
+        <Button variant="ghost" className="px-1 text-muted-foreground" aria-label="返回跑分表库" onClick={()=>location.hash=route}><ArrowLeft/><span className="hidden lg:inline">竞品跑分表</span></Button>
+        <span aria-hidden className="hidden text-muted-foreground lg:inline">/</span>
+        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold" title={initial.name}>{initial.name}</h1>
       </div>
-    </div>
+      <span role="status" className={styles.status} data-tone={error?"error":saved?"saved":"pending"}>
+        <StatusIcon className={saving?"size-4 animate-spin":"size-4"}/>{work.status} · v{revision}
+      </span>
+      <div className={styles.actions}>
+        <Button variant="outline" onClick={()=>void versions()} disabled={busy||!!error}><History/>历史</Button>
+        <Button variant="outline" onClick={()=>void start("import")} disabled={busy||!!error}><Upload/>导入</Button>
+        <Button variant="outline" onClick={()=>void start("export")} disabled={busy||!!error}><Download/>导出</Button>
+        <Button variant="outline" disabled={work.conflict||busy} onClick={()=>open({type:"weights"})}><Settings/>设置</Button>
+        <Button className={styles.primary} onClick={()=>void save(true)} disabled={work.conflict||busy||saving}><Save/>保存</Button>
+      </div>
+    </header>
     {error&&<div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
       <span className="text-destructive">{error}</span>
       {!work.conflict&&<Button size="sm" onClick={()=>void save()}>重试保存</Button>}
       <Button size="sm" variant="outline" onClick={()=>confirmDiscard(true)}>载入服务器版本</Button>
     </div>}
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-1">
-        {["对比工作台","分析结果"].map((title,i)=><Button key={title} size="sm" variant="ghost" aria-pressed={analysis===!!i}
-          className={analysis===!!i?"rounded-none border-b-2 border-primary text-primary":""} onClick={()=>{locate(undefined);analyze(!!i)}}>{title}</Button>)}
+      <div className={styles.tabs} role="group" aria-label="跑分视图">
+        {["对比工作台","分析结果"].map((title,i)=><Button key={title} size="lg" variant="ghost" aria-pressed={analysis===!!i}
+          onClick={()=>{locate(undefined);analyze(!!i)}}>{title}</Button>)}
       </div>
       <fieldset disabled={work.conflict||busy}>
         <SegmentedControl label="跑分模式" options={[{label:"单品",value:"single"},{label:"系统",value:"system"}]} value={doc.mode}
@@ -101,8 +110,8 @@ export function Workspace({initial,session}:WorkspaceProps){
     </div>
     {!analysis&&doc.mode==="system"&&<div className="flex flex-wrap items-center gap-2">
       <Select label="子系统" className="max-w-64" value={section.id} options={group.sections.map(s=>({value:s.id,label:s.name}))} onValueChange={choose}/>
-      <Button size="sm" variant="outline" disabled={work.conflict||busy} onClick={()=>open({type:"section",item:section})}><Pencil/>编辑子系统</Button>
-      <Button size="sm" variant="outline" disabled={work.conflict||busy} onClick={()=>open({type:"section"})}><Plus/>添加子系统</Button>
+      <Button variant="outline" className="bg-card" disabled={work.conflict||busy} onClick={()=>open({type:"section",item:section})}><Pencil/>编辑子系统</Button>
+      <Button variant="outline" className="bg-card" disabled={work.conflict||busy} onClick={()=>open({type:"section"})}><Plus/>添加子系统</Button>
       <span className="text-xs text-muted-foreground">总分包含全部 {group.sections.length} 个子系统</span>
     </div>}
     {analysis?<Report key={doc.mode} doc={doc} locked={busy||!!error} download={id=>void start("export",id)} locate={(id,row)=>{choose(id);locate(row);analyze(false)}}/>:

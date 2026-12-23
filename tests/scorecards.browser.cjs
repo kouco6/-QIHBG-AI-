@@ -173,6 +173,9 @@ async function run(){
     await btn("移动回声消除").dragTo(btn("自动增益"),{targetPosition:{x:4,y:2}})
     await save()
     assert.equal((await get()).document.single.sections[0].rows[0].name,"回声消除")
+    assert(await btn("重置列宽").isDisabled())
+    assert.equal(await btn("导入").locator("svg").count(),1)
+    assert.equal(await btn("导出").locator("svg").count(),1)
     await screen("matrix")
     await click("分析结果")
     await page.getByText("总分排名与构成").waitFor()
@@ -229,6 +232,17 @@ async function run(){
     await page.getByLabel("搜索指标").fill("")
     assert(await page.locator("th").first().evaluate(el=>el.offsetHeight)<130)
     await screen("analysis")
+    assert(await btn("查看完整分析").evaluate(el=>{
+      const bounds=el.closest("aside").getBoundingClientRect()
+      return el.getBoundingClientRect().bottom<=bounds.bottom
+    }))
+    await btn("查看完整分析").click()
+    await page.getByText("总分排名与构成").waitFor()
+    await click("对比工作台")
+    await click("我方分析")
+    await page.getByLabel("搜索指标").fill("输入通道")
+    await click("定位下一处差异")
+    await page.getByLabel("搜索指标").fill("")
     await click("关闭我方分析")
     assert.equal(await page.locator("tr[data-current]").innerText().then(s=>s.includes("输入通道")),true)
     await click("系统")
@@ -369,6 +383,7 @@ async function run(){
     await uploader.setInputFiles({...backup,buffer:Buffer.from(JSON.stringify(invalid))})
     await modal.getByText(/分数须在 0 到/).waitFor()
     assert.equal(await uploader.inputValue(),"")
+    await modal.getByText(backup.name,{exact:true}).waitFor()
     assert.equal(await btn("确认导入",modal).count(),0)
     await page.screenshot({path:shots+"/invalid-preview.png",animations:"disabled"})
     await uploader.setInputFiles(backup)
@@ -425,6 +440,64 @@ async function run(){
     assert.deepEqual(appended.single,before)
     console.log("padded JPEG autosave, retry upload, multi-sheet, same-source append and other-mode isolation OK")
     const freshId=()=>require("node:crypto").randomBytes(16).toString("hex")
+    const long=structuredClone(appended)
+    long.mode="single"
+    const vendors=Array.from({length:12},(_,i)=>({id:freshId(),name:"厂家"+i,model:"",ours:i===0}))
+    const rows=Array.from({length:3000},(_,i)=>({
+      id:freshId(),parent:null,name:"测试指标"+(i+1),kind:"功能",category:"常规",rule:"手动",low:0,high:10,unit:"",
+      cells:i===0||i===2999?{[vendors[0].id]:{value:"具备",score:null,note:""}}:{}
+    }))
+    rows.at(-1).cells[vendors[1].id]={value:"部分具备",score:null,note:""}
+    long.single={vendors,sections:[{id:freshId(),name:"大表",rows}]}
+    const large=await page.request.post(fixture.url+path,{headers:{Origin:fixture.url},data:{
+      action:"import",document:long,requestId:freshId(),name:"长表定位验证"
+    }})
+    assert.equal(large.status(),201)
+    await page.goto(url+"/"+(await large.json()).id)
+    const table=page.getByRole("table",{name:"竞品对比矩阵"})
+    await table.getByText("2分 · 第1名",{exact:true}).waitFor()
+    assert.equal(await table.getAttribute("aria-rowcount"),"3004")
+    assert(await table.locator("tr[data-row]").count()<100)
+    const last=btn("厂家0 · 测试指标3000 · 具备")
+    await click("我方分析")
+    await click("定位下一处差异")
+    await last.waitFor()
+    await page.waitForFunction(()=> {
+      const row=document.querySelector("tr[data-current]")
+      const box=row?.closest('[data-slot="table-container"]')?.getBoundingClientRect()
+      return box&&row.textContent.includes("测试指标3000")&&row.getBoundingClientRect().bottom<=box.bottom+1
+    })
+    await click("关闭我方分析")
+    await page.screenshot({path:shots+"/long-table.png"})
+    await last.click()
+    await pick("功能状态","不具备")
+    await confirm()
+    await save()
+    await page.reload()
+    await table.getByText("1分 · 第1名",{exact:true}).waitFor()
+    await page.getByLabel("搜索指标").fill("测试指标3000")
+    await btn("厂家0 · 测试指标3000 · 不具备").waitFor()
+    assert.equal(await table.locator("tr[data-row]").count(),1)
+    await page.getByLabel("搜索指标").fill("")
+    await btn("测试指标1").waitFor()
+    await table.evaluate(t=>{t.parentElement.scrollTop=t.parentElement.scrollHeight})
+    await btn("测试指标3000").waitFor()
+    await click("分析结果")
+    const reportRow=page.getByRole("row").filter({hasText:"测试指标3000"})
+    await btn("定位到矩阵",reportRow).click({timeout:20000})
+    await table.locator("tr[data-current]").filter({hasText:"测试指标3000"}).waitFor()
+    for(let pass=0;pass<3;pass++){
+      if(pass){
+        await table.evaluate(t=>{t.parentElement.scrollTop=t.parentElement.scrollHeight})
+        await btn("测试指标3000").waitFor()
+      }
+      await click("折叠全部")
+      assert.equal(await table.locator("tr[data-row]").count(),0)
+      await click("展开全部")
+      await btn("测试指标1").waitFor()
+      await page.waitForFunction(()=>document.querySelector('[data-slot="table-container"]').scrollTop===0)
+    }
+    console.log("3000 metrics x 12 vendors, totals, jump, edit, reload, filter, scroll and collapse OK")
     const full=Buffer.alloc(2*1024*1024)
     padded.copy(full)
     const logo="data:image/jpeg;base64,"+full.toString("base64")

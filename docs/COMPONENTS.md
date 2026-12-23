@@ -36,7 +36,7 @@
 | [底层能力/交互组件/src/ui/form-field.tsx](../底层能力/交互组件/src/ui/form-field.tsx) | 表单字段 · 关联标签、提示与校验错误，搭配 FormSection 分组排版 | FormField、FormFieldProps、FormSection、FormSectionProps | 1 |
 | [底层能力/交互组件/src/ui/inline-name-form.tsx](../底层能力/交互组件/src/ui/inline-name-form.tsx) | — | InlineNameForm | 2 |
 | [底层能力/交互组件/src/ui/input-group.tsx](../底层能力/交互组件/src/ui/input-group.tsx) | 组合输入 · 带前后操作的表单输入 | InputGroup、InputGroupAddon、InputGroupButton、InputGroupInput、InputGroupText、InputGroupTextarea | 1 |
-| [底层能力/交互组件/src/ui/input.tsx](../底层能力/交互组件/src/ui/input.tsx) | 输入框 · 短文本和表单输入 | Input、inputClasses | 49 |
+| [底层能力/交互组件/src/ui/input.tsx](../底层能力/交互组件/src/ui/input.tsx) | 输入框 · 短文本和表单输入 | Input、inputClasses | 50 |
 | [底层能力/交互组件/src/ui/loading-indicator.tsx](../底层能力/交互组件/src/ui/loading-indicator.tsx) | 等待与结果动画 · 复用 StatusMark 运行／完成／失败状态，支持弹窗、按钮与减少动态效果偏好 | BusyLabel、BusyLabelProps、LoadingIndicator、LoadingIndicatorProps | 18 |
 | [底层能力/交互组件/src/ui/metric-card.tsx](../底层能力/交互组件/src/ui/metric-card.tsx) | 指标卡 · 搭配 MetricGrid 展示静态数值或可点击的筛选概览 | MetricCard、MetricCardProps、MetricGrid、MetricGridProps | 1 |
 | [底层能力/交互组件/src/ui/month-agenda-calendar.tsx](../底层能力/交互组件/src/ui/month-agenda-calendar.tsx) | — | MonthAgendaCalendar、MonthAgendaEvent | 1 |

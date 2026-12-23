@@ -8,6 +8,21 @@ const a={id:"a"},b={id:"b"}
 const row=(rule,value,manual=null)=>({
   kind:"性能",rule,low:-5,high:15,cells:{a:{value,score:manual}}
 })
+test("V2.79 自动分采用相同运算顺序，越小越好在 9.55 进位，历史参数和人工覆盖不变",()=>{
+  for(const rule of ["越小越好","越大越好"]){
+    const r={...row(rule,9),low:0,high:200}
+    const original=structuredClone(r)
+    assert.equal(score(r,a,weights),rule==="越小越好"?9.6:0.5)
+    assert.deepEqual(original,r)
+    for(let n=0;n<=200;n++){
+      r.cells.a.value=n
+      const expected=rule==="越小越好"?10*(200-n)/200:10*n/200
+      assert.equal(score(r,a,weights),Math.round((expected+Number.EPSILON)*10)/10)
+    }
+    r.cells.a.score=3.2
+    assert.equal(score(r,a,weights),3.2)
+  }
+})
 test("性能封顶、边界、空值与手动覆盖",()=>{
   for(const [rule,v,expected] of [
     ["越大越好",-8,0],["越小越好",-8,10],["越大越好",0,2.5],

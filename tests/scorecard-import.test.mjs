@@ -170,3 +170,39 @@ test("性能上限、精度与实测范围在预览阶段校验",()=>{
   cell.value=1e13
   assert.throws(()=>validatePreview(doc),/主项.*性能值/)
 })
+
+test("V2.79 系统往返保留按层计分、自动舍入、手动零分与分项排名",async()=>{
+  const {compatible}=await server.ssrLoadModule("/src/lib/scorecard-export.ts")
+  const {ranking}=await server.ssrLoadModule("/src/lib/scorecard.ts")
+  const doc=system(),[main,sub]=doc.system.sections,a=doc.system.vendors[0],b={...vendor("乙"),ours:false}
+  doc.system.vendors.push(b)
+  const cell=(value,score=null)=>({value,score,note:""})
+  main.rows=[{...metric("时延","性能",null),rule:"越小越好",unit:"ms",high:200,cells:{[a.id]:cell(9),[b.id]:cell(0,0)}}]
+  sub.levels={功能:[2]}
+  sub.rows[0].cells[a.id]=cell("具备")
+  sub.rows[1].cells[a.id]=cell("部分具备")
+  sub.rows[1].cells[b.id]=cell("具备")
+  const pack=JSON.stringify(compatible("历史系统",doc))
+  const imported=validatePreview(parseJson(pack,"历史系统").doc)
+  for(const d of [doc,imported]){
+    const scores=ranking(d.system,d.weights)
+    assert.deepEqual(scores.map(t=>[t.total,t.rank,t.points.性能]),[[10.1,1,9.6],[1,2,0]])
+  }
+})
+test("HTML 报告分项、打印表头和对外字段隔离，关闭总结不泄漏分析",async()=>{
+  const {offline,defaults}=await server.ssrLoadModule("/src/lib/scorecard-export.ts")
+  const doc=system(),v=doc.system.vendors[0],main=doc.system.sections[0]
+  main.profiles={[v.id]:{cost:"私密成本",bid:"内部报价",technology:"保密技术"}}
+  main.rows[0].cells[v.id]={value:"具备",score:null,note:"内部备注",evidence:"内部佐证"}
+  const html=offline("测试<script>",doc,defaults)
+  assert.match(html,/总分排名与构成/)
+  assert.match(html,/&lt;script&gt;/)
+  assert.match(html,/@media print/)
+  assert.match(html,/分析总结/)
+  assert.equal(html.match(/<thead>/g).length,3)
+  assert.doesNotMatch(html,/私密成本|内部报价|内部备注|内部佐证|保密技术|<script/i)
+  const internal=offline("内部",doc,{...defaults,summary:false,cost:true,note:true})
+  assert.match(internal,/私密成本/)
+  assert.match(internal,/内部备注/)
+  assert.doesNotMatch(internal,/内部报价|保密技术|内部佐证|分析总结|关键差距/)
+})

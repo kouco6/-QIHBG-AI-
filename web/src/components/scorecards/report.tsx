@@ -1,4 +1,6 @@
-import {useState} from "react"
+import {Copy,Download,LocateFixed} from "lucide-react"
+import styles from "./matrix.module.css"
+import {useMemo,useState} from "react"
 import {Button} from "@capability-ui/button"
 import {Select} from "@capability-ui/select"
 import {Table,TableHeader,TableHead,TableRow,TableCell,TableBody} from "@capability-ui/table"
@@ -12,29 +14,29 @@ interface ReportProps {
   download:(id:string)=>void
   locked:boolean
 }
-const colors={控标:"var(--primary)",应标:"var(--status-review-fg)",常规:"var(--status-success-fg)",性能:"var(--status-info-fg)"}
+const colors={控标:"var(--status-info-fg)",应标:"var(--status-review-fg)",常规:"var(--status-progress-fg)",性能:"var(--primary)"}
 export function Report({doc,locate,download,locked}:ReportProps){
   const [id,select]=useState("")
   const [feedback,set]=useState("")
-  const data=analyze(doc,id)
+  const data=useMemo(()=>analyze(doc,id),[doc,id])
   if(!data?.total)return <Card className="p-5 text-sm">请在对比工作台添加厂家和指标，再查看分析结果。</Card>
   const {target,ranks,findings,tips}=data
   const copy=async()=>{
     try{await navigator.clipboard.writeText(summaryText(data));set("已复制完整总结")}
     catch{set("复制失败，请检查剪贴板权限。")}
   }
-  const jump=(f:typeof findings[number])=><Button variant="link" size="sm" onClick={()=>locate(f.section,f.row)}>定位到矩阵</Button>
+  const jump=(f:typeof findings[number])=><Button variant="link" size="sm" onClick={()=>locate(f.section,f.row)}><LocateFixed/>定位到矩阵</Button>
   return <div className="grid min-w-0 gap-3 text-sm">
     <div className="flex flex-wrap items-center gap-2">
       分析对象<Select className="max-w-64" label="分析对象" value={target.vendor.id} onValueChange={v=>{select(v);set("")}}
         options={doc[doc.mode].vendors.map((v,i)=>({value:v.id,label:(v.ours?"我方 · ":"")+vendorLabel(v)+" · 第"+(i+1)+"列"}))}/>
       <span className="ml-auto text-xs" role="status">{feedback}</span>
-      <Button size="sm" variant="outline" onClick={copy}>复制总结</Button>
-      <Button size="sm" variant="outline" disabled={locked} onClick={()=>download(target.vendor.id)}>导出报告</Button>
+      <Button variant="outline" className="bg-card" onClick={copy}><Copy/>复制总结</Button>
+      <Button className={styles.primary} disabled={locked} onClick={()=>download(target.vendor.id)}><Download/>导出报告</Button>
     </div>
     <Card className="grid grid-cols-2 gap-3 p-4 md:grid-cols-4">
       {Object.entries({"总得分":target.total+" 分","当前排名":target.rank+" / "+ranks.length,"距首名":data.gap+" 分","待补资料":data.missing+" 项"}).map(([k,v])=>
-        <div key={k} className="flex flex-wrap items-center justify-between gap-2 border-r pr-3 last:border-0"><span>{k}</span><strong className="text-xl text-primary">{v}</strong></div>)}
+        <div key={k} className="grid gap-1 border-r pr-3 last:border-0"><span className="text-muted-foreground">{k}</span><strong className="text-2xl tabular-nums text-primary">{v}</strong></div>)}
     </Card>
     <div className="grid gap-3 xl:grid-cols-2">
       <Card className="grid min-w-0 content-start gap-3 p-4">

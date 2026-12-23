@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react"
-import {ChartColumn,Ellipsis,FileSpreadsheet,Plus} from "lucide-react"
+import {ChartColumn,Ellipsis,FileSpreadsheet,Plus,Upload} from "lucide-react"
 import {DataTable,type DataColumn} from "@capability-table/data-table"
+import styles from "./matrix.module.css"
 import {Button} from "@capability-ui/button"
 import {Input} from "@capability-ui/input"
 import {PageHeader} from "@capability-ui/page-header"
@@ -114,7 +115,7 @@ export function Library({items,session,update}:LibraryProps){
     {id:"actions",title:"操作",cell:actions}
   ]
   return <>
-    <PageHeader title="竞品跑分表" icon={<ChartColumn/>} actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>{warn(false);upload(true)}}>导入跑分表</Button><Button onClick={()=>start("create")}><Plus/>新建跑分表</Button></div>}/>
+    <PageHeader title="竞品跑分表" icon={<ChartColumn/>} actions={<div className="flex flex-wrap gap-2"><Button variant="outline" className="bg-card" onClick={()=>{warn(false);upload(true)}}><Upload/>导入跑分表</Button><Button className={styles.primary} onClick={()=>start("create")}><Plus/>新建跑分表</Button></div>}/>
     <section className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 p-3">
         <Tabs value={trash?"trash":"mine"} onValueChange={v=>setTrash(v==="trash")}><TabsList className="border-0 px-1">

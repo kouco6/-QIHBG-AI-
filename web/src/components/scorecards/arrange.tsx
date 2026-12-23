@@ -1,4 +1,4 @@
-import {useRef,useState,type DragEvent} from "react"
+import {useEffect,useRef,useState,type DragEvent} from "react"
 import {Button} from "@capability-ui/button"
 import {GripVertical} from "lucide-react"
 import {moveBranch,type Edit,type Section} from "@/lib/scorecard"
@@ -9,6 +9,11 @@ export function useArrange(section:Section,edit:Edit,disabled:boolean){
   const source=useRef<Drag|undefined>(undefined)
   const [status,announce]=useState("")
   const [hover,mark]=useState<{id:string;position:Position}>()
+  useEffect(()=>{
+    if(!status)return
+    const timer=setTimeout(()=>announce(""),3000)
+    return ()=>clearTimeout(timer)
+  },[status])
   function reset(){source.current=undefined;mark(undefined)}
   function move(from:Drag,id:string,position:Position){
     if(disabled||id===from.id)return
@@ -37,7 +42,8 @@ export function useArrange(section:Section,edit:Edit,disabled:boolean){
       onDragOver:(e:DragEvent)=>{
         if(disabled||source.current?.type!==type)return
         e.preventDefault()
-        mark({id,position:position(e)})
+        const next=position(e)
+        if(hover?.id!==id||hover.position!==next)mark({id,position:next})
       },
       onDrop:(e:DragEvent)=>{
         e.preventDefault()

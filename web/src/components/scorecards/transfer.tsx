@@ -7,7 +7,7 @@ import {cards,modes,options,ranking,uid,type Project,type Sheet} from "@/lib/sco
 import {backupFormat,combine,parseJson,validatePreview,type ImportData} from "@/lib/scorecard-import"
 import {compatible,defaults,offline} from "@/lib/scorecard-export"
 import {denied,isConflict,message} from "@/hooks/use-scorecard"
-import {Form} from "./form"
+import {FilePicker,Form} from "./form"
 
 interface ImportProps {
   current?:Project
@@ -30,6 +30,7 @@ function Stats({doc,mode}:{doc:Sheet;mode:Sheet["mode"]}){
 }
 export function ImportForm({current,warning,close,done,conflict,refresh}:ImportProps){
   const [file,set]=useState<ImportData>()
+  const [filename,showFile]=useState("")
   const [busy,wait]=useState(false)
   const [error,fail]=useState("")
   const [strategy,choose]=useState(strategies[0])
@@ -39,6 +40,7 @@ export function ImportForm({current,warning,close,done,conflict,refresh}:ImportP
   const create=strategy===strategies[0]
   async function read(selected:File){
     set(undefined)
+    showFile(selected.name)
     fail("")
     wait(true)
     choose(strategies[0])
@@ -84,11 +86,7 @@ export function ImportForm({current,warning,close,done,conflict,refresh}:ImportP
   return <Form title="导入跑分表" busy={busy} error={warning?"请先关闭导入窗口。":problem||error}
     cancel={step?()=>confirm(false):close} confirm={doc?apply:undefined} submit={step?"确认写入":create?"确认导入":"核对修改"}>
     <p className="text-xs text-muted-foreground">1 选择文件　/　2 核对数据　/　3 确认写入</p>
-    <label hidden={step}>选择文件<Input type="file" accept=".json,.xlsx,.xls" onChange={e=>{
-      const f=e.target.files?.[0]
-      e.target.value=""
-      if(f)void read(f)
-    }}/></label>
+    {!step&&<FilePicker label="选择文件" accept=".json,.xlsx,.xls" disabled={busy} selected={filename||"JSON、XLSX、XLS"} pick={read}/>}
     {busy&&<p role="status">{file?"正在写入…":"正在解析文件…"}</p>}
     {file&&<>
       <p className="break-all font-medium text-primary">{file.source} · {file.name} · {modes[file.doc.mode]}模式</p>

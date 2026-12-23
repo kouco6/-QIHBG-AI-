@@ -1,6 +1,7 @@
 import {useState,type Dispatch,type SetStateAction} from "react"
 import {Button} from "@capability-ui/button"
 import {Input} from "@capability-ui/input"
+import {FilePicker} from "./form"
 import {Checkbox} from "@capability-ui/checkbox"
 import {depths,kinds,type Profile,type Section} from "@/lib/scorecard"
 import {checkPhoto,photoBytes,photoLimit,photoError,totalError} from "@/lib/scorecard-images"
@@ -35,11 +36,7 @@ function Photo({budget,label,value,change}:PhotoProps){
     finally{wait(false)}
   }
   return <div className="grid min-w-0 gap-1" aria-busy={busy}>
-    <label>{label}<Input type="file" disabled={busy} accept="image/png,image/jpeg" onChange={e=>{
-      const file=e.target.files?.[0]
-      e.target.value=""
-      if(file)void pick(file)
-    }}/></label>
+    <FilePicker label={label} disabled={busy} accept="image/png,image/jpeg" selected={value?"替换":"上传"} pick={pick}/>
     {busy&&<span role="status">正在读取…</span>}
     {value&&<div className="flex items-center gap-2"><img className="size-16 rounded border object-contain" src={value} alt={label}/>
       <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>{fail("");change()}}>移除{label}</Button></div>}
