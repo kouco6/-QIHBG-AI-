@@ -1,3 +1,4 @@
+import {dossierLink} from "@/lib/research-navigation"
 import {useCallback,useRef,useState} from "react"
 import {ClipboardList,PencilLine} from "lucide-react"
 import {Button} from "@capability-ui/button"
@@ -7,7 +8,6 @@ import {REVIEW_API} from "@/lib/reviews"
 import {platformApi} from "@/lib/platform-api"
 import type {NamedTask} from "@/lib/dossier-api"
 import {progressGroup,dateText,type ProgressDetail} from "@/lib/task-progress"
-import {researchDetailLink,researchParams} from "@/lib/research-navigation"
 import {StagePlan} from "../stage-plan"
 import {TaskHistory} from "../task-history"
 import {WorkflowActions} from "../workflow-actions"
@@ -63,7 +63,7 @@ export function DossierDetails({flush,owner,ownerName,task,renamed}:Props){
             </>}
             <TaskHistory detail={detail}
               versionsRef={versionsRef} reviewsRef={reviewsRef} busy={false}
-              onVersion={(major,minor)=>{open(false);location.hash=researchDetailLink(researchParams().get("list")||"",task.id,major+"."+minor)}}/>
+              onVersion={(major,minor)=>{open(false);location.hash=dossierLink(task.id,{version:major+"."+minor})}}/>
             <Button variant="outline" onClick={()=>{open(false);location.hash="planning/tasks/"+task.id}}>前往任务进度</Button>
           </div>}
       </SheetContent>

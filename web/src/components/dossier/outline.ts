@@ -1,4 +1,4 @@
-import {flatten,pictures,type Point,type Chapter} from "@/lib/dossier-schema"
+import {flatten,pictures,rowLabel,type Point,type Chapter} from "@/lib/dossier-schema"
 
 // Formatting is stored only in existing string fields. Unknown or incomplete
 // markup is literal. Use the same tokenizer for display, matching and editing.
@@ -79,11 +79,15 @@ export function flaggedRows(rows:Row[]){
   return counts(subset.map(r=>({...r,children:parents.has(r.node.id),images:r.assets.length})))
 }
 
-export type Hit={id:string;path:string;term:string;text:string;block?:string;cell?:string;point?:string;reset?:number}
-export function searchReport(rows:ReturnType<typeof outline>,name:string,term:string){
+export type Hit={id:string;header?:"name"|"summary";path:string;term:string;text:string;block?:string;cell?:string;point?:string;reset?:number}
+export function searchReport(rows:ReturnType<typeof outline>,name:string,term:string,summary:string){
   const hits:Hit[]=[]
   if(!term)return hits
   const query=term.toLocaleLowerCase()
+  for(const header of ["name","summary"] as const){
+    const text=header==="name"?name:searchReport.plain(summary)
+    if(text.toLocaleLowerCase().includes(query))hits.push({term,text,path:header==="name"?"调研名称":"项目摘要",id:"",header})
+  }
   for(const {node,parents} of rows){
     const path=[name,...parents.map(p=>p.title),node.title].join(" / ")
     function match(text:string,block?:string,cell?:string){
@@ -114,8 +118,11 @@ export function searchReport(rows:ReturnType<typeof outline>,name:string,term:st
       if(b.type!=="table"){visit(b,b.id);continue}
       visit(b.caption,b.id)
       b.columns.forEach((c,j)=>match(c,b.id,"head:"+j))
+      const models=b.columns.map(col=>searchReport.plain(col).toLocaleLowerCase().includes(query))
       b.rows.forEach((row,i)=>row.forEach((c,j)=>{
-        match(typeof c==="string"?c:[c.text,c.badge].filter(Boolean).join(" "),b.id,i+":"+j)
+        const value=typeof c==="string"?c:[c.text,c.badge].filter(Boolean).join(" ")
+        const text=j&&models[j]?[b.columns[j],rowLabel(row),value].filter(Boolean).join(" · "):value
+        match(text,b.id,i+":"+j)
       }))
     }
   }
@@ -134,7 +141,8 @@ export function locate(section:HTMLElement,hit?:Hit){
   const block=hit.block?section.querySelector<HTMLElement>('[data-block="'+CSS.escape(hit.block)+'"]'):section
   if(!block)return heading
   const point=hit.point?block.querySelector<HTMLElement>('[data-point="'+CSS.escape(hit.point)+'"]'):null
-  const target=point??(hit.cell?block.querySelector<HTMLElement>('[data-cell="'+hit.cell+'"]')??block:block)
+  const header=hit.header==="name"?heading:hit.header?section.querySelector<HTMLElement>("[data-summary]"):null
+  const target=header??point??(hit.cell?block.querySelector<HTMLElement>('[data-cell="'+hit.cell+'"]')??block:block)
   for(let parent:HTMLElement|null=target;parent&&parent!==section;parent=parent.parentElement){
     if(parent instanceof HTMLDetailsElement)parent.open=true
   }

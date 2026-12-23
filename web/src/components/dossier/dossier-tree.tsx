@@ -12,8 +12,8 @@ type TreeProps=Readonly<{hidden:boolean;query:string;search:(q:string)=>void;mat
   jump:(id:string,point?:ReturnType<typeof outline>[number]["points"][number])=>void;focus:(id:string)=>void;hide:()=>void;editable:boolean;onAddRoot:()=>void
   onAddSibling:(id:string)=>void;onAddChild:(id:string)=>void;onToggleFlag:(id:string)=>void
   onMove:(id:string,delta:number)=>void;onDelete:(id:string)=>void}>
-type SearchProps=Pick<TreeProps,"query"|"search"|"matches"|"flags">&Readonly<{result:(hit:Hit)=>void}>
-export function ReportSearch({query,search,matches,flags,result}:SearchProps){
+type SearchProps=Pick<TreeProps,"query"|"search"|"matches"|"flags">&Readonly<{result:(hit:Hit)=>void;scope:string;inRange:Set<string>}>
+export function ReportSearch({query,search,matches,flags,result,scope,inRange}:SearchProps){
   const [choice,choose]=useState(0)
   const [list,display]=useState(false)
   const panel=useRef<HTMLDivElement>(null)
@@ -47,7 +47,8 @@ export function ReportSearch({query,search,matches,flags,result}:SearchProps){
           {!matches.length&&<p className="p-3 text-sm">无匹配内容</p>}
           {matches.map((hit,i)=><Button key={i} size="content" variant="ghost" role="option" id={"match-"+i} aria-selected={selected===i}
             className="block w-full border-0 p-2 text-left whitespace-normal aria-selected:bg-muted" onClick={()=>pick(hit)}>
-            <span className="block text-xs text-muted-foreground">{hit.path}</span>{excerpt(hit.text)}{flags&&<small className="block text-destructive">定位时退出红旗筛选</small>}
+            <span className="block text-xs text-muted-foreground">{hit.path}</span>{excerpt(hit.text)}
+            {!inRange.has(hit.id)&&(flags&&!hit.header||scope)&&<small className="block text-destructive">{flags?"定位时退出红旗筛选":"定位时返回全篇长卷"}</small>}
           </Button>)}
         </div>}
       </div>
@@ -77,12 +78,6 @@ function Progress({measure,hide}:Pick<TreeProps,"measure"|"hide">){
 
 export function Tree({hidden,query,search,matches,measure,flags,filter,width,resize,rows,active,jump,focus,hide,editable,onAddRoot,onAddSibling,onAddChild,onToggleFlag,onMove,onDelete}:TreeProps){
   const [menu,show]=useState("")
-  const create=useAction((fn:()=>void,parents:string[]=[])=>{
-    if(flags)filter(false)
-    search("")
-    if(parents.length)setNormal(old=>new Set([...old,...parents]))
-    fn()
-  })
   const [normalLevel,setNormalLevel]=useState(0)
   // The filtered tree starts open without pressing a depth preset for the user.
   const [flagLevel,setFlagLevel]=useState<number|null>(null)
@@ -90,6 +85,12 @@ export function Tree({hidden,query,search,matches,measure,flags,filter,width,res
   const [normalOpen,setNormal]=useState(()=>{
     const comparison=rows.find(r=>r.matrix&&r.parents.length&&flatten(r.node.blocks).some(b=>b.type==="table"&&b.rows.some(row=>row.some(c=>typeof c==="object"&&c.assetId))))
     return new Set([...rows.slice(0,1).map(r=>r.node.id),...comparison?.parents.map(p=>p.id)??[]])
+  })
+  const create=useAction((fn:()=>void,parents:string[]=[])=>{
+    if(flags)filter(false)
+    search("")
+    if(parents.length)setNormal(old=>new Set([...old,...parents]))
+    fn()
   })
   const [flagOpen,setFlagOpen]=useState(()=>new Set<string>())
   const expandedAll=useMemo(()=>level===null||level===Infinity?new Set(rows.flatMap(r=>[r.node.id,...r.points.map(p=>p.id)])):null,[level,rows])

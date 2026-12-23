@@ -1,3 +1,4 @@
+import {dossierLink} from "@/lib/research-navigation"
 import {useEffect,useRef,useState} from "react"
 import {actionToast} from "@capability-ui/action-toast"
 import {History,MoreHorizontal} from "lucide-react"
@@ -101,7 +102,7 @@ export function DossierTools({doc,admin,version,dirty,flush}:Props){
             <strong className="break-all">{item.label}</strong>
             <p className="text-muted-foreground">{new Date(item.created).toLocaleString()} · 正文第 {item.revision} 版</p>
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" disabled={busy} onClick={()=>location.hash=route+"/"+p.id+"?history="+item.id}>查看</Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={()=>location.hash=dossierLink(p.id,{history:item.id})}>查看</Button>
               {writable&&<>
                 <Button size="sm" variant="outline" disabled={busy||dirty} onClick={()=>ask({action:"restore",item})}>恢复</Button>
                 {item.kind==="manual"&&<Button size="sm" variant="ghost" disabled={busy||dirty} onClick={()=>ask({action:"delete",item})}>删除</Button>}

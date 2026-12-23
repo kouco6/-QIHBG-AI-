@@ -72,7 +72,7 @@ function create(type:keyof typeof names):Block {
   }
 }
 const field="h-auto min-h-0 border-0 p-0 focus-visible:ring-1 dark:bg-transparent block min-w-0 w-full bg-transparent outline-none placeholder:text-muted-foreground/60 focus:rounded-sm focus:ring-1 focus:ring-primary/30"
-const reveal="opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-within/item:opacity-100 pointer-coarse:opacity-100"
+const reveal="pointer-events-none group-hover/item:pointer-events-auto group-focus-within/item:pointer-events-auto pointer-coarse:pointer-events-auto opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-within/item:opacity-100 pointer-coarse:opacity-100"
 const icons={bullets:List,table:Table2,gallery:Images,chart:ChartColumn,callout:Info,metrics:Hash}
 const validTitle=(s:string)=>s.trim()&&[...s].length<=160
 type ReaderProps=Readonly<{compact:boolean;flags:boolean;sibling:(chapter:Chapter)=>void;hit?:Hit;batch:(files:File[])=>Promise<Asset[]>;project:Project;visible:ReturnType<typeof outline>;scope:string;editable:boolean;activeTarget:string
@@ -91,11 +91,11 @@ function Tools({label,index,length,move,horizontal,min=0}:Readonly<{label:string
     return <Button key={name} variant="ghost" size="icon-xs" title={name} aria-label={name} disabled={[!index,index===length-1,length<=min][k]} onClick={()=>move([-1,1,0][k])}><Icon/></Button>
   })}</>
 }
-function EditTools({compact,point=false,left=false,children}:Readonly<{compact:boolean;point?:boolean;left?:boolean;children:ReactNode}>){
+function EditTools({compact,point=false,left=false,picker,children}:Readonly<{compact:boolean;point?:boolean;left?:boolean;picker?:ReactNode;children:ReactNode}>){
   const pos="absolute bottom-full z-10 "+(left?"left-0 ":"right-0 ")
   return <div data-point-tools={point?"":undefined} data-block-tools={point?undefined:""} data-compact={compact}
-    className={pos+(compact?"flex":(point?reveal:"opacity-0 group-hover/block:opacity-100 focus-within:opacity-100")+" flex rounded-md bg-card shadow-sm transition-opacity")}>
-    {compact?<Editor.Actions label={point?"要点操作":"块操作"} text={point?"要点":"块"}>{children}</Editor.Actions>:children}
+    className={pos+(compact?"flex":(point?reveal:"pointer-events-none group-hover/block:pointer-events-auto focus-within:pointer-events-auto opacity-0 group-hover/block:opacity-100 focus-within:opacity-100")+" flex rounded-md bg-card shadow-sm transition-opacity")}>
+    {picker}{compact?<Editor.Actions label={point?"要点操作":"块操作"} text={point?"要点":"块"}>{children}</Editor.Actions>:children}
   </div>
 }
 function Inline({control:c,target,label,value,set,required=false,enter}:Readonly<{enter?:()=>void;control:Controls;target:string;label:string;value:string;set:(v:string)=>void;required?:boolean}>){
@@ -122,17 +122,20 @@ function Body({text,label,set}:Readonly<{text:string;label:string;set:(v:string)
   useLayoutEffect(()=>{const el=ref.current!;el.style.height="auto";el.style.height=el.scrollHeight+"px"},[text])
   return <Textarea style={{font:"inherit"}} ref={ref} autoFocus rows={1} className={field+" resize-none overflow-hidden"} aria-label={label} value={text} placeholder={label+"…"} onChange={e=>set(e.target.value)}/>
 }
-function Picker({insert,empty}:Readonly<{insert:(b:Block)=>void;empty:boolean}>){
+function Picker({insert,empty=false,point=false,compact=false}:Readonly<{insert:(b:Block)=>void;empty?:boolean;point?:boolean;compact?:boolean}>){
   const [open,toggle]=useState(false)
-  return <div data-picker="" data-empty={empty} className={"flex h-6 items-center gap-2 text-primary transition-opacity "+(open||empty?"":"opacity-0 hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100")}>
-    {!empty&&<i className="h-px flex-1 bg-border"/>}
-    <Popover open={open} onOpenChange={toggle}>
-      <PopoverTrigger asChild><Button variant="outline" className="h-6 rounded-full text-xs" aria-label="添加内容">+ 添加内容</Button></PopoverTrigger>
+  const menu=<Popover open={open} onOpenChange={toggle}>
+      <PopoverTrigger asChild><Button variant="outline" className="h-6 rounded-full text-xs" title={point?"在此要点添加内容":undefined} aria-label={point?"在此要点添加内容":"添加内容"}>{compact?<Plus/>:"+ 添加内容"}</Button></PopoverTrigger>
       <PopoverContent collisionPadding={12} onCloseAutoFocus={e=>e.preventDefault()} className="grid w-65 grid-cols-2 gap-1 p-2">
+        {point&&<p className="col-span-2 px-2 py-1 text-xs text-muted-foreground">要点插在当前项之后，与它同级。其他内容插在所属顶层要点及其子项之后。</p>}
         {(Object.keys(icons) as (keyof typeof icons)[]).map(k=>{const Icon=icons[k];return <Button key={k} size="sm" variant="ghost" className="justify-start"
           onClick={()=>{toggle(false);insert(create(k))}}><Icon className="text-muted-foreground"/>{names[k]}</Button>})}
       </PopoverContent>
     </Popover>
+  if(point)return menu
+  return <div data-picker="" data-empty={empty} className={"flex h-6 items-center gap-2 text-primary transition-opacity "+(open||empty?"":"opacity-0 hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100")}>
+    {!empty&&<i className="h-px flex-1 bg-border"/>}
+    {menu}
     {!empty&&<i className="h-px flex-1 bg-border"/>}
   </div>
 }
@@ -144,7 +147,7 @@ function References({entries,source=false}:Readonly<{entries:LinkEntry[];source?
     {entries.map((v,i)=><div key={i}><a href={v.url} target="_blank" rel="noopener noreferrer">{v.title||v.url}</a> {v.note}</div>)}
   </div>
 }
-function Points({b,set,control:c}:Readonly<{b:Of<"bullets">;set:(v:Block)=>void;control:Controls}>){
+function Points({b,set,control:c,insert}:Readonly<{b:Of<"bullets">;insert:(index:number,block:Block)=>void;set:(v:Block)=>void;control:Controls}>){
   const [badge,show]=useState("")
   const root="point:"+b.id+":"
   const target=(path:number[])=>root+path.join(".")
@@ -202,7 +205,11 @@ function Points({b,set,control:c}:Readonly<{b:Of<"bullets">;set:(v:Block)=>void;
           {p.lead&&<strong><Editor.Text value={p.lead} edit/>：</strong>}{p.text?<Editor.Text value={p.text} edit={c.editable}/>:c.editable&&<span className={s.placeholder}>输入要点…</span>}</span>}
         {active&&badge===key?<Input style={{font:"inherit"}} autoFocus aria-label="要点徽标" className="w-20 rounded bg-muted px-1 text-xs" value={p.badge??""} onChange={e=>patch({badge:e.target.value})}
           onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing)show("")}}/>:p.badge&&<Badge variant="secondary" data-tone={p.badgeTone}>{p.badge}</Badge>}
-        {c.editable&&(!c.compact||active)&&<EditTools compact={c.compact} point>
+        {c.editable&&(!c.compact||active)&&<EditTools compact={c.compact} point
+          picker={<Picker point compact={c.compact} insert={block=>{
+            if(block.type==="bullets")act(path,"add")
+            else insert(path[0]+1,block)
+          }}/>}>
           <Button variant="ghost" size="icon-xs" title="子要点" aria-label="子要点" disabled={path.length>=16} onClick={()=>act(path,"child")}><Plus/></Button>
           <Button variant="ghost" size="icon-xs" title="徽标" aria-label="徽标" onClick={()=>{c.activate(key);show(badge===key&&active?"":key)}}><Tag/></Button>
           <Tools label="要点" index={i} length={list.length} move={d=>act(path,d?d<0?"up":"down":"remove")}/>
@@ -245,8 +252,8 @@ const Formula=memo(function Formula({latex}:Readonly<{latex:string}>){
   }catch{return <p className="text-sm text-muted-foreground">公式暂时无法显示，请检查语法。</p>}
   return <div className="overflow-auto" dangerouslySetInnerHTML={{__html:html}}/>
 })
-type GalleryProps=Readonly<{block:Of<"gallery">;control:ChapterControl;active:boolean;set:(v:Block)=>void;open:(i:number)=>void}>
-function Gallery({block:b,control:c,active,set,open}:GalleryProps){
+type GalleryProps=Readonly<{title:string;block:Of<"gallery">;control:ChapterControl;active:boolean;set:(v:Block)=>void;open:(i:number)=>void}>
+function Gallery({block:b,control:c,active,set,open,title}:GalleryProps){
   const assetUrl=useAssetUrl()
   const rail=useRef<HTMLDivElement>(null)
   const [drag,over]=useState(false)
@@ -268,6 +275,8 @@ function Gallery({block:b,control:c,active,set,open}:GalleryProps){
     {titled&&<strong className="block min-w-0">
       <Inline control={c} target={"gallery:"+b.id} label="画廊标题" value={b.caption??""} set={caption=>set({...b,caption})}/>
     </strong>}
+    {c.editable&&!titled&&<Button variant="ghost" size="xs" className="text-muted-foreground" aria-label="添加画廊标题"
+      onClick={()=>c.activate("gallery:"+b.id)}>+ 画廊标题</Button>}
     <div className={titled?s.nest:undefined}>
     <div className="flex items-center gap-2">
       {many&&<>
@@ -278,7 +287,7 @@ function Gallery({block:b,control:c,active,set,open}:GalleryProps){
     </div>
     <div ref={rail} className={s.gallery+" group/gallery relative"} data-many={many}>
       {b.items.map((v,i)=><figure key={i} className="group/item relative shrink-0 snap-start text-center text-sm text-muted-foreground">
-        <Photo preview={()=>open(i)} loading="lazy" className="w-full rounded-lg border bg-muted/40 object-contain" src={assetUrl(v.assetId)} alt={v.alt||v.caption||"查看图片"}/>
+        <Photo preview={()=>open(i)} loading="lazy" className="w-full rounded-lg border bg-muted/40 object-contain" src={assetUrl(v.assetId)} alt={Photo.description(v,b.caption||title,i)}/>
         <Inline control={c} target={"caption:"+b.id+":"+i} label="图片说明" value={v.caption??""} set={caption=>set({...b,items:replace(b.items,i,{...v,caption})})}/>
         {c.editable&&<ItemTools compact={c.compact} label="图片" index={i} length={b.items.length} move={d=>set({...b,items:swap(b.items,i,d)})}/>}
       </figure>)}
@@ -306,7 +315,7 @@ const ChapterView=memo(function ChapterView(c:ChapterProps){
   const useCaption=!editable&&depth>0&&!n.flag&&!n.tags.length&&n.blocks.length===1&&
     first.type==="table"&&!!first.caption?.startsWith(n.title)
   const tagKey="tags:"+n.id
-  function render(b:Block,set:(v:Block)=>void):ReactNode{
+  function render(b:Block,set:(v:Block)=>void,split:(parts:Block[],active:string)=>void):ReactNode{
     const active=editable&&activeTarget===b.id
     const start=()=>{if(editable)activate(b.id)}
     const open=(i:number)=>{
@@ -335,8 +344,12 @@ const ChapterView=memo(function ChapterView(c:ChapterProps){
           <>{b.title&&<strong className="text-sm"><Editor.Text value={b.title} edit={editable}/></strong>}<p>{b.text?<Editor.Text value={b.text} edit={editable}/>:editable&&<span className={s.placeholder}>请输入核心结论…</span>}</p></>}
       </div>
       case "metrics":return <Metrics b={b} control={c} set={set} active={active}/>
-      case "bullets":return <Points b={b} control={c} set={set}/>
-      case "table":return <Matrix compact={c.compact} heading={useCaption} key={c.hit?.block===b.id?"found:"+c.hit.reset:b.id} block={b} open={open} editable={editable} active={active} start={start} update={set} upload={upload}/>
+      case "bullets":return <Points b={b} control={c} set={set} insert={(index,block)=>{
+        const parts:Block[]=[{...b,items:b.items.slice(0,index)},block]
+        if(index<b.items.length)parts.push({...b,id:crypto.randomUUID(),items:b.items.slice(index)})
+        split(parts,block.id)
+      }}/>
+      case "table":return <Matrix compact={c.compact} heading={useCaption} hideCaption={!editable&&!useCaption&&!!n.title&&b.caption?.trim()===n.title.trim()} key={c.hit?.block===b.id?"found:"+c.hit.reset:b.id} block={b} open={open} editable={editable} active={active} start={start} update={set} upload={upload}/>
       case "chart":case "math":case "mermaid":return <>
         {b.type==="chart"?<Chart b={b} active={active}/>:<figure>{b.type==="math"?<Formula latex={b.latex}/>:<Diagram code={b.code}/>}<figcaption>{b.caption}</figcaption></figure>}
         {active&&<Editor block={b} set={set} close={()=>activate("")}/>}
@@ -354,7 +367,7 @@ const ChapterView=memo(function ChapterView(c:ChapterProps){
         </summary>
         <div className={s.nest}>{blocks(b.blocks,children=>set({...b,blocks:children}))}</div>
       </details>}
-      case "gallery":return <Gallery block={b} control={c} active={active} set={set} open={open}/>
+      case "gallery":return <Gallery title={n.title} block={b} control={c} active={active} set={set} open={open}/>
     }
   }
   function blocks(list:Block[],set:(v:Block[])=>void):ReactNode{
@@ -375,7 +388,10 @@ const ChapterView=memo(function ChapterView(c:ChapterProps){
           {["math","mermaid","chart"].includes(b.type)&&<Button size="xs" variant="ghost" aria-label="编辑块" onClick={()=>activate(b.id)}><Pencil/>编辑</Button>}
           <Tools label="块" index={i} length={list.length} move={d=>{set(swap(list,i,d));activate("")}}/>
         </EditTools>}
-        {render(b,v=>set(replace(list,i,v)))}
+        {render(b,v=>set(replace(list,i,v)),(parts,active)=>{
+          set([...list.slice(0,i),...parts,...list.slice(i+1)])
+          activate(active)
+        })}
       </div>{picker(i+1)}
     </div>)}</div>
   }
@@ -387,9 +403,9 @@ const ChapterView=memo(function ChapterView(c:ChapterProps){
       {trail.map((item,i)=><span key={i}>{i>0&&<span className="mr-2 opacity-50">/</span>}{item}</span>)}
     </div>}
     {!useCaption&&<div data-heading="" className="group/item relative flex flex-wrap items-center gap-2">
-      {(editable||n.flag)&&<Button variant="ghost" size="content" className={"order-last size-6 cursor-pointer border-0 disabled:opacity-100 "+(n.flag?"text-destructive":reveal+" text-destructive/50")}
+      <h2 className="flex min-w-36 flex-1 items-start gap-2">
+        {(editable||n.flag)&&<Button variant="ghost" size="content" className={"size-6 cursor-pointer border-0 disabled:opacity-100 "+(n.flag?"text-destructive":reveal+" absolute right-0 text-destructive/50")}
         disabled={!editable} aria-label="红旗" aria-pressed={n.flag} onClick={()=>update({flag:!n.flag})}><Flag className={"size-4 "+(n.flag?"fill-current":"")}/></Button>}
-      <h2 className="min-w-36 flex-1">
         <Inline control={c} target={"title:"+n.id} label="章节标题" value={n.title} enter={()=>c.sibling(n)} required set={title=>update({title})}/>
       </h2>
       {n.tags.map((v,i)=><Badge key={i} className="max-w-full whitespace-normal wrap-anywhere" variant="secondary">{v}{editable&&<Button variant="ghost" size="content" aria-label="删除标签" onClick={()=>update({tags:swap(n.tags,i,0)})}><X className="size-3"/></Button>}</Badge>)}

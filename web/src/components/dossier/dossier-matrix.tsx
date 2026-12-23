@@ -16,7 +16,7 @@ import type {Asset,Of} from "@/lib/dossier-schema"
 import {useAssetUrl} from "@/lib/dossier-api"
 import s from "./dossier.module.css"
 
-type MatrixProps=Readonly<{compact:boolean;heading:boolean;block:Of<"table">;open:(index:number)=>void;editable:boolean;active:boolean;start:()=>void
+type MatrixProps=Readonly<{compact:boolean;heading:boolean;hideCaption:boolean;block:Of<"table">;open:(index:number)=>void;editable:boolean;active:boolean;start:()=>void
   upload:(file:File)=>Promise<Asset>;update:(b:Of<"table">)=>void}>
 type Cell=Of<"table">["rows"][number][number]
 const value=(cell:Cell)=>typeof cell==="string"?cell:cell.text
@@ -65,7 +65,7 @@ export function Matrix(props:MatrixProps){
   const open=useAction(props.open),start=useAction(props.start),update=useAction(props.update)
   return <MatrixView {...props} open={open} start={start} update={update}/>
 }
-const MatrixView=memo(function MatrixView({compact,heading,block:b,open,editable,active,start,upload,update}:MatrixProps){
+const MatrixView=memo(function MatrixView({compact,heading,hideCaption,block:b,open,editable,active,start,upload,update}:MatrixProps){
   const assetUrl=useAssetUrl()
   const [pasteError,notify]=useState('')
   const [diff,set]=useState(false)
@@ -155,11 +155,11 @@ const MatrixView=memo(function MatrixView({compact,heading,block:b,open,editable
     {diff&&<span>显示 {rows.length} / {b.rows.length} 行</span>}</label>
   const ordered=(b.diffToggle&&diff)||(b.sortable&&column>=0)
   return <div data-matrix="" data-compact={compact} className={s.matrix+" relative"}>
-    <div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
+    {(!hideCaption||diffSwitch)&&<div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
       {heading?<h2 className="mr-auto">{b.caption}</h2>:
-        <strong className="mr-auto text-sm">{input("caption","表格标题",b.caption??"",caption=>patch({caption}))}</strong>}
+        !hideCaption&&<strong className="mr-auto text-sm">{input("caption","表格标题",b.caption??"",caption=>patch({caption}))}</strong>}
       {diffSwitch}
-    </div>
+    </div>}
     <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
       <div className="order-last ml-auto flex h-8 w-26 items-center justify-between text-muted-foreground">
       {editable?<><span className="sr-only">{count}</span><Popover>

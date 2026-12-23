@@ -389,7 +389,7 @@
 | [web/src/lib/data-control-workbench.ts](../web/src/lib/data-control-workbench.ts) | ManagementWorkbench、closeManagementWorkbench、managementRequestPath、managementWorkbench、openManagementWorkbench |
 | [web/src/lib/dossier-api.ts](../web/src/lib/dossier-api.ts) | AssetRoot、Checkpoint、DocumentState、Entry、NamedTask、Source、api、route、useAssetUrl |
 | [web/src/lib/dossier-drafts.ts](../web/src/lib/dossier-drafts.ts) | pendingDrafts、prefix、recorder、recoverable |
-| [web/src/lib/dossier-schema.ts](../web/src/lib/dossier-schema.ts) | Asset、Block、Chapter、Kind、Meta、Of、Point、Project、assetSchema、dossier、flatten、meta、pictures |
+| [web/src/lib/dossier-schema.ts](../web/src/lib/dossier-schema.ts) | Asset、Block、Chapter、Kind、Meta、Of、Point、Project、assetSchema、dossier、flatten、meta、pictures、rowLabel |
 | [web/src/lib/download.ts](../web/src/lib/download.ts) | downloadBlob、downloadJson、downloadText、safeFileName |
 | [web/src/lib/format-time.ts](../web/src/lib/format-time.ts) | currentShanghaiDay、formatClock、formatDate、formatDateTime、formatDateTimeFull、formatHistoryTime、formatListDate、formatListTime、formatMonthDayTime、formatRelativeTime |
 | [web/src/lib/planning-center-divider.ts](../web/src/lib/planning-center-divider.ts) | DerivedDividerMeta、LAYOUT_CATEGORY_OPTIONS、LayoutStructureCategory、classifyLayoutCategory、deriveDividerDefaults、filterAndRankLayouts、getLayoutChapterTags、isCoverSectionRef、isDividerLayout、isDividerSection、isFrameLayout、isFrameSectionRef、resolveEffectiveDividerContent |
@@ -402,7 +402,7 @@
 | [web/src/lib/platform-api.ts](../web/src/lib/platform-api.ts) | Department、DirectoryMember、PersonnelAction、PersonnelDirectory、PersonnelEvent、PersonnelOperation、PersonnelProfile、PersonnelTarget、PlatformAccount、PlatformApiError、PlatformApiOptions、platformApi |
 | [web/src/lib/project-labels.ts](../web/src/lib/project-labels.ts) | fieldLabels |
 | [web/src/lib/research-import.ts](../web/src/lib/research-import.ts) | researchImportArchive |
-| [web/src/lib/research-navigation.ts](../web/src/lib/research-navigation.ts) | ResearchListState、initialResearchList、readResearchList、rememberResearchReturn、researchDetailLink、researchParams、researchReviewLink、returnResearch、saveResearchList |
+| [web/src/lib/research-navigation.ts](../web/src/lib/research-navigation.ts) | ResearchListState、dossierLink、initialResearchList、readResearchList、rememberResearchReturn、researchDetailLink、researchParams、researchReviewLink、returnResearch、saveResearchList |
 | [web/src/lib/research-templates.ts](../web/src/lib/research-templates.ts) | ParsedImport、RESEARCH_TEMPLATE_API、TemplateCatalog、TemplateDetail、TemplateEvent、TemplateNode、TemplateSummary、TemplateVersionInfo、blankDoc、downloadText、exportResearchTemplateJson、exportResearchTemplateMarkdown、newTemplateId、orderedNodes、parseResearchTemplateImport、researchTemplateApi、safeFileName |
 | [web/src/lib/research-utils.ts](../web/src/lib/research-utils.ts) | LiveDraftPatch、NodeSaveState、RESEARCH_API、ResearchNode、ResearchProject、dateDividerInfo、downloadBlob、formatRelativeTime、formatShanghaiClock、formatShanghaiDateTime、isTransientNetworkError、researchPost、statusKindOf |
 | [web/src/lib/reviews.ts](../web/src/lib/reviews.ts) | Minutes、MinutesEdit、PlanningCenterSnapshot、PlanningCenterSnapshotFile、REVIEW_API、Review、ReviewRow、Workflow、WorkflowInfo、dimensionNames、levelName、reviewPost、stageName、statusName |

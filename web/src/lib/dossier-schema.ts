@@ -39,9 +39,18 @@ export const meta = z.strictObject({id:title,owner:title,name:title,summary:str,
 export function flatten(list:Block[]):Block[]{
   return list.flatMap(b=>b.type==="details"?[b,...flatten(b.blocks)]:[b])
 }
+export function rowLabel(row:Of<"table">["rows"][number]){
+  const cell=row[0]
+  return typeof cell==="string"?cell:cell?.text??""
+}
 export function pictures(b:Block){
   if(b.type==="gallery")return b.items
-  return b.type==="table"?b.rows.flatMap(row=>row.flatMap(c=>typeof c==="object"&&c.assetId?[{assetId:c.assetId,caption:c.text,alt:c.text}]:[])):[]
+  if(b.type!=="table")return []
+  return b.rows.flatMap(row=>row.flatMap((c,j)=>{
+    if(typeof c==="string"||!c.assetId)return []
+    const caption=[...new Set([rowLabel(row),b.columns[j],c.text].filter(Boolean))].join(" / ")
+    return [{assetId:c.assetId,caption,alt:caption}]
+  }))
 }
 export const dossier = meta.extend({
   assets:z.array(assetSchema),

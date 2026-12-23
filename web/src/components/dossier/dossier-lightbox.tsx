@@ -13,6 +13,11 @@ export function Photo(props:PhotoProps){
   const preview=useAction(()=>props.preview?.())
   return <PhotoView {...props} preview={props.preview?preview:undefined}/>
 }
+Photo.description=(item:Album["items"][number],title:string,index:number)=>{
+  const text=item.caption?.trim()||item.alt?.trim()
+  if(text&&!/^(?:查看图片|图片|原图|image|photo|img|[a-f0-9]{32,})[ _-]*[0-9]*(?:\.[a-z0-9]+)?$/i.test(text))return text
+  return (title||"调研配图")+" · 第 "+(index+1)+" 张"
+}
 const PhotoView=memo(function PhotoView({alt,preview,...props}:PhotoProps){
   const [failed,fail]=useState("")
   if(failed&&failed===props.src)return <Button variant="outline" onClick={e=>{e.stopPropagation();fail("")}}>图片加载失败，重试</Button>
@@ -37,11 +42,18 @@ export function Lightbox({album,close}:LightboxProps){
   const observe=useCallback((el:HTMLImageElement|null)=>{
     if(!el)return
     photo.current=el
-    const observer=new ResizeObserver(()=>{
-      if(el.naturalWidth&&el.width)measure(el.width/el.naturalWidth)
-    })
-    observer.observe(el)
-    return ()=>{observer.disconnect();photo.current=null;contacts.current.clear()}
+    const frame=el.parentElement!
+    const fit=()=>{
+      if(!el.naturalWidth||!frame.clientWidth||!frame.clientHeight)return
+      const scale=Math.min(frame.clientWidth/el.naturalWidth,frame.clientHeight/el.naturalHeight)
+      el.style.width=el.naturalWidth*scale+"px"
+      measure(scale)
+    }
+    const observer=new ResizeObserver(fit)
+    observer.observe(frame)
+    el.addEventListener("load",fit)
+    fit()
+    return ()=>{observer.disconnect();el.removeEventListener("load",fit);photo.current=null;contacts.current.clear()}
   },[])
   useEffect(()=>{
     const el=stage.current!
@@ -54,6 +66,7 @@ export function Lightbox({album,close}:LightboxProps){
     return ()=>el.removeEventListener("wheel",wheel)
   },[])
   const item=album.items[index]
+  const path=[album.path,group.caption].filter(Boolean).join(" / ")
   function step(delta:number){
     if(count<=1)return
     set(i=>offset+(i-offset+delta+count)%count)
@@ -76,13 +89,14 @@ export function Lightbox({album,close}:LightboxProps){
     onKeyDown={e=>{if(e.key==="ArrowLeft")step(-1);if(e.key==="ArrowRight")step(1)}}>
     <div className="flex items-center gap-3 bg-sidebar/50 px-5 py-3 text-sm" onClick={e=>e.stopPropagation()}>
       <div className="min-w-0 flex-1">
-        <div className="truncate">{[album.path,group.caption].filter(Boolean).join(" / ")}</div>
+        <div className="truncate" title={path}>{path}</div>
         {item.caption&&item.caption!==group.caption&&<div className="truncate text-xs opacity-80" title={item.caption}>{item.caption}</div>}
       </div>
       {group.count<album.items.length&&<Button variant="ghost" size="sm" className={icon} aria-pressed={whole} onClick={()=>toggle(!whole)}>{whole?"仅看本组":"浏览整章"}</Button>}
       <Button variant="ghost" className={icon+" bg-sidebar-foreground/10"} size="icon-sm" aria-label="关闭" onClick={close}><X/></Button>
     </div>
-    <div ref={stage} data-stage="" className="relative mx-12 my-2 flex min-h-0 items-center justify-center overflow-hidden max-sm:mx-3">
+    <div ref={stage} data-stage="" className="relative mx-12 my-2 min-h-0 overflow-hidden max-sm:mx-3">
+      <div className="absolute inset-3 flex items-center justify-center">
       <Photo key={index+":"+item.assetId} ref={observe} draggable={false} onClick={e=>e.stopPropagation()}
         onPointerDown={e=>{
           if(e.button!==0||contacts.current.size>=2)return
@@ -104,7 +118,8 @@ export function Lightbox({album,close}:LightboxProps){
           zoom(Math.hypot(x-other.x,y-other.y)/before,
             (prev.x+other.x-rect.left-rect.right)/2,(prev.y+other.y-rect.top-rect.bottom)/2,dx/2,dy/2)
         }}
-        style={{transform:"translate("+view.x+"px, "+view.y+"px) scale("+view.zoom+")"}} className="max-h-full max-w-full cursor-grab touch-none select-none active:cursor-grabbing" src={assetUrl(item.assetId)} alt={item.alt??item.caption??""}/>
+        style={{transform:"translate("+view.x+"px, "+view.y+"px) scale("+view.zoom+")"}} className="max-h-full max-w-full cursor-grab touch-none select-none active:cursor-grabbing" src={assetUrl(item.assetId)} alt={Photo.description(item,path,index)}/>
+      </div>
     </div>
     {count>1&&<>{arrow(-1,true)}{arrow(1,true)}</>}
     <div data-light-controls="" className="mx-auto my-4 flex max-w-full flex-wrap items-center justify-center gap-1 rounded-3xl border border-sidebar-foreground/15 bg-sidebar/90 p-2 text-sm whitespace-nowrap tabular-nums" onClick={e=>e.stopPropagation()}>
@@ -115,8 +130,7 @@ export function Lightbox({album,close}:LightboxProps){
       <i className="h-4 border-l border-sidebar-foreground/30"/>
       <Button className={icon} variant="ghost" size="sm" onClick={()=>move(origin)}>适应屏幕</Button>
       <Button className={icon} variant="ghost" size="sm" onClick={()=>{
-        const el=photo.current
-        if(el?.width&&el.naturalWidth)move({...origin,zoom:el.naturalWidth/el.width})
+        if(photo.current?.naturalWidth)move({...origin,zoom:1/ratio})
       }}>1:1</Button>
       <small className="mx-3 hidden opacity-75 md:inline">滚轮缩放 · 拖拽平移 · ← → 切图</small>
     </div>

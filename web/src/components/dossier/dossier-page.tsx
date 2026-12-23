@@ -1,3 +1,4 @@
+import {dossierLink} from "@/lib/research-navigation"
 import {useEffect,useRef,useState,useMemo,useLayoutEffect} from "react"
 import {BookOpen,PencilLine,Maximize,Minimize,ArrowLeft,Undo2,Redo2,PanelLeftOpen} from "lucide-react"
 import {Button} from "@capability-ui/button"
@@ -42,9 +43,9 @@ export default function DossierPage({account,hash,registerGuard}:PageProps){
   },[account.id,id,docPath,attempt])
   if(path===route||path===route+"/")return <DossierLibrary owner={account.id}/>
   const list=params.get("list")
-  const back=point?route+"/"+id:params.get("from")==="tasks"?"#planning/tasks":list?route+"?return="+encodeURIComponent(list):route
+  const back=point&&id?dossierLink(id,{},params):params.get("from")==="tasks"?"#planning/tasks":list?route+"?return="+encodeURIComponent(list):route
   if(doc)return <AssetRoot.Provider value={doc.material?api.frozenRoot(doc.material):api.assetRoot(point||version?doc.project.id:docPath!)}>
-    <Workspace doc={doc} version={version} admin={account.role==="admin"} fresh={params.has("new")&&doc.writable&&doc.project.revision===1}
+    <Workspace doc={doc} historyId={point} version={version} admin={account.role==="admin"} fresh={params.has("new")&&doc.writable&&doc.project.revision===1}
       ownerName={account.name} back={back} registerGuard={registerGuard}/>
   </AssetRoot.Provider>
   if(!id||error)return <div className="grid justify-items-start gap-3">
@@ -56,8 +57,8 @@ export default function DossierPage({account,hash,registerGuard}:PageProps){
   return <div role="status" className="h-48 animate-pulse rounded-xl bg-muted p-6">正在加载调研…</div>
 }
 
-type WorkspaceProps=Pick<PageProps,"registerGuard">&Readonly<{doc:DocumentState;fresh:boolean;ownerName:string;back:string;version?:string;admin?:boolean;embedded?:boolean}>
-export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=false,embedded=false}:WorkspaceProps){
+type WorkspaceProps=Pick<PageProps,"registerGuard">&Readonly<{doc:DocumentState;fresh:boolean;ownerName:string;back:string;historyId?:string|null;version?:string;admin?:boolean;embedded?:boolean}>
+export function Workspace({doc,fresh,registerGuard,ownerName,back,historyId,version,admin=false,embedded=false}:WorkspaceProps){
   const {project:initial,writable}=doc
   const returnLabel=doc.kind==="template"?"模板列表":doc.kind==="history"?"返回当前稿":back==="#planning/tasks"?"任务进度":"项目列表"
   const library=doc.kind==="example"||doc.kind==="template"
@@ -71,7 +72,13 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
   const view=useMemo(()=>({...p,name:task.name}),[p,task.name])
   const [activeTarget,activate]=useState("")
   const attempt=useRef<{project:Project;key:string}|null>(null)
-  const [blocked,block]=useState(false)
+  const [blocked,block]=useState<"conflict"|"denied">()
+  const stopped=useRef(false)
+  const stopEditing=useAction((reason:"conflict"|"denied")=>{
+    stopped.current=true
+    block(current=>current==="denied"?current:reason)
+    activate("");rename(false)
+  })
   const [uploading,stage]=useState("")
   const [invalid,warn]=useState("")
   const pending=useRef<Promise<Project|undefined>|null>(null)
@@ -84,7 +91,9 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
   const inputEvent=useRef<EventTarget|null>(null)
   const dirty=p!==baseline
   const [question,ask]=useState<{title:string;description:string;answer:(ok:boolean)=>void}>()
-  const [edit,mode]=useState(fresh)
+  const [editing,mode]=useState(fresh)
+  const canEdit=(writable||trial)&&!blocked
+  const edit=editing&&canEdit
   const [error,fail]=useState("")
   const [busy,lock]=useState(false)
   const [album,show]=useState<Album>()
@@ -170,7 +179,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     const switched=previousMode.current!==edit
     previousMode.current=edit
     if((switched||point)&&area&&pinnedY.current!==null&&target?.hit?.term){
-      const section=document.getElementById("chapter-"+target.id)
+      const section=target.hit.header?area.querySelector<HTMLElement>("article>header"):document.getElementById("chapter-"+target.id)
       if(section){
         locate(section,target.hit)
         pinnedY.current=area.scrollTop
@@ -179,7 +188,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     anchor.current=null
   },[edit,full,width,hidden,target])
   const rows=useMemo(()=>outline(p.nodes),[p.nodes])
-  const matches=useMemo(()=>searchReport(rows,task.name,query.trim()),[rows,task.name,query])
+  const matches=useMemo(()=>searchReport(rows,task.name,query.trim(),p.summary),[rows,task.name,query,p.summary])
   const imageCount=useMemo(()=>{
     if(edit)return 0
     const hashes=new Map(p.assets.map(a=>[a.id,a.sha256]))
@@ -188,6 +197,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
   const treeRows=useMemo(()=>flags?flaggedRows(rows):rows,[flags,rows])
   const visible=useMemo(()=>scope?treeRows.filter(r=>r.node.id===scope||r.parents.some(n=>n.id===scope)):treeRows,[treeRows,scope])
   const current=rows.find(r=>r.node.id===scope)
+  const inRange=useMemo(()=>new Set(visible.map(r=>r.node.id)),[visible])
   const layout=useMemo(()=>visible.map(r=>r.layoutKey).join(""),[visible])
   const refreshLayout=useRef<()=>void>(undefined)
   useLayoutEffect(()=>{
@@ -248,7 +258,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
   },[layout,edit,target?.hit?.reset])
   useEffect(()=>()=>{CSS.highlights?.delete("dossier-match")},[])
   const chapterId=rows.find(r=>r.points.some(pt=>pt.id===active))?.node.id??active
-  const memory="dossier:position:"+p.owner+":"+p.id+":"+(version||doc.kind||"")
+  const memory="dossier:position:"+p.owner+":"+p.id+":"+(version||(historyId?"history:"+historyId:doc.kind)||"")
   useLayoutEffect(()=>{
     try{if(!fresh)panel.current!.scrollTop=Number(localStorage.getItem(memory))||0}catch{/* Private browsing. */}
   },[memory,fresh])
@@ -271,6 +281,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     else go(undefined)
   }
   function change(data:Partial<Project>){
+    if(!canEdit||stopped.current)return
     lastChange.current=Date.now()
     warn("")
     if(!blocked)fail("")
@@ -282,12 +293,17 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     set(old=>({...old,...data}))
   }
   function jump(id:string,root?:string,hit?:Hit){
-    if(root!==undefined||!visible.some(r=>r.node.id===id)){
+    if(hit?.header){
+      if(mobile)hide(true)
+      activate("");focus("");go({id,hit,instant:true})
+      return
+    }
+    if(root!==undefined||!inRange.has(id)){
       filter(false);previous.current=null;search("")
     }
     activate("")
     if(mobile)hide(true)
-    focus(root??(visible.some(r=>r.node.id===id)?scope:""))
+    focus(root??(inRange.has(id)?scope:""))
     select(hit?.point??id);go({id,hit,instant:root===""||!!hit&&!hit.point})
   }
   useLayoutEffect(()=>{
@@ -295,7 +311,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     CSS.highlights?.delete("dossier-match")
     if(!target)return
     const area=panel.current!
-    const el=document.getElementById("chapter-"+target.id)
+    const el=target.hit?.header?area.querySelector<HTMLElement>("article>header"):document.getElementById("chapter-"+target.id)
     if(!el)return
     const dest=locate(el,target.hit)
     const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -369,7 +385,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     const onHide=()=>{if(document.hidden)local.emergency()}
     const invalidated=(ev:Event)=>{
       if((ev as CustomEvent<string[]>).detail?.includes(initial.id)){
-        block(true);mode(false);fail("任务已转交或回收，无法继续保存。")
+        stopEditing("denied");fail("任务已转交或回收，无法继续保存。")
       }
     }
     window.addEventListener("platform-business-invalidated",invalidated)
@@ -381,7 +397,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
       window.removeEventListener("pagehide",local.emergency)
       document.removeEventListener("visibilitychange",onHide)
     }
-  },[writable,initial,local,storageFailure])
+  },[writable,initial,local,storageFailure,stopEditing])
   useEffect(()=>{
     registerGuard(async()=>{
       if(busy||uploading||question)return false
@@ -393,11 +409,11 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     return ()=>{registerGuard(null);window.removeEventListener("beforeunload",unload)}
   },[dirty,busy,uploading,question,registerGuard,trial,local])
   function report(e:unknown){
-    if(e instanceof PlatformApiError&&[401,403,404,409].includes(e.status))block(true)
+    if(e instanceof PlatformApiError&&[401,403,404,409].includes(e.status))stopEditing(e.status===409?"conflict":"denied")
     fail(message(e))
   }
   function save(){
-    if(!writable||!dirty||blocked||question)return
+    if(!writable||!dirty||stopped.current||question)return
     if(pending.current||uploading){flush.current=true;return}
     flush.current=false
     const parsed=dossier.safeParse(p)
@@ -405,6 +421,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     lock(true);fail("")
     if(attempt.current?.project!==p)attempt.current={project:p,key:crypto.randomUUID()}
     pending.current=api.save(p,attempt.current.key,library).then(saved=>{
+      if(stopped.current)return
       const result={...p,revision:saved.revision,updated_at:saved.updated_at}
       attempt.current=null
       void local.release()
@@ -415,7 +432,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     }).catch(e=>{report(e);return undefined}).finally(()=>{pending.current=null;lock(false)})
   }
   const checkpoint=useAction(()=>{
-    if(!dirty&&!blocked&&!busy&&baseline.revision>1)void api.checkpoint(baseline,"auto").catch(e=>{
+    if(!dirty&&!stopped.current&&!busy&&baseline.revision>1)void api.checkpoint(baseline,"auto").catch(e=>{
       if(e instanceof PlatformApiError&&[401,403,404,409].includes(e.status))report(e)
       else problem("历史节点同步失败，将在下次保存时重试。")
     })
@@ -429,10 +446,10 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
   const currentProject=useAction(()=>p)
   const ensureSaved=useAction(async():Promise<Project|undefined>=>{
     const before=p
-    if(blocked||uploading||invalid||question||copies.length)return
+    if(stopped.current||uploading||invalid||question||copies.length)return
     if(!dirty&&!pending.current){
       await local.clear()
-      if(currentProject()===before)return before
+      if(!stopped.current&&currentProject()===before)return before
       return
     }
     if(!pending.current)save()
@@ -440,7 +457,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     const target=attempt.current?.project
     const result=await pending.current
     if(!result||target!==before)return
-    const unchanged=()=>currentProject()===before||currentProject()===result
+    const unchanged=()=>!stopped.current&&(currentProject()===before||currentProject()===result)
     if(!unchanged())return
     await local.clear()
     if(unchanged())return result
@@ -485,18 +502,20 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     stage("上传中…")
     try{
       if(trial)throw Error("试填仅保留本页修改，上传图片请进入模板草稿。")
-      if(blocked)throw Error(error)
+      if(!writable||stopped.current)throw Error(error||"当前只读")
       const current=pending.current?await pending.current:p
       if(!current)throw Error("保存失败，请检查版本冲突或网络连接，保留本地草稿后再上传。")
       const added=[]
       for(const file of files){
+        if(stopped.current)throw Error("已停止上传")
         stage("上传中 "+(added.length+1)+" / "+files.length)
         added.push(await api.upload(current,file,library))
       }
+      if(stopped.current)throw Error("已停止上传")
       const assets=new Map(added.map(a=>[a.id,a]))
       set(old=>({...old,assets:[...new Map([...old.assets.map(a=>[a.id,a] as const),...assets]).values()]}))
       return added
-    }catch(e){report(e);throw e}finally{stage("")}
+    }catch(e){if(!stopped.current)report(e);throw e}finally{stage("")}
   }
   async function upload(file:File){
     return (await batch([file]))[0]
@@ -531,6 +550,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
     }})
   }
   function restore(forward:boolean){
+    if(!edit||stopped.current)return
     const last=(forward?future:history).at(-1)
     if(!last)return
     lastChange.current=Date.now()
@@ -563,29 +583,29 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
       {embedded?<span data-embedded="" className="min-w-0 flex-1 truncate font-semibold">{task.name}</span>:<h1 className="min-w-0 flex-1 truncate font-semibold" title={task.name}>{version?"V"+version+" · ":trial?"模板预览 · ":doc.kind==="template"?"模板草稿 · ":doc.kind==="history"?"编辑历史 · ":""}{task.name}</h1>}
       <div className={s.viewTabs}>
         <Button variant="ghost" aria-pressed={!edit} onClick={()=>switchMode(false)}><BookOpen/>阅读</Button>
-        {(writable||trial)&&!blocked&&!copies.length?<Button variant="ghost" aria-pressed={edit} onClick={()=>switchMode(true)}><PencilLine/>{trial?"临时试填":"编辑"}</Button>:<span className="text-sm text-muted-foreground">只读</span>}
+        {canEdit&&!copies.length?<Button variant="ghost" aria-pressed={edit} onClick={()=>switchMode(true)}><PencilLine/>{trial?"临时试填":"编辑"}</Button>:<span className="text-sm text-muted-foreground">只读</span>}
       </div>
-      <ReportSearch query={query} search={search} matches={matches} flags={flags}
-        result={hit=>jump(hit.id,"",{...hit,reset:performance.now()})}/>
+      <ReportSearch query={query} search={search} matches={matches} flags={flags} scope={scope} inRange={inRange}
+        result={hit=>jump(hit.id,undefined,{...hit,reset:performance.now()})}/>
       <FlagFilter flags={flags} toggleFlags={toggleFlags}/>
       {!edit&&<span className={s.stats}>{rows.length} 章节 · {imageCount} 原图</span>}
       <span role="status" title={invalid} className={"text-xs "+(invalid||error?"text-destructive":"text-muted-foreground")}>
-        {trial&&edit?"试填不保存":invalid?"待修正，暂未保存":uploading?uploading:busy?"保存中…":dirty?"未保存…":edit?"已保存 ✓":""}</span>
+        {blocked?"":trial&&edit?"试填不保存":invalid?"待修正，暂未保存":uploading?uploading:busy?"保存中…":dirty?"未保存…":edit?"已保存 ✓":""}</span>
       {edit&&[false,true].map(forward=>{
         const title=forward?"重做":"撤销",empty=!(forward?future:history).length
         return <span key={title} title={empty?"暂无可"+title+"的操作":title+(forward?" (Ctrl/⌘ Shift Z)":" (Ctrl/⌘ Z)")}>
           <Button size="xs" variant="ghost" disabled={empty} onClick={()=>restore(forward)}>{forward?<Redo2/>:<Undo2/>}{title}</Button></span>
       })}
-      {!embedded&&<DossierTools doc={{...doc,project:view}} admin={admin} version={version} dirty={dirty||busy||!!uploading||blocked||!!copies.length} flush={ensureSaved}/>}
-      {!doc.kind&&!embedded&&<DossierDetails owner={p.owner} ownerName={ownerName} task={task} renamed={renamed} flush={ensureSaved}/>}
+      {!embedded&&!blocked&&<DossierTools doc={{...doc,project:view}} admin={admin} version={version} dirty={dirty||busy||!!uploading||!!copies.length} flush={ensureSaved}/>}
+      {!doc.kind&&!embedded&&!blocked&&<DossierDetails owner={p.owner} ownerName={ownerName} task={task} renamed={renamed} flush={ensureSaved}/>}
       {!embedded&&<Button size="icon-sm" variant="ghost" aria-label={full?"退出全屏":"全屏"} title={full?"退出全屏":"全屏"}
         onClick={()=>reflow(()=>fullscreen(!full))}>{full?<Minimize/>:<Maximize/>}</Button>}
     </div>
     {draftError&&<p role="alert" className="p-2 text-sm text-destructive">{draftError}</p>}
-    {copies.map(copy=><div key={copy.key} className="flex flex-wrap items-center gap-2 border-b bg-muted p-2 text-sm">
+    {!blocked&&copies.map(copy=><div key={copy.key} className="flex flex-wrap items-center gap-2 border-b bg-muted p-2 text-sm">
       <span>发现本机未保存草稿 · {new Date(copy.updatedAt).toLocaleString()} {copy.payload.revision!==baseline.revision?"服务器版本已变化，请下载核对。":""}</span>
       <Button size="xs" variant="outline" onClick={()=>downloadJson("调研草稿.json",copy.payload)}>下载草稿</Button>
-      <Button size="xs" disabled={dirty||blocked||copy.payload.revision!==baseline.revision} onClick={()=>{
+      <Button size="xs" disabled={dirty||copy.payload.revision!==baseline.revision} onClick={()=>{
         change({nodes:copy.payload.nodes,summary:copy.payload.summary,assets:copy.payload.assets})
         mode(true);recover(rows=>rows.filter(r=>r!==copy))
         local.adopt(copy)
@@ -595,7 +615,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
       }})}>丢弃草稿</Button>
     </div>)}
     {error&&<div role="alert" className="p-2 text-sm text-destructive">{error}
-      {blocked&&dirty&&<Button size="xs" variant="outline" onClick={()=>downloadJson("调研草稿.json",p)}>下载草稿</Button>}
+      {blocked==="conflict"&&dirty&&<Button size="xs" variant="outline" onClick={()=>downloadJson("调研草稿.json",p)}>下载草稿</Button>}
       {!blocked&&dirty&&<Button size="xs" variant="ghost" onClick={save}>重试保存</Button>}</div>}
     <div className={s.split+" relative flex min-h-0 flex-1"}>
       {(mobile||hidden)&&<Button ref={rail} className={s.rail} aria-expanded={!hidden} aria-label="展开目录" variant="ghost" size="icon-sm" onClick={()=>mobile?hide(false):reflow(()=>hide(false))}><PanelLeftOpen/><span>调研分支</span></Button>}
@@ -615,7 +635,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,version,admin=
         onKeyDown={()=>stop.current=0}>
         <article className={s.report}>
           {flags&&!visible.length&&<p className="text-muted-foreground">暂无红旗章节</p>}
-          <Reader {...actions} compact={coarse||mobile} flags={flags} hit={target?.hit} start={(writable||trial)&&!copies.length&&!blocked?start:undefined} project={view} visible={visible} scope={scope}
+          <Reader {...actions} compact={coarse||mobile} flags={flags} hit={target?.hit} start={canEdit&&!copies.length?start:undefined} project={view} visible={visible} scope={scope}
             editable={edit} activeTarget={activeTarget} activate={activate} show={show}/>
         </article>
       </div>

@@ -202,7 +202,8 @@ scenario("point-hover","从要点正文悬停发现本行添加入口并打开�
   })))
   const original=await subtree()
   assert(original.length>1&&original.every(row=>row.text),"夹具须包含带子要点的首行")
-  await point.locator('[role="button"]').first().hover()
+  const text=point.locator('[role="button"]').first()
+  await text.hover()
   const handle=await page.waitForFunction(()=>{
     const point=document.querySelector("[data-point]")
     const rect=point.getBoundingClientRect()
@@ -222,11 +223,20 @@ scenario("point-hover","从要点正文悬停发现本行添加入口并打开�
   await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2,{steps:8})
   await settle(page)
   assert(await target.evaluate(el=>el.checkVisibility({checkOpacity:true})),"移动到添加入口时控件消失")
+  await text.hover({position:{x:12,y:12}})
+  await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2,{steps:20})
+  await settle(page)
+  assert(await target.evaluate(el=>{
+    const box=el.getBoundingClientRect()
+    return el.checkVisibility({checkOpacity:true})&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+  }),"从要点最左侧移向入口时被其他控件遮挡")
+  await page.screenshot({animations:"disabled",path:path.join(shots,"point-hover.png")})
   await target.click()
   const popup=page.locator('[data-slot="popover-content"][data-state="open"]')
   await popup.waitFor()
   const options=popup.getByRole("button")
   assert.deepEqual(await options.allTextContents(),["要点","表格","画廊","图表","提示","指标"])
+  await page.screenshot({animations:"disabled",path:path.join(shots,"point-menu.png")})
   const points=page.locator("[data-point]")
   const count=await points.count()
   await button(popup,"要点").click()
@@ -246,6 +256,7 @@ scenario("chart","图表标题、单位与类型同排，添加操作有间隔",
   await chart.hover()
   await button(chart,"编辑块").click()
   const fields=await Promise.all(["图表标题","单位","图表类型"].map(label=>chart.getByLabel(label,{exact:true}).boundingBox()))
+  await page.screenshot({path:path.join(shots,"chart.png")})
   const add=await button(chart,"添加一项").boundingBox()
   const series=await button(chart,"添加系列").boundingBox()
   const gap=series.x-add.x-add.width
@@ -273,6 +284,7 @@ for(const mode of ["read","edit"]){
       })
       return {counts:counts.length,hidden:hidden.length,overlaps:overlaps.length}
     })
+    await page.screenshot({path:path.join(shots,"touch-"+mode+".png")})
     assert.deepEqual(collisions,{counts:33,hidden:0,overlaps:0})
   },{width:390,touch:true})
 }
@@ -361,6 +373,7 @@ for(const [id,term] of [["name",name],["summary",summary]]){
 scenario("model","按型号检索对比表时能辨认具体参数",async page=>{
   const results=await search(page,"SK600")
   const options=await results.allInnerTexts()
+  await page.screenshot({path:path.join(shots,"model.png")})
   for(const label of ["价格","无线蓝牙伴奏"])assert(options.some(v=>v.includes(label)&&v.includes("SK600")),"缺少型号对应的"+label)
 })
 async function switchPhoto(page,light,key){
@@ -415,6 +428,7 @@ scenario("fit","小图初始适应屏幕，原始大小和再次适应可逆",as
     })
   }
   const initial=await size()
+  await page.screenshot({path:path.join(shots,"fit.png")})
   await button(light,"1:1").click()
   const original=await size()
   await button(light,"适应屏幕").click()
@@ -572,13 +586,14 @@ for(const populated of [false,true])for(const redo of [false,true]){
       return route.abort()
     })
     await page.getByText("只读",{exact:true}).waitFor()
+    await page.screenshot({path:path.join(shots,scenarioId+".png")})
     const download=page.waitForEvent("download")
     await button(page,"下载草稿").click()
     const draft=JSON.parse(fs.readFileSync(await (await download).path()))
     assert.equal(draft.summary,"本地稿")
     assert.deepEqual(draft.nodes,base.nodes)
     const controls=await editor.evaluate(root=>{
-      const changes=/^(撤销|重做|项目摘要|新建一级章节|新建子章节|章节操作|创建首个章节|添加内容|章节标题|修改调研名称|红旗|删除要点|删除块|编辑块|上传图片|配图|图片说明|画廊标题|删除列|删除行|添加一行|添加列|添加标签|删除标签|子要点|上移要点|下移要点)$/
+      const changes=/^(撤销|重做|项目摘要|新建一级章节|新建子章节|章节操作|创建首个章节|添加内容|在此要点添加内容|添加画廊标题|章节标题|修改调研名称|红旗|删除要点|删除块|编辑块|上传图片|配图|图片说明|画廊标题|删除列|删除行|添加一行|添加列|添加标签|删除标签|子要点|上移要点|下移要点)$/
       const active=[...root.querySelectorAll('button,input,textarea,[role="button"]')].filter(el=>
         !el.matches(":disabled,[readonly]")&&!el.closest('[inert],[aria-disabled="true"]')&&el.getClientRects().length)
       return [...new Set(active.map(el=>{
@@ -657,4 +672,151 @@ for(const [id,selector,label] of [["hidden","[data-point]","删除要点"],["hid
     assert(await remove.evaluate(el=>el.checkVisibility({checkOpacity:true})),"悬停后操作仍不可见")
     assert.deepEqual({hit,after},{hit:[],after:count},"隐藏操作命中结果与数量")
   })
+}
+
+
+async function createSample(page,block){
+  const id=(await json(await page.request.post(api,{headers,data:{key:key(),name:"插入验证"+key().slice(0,8),type:"single"}}),201)).project
+  const target=api+"/"+id
+  const read=async()=>(await json(await page.request.get(target,{headers}))).project
+  const chapter={id:key(),title:"窄屏标题换行时，红旗仍应贴近第一行并且不遮挡章节标题",flag:true,
+    parent:null,position:0,sources:[],tags:[],blocks:[block]}
+  await json(await page.request.patch(target,{headers,data:{key:key(),nodes:[chapter],revision:(await read()).revision,summary:""}}))
+  await page.goto(url+"/#planning/research/"+id)
+  await page.locator(chapters).waitFor()
+  await edit(page)
+  return {id,target,read}
+}
+
+for(const touch of [false,true]){
+  const label=touch?"point-touch":"point-keyboard"
+  scenario(label,"嵌套要点同级插入，独立表格紧跟整个顶层子树，保存重载与撤销",async page=>{
+    const items=[{text:"甲",children:[{text:"甲一",children:[{text:"甲一子"}]},{text:"甲二"}]},{text:"乙"}]
+    const block={id:key(),type:"bullets",items}
+    const {read}=await createSample(page,block)
+    const row=page.locator("[data-point]").nth(1)
+    if(touch){
+      const firstLine=await page.locator("[data-heading] h2").evaluate(h=>{
+        const range=document.createRange()
+        range.selectNodeContents(h.querySelector('[aria-label="章节标题"]').firstChild)
+        const rects=range.getClientRects(),icon=h.querySelector("svg").getBoundingClientRect()
+        return rects.length>1&&icon.right<=rects[0].left&&Math.abs(icon.y+icon.height/2-rects[0].y-rects[0].height/2)<=4
+      })
+      assert(firstLine,"多行章节标题红旗未对齐首行")
+    }
+    const menu=page.locator('[data-slot="popover-content"][data-state="open"]')
+    async function pick(name){
+      if(touch)await row.locator(':scope > [role="button"]').tap()
+      const trigger=button(row,"在此要点添加内容")
+      if(touch){
+        const box=await trigger.boundingBox()
+        const field=await row.locator("textarea").boundingBox()
+        assert(box.height>=32&&box.width>=32&&box.x>=field.x+field.width-1&&box.x+box.width<=390)
+        await page.screenshot({animations:"disabled",path:path.join(shots,"point-touch-tools.png")})
+        await trigger.tap()
+      }
+      else{
+        await row.locator(':scope > [role="button"]').focus()
+        await page.keyboard.press("Tab")
+        assert(await trigger.evaluate(el=>el===document.activeElement))
+        await page.keyboard.press("Enter")
+      }
+      await menu.waitFor()
+      await page.screenshot({animations:"disabled",path:path.join(shots,label+".png")})
+      if(touch)await button(menu,name).tap()
+      else await button(menu,name).press("Enter")
+      await menu.waitFor({state:"hidden"})
+    }
+    await pick("要点")
+    await page.getByRole("textbox",{name:"要点正文"}).fill("新增同级")
+    await page.keyboard.press("Escape")
+    const save=async()=>{
+      await page.keyboard.press("Control+s")
+      await page.getByText("已保存 ✓",{exact:true}).waitFor()
+      return (await read()).nodes[0].blocks
+    }
+    const [saved]=await save()
+    const expected=structuredClone(block)
+    expected.items[0].children.splice(1,0,{text:"新增同级"})
+    assert.deepEqual(saved,expected)
+    await pick("表格")
+    await page.locator("[data-matrix]").waitFor()
+    await button(workspace(page),"撤销").click()
+    await page.locator("[data-matrix]").waitFor({state:"hidden"})
+    assert.deepEqual(await save(),[expected])
+    await button(workspace(page),"重做").click()
+    const blocks=await save()
+    assert.deepEqual(blocks.map(b=>b.type),["bullets","table","bullets"])
+    assert.deepEqual(blocks[0],{...expected,items:expected.items.slice(0,1)})
+    assert.deepEqual(blocks[2].items,[items[1]])
+    assert.equal(new Set(blocks.map(b=>b.id)).size,3)
+    await page.reload()
+    await page.locator("[data-matrix]").waitFor()
+    assert.deepEqual(await page.locator("[data-content]").evaluateAll(list=>list.map(el=>el.dataset.block)),blocks.map(b=>b.id))
+    assert.equal(await row.locator("xpath=..").getByText("甲一子",{exact:true}).count(),1)
+  },{autoOpen:false,width:touch?390:1440,touch})
+}
+
+scenario("late-upload","任务转交时丢弃迟到的上传结果，停止其余上传与保存",async page=>{
+  const {id,target,read}=await createSample(page,{id:key(),type:"gallery",items:[]})
+  const initial=await read(),ready=Promise.withResolvers(),release=Promise.withResolvers()
+  const writes=[]
+  await page.route(target+"**",async route=>{
+    const request=route.request()
+    if(request.method()==="GET")return route.continue()
+    writes.push(request.method())
+    if(writes.length!==1||!request.url().endsWith("/assets"))return route.abort()
+    const response=await route.fetch()
+    ready.resolve(response.status())
+    await release.promise
+    await route.fulfill({response})
+  })
+  const buffer=await page.locator("h1").screenshot()
+  try{
+    await page.getByLabel("上传图片").setInputFiles(["甲","乙"].map(name=>({name:name+".png",mimeType:"image/png",buffer})))
+    let timeout
+    try{
+      const status=await Promise.race([ready.promise,new Promise((_,reject)=>{
+        timeout=setTimeout(()=>reject(Error("未接到上传回执")),7000)
+      })])
+      assert([200,201].includes(status))
+    }finally{clearTimeout(timeout)}
+    await page.evaluate(id=>window.dispatchEvent(new CustomEvent("platform-business-invalidated",{detail:[id]})),id)
+    await page.getByText("只读",{exact:true}).waitFor()
+  }finally{release.resolve()}
+  await page.locator("[data-mode]:not([inert])").waitFor()
+  await page.keyboard.press("Control+s")
+  await settle(page)
+  assert.deepEqual(writes,["POST"])
+  assert.equal(await page.locator(reader+" img").count(),0)
+  assert.equal(await button(page,"下载草稿").count(),0)
+  const current=await read()
+  assert.equal(current.revision,initial.revision)
+  assert.deepEqual(current.nodes,initial.nodes)
+},{autoOpen:false})
+
+
+for(const status of [401,403,404]){
+  scenario("denied-"+status,"模拟保存拒绝后不再写入或显示冲突下载",async page=>{
+    const {target,read}=await createSample(page,{id:key(),type:"bullets",items:[{text:"服务端原稿"}]})
+    const base=await read(),writes=[]
+    await page.route(target+"**",route=>{
+      const method=route.request().method()
+      if(method==="GET")return route.continue()
+      writes.push(method)
+      return route.fulfill({status,json:{error:"当前项目已无法写入"}})
+    })
+    await button(page,"项目摘要").click()
+    await page.getByRole("textbox",{name:"项目摘要"}).fill("未发送的修改")
+    await page.keyboard.press("Control+s")
+    await page.getByText("只读",{exact:true}).waitFor()
+    assert.equal(await button(page,"下载草稿").count(),0)
+    assert.equal(await button(page,"编辑").count(),0)
+    assert.equal(await page.locator("[data-point] [role=button]").count(),0)
+    await page.keyboard.press("Control+s")
+    await page.evaluate(()=>window.dispatchEvent(new Event("online")))
+    await page.waitForTimeout(1300)
+    assert.deepEqual(writes,["PATCH"])
+    assert.deepEqual(await read(),base)
+  },{autoOpen:false})
 }
