@@ -53,6 +53,8 @@ def handle(handler, parsed):
         identity = handler.server.identity
         with identity.db() as db:
             linked = identity.dingtalk_account(db, config.corp_id, config.client_id, subject)
+            if not linked and identity.dingtalk_banned(db, config.corp_id, config.client_id, subject):
+                raise DingTalkError('account')
         profile = None if linked else service.directory.personal(subject, resolve=False)
         verified = perf_counter()
         try:

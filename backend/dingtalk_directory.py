@@ -28,10 +28,20 @@ def member(value):
         raise DingTalkError('provider')
     if not isinstance(value.get('dept_id_list', []), list):
         raise DingTalkError('provider')
+    ids = (str(v) for v in value.get('dept_id_list', []))
+    departments = list(dict.fromkeys(v for v in ids if v.isdecimal() and v.strip('0')))[:100]
     return {'userid': text(value['userid']), 'subject': text(value.get('unionid'), 256),
             'name': text(value['name'], 64), 'avatar': avatar_url(value.get('avatar')),
-            'title': text(value.get('title')), 'department_ids': [str(v) for v in value.get('dept_id_list', [])
-                if str(v).isdigit()][:100], 'departments': []}
+            'title': text(value.get('title')), 'department_ids': departments, 'departments': []}
+
+
+def _parent_id(department):
+    parent = department.get('parent_id')
+    return '' if parent is None else str(parent)
+
+
+class _TokenFailure(DingTalkError):
+    """An application credential failure affects every remaining department."""
 
 
 class Directory:
@@ -66,9 +76,14 @@ class Directory:
             return token
 
     def call(self, token, endpoint, body=None):
-        if self._cached:
-            token = self.token()
         for attempt in range(2):
+            try:
+                if attempt:
+                    token = self.token(rejected=token)
+                elif self._cached:
+                    token = self.token()
+            except DingTalkError as error:
+                raise _TokenFailure(error.code) from None
             result = self.service.request_json('https://oapi.dingtalk.com/' + endpoint + '?' + urlencode({'access_token': token}), body)
             if result.get('errcode') not in (40014, 42001):
                 break
@@ -76,8 +91,7 @@ class Directory:
                 with self._token_lock:
                     if self._cached and self._cached[1] == token:
                         self._cached = None
-                raise DingTalkError('provider')
-            token = self.token(rejected=token)
+                raise _TokenFailure('provider')
         if result.get('errcode') != 0:
             raise DingTalkError('provider')
         value = result.get('result', result)
@@ -96,6 +110,7 @@ class Directory:
         if raw.get('unionid') != subject or raw.get('userid') != userid or user['userid'] != userid:
             raise DingTalkError('provider')
         if previous:
+            # Absent keys may be permission-filtered. An explicit empty value clears the field.
             for key in ('avatar', 'title'):
                 if key not in raw:
                     result[key] = previous.get(key, '')
@@ -113,14 +128,16 @@ class Directory:
                 continue
             attempted.add(dept)
             if dept not in known:
+                token = token or self.token()
                 try:
-                    token = token or self.token()
                     value = self.call(token, 'topapi/v2/department/get', {'dept_id': int(dept), 'language': 'zh_CN'})
+                except _TokenFailure:
+                    raise
                 except DingTalkError:
                     continue  # Only readable nodes can contribute names to the path.
                 if not isinstance(value, dict) or not text(value.get('name')):
                     continue
-                known[dept] = {'id': dept, 'name': text(value['name']), 'parent_id': str(value.get('parent_id', ''))}
+                known[dept] = {'id': dept, 'name': text(value['name']), 'parent_id': _parent_id(value)}
             pending.insert(0, known[dept]['parent_id'])
         memberships = [known[d] for d in person['department_ids'] if d in known]
         return person | {'departments': with_paths(memberships, list(known.values()))}
@@ -147,7 +164,7 @@ class Directory:
             detail = self.call(token, 'topapi/v2/department/get', body)
             if not text(detail.get('name')):
                 raise DingTalkError('provider')
-            departments[dept] = {'id': dept, 'name': text(detail['name']), 'parent_id': str(detail.get('parent_id', ''))}
+            departments[dept] = {'id': dept, 'name': text(detail['name']), 'parent_id': _parent_id(detail)}
             children = self.call(token, 'topapi/v2/department/listsub', body)
             if not isinstance(children, list):
                 raise DingTalkError('provider')
@@ -208,7 +225,7 @@ def with_paths(memberships, departments):
             seen.add(current)
             item = lookup[current]
             parts.insert(0, item['name'])
-            current = str(item.get('parent_id', '0'))
+            current = _parent_id(item)
         result.append(department | {'path': ' / '.join(parts), 'incomplete': current not in ('', '0')})
     return result
 
@@ -239,7 +256,7 @@ def profile_for(db, account):
     return result
 
 
-def save_profile(db, corp, client, person):
+def save_profile(db, corp, client, person, *, pending_departments=False):
     row = db.execute("SELECT account FROM external_identity WHERE provider='dingtalk' AND corp=? AND client=? AND subject=?",
                      (corp, client, person['subject'])).fetchone()
     if row:
@@ -247,7 +264,9 @@ def save_profile(db, corp, client, person):
         if account['deleted_at'] or account['departed_at']:
             return
         value = {k: person[k] for k in ('avatar', 'title', 'department_ids', 'departments')}
-        value.update(source='dingtalk', corp=corp, client=client, synced=int(time.time()))
+        value.update(source='dingtalk', corp=corp, client=client)
+        if not pending_departments:
+            value['synced'] = int(time.time())
         previous = json.loads(account['profile'])
         changed = account['name'] != person['name'] or any(previous.get(k) != value.get(k) for k in ('avatar', 'title', 'department_ids', 'departments'))
         db.execute("UPDATE account SET name=?,profile=?,profile_error='',revision=revision+? WHERE id=?", (person['name'], json.dumps(value), int(changed), row['account']))

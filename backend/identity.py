@@ -331,6 +331,11 @@ class Identity:
         return token if created.rowcount else None
 
     @staticmethod
+    def dingtalk_banned(db, corp, client, subject):
+        return db.execute('SELECT 1 FROM personnel_member WHERE corp=? AND client=? AND subject=? AND banned=1',
+                          (corp, client, subject)).fetchone() is not None
+
+    @staticmethod
     def dingtalk_account(db, corp, client, subject):
         return db.execute('''SELECT a.* FROM external_identity e JOIN account a ON a.id=e.account
             WHERE e.provider='dingtalk' AND e.client=? AND e.corp=? AND e.subject=?''',
@@ -344,7 +349,7 @@ class Identity:
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
             row = self.dingtalk_account(db, corp, client, subject)
-            if db.execute('SELECT 1 FROM personnel_member WHERE corp=? AND client=? AND subject=? AND banned=1', (corp, client, subject)).fetchone():
+            if self.dingtalk_banned(db, corp, client, subject):
                 raise PermissionError('该钉钉身份已被禁止开通。')
             if row and directory is not None:
                 # Another callback may have completed enrollment during our network request.
@@ -378,7 +383,8 @@ class Identity:
                 (int(time.time()), '' if profile else error, row['id']))
             from dingtalk_directory import save_profile, migrate_logins
             if profile:
-                save_profile(db, corp, client, profile)
+                pending = directory is not None and bool(profile['department_ids']) and not profile['departments']
+                save_profile(db, corp, client, profile, pending_departments=pending)
                 db.execute('UPDATE account SET directory_missing=0 WHERE id=?', (row['id'],))
                 row = self.dingtalk_account(db, corp, client, subject)
             if re.fullmatch(r'dt_[a-f0-9]{32}', row['login']):

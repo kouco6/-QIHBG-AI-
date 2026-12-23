@@ -21,8 +21,9 @@ class ProfileRefresh:
     def schedule(self, identity, corp, client, subject, row, enrollment):
         saved = json.loads(row['profile'])
         synced = saved.get('synced')
-        complete = len(saved.get('department_ids', [])) == len(saved.get('departments', []))
-        if complete and not row['profile_error'] and type(synced) is int and 0 <= time.time() - synced < PROFILE_AGE:
+        # A successful scoped read can legitimately have fewer names than memberships.
+        fresh = type(synced) is int and 0 <= time.time() - synced < PROFILE_AGE
+        if fresh and not row['profile_error'] and not row['directory_missing']:
             return
         key = (corp, client, subject)
         guard = self._guard(row)
@@ -66,9 +67,27 @@ class ProfileRefresh:
     def _guard(row):
         return {field: row[field] for field in ('id', 'revision', 'profile', 'directory_missing')}
 
+    @staticmethod
+    def _merge_departments(previous, person):
+        # Keep a previously resolved path only while its direct membership is still present.
+        old = {d['id']: d for d in previous.get('departments', [])}
+        current = {d['id']: d for d in person['departments']}
+        resolved = []
+        for dept in person['department_ids']:
+            node, prior = current.get(dept), old.get(dept)
+            if prior and (not node or (node.get('incomplete') and prior.get('path') and not prior.get('incomplete'))):
+                node = prior
+            if node:
+                resolved.append(node)
+        return resolved
+
     def _refresh(self, identity, key, guard, enrollment):
         from dingtalk_directory import save_profile
         corp, client, subject = key
+        service = self.directory.service
+        config = service.config
+        if not config or (config.corp_id, config.client_id) != (corp, client):
+            return
         with identity.db() as db:
             snapshot = db.execute('SELECT snapshot FROM dingtalk_directory WHERE corp=? AND client=?',
                                   (corp, client)).fetchone()
@@ -76,23 +95,19 @@ class ProfileRefresh:
         try:
             previous = json.loads(guard['profile'])
             person = enrollment or self.directory.personal(subject, resolve=False, previous=previous)
+            if service.config != config:
+                return
             if person['subject'] != subject or not person['userid']:
                 raise DingTalkError('provider')
             person = self.directory.resolve_departments(person, known=known)
-            if len(person['departments']) != len(person['department_ids']):
-                raise DingTalkError('provider')
-            complete = {d['id'] for d in previous.get('departments', []) if d.get('path') and not d.get('incomplete')}
-            if any(d.get('incomplete') and d['id'] in complete for d in person['departments']):
-                raise DingTalkError('provider')
+            person['departments'] = self._merge_departments(previous, person)
         except DingTalkError:
             person = None
         with identity.db() as db:
             db.execute('BEGIN IMMEDIATE')
             row = identity.dingtalk_account(db, *key)
-            if (not row or self._guard(row) != guard or not row['active'] or row['departed_at']
-                    or row['deleted_at'] or db.execute(
-                        'SELECT 1 FROM personnel_member WHERE corp=? AND client=? AND subject=? AND banned=1',
-                        key).fetchone()):
+            if (service.config != config or not row or self._guard(row) != guard or not row['active']
+                    or row['departed_at'] or row['deleted_at'] or identity.dingtalk_banned(db, *key)):
                 return
             if person is None:
                 db.execute('UPDATE account SET profile_error=? WHERE id=?',
