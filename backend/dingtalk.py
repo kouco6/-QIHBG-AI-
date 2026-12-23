@@ -25,8 +25,9 @@ ERRORS = {
 
 
 class DingTalkError(Exception):
-    def __init__(self, code):
+    def __init__(self, code, *, retryable=False):
         self.code = code
+        self.retryable = retryable
         super().__init__(ERRORS[code])
 
 
@@ -125,7 +126,11 @@ class DingTalk:
                 if not isinstance(value, dict):
                     raise ValueError()
                 return value
-        except (HTTPError, URLError, OSError, ValueError):
+        except HTTPError as error:
+            raise DingTalkError('provider', retryable=error.code in (429, 500, 502, 503, 504)) from None
+        except (URLError, OSError):
+            raise DingTalkError('provider', retryable=True) from None
+        except ValueError:
             # Provider bodies and exceptions can contain tokens or personal data.
             raise DingTalkError('provider') from None
 

@@ -70,7 +70,7 @@ if __name__ == '__main__':
         with Server(settings, identity, None) as server:
             url = f'http://127.0.0.1:{server.server_port}'
             server.dingtalk = SyntheticDingTalk(Config('corp-test', 'client-test', 'synthetic-secret', url + PREFIX + '/callback'))
-            server.dingtalk.directory.personal = lambda subject: {'subject': subject, 'userid': 'browser-user',
+            server.dingtalk.directory.personal = lambda subject, **options: {'subject': subject, 'userid': 'browser-user',
                 'name': '隔离钉钉人员', 'avatar': '', 'title': '', 'departments': [], 'department_ids': []}
             with ThreadingHTTPServer(('127.0.0.1', 0), SyntheticProvider) as provider:
                 provider.daemon_threads = True

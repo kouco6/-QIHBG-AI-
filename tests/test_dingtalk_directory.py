@@ -49,6 +49,118 @@ class DirectoryTests(unittest.TestCase):
         self.assertEqual(len({p['id'] for p in people}),3)
         self.assertTrue(all(p['role']=='user' and p['tags']==['企划'] for p in people))
 
+    def test_application_token_concurrent_refresh_expiry_and_config_isolation(self):
+        directory = self.service.directory
+        replies = [{'accessToken': str(i), 'expireIn': 7200} for i in range(3)]
+        with patch.object(self.service, 'request_json', side_effect=replies) as network, \
+                patch('dingtalk_directory.time.monotonic', return_value=10) as now:
+            with ThreadPoolExecutor(8) as pool:
+                self.assertEqual(list(pool.map(lambda _: directory.token(), range(20))), ['0'] * 20)
+            self.assertEqual(network.call_count, 1)
+            now.return_value = 6909
+            self.assertEqual(directory.token(), '0')
+            now.return_value = 6910
+            self.assertEqual(directory.token(), '1')
+            self.service.config = Config('other', 'client', 'rotated', self.service.config.redirect_uri)
+            self.assertEqual(directory.token(), '2')
+
+    def test_rejected_token_retried_once_only_and_reused_by_following_requests(self):
+        directory = self.service.directory
+        old, new = [{'accessToken': token, 'expireIn': 7200} for token in ('old', 'new')]
+        success = {'errcode': 0, 'result': {'verified': True}}
+        with patch.object(self.service, 'request_json', side_effect=[
+                old, {'errcode': 40014}, new, success, success, {'errcode': 50004}]) as network:
+            token = directory.token()
+            for _ in range(2):
+                self.assertTrue(directory.call(token, 'auth/scopes')['verified'])
+            self.assertIn('access_token=new', network.call_args.args[0])
+            with self.assertRaises(DingTalkError):
+                directory.call(token, 'auth/scopes')
+            self.assertEqual(network.call_count, 6)
+        with patch.object(self.service, 'request_json', side_effect=[
+                {'errcode': 42001}, old, {'errcode': 42001}]) as network:
+            with self.assertRaises(DingTalkError):
+                directory.call(token, 'auth/scopes')
+            self.assertEqual(network.call_count, 3)
+        with patch.object(self.service, 'request_json', return_value=new) as network:
+            self.assertEqual(directory.token(), 'new')
+            self.assertEqual(network.call_count, 1)
+
+    def test_personal_checks_both_identifiers_and_preserves_unsupplied_fields(self):
+        directory = self.service.directory
+        raw = {'userid': 'uid1', 'unionid': 'union1', 'name': '更新', 'title': ''}
+        with patch.object(directory, 'token', return_value='test'), patch.object(directory, 'call',
+                side_effect=[{'userid': 'uid1'}, raw]) as network:
+            person = directory.personal('union1', resolve=False, previous=self.person)
+            self.assertEqual(network.call_count, 2)
+            self.assertEqual(person['title'], '')
+            self.assertEqual(person['avatar'], self.person['avatar'])
+            self.assertEqual(person['department_ids'], ['12'])
+            known = {d['id']: d for d in self.snapshot['departments']}
+            resolved = directory.resolve_departments(person, known=known | {'99': {'id':'99','name':'总部','parent_id':'0'}})
+            self.assertEqual(resolved['departments'][0]['path'], '总部 / 业务部 / 产品组')
+        for key in ('userid', 'unionid'):
+            with patch.object(directory, 'token', return_value='test'), patch.object(directory, 'call',
+                    side_effect=[{'userid': 'uid1'}, raw | {key: 'wrong'}]), self.assertRaises(DingTalkError):
+                directory.personal('union1', resolve=False)
+
+    def test_partial_scope_keeps_readable_departments_and_normalizes_ids_and_roots(self):
+        person = member({'userid': 'uid1', 'unionid': 'union1', 'name': '成员',
+                         'dept_id_list': [0, 12, '0', '12', 13, 13]})
+        self.assertEqual(person['department_ids'], ['12', '13'])
+        directory = self.service.directory
+        with patch.object(directory, 'call', side_effect=[{'name': '业务部', 'parent_id': None},
+                                                          DingTalkError('provider')]):
+            resolved = directory.resolve_departments(person, token='test')
+        self.assertEqual(resolved['departments'], [
+            {'id': '12', 'name': '业务部', 'parent_id': '', 'path': '业务部', 'incomplete': False}])
+        with patch.object(directory, 'token', return_value='test'), patch.object(directory, 'call', side_effect=[
+                {'auth_org_type': 1, 'auth_org_scopes': {}}, {'name': '根部门', 'parent_id': None},
+                [], {'list': [], 'has_more': False}]):
+            self.assertEqual(directory.fetch()['departments'][0]['parent_id'], '')
+
+    def test_token_failure_stops_department_traversal(self):
+        directory = self.service.directory
+        person = self.person | {'department_ids': ['12', '13', '14']}
+        with patch.object(directory, 'token', side_effect=DingTalkError('provider')) as token:
+            with self.assertRaises(DingTalkError):
+                directory.resolve_departments(person)
+            token.assert_called_once_with()
+        with patch.object(self.service, 'request_json', side_effect=[
+                {'errcode': 40014}, DingTalkError('provider')]) as network:
+            with self.assertRaises(DingTalkError):
+                directory.resolve_departments(person, token='test')
+            self.assertEqual(network.call_count, 2)
+
+    def test_background_keeps_unreadable_path_only_for_current_memberships(self):
+        directory = self.service.directory
+        old = self.person['departments'][0] | {'path': '业务部 / 产品组', 'incomplete': False}
+        left = {'id': '88', 'name': '原部门', 'path': '原部门'}
+        token = self.login(profile=self.person | {'department_ids': ['12', '88'], 'departments': [old, left]})
+        with self.identity.db() as db:
+            db.execute("UPDATE account SET profile=json_set(profile,'$.synced',1) WHERE role='user'")
+        with patch.object(directory, 'personal', return_value=self.person | {'name': '新姓名'}), \
+                patch.object(directory, 'token', return_value='test'), \
+                patch.object(directory, 'call', side_effect=DingTalkError('provider')):
+            self.identity.dingtalk_login('corp', 'client', 'union1', '成员', '企划', self.provision, directory=directory)
+            self.assertTrue(directory.refresh.wait_idle(2))
+        updated = self.identity.current(token)
+        self.assertEqual(updated['profile']['departments'], [old])
+        self.assertEqual(updated['name'], '新姓名')
+        self.assertFalse(updated['profile_error'])
+
+    def test_sync_partial_scope_does_not_force_refresh_on_every_login(self):
+        directory = self.service.directory
+        token = self.login(profile=self.person)
+        snapshot = self.snapshot | {'members': [self.person | {'department_ids': ['12', '13']}]}
+        with patch.object(directory, 'fetch', return_value=snapshot):
+            sync(self.identity, self.service, self.cookie)
+        with patch.object(directory, 'personal', side_effect=DingTalkError('provider')) as lookup:
+            self.identity.dingtalk_login('corp', 'client', 'union1', '成员', '企划', self.provision, directory=directory)
+            self.assertTrue(directory.refresh.wait_idle(2))
+            lookup.assert_not_called()
+        self.assertFalse(self.identity.current(token)['profile_error'])
+
     def test_sync_maps_identity_keeps_grants_and_unopened_members(self):
         token = self.login()
         before = self.identity.current(token)
@@ -81,6 +193,26 @@ class DirectoryTests(unittest.TestCase):
         self.assertTrue(self.identity.current(token)['active'])
         self.assertEqual(self.identity.current(token)['profile']['title'],'产品经理')
 
+    def test_missing_optional_fields_and_identity_loss_during_bulk_fetch(self):
+        token = self.login(profile=self.person)
+        directory = self.service.directory
+        raw = {'name': '新姓名', 'userid': 'uid1', 'unionid': 'union1', 'dept_id_list': [12], 'avatar': ''}
+        def provider(token, endpoint, body=None):
+            if endpoint == 'auth/scopes':
+                return {'auth_org_scopes': {'authed_user': ['uid1']}}
+            self.assertEqual(endpoint, 'topapi/v2/user/get')
+            return raw
+        with patch.object(directory, 'token', return_value='test'), patch.object(directory, 'call', side_effect=provider):
+            result = sync(self.identity, self.service, self.cookie)
+            self.assertNotIn('_absent', result['members'][0])
+            self.assertEqual(result['members'][0]['title'], '产品经理')
+            self.assertEqual(self.identity.current(token)['profile']['avatar'], '')
+            raw.pop('unionid')
+            with self.assertRaises(DingTalkError):
+                sync(self.identity, self.service, self.cookie)
+        self.assertFalse(self.identity.current(token)['directory_missing'])
+        self.assertEqual(read(self.identity, self.service, self.cookie)['members'], result['members'])
+
     def test_random_rename_is_idempotent_preserves_sessions_passwords_ownership(self):
         token = self.login(); before = self.identity.current(token)
         with self.identity.db() as db:
@@ -106,6 +238,36 @@ class DirectoryTests(unittest.TestCase):
             with self.assertRaises(PermissionError): sync(self.identity,self.service,self.cookie)
         with self.identity.db() as db:
             self.assertEqual(db.execute('SELECT count(*) FROM dingtalk_directory').fetchone()[0],0)
+
+    def test_account_list_reads_legacy_snapshot_once_per_app_and_preserves_frozen_profiles(self):
+        from contextlib import contextmanager
+        tokens = [self.login(subject='unique' + str(i)) for i in range(5)]
+        ids = [self.identity.current(token)['id'] for token in tokens]
+        with self.identity.db() as db:
+            db.execute("UPDATE external_identity SET client='other' WHERE account=?", (ids[-1],))
+            db.execute('UPDATE account SET departed_at=1 WHERE id=?', (ids[0],))
+            for app in ('client', 'other'):
+                tree = [{'id':'12', 'parent_id':'0', 'name':app}]
+                db.execute("INSERT INTO dingtalk_directory VALUES('corp',?,?,1,'')",
+                           (app, json.dumps({'departments':tree,'members':[]})))
+        original = self.identity.db
+        queries = []
+        @contextmanager
+        def traced():
+            with original() as db:
+                db.set_trace_callback(queries.append)
+                yield db
+        with patch.object(self.identity, 'db', traced):
+            rows = self.identity.list_accounts(self.cookie)
+        self.assertEqual(sum('SELECT snapshot FROM' in q for q in queries), 2)
+        self.assertEqual(sum('FROM external_identity' in q for q in queries), 1)
+        self.assertEqual([r['profile']['departments'][0]['path'] for r in rows[1:]],
+                         ['产品组', 'client', 'client', 'client', 'other'])
+        self.assertNotIn('corp', rows[-1]['profile'])
+        with self.identity.db() as db:
+            db.execute("UPDATE account SET role='user' WHERE id=?", (self.admin,))
+        with self.assertRaises(PermissionError):
+            self.identity.list_accounts(self.cookie)
 
     def test_provider_pagination_multi_roots_dedup_and_cycles(self):
         calls=[]

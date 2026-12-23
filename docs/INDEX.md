@@ -17,7 +17,10 @@
 | [backend/data_control_context.py](../backend/data_control_context.py) | authorized、available、canonicalize、move_to_trash、schema |
 | [backend/data_control_maintenance.py](../backend/data_control_maintenance.py) | Maintenance、scrub、tables |
 | [backend/dingtalk.py](../backend/dingtalk.py) | Config、DingTalk、DingTalkError、NoRedirect |
-| [backend/dingtalk_directory.py](../backend/dingtalk_directory.py) | Directory、avatar_url、member、migrate_logins、profile_for、read、save_profile、schema、sync、text、with_paths |
+| [backend/dingtalk_directory.py](../backend/dingtalk_directory.py) | Directory、ProfileReader、avatar_url、member、migrate_logins、profile_for、read、save_profile、schema、sync、text、with_paths |
+| [backend/dingtalk_fetch.py](../backend/dingtalk_fetch.py) | DirectoryFetch |
+| [backend/dingtalk_refresh.py](../backend/dingtalk_refresh.py) | ProfileRefresh |
+| [backend/dingtalk_sync_jobs.py](../backend/dingtalk_sync_jobs.py) | SyncJobs、handle |
 | [backend/drawio_assets.py](../backend/drawio_assets.py) | DrawioAssets、digest、install、installed |
 | [backend/exhibitions.py](../backend/exhibitions.py) | ExhibitionError、Exhibitions、clean、date_range、import_website、read_xlsx、relationships、safe_url、scale_fields、signature、validate、warnings_for、xml_part |
 | [backend/http_server.py](../backend/http_server.py) | Handler、Server |
@@ -371,7 +374,7 @@
 | 文件 | 主要导出或职责 |
 | --- | --- |
 | [web/src/data/dingtalk-login.ts](../web/src/data/dingtalk-login.ts) | dingTalkLoginText |
-| [web/src/data/personnel.ts](../web/src/data/personnel.ts) | MODULES、PersonForm、PersonnelView、StatusChange、TAGS、accessFor、accessLabels、actionAdvice、actionConfirm、actionNames、availableActions、businessState、canManageExhibitions、describe、inPersonnelView、loginMethod、missingExplanation、missingIdentity、personnelText、personnelTime、personnelViews、protectedAction、roleName、statusText |
+| [web/src/data/personnel.ts](../web/src/data/personnel.ts) | MODULES、PersonForm、PersonnelView、StatusChange、TAGS、accessFor、accessLabels、actionAdvice、actionConfirm、actionNames、availableActions、businessState、canManageExhibitions、describe、inPersonnelView、loginMethod、missingExplanation、missingIdentity、personnelText、personnelTime、personnelViews、protectedAction、roleName、statusText、syncSteps |
 
 ## web/src/hooks/
 
@@ -380,7 +383,8 @@
 | [web/src/hooks/use-data-control.ts](../web/src/hooks/use-data-control.ts) | DataControlController、UseDataControlOptions、buildDataControlHash、getTaskTab、getTopMode、parseDataControlHash、useDataControl |
 | [web/src/hooks/use-dingtalk-login.ts](../web/src/hooks/use-dingtalk-login.ts) | useDingTalkLogin |
 | [web/src/hooks/use-personnel-operation.ts](../web/src/hooks/use-personnel-operation.ts) | PersonnelOperationController、usePersonnelOperation |
-| [web/src/hooks/use-personnel.ts](../web/src/hooks/use-personnel.ts) | PersonnelController、PersonnelEdit、PersonnelSyncState、personnelWrite、usePersonnel |
+| [web/src/hooks/use-personnel-sync.ts](../web/src/hooks/use-personnel-sync.ts) | usePersonnelSync |
+| [web/src/hooks/use-personnel.ts](../web/src/hooks/use-personnel.ts) | PersonnelController、PersonnelEdit、personnelWrite、usePersonnel |
 | [web/src/hooks/use-scorecard.ts](../web/src/hooks/use-scorecard.ts) | SessionProps、denied、isConflict、message、useScorecard |
 
 ## web/src/lib/
@@ -403,7 +407,7 @@
 | [web/src/lib/planning-center-v4-content.ts](../web/src/lib/planning-center-v4-content.ts) | GptBatchApplyPageResult、GptBatchPageSpec、MANPOWER_RATE_PER_DAY、PcV4Field、PcV4FieldFormat、PcV4FieldImage、PcV4ManpowerModule、PcV4PageForm、PcV4PointItem、PcV4Rating、V4StandardRow、V4_FIELD_FORMAT_LABELS、V4_RATING_OPTIONS、V4_STANDARDS_12、applyManpowerSyncToCostForm、buildDefaultManpowerModules、buildGptPromptForSelectedPages、buildGptPromptForV4Form、buildInitialV4Form、buildStandardsFullTable、computeManpowerSummary、convertV4FieldFormat、findStandardsTable、formatYuanWan、inspectLayoutCapabilities、isV4FieldFilled、parseAndApplyGptJson、parseBatchGptJson、parseNumericValue、projectV4FormToSlide、resolveStandardsRows、syncCanvasEditsBackToV4Form |
 | [web/src/lib/planning-center.ts](../web/src/lib/planning-center.ts) | LAYOUT_TYPE_LABELS、PLANNING_CENTER_API、PcChromeAsset、PcContentModel、PcExportRecord、PcLayoutImageMeta、PcLayoutSlot、PcLayoutSnapshot、PcLayoutTableMeta、PcLinkedPublication、PcMeta、PcProjectDetail、PcProjectSummary、PcSection、PcSectionCatalogItem、PcStagingInspect、PcStagingSlide、PcStashedItem、PcStyleLayout、PcStylePack、PcTableData、PcTheme、SEMANTIC_KEY_OPTIONS、STRUCTURE_KIND_LABELS、formatBytes、pcPost、pcUploadBinary、projectContentModelToSlots、readSemanticValue、withEditableDefaultCover、writeSemanticValue |
 | [web/src/lib/planning-directory-templates.ts](../web/src/lib/planning-directory-templates.ts) | ChapterGroup、DirSection、DirSectionTable、DirTemplateCatalog、DirTemplateDetail、DirTemplateEvent、DirTemplateSummary、DirTemplateVersionInfo、PLANNING_DIR_TEMPLATE_API、ParsedPlanningDirImport、countSectionStats、exportPlanningDirTemplateJson、groupSectionsByChapter、isBuiltinSpecialSection、newDirSectionId、parsePlanningDirTemplateImport、planningDirTemplateApi、sectionRoleLabel |
-| [web/src/lib/platform-api.ts](../web/src/lib/platform-api.ts) | Department、DirectoryMember、PersonnelAction、PersonnelDirectory、PersonnelEvent、PersonnelOperation、PersonnelProfile、PersonnelTarget、PlatformAccount、PlatformApiError、PlatformApiOptions、platformApi |
+| [web/src/lib/platform-api.ts](../web/src/lib/platform-api.ts) | Department、DirectoryJob、DirectoryMember、PersonnelAction、PersonnelDirectory、PersonnelEvent、PersonnelOperation、PersonnelProfile、PersonnelTarget、PlatformAccount、PlatformApiError、PlatformApiOptions、platformApi |
 | [web/src/lib/project-labels.ts](../web/src/lib/project-labels.ts) | fieldLabels |
 | [web/src/lib/research-import.ts](../web/src/lib/research-import.ts) | researchImportArchive |
 | [web/src/lib/research-navigation.ts](../web/src/lib/research-navigation.ts) | ResearchListState、initialResearchList、readResearchList、rememberResearchReturn、researchDetailLink、researchParams、researchReviewLink、returnResearch、saveResearchList |

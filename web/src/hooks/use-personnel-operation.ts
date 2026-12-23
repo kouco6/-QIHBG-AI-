@@ -9,7 +9,7 @@ export function usePersonnelOperation(controller:PersonnelController){
  const pending=useRef<AbortController|null>(null)
  useEffect(()=>()=>{pending.current?.abort();pending.current=null},[])
  const open=async(action:PersonnelAction,people:PlatformAccount[],clear?:()=>void)=>{
-  if(pending.current||submitting||!await controller.confirmLeave()||pending.current)return
+  if(controller.syncing||pending.current||submitting||!await controller.confirmLeave()||pending.current)return
   controller.discard()
   const request=new AbortController(),requestId=crypto.randomUUID()
   pending.current=request;setPreparing(true);setPreflightReady(false);controller.setBusy(true)

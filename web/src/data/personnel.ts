@@ -34,3 +34,8 @@ export function accessLabels(role: string, tags: string[], modules?: string[]) {
 }
 
 export const businessState = (state:string) => ({draft:"草稿",in_progress:"进行中",pending:"待处理",review:"评审中",internal_review:"内部评审",final_review:"最终评审",approved:"已通过",published:"已发布",completed:"已完成",done:"已完成",archived:"已归档",rejected:"已退回",cancelled:"已取消",active:"进行中",research:"调研中",planning:"企划中",editing:"编辑中",submitted:"已提交",returned:"已退回",paused:"已暂停"} as Record<string,string>)[state] || "其他状态"
+
+export const syncSteps = [
+  ['scope','核对授权'], ['departments','读取部门'], ['members','读取成员'],
+  ['details','补全资料'], ['saving','保存结果'],
+] as const

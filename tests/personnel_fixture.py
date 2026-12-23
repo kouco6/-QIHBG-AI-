@@ -1,5 +1,7 @@
 """Isolated personnel UI fixture; synthetic directory and temporary accounts only."""
 import json
+import os
+import time
 from pathlib import Path
 import signal
 import sys
@@ -41,7 +43,18 @@ if __name__=='__main__':
         with Server(settings,identity,None) as server:
             url=f'http://127.0.0.1:{server.server_port}'
             server.dingtalk=DingTalk(Config('corp','client','synthetic',url+'/api/auth/dingtalk/callback'))
-            server.dingtalk.directory.fetch=lambda:{'departments':departments,'members':people}
+            def fetch(progress=None):
+                selected=people
+                if progress:
+                    if os.environ.get('PERSONNEL_REVIEW') and fetch.count>=5:
+                        selected=people[:2]
+                    fetch.count+=1
+                    progress('departments',departments=len(departments),members=0)
+                    progress('members',departments=len(departments),members=len(selected))
+                    time.sleep(float(os.environ.get('PERSONNEL_SYNC_DELAY','0.8')))
+                return {'departments':departments,'members':selected}
+            fetch.count=0
+            server.dingtalk.directory.fetch=fetch
             server.dingtalk.directory.personal=lambda subject:next(p for p in people if p['subject']==subject)
             sync(identity,server.dingtalk,cookie)
             print(json.dumps({'url':url,'data':tmp,'admin':{'login':'fixture-admin','password':password}}),flush=True)

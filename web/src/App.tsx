@@ -65,6 +65,7 @@ export default function App() {
   const [dossierId, setDossierId] = useState(() => dossierHash()?.[1])
   const [pageId, setPageId] = useState<PageId>(hubPageFromHash(location.hash) || (location.hash.startsWith("#management/data-control") ? "data-control" : location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : location.hash === "#capabilities" ? "table" : retiredBookmark() ? "retired" : (location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : scorecardHash() ? "scorecards" : dossierHash() ? "dossier" : location.hash.startsWith("#planning/research") ? "research" : (location.hash.startsWith("#planning/center") || location.hash.startsWith("#planning/projects")) ? "planning-center" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : "overview"))
   const [sessionError, setSessionError] = useState("")
+  const sessionRequest = useRef(0)
   const leaveGuard = useRef<LeaveGuard | null>(null)
   useEffect(() => {
     if (!signedIn) return
@@ -75,23 +76,31 @@ export default function App() {
     return () => { window.clearInterval(timer); window.removeEventListener('online', sync) }
   }, [signedIn, account?.id])
   const registerGuard = useCallback((guard: LeaveGuard | null) => { leaveGuard.current = guard }, [])
-  const refreshAccount = useCallback(async () => {
+  const refreshAccount = useCallback(async (reportFailure = false) => {
+    const request = ++sessionRequest.current
     try {
       const next = await platformApi<PlatformAccount>('/platform/session')
+      if (request !== sessionRequest.current) return
       setAccount(next)
       setSignedIn(!next.must_change_password)
       if (next.role !== 'admin') setPageId(page => (page === 'people' || page === 'approval-center' || page === 'data-control' || page === 'hub-admin') ? 'overview' : page)
       setSessionError('')
     } catch (reason) {
+      if (request !== sessionRequest.current) return
       if (reason instanceof PlatformApiError && reason.status === 401) { setAccount(null); setSignedIn(false); setSessionError('') }
       else setSessionError('无法更新账号状态，请检查连接后重试。')
+      if (reportFailure) throw reason
     }
   }, [])
-  useEffect(() => { void refreshAccount() }, [refreshAccount])
+  useEffect(() => {
+    let mounted = true
+    queueMicrotask(() => { if (mounted) void refreshAccount() })
+    return () => { mounted = false }
+  }, [refreshAccount])
   useEffect(() => {
     const logout = async () => {
       if (leaveGuard.current && !await leaveGuard.current()) return
-      try { await platformApi('/platform/logout', { method: 'POST' }); setSignedIn(false); setAccount(null) }
+      try { await platformApi('/platform/logout', { method: 'POST' }); sessionRequest.current++; setSignedIn(false); setAccount(null) }
       catch { setSessionError('退出失败，请重试') }
     }
     window.addEventListener('platform-logout-request', logout)
@@ -150,15 +159,11 @@ export default function App() {
   }, [pageId, account, signedIn, dossierId, scorecardId])
 
   const permittedModules = modules.filter(item => !account || account.modules.includes(item.id === "planning" ? "bg" : item.id))
-  useEffect(() => {
-    if (signedIn) void platformApi<PlatformAccount>('/platform/session').then(setAccount).catch(() => setSignedIn(false))
-  }, [signedIn])
-
   if (!signedIn && pageId === "retired" && sessionError) {
     return <main className="grid gap-4 p-4"><p role="alert">{sessionError}</p><Button onClick={() => void refreshAccount()}>重试</Button></main>
   }
   if (!signedIn) {
-    return <LoginPage onSuccess={next => { setAccount(next); setSignedIn(true); if (next.role !== 'admin' && (pageId === 'people' || pageId === 'approval-center' || pageId === 'data-control' || pageId === 'hub-admin')) { setPageId('overview'); if (location.hash.startsWith('#management/data-control')) history.replaceState(null, '', '#planning/overview') } setSessionError('') }} />
+    return <LoginPage onSuccess={next => { sessionRequest.current++; setAccount(next); setSignedIn(true); if (next.role !== 'admin' && (pageId === 'people' || pageId === 'approval-center' || pageId === 'data-control' || pageId === 'hub-admin')) { setPageId('overview'); if (location.hash.startsWith('#management/data-control')) history.replaceState(null, '', '#planning/overview') } setSessionError('') }} />
   }
 
   if (!permittedModules.length) {

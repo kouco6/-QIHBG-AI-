@@ -5,6 +5,8 @@ import threading
 import time
 from urllib.parse import urlencode, urlsplit
 from dingtalk import DingTalkError
+from dingtalk_refresh import ProfileRefresh
+from dingtalk_sync_jobs import SyncJobs, _check_scope
 from account_initials import available_login
 
 
@@ -22,146 +24,135 @@ def avatar_url(value):
         return ''
 
 
-def member(value):
-    if not isinstance(value, dict) or not text(value.get('userid')) or not text(value.get('name')):
+def member(value, *, require_name=True):
+    if not isinstance(value, dict) or not text(value.get('userid')) or (require_name and not text(value.get('name'))):
         raise DingTalkError('provider')
     if not isinstance(value.get('dept_id_list', []), list):
         raise DingTalkError('provider')
+    ids = (str(v) for v in value.get('dept_id_list', []))
+    departments = list(dict.fromkeys(v for v in ids if v.isdecimal() and v.strip('0')))[:100]
     return {'userid': text(value['userid']), 'subject': text(value.get('unionid'), 256),
-            'name': text(value['name'], 64), 'avatar': avatar_url(value.get('avatar')),
-            'title': text(value.get('title')), 'department_ids': [str(v) for v in value.get('dept_id_list', [])
-                if str(v).isdigit()][:100], 'departments': []}
+            'name': text(value.get('name'), 64), 'avatar': avatar_url(value.get('avatar')),
+            'title': text(value.get('title')), 'department_ids': departments, 'departments': []}
+
+
+def _parent_id(department):
+    parent = department.get('parent_id')
+    return '' if parent is None else str(parent)
+
+
+class _TokenFailure(DingTalkError):
+    """An application credential failure affects every remaining department."""
 
 
 class Directory:
     def __init__(self, service):
         self.service = service
         self.lock = threading.Lock()
+        self._token_lock = threading.Lock()
+        self._cached = None
+        self.refresh = ProfileRefresh(self)
+        self.jobs = SyncJobs(self)
 
-    def token(self):
+    def token(self, rejected=None):
         c = self.service.config
         if not c:
             raise DingTalkError('disabled')
-        result = self.service.request_json('https://api.dingtalk.com/v1.0/oauth2/accessToken',
-            {'appKey': c.client_id, 'appSecret': c.client_secret})
-        token = result.get('accessToken')
-        if not isinstance(token, str) or not 1 <= len(token) <= 8192:
-            raise DingTalkError('provider')
-        return token
+        # The application credential is scoped to this immutable configuration.
+        # Never use the directory sync lock or the browser state lock for network I/O.
+        with self._token_lock:
+            now = time.monotonic()
+            if self._cached:
+                config, token, deadline = self._cached
+                if config == c and token != rejected and now < deadline:
+                    return token
+                self._cached = None
+            result = self.service.request_json('https://api.dingtalk.com/v1.0/oauth2/accessToken',
+                {'appKey': c.client_id, 'appSecret': c.client_secret})
+            token = result.get('accessToken')
+            if not isinstance(token, str) or not 1 <= len(token) <= 8192:
+                raise DingTalkError('provider')
+            ttl = result.get('expireIn')
+            if type(ttl) is int and 0 < ttl <= 86400:
+                self._cached = (c, token, now + ttl - min(300, ttl / 10))
+            return token
 
     def call(self, token, endpoint, body=None):
-        result = self.service.request_json('https://oapi.dingtalk.com/' + endpoint + '?' + urlencode({'access_token': token}), body)
+        for attempt in range(2):
+            try:
+                if attempt:
+                    token = self.token(rejected=token)
+                elif self._cached:
+                    token = self.token()
+            except DingTalkError as error:
+                raise _TokenFailure(error.code) from None
+            result = self.service.request_json('https://oapi.dingtalk.com/' + endpoint + '?' + urlencode({'access_token': token}), body)
+            if result.get('errcode') not in (40014, 42001):
+                break
+            if attempt:
+                with self._token_lock:
+                    if self._cached and self._cached[1] == token:
+                        self._cached = None
+                raise _TokenFailure('provider')
         if result.get('errcode') != 0:
-            raise DingTalkError('provider')
+            raise DingTalkError('provider', retryable=result.get('errcode') in (-1, 88, 429, 130101))
         value = result.get('result', result)
         if not isinstance(value, (dict, list)):
             raise DingTalkError('provider')
         return value
 
-    def personal(self, subject):
+    def personal(self, subject, *, resolve=True, previous=None):
         token = self.token()
         user = self.call(token, 'topapi/user/getbyunionid', {'unionid': subject})
-        result = member(self.call(token, 'topapi/v2/user/get', {'userid': user.get('userid'), 'language': 'zh_CN'}))
-        if result['subject'] != subject:
+        userid = text(user.get('userid')) if isinstance(user, dict) else ''
+        if not userid:
             raise DingTalkError('provider')
-        for dept in result['department_ids']:
-            try:
-                value = self.call(token, 'topapi/v2/department/get', {'dept_id': int(dept), 'language': 'zh_CN'})
-                if text(value.get('name')):
-                    result['departments'].append({'id': dept, 'name': text(value['name']), 'parent_id': str(value.get('parent_id', ''))})
-            except DingTalkError:
-                pass  # An unreadable parent is not a fabricated department name.
-        known = {d['id']: d for d in result['departments']}
-        pending = [d['parent_id'] for d in result['departments']]
-        attempted = set(known)
-        while pending and len(attempted) < 100:
-            parent = pending.pop()
-            if parent in attempted or not parent.isdigit() or parent == '0':
-                continue
-            attempted.add(parent)
-            try:
-                value = self.call(token, 'topapi/v2/department/get', {'dept_id': int(parent), 'language': 'zh_CN'})
-                if text(value.get('name')):
-                    known[parent] = {'id': parent, 'name': text(value['name']), 'parent_id': str(value.get('parent_id', ''))}
-                    pending.append(known[parent]['parent_id'])
-            except DingTalkError:
-                pass
-        result['departments'] = with_paths(result['departments'], list(known.values()))
-        return result
+        raw = self.call(token, 'topapi/v2/user/get', {'userid': userid, 'language': 'zh_CN'})
+        result = member(raw)
+        if raw.get('unionid') != subject or raw.get('userid') != userid or user['userid'] != userid:
+            raise DingTalkError('provider')
+        if previous:
+            # Absent keys may be permission-filtered. An explicit empty value clears the field.
+            for key in ('avatar', 'title'):
+                if key not in raw:
+                    result[key] = previous.get(key, '')
+            if 'dept_id_list' not in raw:
+                result['department_ids'] = previous.get('department_ids', [])
+        return self.resolve_departments(result, token) if resolve else result
 
-    def fetch(self):
-        token = self.token()
-        scopes = self.call(token, 'auth/scopes')
-        scope = scopes.get('auth_org_scopes')
-        if not isinstance(scope, dict):
-            raise DingTalkError('provider')
-        if any(not isinstance(scope.get(k, []), list) for k in ('authed_dept', 'authed_user', 'authed_role')):
-            raise DingTalkError('provider')
-        pending = list(scope.get('authed_dept', []))
-        if scopes.get('auth_org_type') == 1:
-            pending.append(1)
-        departments, people = {}, {}
-        while pending:
-            dept = str(pending.pop(0))
-            if dept in departments:
+    def resolve_departments(self, person, token=None, known=None):
+        known = dict(known or {})
+        pending = list(reversed(person['department_ids']))
+        attempted = set()
+        while pending and len(attempted) < 100:
+            dept = pending.pop()
+            if dept in attempted or not dept.isdigit() or dept == '0':
                 continue
-            if not dept.isdigit() or len(departments) >= 2000:
-                raise DingTalkError('provider')
-            body = {'dept_id': int(dept), 'language': 'zh_CN'}
-            detail = self.call(token, 'topapi/v2/department/get', body)
-            if not text(detail.get('name')):
-                raise DingTalkError('provider')
-            departments[dept] = {'id': dept, 'name': text(detail['name']), 'parent_id': str(detail.get('parent_id', ''))}
-            children = self.call(token, 'topapi/v2/department/listsub', body)
-            if not isinstance(children, list):
-                raise DingTalkError('provider')
-            pending.extend(c.get('dept_id') for c in children if isinstance(c, dict))
-            cursor, seen = 0, set()
-            while True:
-                page = self.call(token, 'topapi/v2/user/list', body | {'cursor': cursor, 'size': 100})
-                if not isinstance(page, dict) or not isinstance(page.get('list'), list):
-                    raise DingTalkError('provider')
-                for raw in page['list']:
-                    person = member(raw)
-                    old = people.get(person['userid'])
-                    person['department_ids'] = list(dict.fromkeys((old or {}).get('department_ids', []) + person['department_ids'] + [dept]))
-                    people[person['userid']] = person
-                if not page.get('has_more'):
-                    break
-                cursor = page.get('next_cursor')
-                if type(cursor) is not int or cursor in seen or len(seen) > 1000:
-                    raise DingTalkError('provider')
-                seen.add(cursor)
-        for userid in scope.get('authed_user', []):
-            if str(userid) not in people:
-                person = member(self.call(token, 'topapi/v2/user/get', {'userid': str(userid), 'language': 'zh_CN'}))
-                people[person['userid']] = person
-        if scope.get('authed_role'):
-            # Do not silently erase a role-authorized directory we did not enumerate.
-            raise DingTalkError('provider')
-        # Department lists can omit avatar/title. Read each unique member's official
-        # detail once, retaining memberships discovered through all authorized pages.
-        for userid, listed in list(people.items()):
-            detail = member(self.call(token, 'topapi/v2/user/get', {'userid': userid, 'language': 'zh_CN'}))
-            if detail['userid'] != userid or (listed['subject'] and detail['subject'] != listed['subject']):
-                raise DingTalkError('provider')
-            detail['department_ids'] = list(dict.fromkeys(detail['department_ids'] + listed['department_ids']))
-            people[userid] = detail
-        for department in departments.values():
-            visited, current = set(), department['id']
-            while current in departments:
-                if current in visited:
-                    raise DingTalkError('provider')
-                visited.add(current)
-                current = departments[current]['parent_id']
-        # Only readable nodes are named. Missing ancestors remain multiple roots.
-        for person in people.values():
-            person['departments'] = with_paths([departments[d] for d in person['department_ids'] if d in departments], list(departments.values()))
-        return {'departments': list(departments.values()), 'members': list(people.values())}
+            attempted.add(dept)
+            if dept not in known:
+                token = token or self.token()
+                try:
+                    value = self.call(token, 'topapi/v2/department/get', {'dept_id': int(dept), 'language': 'zh_CN'})
+                except _TokenFailure:
+                    raise
+                except DingTalkError:
+                    continue  # Only readable nodes can contribute names to the path.
+                if not isinstance(value, dict) or not text(value.get('name')):
+                    continue
+                known[dept] = {'id': dept, 'name': text(value['name']), 'parent_id': _parent_id(value)}
+            pending.insert(0, known[dept]['parent_id'])
+        memberships = [known[d] for d in person['department_ids'] if d in known]
+        return person | {'departments': with_paths(memberships, list(known.values()))}
+
+    def fetch(self, progress=None):
+        from dingtalk_fetch import DirectoryFetch
+        return DirectoryFetch(self, progress).run()
 
 
 def with_paths(memberships, departments):
-    lookup = {str(d['id']): d for d in departments}
+    if all(d.get('path') for d in memberships):
+        return memberships
+    lookup = departments if isinstance(departments, dict) else {str(d['id']): d for d in departments}
     result = []
     for department in memberships:
         if department.get('path'):
@@ -172,7 +163,7 @@ def with_paths(memberships, departments):
             seen.add(current)
             item = lookup[current]
             parts.insert(0, item['name'])
-            current = str(item.get('parent_id', '0'))
+            current = _parent_id(item)
         result.append(department | {'path': ' / '.join(parts), 'incomplete': current not in ('', '0')})
     return result
 
@@ -186,24 +177,49 @@ def schema(db):
         current TEXT NOT NULL, created INTEGER NOT NULL);''')
 
 
+class ProfileReader:
+    """Request-local indexes. No account, permission or profile survives this read."""
+    def __init__(self, db, *, batch=False):
+        self.db = db
+        self.departments = {}
+        self.links = None
+        if batch:
+            self.links = {}
+            for link in db.execute("SELECT account,corp,client FROM external_identity WHERE provider='dingtalk' ORDER BY rowid"):
+                self.links.setdefault(link['account'], (link['corp'], link['client']))
+
+    def profile(self, row, profile):
+        if profile and (row['deleted_at'] or row['departed_at']):
+            nodes = profile.get('departments', [])
+            return profile | {'departments': with_paths(nodes, nodes)}
+        if profile and all(d.get('path') for d in profile.get('departments', [])):
+            return profile
+        if self.links is None:
+            link = self.db.execute("SELECT corp,client FROM external_identity WHERE provider='dingtalk' "
+                                   "AND account=? ORDER BY rowid LIMIT 1", (row['id'],)).fetchone()
+            key = tuple(link) if link else None
+        else:
+            key = self.links.get(row['id'])
+        if not profile:
+            return {'source': 'dingtalk', 'avatar': '', 'title': '', 'departments': [], 'department_ids': []} if key else {}
+        if key and key not in self.departments:
+            cached = self.db.execute('SELECT snapshot FROM dingtalk_directory WHERE corp=? AND client=?', key).fetchone()
+            self.departments[key] = {str(d['id']): d for d in json.loads(cached['snapshot']).get('departments', [])} if cached else None
+        lookup = self.departments.get(key)
+        nodes = profile.get('departments', [])
+        return profile | {'departments': with_paths(nodes, lookup if lookup is not None else nodes)}
+
+
 def profile_for(db, account):
     row = db.execute('SELECT * FROM account WHERE id=?', (account,)).fetchone()
-    profile = json.loads(row['profile']) if row else {}
-    if not profile and db.execute("SELECT 1 FROM external_identity WHERE provider='dingtalk' AND account=?", (account,)).fetchone():
-        profile = {'source': 'dingtalk', 'avatar': '', 'title': '', 'departments': [], 'department_ids': []}
-    result = {k: v for k, v in profile.items() if k in {'source', 'avatar', 'title', 'department_ids', 'departments', 'synced'}}
-    departments = result.get('departments', [])
-    if row and not row['deleted_at'] and not row['departed_at']:
-        ext = db.execute("SELECT corp,client FROM external_identity WHERE provider='dingtalk' AND account=? LIMIT 1", (account,)).fetchone()
-        cached = db.execute('SELECT snapshot FROM dingtalk_directory WHERE corp=? AND client=?', tuple(ext)).fetchone() if ext else None
-        if cached:
-            departments = json.loads(cached['snapshot']).get('departments', [])
-    if result:
-        result['departments'] = with_paths(result.get('departments', []), departments)
-    return result
+    if not row:
+        return {}
+    profile = json.loads(row['profile'])
+    safe = {k: v for k, v in profile.items() if k in {'source', 'avatar', 'title', 'department_ids', 'departments', 'synced'}}
+    return ProfileReader(db).profile(row, safe)
 
 
-def save_profile(db, corp, client, person):
+def save_profile(db, corp, client, person, *, pending_departments=False):
     row = db.execute("SELECT account FROM external_identity WHERE provider='dingtalk' AND corp=? AND client=? AND subject=?",
                      (corp, client, person['subject'])).fetchone()
     if row:
@@ -211,10 +227,12 @@ def save_profile(db, corp, client, person):
         if account['deleted_at'] or account['departed_at']:
             return
         value = {k: person[k] for k in ('avatar', 'title', 'department_ids', 'departments')}
-        value.update(source='dingtalk', corp=corp, client=client, synced=int(time.time()))
+        value.update(source='dingtalk', corp=corp, client=client)
+        if not pending_departments:
+            value['synced'] = int(time.time())
         previous = json.loads(account['profile'])
         changed = account['name'] != person['name'] or any(previous.get(k) != value.get(k) for k in ('avatar', 'title', 'department_ids', 'departments'))
-        db.execute('UPDATE account SET name=?,profile=?,revision=revision+? WHERE id=?', (person['name'], json.dumps(value), int(changed), row['account']))
+        db.execute("UPDATE account SET name=?,profile=?,profile_error='',revision=revision+? WHERE id=?", (person['name'], json.dumps(value), int(changed), row['account']))
         if changed:
             from personnel import audit
             audit(db, None, {'id': account['id'], 'name': person['name'], 'login': account['login']}, '同步人员资料', {'name': account['name'], 'profile': {k: v for k, v in previous.items() if k not in ('corp', 'client')}}, {'name': person['name'], 'profile': {k: v for k, v in value.items() if k not in ('corp', 'client')}})
@@ -233,49 +251,98 @@ def migrate_logins(db):
 
 def read(identity, service, cookie):
     with identity.db() as db:
+        db.execute('BEGIN')
         identity._admin(db, cookie)
         c = service.config
         row = db.execute('SELECT * FROM dingtalk_directory WHERE corp=? AND client=?', (c.corp_id, c.client_id)).fetchone() if c else None
         result = json.loads(row['snapshot']) if row else {'departments': [], 'members': []}
-        from personnel import upsert_member, member_id
-        for person in result['members']:
-            mapped = db.execute("SELECT account FROM external_identity WHERE provider='dingtalk' AND corp=? AND client=? AND subject=?",
-                                (c.corp_id, c.client_id, person['subject'])).fetchone() if c else None
-            person['account_id'] = mapped['account'] if mapped else None
-            person['departments'] = with_paths(person.get('departments', []), result['departments'])
-            ledger = db.execute('SELECT * FROM personnel_member WHERE corp=? AND client=? AND subject=? AND (?!=\'\' OR userid=?) LIMIT 1', (c.corp_id, c.client_id, person.get('subject', ''), person.get('subject', ''), person['userid'])).fetchone() if c else None
-            person.update(member_id=ledger['id'] if ledger else '', revision=ledger['revision'] if ledger else 0, banned=bool(ledger['banned']) if ledger else False, directory_missing=bool(ledger['missing']) if ledger else False)
-            person.pop('subject', None)
-        present = {p['member_id'] for p in result['members']}
+        mapped, ledger_by_key = {}, {}
         if c:
-            for ledger in db.execute('SELECT * FROM personnel_member WHERE corp=? AND client=? AND missing=1', (c.corp_id, c.client_id)).fetchall():
-                if ledger['id'] not in present:
-                    mapped = db.execute("SELECT account FROM external_identity WHERE provider='dingtalk' AND corp=? AND client=? AND subject=?", (c.corp_id, c.client_id, ledger['subject'])).fetchone()
-                    result['members'].append({'userid': ledger['userid'], 'member_id': ledger['id'], 'name': ledger['name'], **json.loads(ledger['profile']), 'account_id': mapped['account'] if mapped else None, 'revision': ledger['revision'], 'banned': bool(ledger['banned']), 'directory_missing': True})
+            key = (c.corp_id, c.client_id)
+            mapped = {r['subject']: r['account'] for r in db.execute(
+                "SELECT subject,account FROM external_identity WHERE provider='dingtalk' AND corp=? AND client=?", key)}
+            for ledger in db.execute('SELECT * FROM personnel_member WHERE corp=? AND client=? ORDER BY rowid', key):
+                ledger_by_key.setdefault((ledger['subject'], '' if ledger['subject'] else ledger['userid']), ledger)
+        nodes = {str(d['id']): d for d in result['departments']}
+        present = set()
+        for person in result['members']:
+            subject = person.pop('subject', '')
+            person['account_id'] = mapped.get(subject) if subject else None
+            person['departments'] = with_paths(person.get('departments', []), nodes)
+            ledger = ledger_by_key.get((subject, '' if subject else person['userid']))
+            person.update(member_id=ledger['id'] if ledger else '', revision=ledger['revision'] if ledger else 0,
+                          banned=bool(ledger and ledger['banned']), directory_missing=bool(ledger and ledger['missing']))
+            present.add(person['member_id'])
+        for ledger in ledger_by_key.values():
+            if ledger['missing'] and ledger['id'] not in present:
+                result['members'].append({'userid': ledger['userid'], 'member_id': ledger['id'], 'name': ledger['name'],
+                    **json.loads(ledger['profile']), 'account_id': mapped.get(ledger['subject']) if ledger['subject'] else None,
+                    'revision': ledger['revision'], 'banned': bool(ledger['banned']), 'directory_missing': True})
         summary = db.execute('SELECT summary FROM personnel_sync WHERE corp=? AND client=?', (c.corp_id, c.client_id)).fetchone() if c else None
         result['summary'] = json.loads(summary['summary']) if summary else None
         return result | {'enabled': bool(c), 'synced': row['synced'] if row else None, 'error': row['error'] if row else ''}
 
 
-def sync(identity, service, cookie):
+def sync(identity, service, cookie, *, protect_scope=False):
     with identity.db() as db:
         identity._admin(db, cookie)
     directory = service.directory
+    c = service.config
+    if not c:
+        raise DingTalkError('disabled')
     if not directory.lock.acquire(blocking=False):
         raise ValueError('正在同步钉钉，请稍后刷新。')
     try:
-        snapshot = directory.fetch()
-        c = service.config
+        _sync_locked(identity, service, cookie, c, protect_scope=protect_scope)
+    finally:
+        directory.lock.release()
+    return read(identity, service, cookie)
+
+
+def _linked_accounts(db, config):
+    return db.execute("""SELECT a.id,a.revision,a.profile,a.directory_missing,a.deleted_at,a.departed_at,e.subject
+                         FROM account a JOIN external_identity e ON a.id=e.account
+                         WHERE e.provider='dingtalk' AND e.corp=? AND e.client=?""", (config.corp_id, config.client_id))
+
+
+def _sync_locked(identity, service, cookie, c, progress=None, accepted=None, *, protect_scope=True):
+    try:
+        directory = service.directory
+        if c != service.config:
+            raise DingTalkError('provider')
+        # Read versions without holding a transaction across DingTalk requests.
+        with identity.db() as db:
+            versions = {a['subject']: ProfileRefresh._guard(a) for a in _linked_accounts(db, c)}
+        snapshot = directory.fetch(progress=progress) if progress else directory.fetch()
+        if progress:
+            progress('saving', departments=len(snapshot['departments']), members=len(snapshot['members']))
         with identity.db() as db:
             db.execute('BEGIN IMMEDIATE')
+            if c != service.config:
+                raise DingTalkError('provider')
             actor = identity._admin(db, cookie)  # Recheck live privileges after network I/O.
-            from personnel import upsert_member, member_id, audit, encode
+            if protect_scope:
+                _check_scope(db, c, snapshot, accepted)
+            from personnel import upsert_member, audit, encode
             previous = {r['id']: dict(r) for r in db.execute('SELECT * FROM personnel_member WHERE corp=? AND client=?', (c.corp_id, c.client_id))}
+            verified = {row['subject']: row for row in previous.values() if row['subject']}
+            known_ids = {row['userid'] for row in verified.values()}
             db.execute('UPDATE personnel_member SET missing=1 WHERE corp=? AND client=?', (c.corp_id, c.client_id))
             summary = {'departments': len(snapshot['departments']), 'members': len(snapshot['members']), 'new_members': 0, 'changed_members': 0, 'missing_members': 0, 'returned_members': 0, 'frozen_skipped': 0}
+            nodes = {d['id']: d for d in snapshot['departments']}
             found = set()
             for p in snapshot['members']:
-                p['departments'] = with_paths(p.get('departments', []), snapshot['departments'])
+                if not p['subject'] and p['userid'] in known_ids:
+                    raise DingTalkError('provider')
+                absent = p.pop('_absent', ())
+                if absent and p['subject']:
+                    linked = identity.dingtalk_account(db, c.corp_id, c.client_id, p['subject'])
+                    saved = linked or verified.get(p['subject'])
+                    if saved:
+                        fields = json.loads(saved['profile'])
+                        for field in absent:
+                            p[field] = fields.get(field, '')
+                p['departments'] = with_paths(p.get('departments', []), nodes)
                 mid = upsert_member(db, c.corp_id, c.client_id, p, int(time.time())); found.add(mid)
                 old = previous.get(mid)
                 summary['new_members'] += int(old is None)
@@ -283,29 +350,32 @@ def sync(identity, service, cookie):
                 summary['changed_members'] += int(bool(old and (old['name'] != p['name'] or any(json.loads(old['profile']).get(k) != p.get(k) for k in ('avatar', 'title', 'departments')))))
             summary['missing_members'] = len(set(previous) - found)
             subjects = {p['subject'] for p in snapshot['members'] if p['subject']}
-            for a in db.execute("SELECT a.*,e.subject FROM account a JOIN external_identity e ON a.id=e.account WHERE e.provider='dingtalk' AND e.corp=? AND e.client=?", (c.corp_id, c.client_id)).fetchall():
+            unchanged = set()
+            for a in _linked_accounts(db, c).fetchall():
+                summary['frozen_skipped'] += int(bool(a['deleted_at'] or a['departed_at']))
+                if versions.get(a['subject']) != ProfileRefresh._guard(a):
+                    continue
+                unchanged.add(a['subject'])
                 missing = int(a['subject'] not in subjects)
                 if missing != a['directory_missing']:
                     db.execute('UPDATE account SET directory_missing=?,revision=revision+1 WHERE id=?', (missing, a['id']))
-                summary['frozen_skipped'] += int(bool(a['deleted_at'] or a['departed_at']))
             db.execute('INSERT INTO dingtalk_directory VALUES (?,?,?,?,?) ON CONFLICT(corp,client) DO UPDATE SET snapshot=excluded.snapshot,synced=excluded.synced,error=excluded.error',
                        (c.corp_id, c.client_id, json.dumps(snapshot), int(time.time()), ''))
             for person in snapshot['members']:
-                if person['subject']:
+                if person['subject'] in unchanged:
                     save_profile(db, c.corp_id, c.client_id, person)
             migrate_logins(db)
             db.execute('INSERT INTO personnel_sync VALUES (?,?,?) ON CONFLICT(corp,client) DO UPDATE SET summary=excluded.summary', (c.corp_id, c.client_id, encode(summary)))
+            if c != service.config:
+                raise DingTalkError('provider')
             audit(db, actor, {'id': 'directory', 'name': '钉钉通讯录', 'login': ''}, '同步通讯录', {}, summary)
     except DingTalkError:
-        if service.config:
+        if c == service.config:
             with identity.db() as db:
-                c = service.config
                 db.execute('UPDATE dingtalk_directory SET error=? WHERE corp=? AND client=?',
                            ('本次同步失败，已保留上次成功资料。请检查通讯录权限和数据范围后重试。', c.corp_id, c.client_id))
                 from personnel import audit
                 actor = identity._admin(db, cookie)
                 audit(db, actor, {'id': 'directory', 'name': '钉钉通讯录', 'login': ''}, '同步通讯录失败', {}, {'result': '保留上次成功资料'}, result='失败')
         raise
-    finally:
-        directory.lock.release()
-    return read(identity, service, cookie)
+    return summary

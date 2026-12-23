@@ -73,9 +73,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
     await page.getByRole('alert').filter({ hasText: '请使用本企业' }).waitFor()
     mode = 'success'
     await page.getByRole('checkbox', { name: '保持登录' }).check()
+    let sessionReads = 0
+    const countSession = request => { if (new URL(request.url()).pathname === '/platform/session') sessionReads++ }
+    page.on('request', countSession)
     await scan.click()
     await authorize()
-    await page.waitForFunction(async () => (await fetch('/platform/session')).ok)
+    await page.locator('#work-overview h1').waitFor({ state: 'visible' })
+    page.off('request', countSession)
+    assert.equal(sessionReads, 1)
     const account = await (await context.request.get(source.url + '/platform/session')).json()
     assert.equal(account.role, 'user')
     assert.deepEqual(account.tags, ['企划'])

@@ -47,9 +47,9 @@
       "category": "existing",
       "component": "web/src/components/personnel-page.tsx",
       "protectedCore": null,
-      "screenId": "8251621ba40c4f13b7a41a54503760ba",
+      "screenId": "2dffbf7222d743cdab08f77fad3139ff",
       "screenInstanceId": null,
-      "status": "verified",
+      "status": "implemented",
       "m1Optimization": {
         "status": "verified",
         "selected": "P1",
@@ -267,6 +267,15 @@
             390
           ]
         }
+      },
+      "syncBackground20261223": {
+        "status": "implemented",
+        "selected": "B",
+        "userConfirmed": true,
+        "screenId": "2dffbf7222d743cdab08f77fad3139ff",
+        "baselineScreenId": "8251621ba40c4f13b7a41a54503760ba",
+        "scope": "人员管理页头下方，钉钉后台同步五步进度与真实计数",
+        "artifacts": "artifacts/stitch-tmp/dingtalk-sync-20261223/"
       },
       "syncFeedback20261214": {
         "status": "verified",
