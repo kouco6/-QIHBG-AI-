@@ -21,6 +21,7 @@ class DirectoryFetch:
         self.supplied = {}
         self.cooldown = 0
         self.lock = threading.Lock()
+        self.stopped = threading.Event()
 
     def report(self, phase, **counts):
         if self.progress:
@@ -30,7 +31,7 @@ class DirectoryFetch:
         for attempt in range(3):
             while (delay := self.cooldown - time.monotonic()) > 0:
                 time.sleep(delay)
-            if self.config != self.directory.service.config:
+            if self.stopped.is_set() or self.config != self.directory.service.config:
                 raise DingTalkError('provider')
             try:
                 return self.directory.call(self.token, endpoint, body)
@@ -90,10 +91,16 @@ class DirectoryFetch:
                 raise DingTalkError('provider')
 
     def _map(self, pool, fn, values):
+        def read(value):
+            try:
+                return fn(value)
+            except Exception:
+                self.stopped.set()
+                raise
         # Only one wave can be in flight when a page or identity check fails.
         for start in range(0, len(values), self.WORKERS):
             batch = values[start:start + self.WORKERS]
-            yield from zip(batch, pool.map(fn, batch))
+            yield from zip(batch, pool.map(read, batch))
 
     def _tree(self, pool, roots):
         pending = {self._id(root): None for root in roots}
@@ -172,7 +179,9 @@ class DirectoryFetch:
         if not roots and not direct:
             raise DingTalkError('provider')
         with ThreadPoolExecutor(self.WORKERS, thread_name_prefix='dingtalk-sync') as pool:
+            self.report('departments')
             self._tree(pool, roots)
+            self.report('members')
             for dept, rows in self._map(pool, self._pages, list(self.departments)):
                 for raw in rows:
                     self._collect(raw, dept)
@@ -180,6 +189,8 @@ class DirectoryFetch:
             for uid in direct:
                 if uid not in self.people:
                     self.details[uid] = None
+            if self.details:
+                self.report('details', checked=0, required=len(self.details))
             for index, (uid, (detail, raw)) in enumerate(self._map(pool, self._detail, list(self.details)), 1):
                 listed = self.people.get(uid, {})
                 if listed.get('subject') and detail['subject'] != listed['subject']:

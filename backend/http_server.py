@@ -373,12 +373,15 @@ class Handler(BaseHTTPRequestHandler):
                     if path == '/platform/accounts/events' and self.command in {'GET', 'HEAD'}:
                         return self._json(200, personnel.events(identity, cookie, parse_qs(urlsplit(self.path).query)))
                     return self._error(405, '不支持此操作。')
+                from dingtalk_sync_jobs import PREFIX as jobs_prefix, handle as handle_jobs
+                if path == jobs_prefix or path.startswith(jobs_prefix + '/'):
+                    return handle_jobs(self, path, cookie)
                 if path in {'/platform/accounts/directory', '/platform/accounts/directory/sync'}:
                     from dingtalk_directory import read, sync
                     try:
                         if path.endswith('/sync') and self.command == 'POST':
                             self._body_json()
-                            return self._json(200, sync(identity, self.server.dingtalk, cookie))
+                            return self._json(200, sync(identity, self.server.dingtalk, cookie, protect_scope=True))
                         if not path.endswith('/sync') and self.command in {'GET', 'HEAD'}:
                             return self._json(200, read(identity, self.server.dingtalk, cookie))
                         return self._error(405, '不支持此操作。')

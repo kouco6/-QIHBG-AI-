@@ -75,7 +75,7 @@ export default function App() {
     return () => { window.clearInterval(timer); window.removeEventListener('online', sync) }
   }, [signedIn, account?.id])
   const registerGuard = useCallback((guard: LeaveGuard | null) => { leaveGuard.current = guard }, [])
-  const refreshAccount = useCallback(async () => {
+  const refreshAccount = useCallback(async (reportFailure = false) => {
     try {
       const next = await platformApi<PlatformAccount>('/platform/session')
       setAccount(next)
@@ -85,9 +85,14 @@ export default function App() {
     } catch (reason) {
       if (reason instanceof PlatformApiError && reason.status === 401) { setAccount(null); setSignedIn(false); setSessionError('') }
       else setSessionError('无法更新账号状态，请检查连接后重试。')
+      if (reportFailure) throw reason
     }
   }, [])
-  useEffect(() => { void refreshAccount() }, [refreshAccount])
+  useEffect(() => {
+    let mounted = true
+    queueMicrotask(() => { if (mounted) void refreshAccount() })
+    return () => { mounted = false }
+  }, [refreshAccount])
   useEffect(() => {
     const logout = async () => {
       if (leaveGuard.current && !await leaveGuard.current()) return

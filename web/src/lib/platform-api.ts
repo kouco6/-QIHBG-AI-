@@ -61,3 +61,17 @@ export class PlatformApiError extends Error {
   constructor(message: string, status: number) { super(message); this.name = "PlatformApiError"; this.status = status }
 }
 
+
+export type DirectoryJob = {
+  id: string
+  state: 'running' | 'complete' | 'failed' | 'review'
+  phase: 'scope' | 'departments' | 'members' | 'details' | 'saving'
+  startedAt: number
+  finishedAt?: number
+  departments: number
+  members: number
+  checked?: number
+  required?: number
+  summary?: PersonnelDirectory['summary']
+  message?: string
+}

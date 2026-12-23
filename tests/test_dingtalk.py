@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import threading
+import time
 from types import SimpleNamespace
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -132,9 +133,9 @@ class DingTalkHttpTests(unittest.TestCase):
         self.thread.join()
         self.assertTrue(self.server.dingtalk.directory.refresh.wait_idle(2))
 
-    def req(self, path, cookie='', method='GET', headers=None):
+    def req(self, path, cookie='', method='GET', headers=None, body=None):
         connection = http.client.HTTPConnection('127.0.0.1', self.port, timeout=3)
-        connection.request(method, path, headers={'Cookie': cookie, **(headers or {})})
+        connection.request(method, path, body=body, headers={'Cookie': cookie, **(headers or {})})
         response = connection.getresponse()
         result = response.status, response.read(), response.getheaders()
         connection.close()
@@ -162,6 +163,29 @@ class DingTalkHttpTests(unittest.TestCase):
         cookies = [v.split(';')[0] for k, v in headers if k == 'Set-Cookie' and v.startswith('bg_platform_session=')]
         self.assertEqual(len(cookies), 1)
         return cookies[0], headers
+
+    def test_directory_job_http_authorization_and_poll(self):
+        path = '/platform/accounts/directory/sync-jobs'
+        headers = {'Origin': f'http://127.0.0.1:{self.port}', 'Content-Type': 'application/json'}
+        self.assertEqual(self.req(path+'/current')[0], 401)
+        cookie, _ = self.login()
+        self.assertEqual(self.req(path+'/current', cookie)[0], 403)
+        self.assertEqual(self.req(path, cookie, 'POST', headers, '{}')[0], 403)
+        with self.identity.db() as db:
+            db.execute("UPDATE account SET role='admin'")
+        self.assertEqual(self.req(path, cookie, 'POST')[0], 403)
+        self.assertIsNone(json.loads(self.req(path+'/current', cookie)[1]))
+        with patch.object(self.server.dingtalk.directory, 'fetch', return_value={'members': [], 'departments': []}):
+            status, data, _ = self.req(path, cookie, 'POST', headers, '{}')
+            self.assertEqual(status, 202)
+            key = json.loads(data)['id']
+            for _ in range(100):
+                job = json.loads(self.req(path+'/'+key, cookie)[1])
+                if job['state'] != 'running':
+                    break
+                time.sleep(.01)
+            self.assertEqual(job['state'], 'complete')
+            self.assertEqual(job['summary']['members'], 0)
 
     def test_new_normal_account_uses_platform_session_and_repeated_login_reuses_it(self):
         cookie, headers = self.login()

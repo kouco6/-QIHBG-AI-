@@ -1,17 +1,16 @@
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react'
+import {usePersonnelSync} from './use-personnel-sync'
 import {actionToast} from '@capability-ui/action-toast'
 import {platformApi,PlatformApiError,type PlatformAccount,type PersonnelDirectory} from '@/lib/platform-api'
 import {describe,inPersonnelView,type PersonnelView,type PersonForm} from '@/data/personnel'
 import type {PersonnelPageProps} from '@/components/personnel-page'
 export const personnelWrite=<T,>(path:string,method:'POST'|'PATCH',body:object,signal?:AbortSignal)=>platformApi<T>(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body),retryOnNetworkError:false,signal})
 export type PersonnelEdit={person:PlatformAccount;kind:'name'|'permissions';name:string;role:'admin'|'user';tags:string[]}
-export type PersonnelSyncState={phase:'syncing'|'refreshing'|'complete'|'failed'|'refresh-failed'|'unknown';startedAt:number;startedClock:number;finishedAt?:number;durationMs?:number;summary?:PersonnelDirectory['summary'];previousSynced:number|null;message?:string}
 export function usePersonnel({account,refreshAccount,registerGuard}:PersonnelPageProps){
  const [people,setPeople]=useState<PlatformAccount[]>([]),[directory,setDirectory]=useState<PersonnelDirectory>({enabled:false,synced:null,error:'',departments:[],members:[]})
  const [view,setView]=useState<PersonnelView>('current'),[department,setDepartment]=useState('all'),[includeSub,setIncludeSub]=useState(true),[missingOnly,setMissingOnly]=useState(false)
  const [query,setQuery]=useState(''),[roles,setRoles]=useState<string[]>([]),[tags,setTags]=useState<string[]>([]),[states,setStates]=useState<string[]>([])
- const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[syncing,setSyncing]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
- const [syncStatus,setSyncStatus]=useState<PersonnelSyncState|null>(null),syncLock=useRef(false)
+ const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const [profileId,setProfileId]=useState<string|null>(null),[tab,setTab]=useState('info'),[edit,setEdit]=useState<PersonnelEdit|null>(null)
  const [form,setForm]=useState<PersonForm|null>(null),[resetting,setResetting]=useState<PlatformAccount|null>(null),[password,setPassword]=useState(''),[confirmPassword,setConfirmPassword]=useState(''),[formError,setFormError]=useState('')
  const [guardOpen,setGuardOpen]=useState(false)
@@ -21,10 +20,18 @@ export function usePersonnel({account,refreshAccount,registerGuard}:PersonnelPag
  const dirty=!!(edit&&(edit.name!==edit.person.name||edit.role!==edit.person.role||JSON.stringify(edit.tags)!==JSON.stringify(edit.person.tags)))||!!(form&&(form.name||form.login||form.password||form.tags.length))||!!(resetting&&(password||confirmPassword))
  const load=useCallback(async(options?:{silent?:boolean})=>{const request=++seq.current;setLoading(true);try{const [result,org]=await Promise.all([platformApi<{items:PlatformAccount[]}>('/platform/accounts'),platformApi<PersonnelDirectory>('/platform/accounts/directory')]);if(!mounted.current||request!==seq.current)return
  const ids=new Set(result.items.map(p=>p.id));const extra:PlatformAccount[]=org.members.filter(p=>!p.account_id||!ids.has(p.account_id)).map(p=>({id:p.member_id||'directory-'+p.userid,name:p.name,login:'',active:false,role:'user',tags:[],modules:[],must_change_password:false,unregistered:true,login_method:'dingtalk',revision:p.revision||0,banned:p.banned,directory_missing:p.directory_missing,profile:{source:'dingtalk',avatar:p.avatar,title:p.title,department_ids:p.department_ids,departments:p.departments,synced:org.synced||undefined}}))
- const combined=[...result.items,...extra];setPeople(combined);setDirectory(org);setError('');return combined
+ const combined=[...result.items,...extra];setPeople(combined);setDirectory(org);setDepartment(id=>['all','local','unassigned'].includes(id)||org.departments.some(d=>d.id===id)?id:'all');setError('');return combined
  }catch(e){if(mounted.current&&request===seq.current&&!options?.silent)setError(describe(e));if(e instanceof PlatformApiError&&[401,403].includes(e.status))await refreshRef.current()}finally{if(mounted.current&&request===seq.current)setLoading(false)}},[])
  useEffect(()=>{mounted.current=true;queueMicrotask(()=>{if(mounted.current)void load()});return()=>{mounted.current=false;guardResolver.current?.(false)}},[load])
- const confirmLeave=useCallback(()=>{if(busy||syncing)return Promise.resolve(false);if(!dirty)return Promise.resolve(true);if(guardResolver.current)return Promise.resolve(false);setGuardOpen(true);return new Promise<boolean>(resolve=>{guardResolver.current=resolve})},[busy,syncing,dirty])
+ const confirmLeave=useCallback(()=>{if(busy)return Promise.resolve(false);if(!dirty)return Promise.resolve(true);if(guardResolver.current)return Promise.resolve(false);setGuardOpen(true);return new Promise<boolean>(resolve=>{guardResolver.current=resolve})},[busy,dirty])
+ const sync=usePersonnelSync({owner:account.id,busy,previousSynced:directory.synced,confirmLeave,refreshAccount,
+  clear:()=>{setError('');setNotice('')},
+  refresh:async()=>{
+   if(!await load({silent:true}))throw new Error('人员列表读取失败，请重试刷新。')
+   if(mounted.current)await refreshAccount(true)
+  },
+ })
+ const {syncing}=sync
  useEffect(()=>{registerGuard(confirmLeave);return()=>registerGuard(null)},[confirmLeave,registerGuard])
  useEffect(()=>{const fn=()=>{if(!busy&&!syncing&&!dirty&&!profileId&&!form&&!resetting)void load()};window.addEventListener('focus',fn);return()=>window.removeEventListener('focus',fn)},[busy,syncing,dirty,profileId,form,resetting,load])
  useEffect(()=>{const fn=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',fn);return()=>window.removeEventListener('beforeunload',fn)},[dirty])
@@ -45,36 +52,6 @@ export function usePersonnel({account,refreshAccount,registerGuard}:PersonnelPag
  const viewPeople=useMemo(()=>people.filter(p=>inPersonnelView(p,view)),[people,view]);const selectedIds=includeSub?descendants(department):new Set([department]);const validDeptIds=new Set(directory.departments.map(d=>d.id))
  const filtered=viewPeople.filter(p=>(department==='all'||(department==='local'?p.login_method==='password':department==='unassigned'?p.profile?.source==='dingtalk'&&!p.profile.department_ids?.some(id=>validDeptIds.has(id)):p.profile?.department_ids?.some(id=>selectedIds.has(id))))&&(!missingOnly||p.directory_missing)&&(!query.trim()||`${p.name} ${p.login} ${p.profile?.title||''} ${(p.profile?.departments||[]).map(d=>d.path||d.name).join(' ')}`.toLowerCase().includes(query.toLowerCase().trim()))&&(!roles.length||!p.unregistered&&roles.includes(p.role))&&(!tags.length||tags.some(t=>p.tags.includes(t)))&&(!states.length||states.includes(p.unregistered?'unregistered':p.active?'active':'inactive')))
  const departmentName=department==='all'?'全部人员':department==='local'?'本地账号':department==='unassigned'?'暂未归属部门':directory.departments.find(d=>d.id===department)?.name||'部门不在当前范围'
- const finishSync=(run:PersonnelSyncState,phase:PersonnelSyncState['phase'],message?:string)=>{
-  if(mounted.current)setSyncStatus({...run,phase,message,finishedAt:Date.now(),durationMs:Math.max(0,performance.now()-run.startedClock)})
- }
- const refreshSync=async(run:PersonnelSyncState)=>{
-  if(mounted.current)setSyncStatus({...run,phase:'refreshing',finishedAt:undefined,durationMs:undefined,message:undefined})
-  try{const items=await load({silent:true});if(!items)throw new Error('人员列表读取失败，请重试刷新。');await refreshRef.current();finishSync(run,'complete')}
-  catch(e){finishSync(run,'refresh-failed',describe(e))}
- }
- const syncDirectory=async()=>{
-  if(busy||syncing||syncLock.current)return
-  syncLock.current=true
-  try{
-   if(!await confirmLeave())return
-   const run:PersonnelSyncState={phase:'syncing',startedAt:Date.now(),startedClock:performance.now(),previousSynced:directory.synced}
-   setSyncing(true);setError('');setNotice('');setSyncStatus(run)
-   try{
-    const org=await personnelWrite<PersonnelDirectory>('/platform/accounts/directory/sync','POST',{})
-    if(!mounted.current)return
-    setDirectory(org);await refreshSync({...run,summary:org.summary})
-   }catch(e){finishSync(run,e instanceof PlatformApiError&&e.status>0?'failed':'unknown',describe(e));if(e instanceof PlatformApiError&&[401,403].includes(e.status))await refreshRef.current()}
-  }finally{syncLock.current=false;if(mounted.current)setSyncing(false)}
- }
- const retrySyncRefresh=async()=>{
-  if(!syncStatus||syncStatus.phase!=='refresh-failed'||busy||syncing||syncLock.current)return
-  syncLock.current=true
-  // The directory write already succeeded; retry only the read, retaining the original start time.
-  try{if(!await confirmLeave())return;setSyncing(true);await refreshSync(syncStatus)}
-  finally{syncLock.current=false;if(mounted.current)setSyncing(false)}
- }
- const dismissSync=()=>{if(!syncLock.current)setSyncStatus(null)}
- return {account,people,directory,view,setView,department,setDepartment,includeSub,setIncludeSub,missingOnly,setMissingOnly,query,setQuery,roles,setRoles,tags,setTags,states,setStates,loading,busy,setBusy,syncing,syncStatus,retrySyncRefresh,dismissSync,error,setError,notice,setNotice,profile,tab,edit,setEdit,form,setForm,resetting,password,setPassword,confirmPassword,setConfirmPassword,formError,setFormError,guardOpen,resolveGuard,dirty,load,afterWrite,selectProfile,changeTab,beginEdit,saveEdit,savePerson,resetPassword,openCreate,closeForm,openReset,descendants,viewPeople,filtered,departmentName,syncDirectory,confirmLeave,discard}
+ return {account,people,directory,view,setView,department,setDepartment,includeSub,setIncludeSub,missingOnly,setMissingOnly,query,setQuery,roles,setRoles,tags,setTags,states,setStates,loading,busy,setBusy,...sync,error,setError,notice,setNotice,profile,tab,edit,setEdit,form,setForm,resetting,password,setPassword,confirmPassword,setConfirmPassword,formError,setFormError,guardOpen,resolveGuard,dirty,load,afterWrite,selectProfile,changeTab,beginEdit,saveEdit,savePerson,resetPassword,openCreate,closeForm,openReset,descendants,viewPeople,filtered,departmentName,confirmLeave,discard}
 }
 export type PersonnelController=ReturnType<typeof usePersonnel>

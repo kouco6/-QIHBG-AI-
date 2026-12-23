@@ -6,6 +6,7 @@ import time
 from urllib.parse import urlencode, urlsplit
 from dingtalk import DingTalkError
 from dingtalk_refresh import ProfileRefresh
+from dingtalk_sync_jobs import SyncJobs, _check_scope
 from account_initials import available_login
 
 
@@ -51,6 +52,7 @@ class Directory:
         self._token_lock = threading.Lock()
         self._cached = None
         self.refresh = ProfileRefresh(self)
+        self.jobs = SyncJobs(self)
 
     def token(self, rejected=None):
         c = self.service.config
@@ -281,7 +283,7 @@ def read(identity, service, cookie):
         return result | {'enabled': bool(c), 'synced': row['synced'] if row else None, 'error': row['error'] if row else ''}
 
 
-def sync(identity, service, cookie):
+def sync(identity, service, cookie, *, protect_scope=False):
     with identity.db() as db:
         identity._admin(db, cookie)
     directory = service.directory
@@ -291,18 +293,34 @@ def sync(identity, service, cookie):
     if not directory.lock.acquire(blocking=False):
         raise ValueError('正在同步钉钉，请稍后刷新。')
     try:
-        snapshot = directory.fetch()
+        _sync_locked(identity, service, cookie, c, protect_scope=protect_scope)
+    finally:
+        directory.lock.release()
+    return read(identity, service, cookie)
+
+
+def _sync_locked(identity, service, cookie, c, progress=None, accepted=None, *, protect_scope=True):
+    try:
+        directory = service.directory
+        if c != service.config:
+            raise DingTalkError('provider')
+        snapshot = directory.fetch(progress=progress) if progress else directory.fetch()
+        if progress:
+            progress('saving', departments=len(snapshot['departments']), members=len(snapshot['members']))
         with identity.db() as db:
             db.execute('BEGIN IMMEDIATE')
             if c != service.config:
                 raise DingTalkError('provider')
             actor = identity._admin(db, cookie)  # Recheck live privileges after network I/O.
-            from personnel import upsert_member, member_id, audit, encode
+            if protect_scope:
+                _check_scope(db, c, snapshot, accepted)
+            from personnel import upsert_member, audit, encode
             previous = {r['id']: dict(r) for r in db.execute('SELECT * FROM personnel_member WHERE corp=? AND client=?', (c.corp_id, c.client_id))}
             verified = {row['subject']: row for row in previous.values() if row['subject']}
             known_ids = {row['userid'] for row in verified.values()}
             db.execute('UPDATE personnel_member SET missing=1 WHERE corp=? AND client=?', (c.corp_id, c.client_id))
             summary = {'departments': len(snapshot['departments']), 'members': len(snapshot['members']), 'new_members': 0, 'changed_members': 0, 'missing_members': 0, 'returned_members': 0, 'frozen_skipped': 0}
+            nodes = {d['id']: d for d in snapshot['departments']}
             found = set()
             for p in snapshot['members']:
                 if not p['subject'] and p['userid'] in known_ids:
@@ -315,7 +333,7 @@ def sync(identity, service, cookie):
                         fields = json.loads(saved['profile'])
                         for field in absent:
                             p[field] = fields.get(field, '')
-                p['departments'] = with_paths(p.get('departments', []), snapshot['departments'])
+                p['departments'] = with_paths(p.get('departments', []), nodes)
                 mid = upsert_member(db, c.corp_id, c.client_id, p, int(time.time())); found.add(mid)
                 old = previous.get(mid)
                 summary['new_members'] += int(old is None)
@@ -335,6 +353,8 @@ def sync(identity, service, cookie):
                     save_profile(db, c.corp_id, c.client_id, person)
             migrate_logins(db)
             db.execute('INSERT INTO personnel_sync VALUES (?,?,?) ON CONFLICT(corp,client) DO UPDATE SET summary=excluded.summary', (c.corp_id, c.client_id, encode(summary)))
+            if c != service.config:
+                raise DingTalkError('provider')
             audit(db, actor, {'id': 'directory', 'name': '钉钉通讯录', 'login': ''}, '同步通讯录', {}, summary)
     except DingTalkError:
         if c == service.config:
@@ -345,6 +365,4 @@ def sync(identity, service, cookie):
                 actor = identity._admin(db, cookie)
                 audit(db, actor, {'id': 'directory', 'name': '钉钉通讯录', 'login': ''}, '同步通讯录失败', {}, {'result': '保留上次成功资料'}, result='失败')
         raise
-    finally:
-        directory.lock.release()
-    return read(identity, service, cookie)
+    return summary
