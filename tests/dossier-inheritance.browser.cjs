@@ -196,6 +196,12 @@ for(const width of [1440,1024,390]){
 scenario("point-hover","从要点正文悬停发现本行添加入口并打开菜单",async page=>{
   await edit(page)
   const point=page.locator("[data-point]").first()
+  // Check the original subtree, including its parent, even if the component remounts.
+  const subtree=()=>point.evaluate(el=>[...el.closest("li").querySelectorAll("[data-point]")].map(row=>({
+    id:row.dataset.point,text:row.querySelector(':scope > [role="button"]')?.textContent
+  })))
+  const original=await subtree()
+  assert(original.length>1&&original.every(row=>row.text),"夹具须包含带子要点的首行")
   await point.locator('[role="button"]').first().hover()
   const handle=await page.waitForFunction(()=>{
     const point=document.querySelector("[data-point]")
@@ -227,9 +233,11 @@ scenario("point-hover","从要点正文悬停发现本行添加入口并打开�
   await page.getByRole("textbox",{name:"要点正文"}).waitFor()
   assert.equal(await points.count(),count+1)
   const sibling=await point.evaluate(el=>el.closest("li").nextElementSibling?.querySelector(':scope > [data-point] [aria-label="要点正文"]')!=null)
-  assert(sibling,"待确认的插入设计与现状有差异，未在当前要点后插入同级要点")
+  assert(sibling,"未紧接当前要点插入同级要点")
+  assert.deepEqual(await subtree(),original,"插入同级要点改变了原有子要点归属")
   await button(workspace(page),"撤销").click()
   assert.equal(await points.count(),count)
+  assert.deepEqual(await subtree(),original,"撤销后原有要点层级未恢复")
 })
 
 scenario("chart","图表标题、单位与类型同排，添加操作有间隔",async page=>{
@@ -293,19 +301,25 @@ scenario("keyboard","全屏用键盘打开长卷搜索、选择和取消",async 
   assert.equal(await field.inputValue(),"")
   assert.equal(await page.getByRole("listbox").count(),0)
   assert.equal(await page.getByRole("dialog").count(),0)
+  const heading=chapter(page,"规划建议总结").locator("[data-heading] h2")
+  const position=()=>heading.evaluate(el=>{
+    const pane=el.closest("[data-reader]"),area=pane.getBoundingClientRect(),box=el.getBoundingClientRect()
+    return {scroll:pane.scrollTop,above:box.bottom<area.top,inside:box.top>=area.top&&box.bottom<=area.bottom}
+  })
+  await page.locator(reader).evaluate(el=>el.scrollTop=el.scrollHeight)
+  await settle(page)
   await page.keyboard.press("Control+k")
   await field.fill("规划建议总结")
   await options.first().waitFor()
   assert.match(await options.first().innerText(),/规划建议总结/)
+  const before=await position()
+  assert(before.above,"回车前目标应完全在阅读区上方")
   await field.press("Enter")
   await page.getByRole("listbox").waitFor({state:"hidden"})
   assert.equal(await field.inputValue(),"")
-  const heading=chapter(page,"规划建议总结").locator("[data-heading] h2")
   await settle(page)
-  assert(await heading.evaluate(el=>{
-    const pane=el.closest("[data-reader]").getBoundingClientRect(),box=el.getBoundingClientRect()
-    return box.top>=pane.top&&box.bottom<=pane.bottom
-  }),"回车未定位到选定章节")
+  const after=await position()
+  assert(after.inside&&after.scroll<before.scroll,"回车未滚动定位到目标章节 "+JSON.stringify({before,after}))
 })
 
 scenario("flag-inside","红旗范围内搜索保留筛选且不提示退出",async page=>{
@@ -507,20 +521,48 @@ for(const reload of [false,true]){
     assert(other<2&&Math.abs(restored-y)<3,"首节点 "+y+"，另一节点 "+other+"，返回 "+restored)
   },{autoOpen:false})
 }
-for(const populated of [false,true]){
-  scenario(populated?"blocked":"blocked-empty","冲突后可下载草稿，正文、目录与快捷键同步只读",async page=>{
+for(const populated of [false,true])for(const redo of [false,true]){
+  const scenarioId=(populated?"blocked":"blocked-empty")+(redo?"-redo":"")
+  const shortcut=redo?"Control+Shift+z":"Control+z"
+  scenario(scenarioId,"冲突后可下载草稿，正文、目录与"+(redo?"重做":"撤销")+"同步只读",async page=>{
     const id=populated?await importProject(page.request,"冲突验证长卷"):
       (await json(await page.request.post(api,{headers,data:{key:key(),name:"空稿冲突",type:"single"}}),201)).project
     const target=api+"/"+id
     const {project:base}=await json(await page.request.get(target,{headers}))
     await page.goto(url+"/#planning/research/"+id+(populated?"":"?new=1"))
     if(populated)await edit(page)
-    await button(page,"项目摘要").click()
+    const editor=workspace(page)
+    // The blank project starts in edit mode only if its initial read still sees revision one.
+    await button(editor,"项目摘要").waitFor()
     const remote={revision:base.revision,summary:"先保存的内容",nodes:base.nodes,key:key()}
     await json(await page.request.patch(target,{headers,data:remote}))
+    // Hold the first save until the intended history entries exist, even on slow machines.
+    const ready=Promise.withResolvers()
+    await page.route(target,async route=>{
+      if(route.request().method()==="PATCH")await ready.promise
+      await route.continue()
+    },{times:1})
+    async function changeSummary(value){
+      await button(editor,"项目摘要").click()
+      await page.getByRole("textbox",{name:"项目摘要"}).fill(value)
+      await page.keyboard.press("Escape")
+    }
+    const currentSummary=()=>page.locator(reader+" [data-summary]").innerText()
+    try{
+      await changeSummary("本地稿")
+      if(redo){
+        await changeSummary("重做候选稿")
+        await button(editor,"撤销").click()
+        assert.equal(await currentSummary(),"本地稿","撤销应回到有修改的草稿")
+        assert(await button(editor,"重做").isEnabled(),"冲突前必须存在可重做的修改")
+      }else assert(await button(editor,"撤销").isEnabled(),"冲突前必须存在可撤销的修改")
+    }catch(error){
+      ready.resolve()
+      throw error
+    }
     const conflict=page.waitForResponse(r=>r.url()===target&&r.request().method()==="PATCH")
-    await page.getByRole("textbox",{name:"项目摘要"}).fill("本地稿")
-    await page.keyboard.press("Escape")
+    ready.resolve()
+    await page.keyboard.press("Control+s")
     assert.equal((await conflict).status(),409)
     const writes=[]
     await page.route(target+"**",route=>{
@@ -535,7 +577,6 @@ for(const populated of [false,true]){
     const draft=JSON.parse(fs.readFileSync(await (await download).path()))
     assert.equal(draft.summary,"本地稿")
     assert.deepEqual(draft.nodes,base.nodes)
-    const editor=workspace(page)
     const controls=await editor.evaluate(root=>{
       const changes=/^(撤销|重做|项目摘要|新建一级章节|新建子章节|章节操作|创建首个章节|添加内容|章节标题|修改调研名称|红旗|删除要点|删除块|编辑块|上传图片|配图|图片说明|画廊标题|删除列|删除行|添加一行|添加列|添加标签|删除标签|子要点|上移要点|下移要点)$/
       const active=[...root.querySelectorAll('button,input,textarea,[role="button"]')].filter(el=>
@@ -564,18 +605,16 @@ for(const populated of [false,true]){
       if(await page.getByRole("textbox",{name:"要点正文"}).count())controls.push("点击仍可编辑要点")
       await page.keyboard.press("Escape")
     }
-    await page.keyboard.press("Control+z")
+    assert.equal(await currentSummary(),"本地稿","快捷键测试前草稿已变化")
+    await page.keyboard.press(shortcut)
     await settle(page)
-    const preserved=(await page.locator(reader+" [data-summary]").innerText()).includes("本地稿")
-    await page.keyboard.press("Control+Shift+z")
-    await settle(page)
-    const afterRedo=(await page.locator(reader+" [data-summary]").innerText()).includes("本地稿")
+    const afterShortcut=await currentSummary()
     await page.keyboard.press("Control+s")
     await page.waitForTimeout(1500)
     const doc=await json(await page.request.get(target,{headers}))
     assert.equal(doc.project.summary,remote.summary)
     assert.deepEqual(doc.project.nodes,remote.nodes)
-    assert.deepEqual({controls,preserved,afterRedo,writes},{controls:[],preserved:true,afterRedo:true,writes:[]})
+    assert.deepEqual({controls,afterShortcut,writes},{controls:[],afterShortcut:"本地稿",writes:[]})
   },{autoOpen:false})
 }
 
@@ -586,7 +625,11 @@ for(const [id,selector,label] of [["hidden","[data-point]","删除要点"],["hid
     const count=await items.count()
     assert(count>0)
     const remove=button(item,label)
-    await item.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}))
+    await item.evaluate(el=>{
+      const pane=el.closest("[data-reader]")
+      // The toolbar sits above the first line, even when the block spans many screens.
+      pane.scrollTop+=el.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientHeight/4
+    })
     await page.mouse.move(1,1)
     await settle(page)
     await item.evaluate(async el=>{
@@ -597,14 +640,19 @@ for(const [id,selector,label] of [["hidden","[data-point]","删除要点"],["hid
       const box=el.getBoundingClientRect()
       if(!box.width||!box.height)return "隐藏"
       if(el.checkVisibility({checkOpacity:true}))return "未悬停即显示"
-      const target=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)
+      const x=box.x+box.width/2,y=box.y+box.height/2
+      const pane=el.closest("[data-reader]").getBoundingClientRect()
+      if(x<Math.max(0,pane.left)||x>=Math.min(innerWidth,pane.right)||
+          y<Math.max(0,pane.top)||y>=Math.min(innerHeight,pane.bottom))return "按钮中心在阅读区外，无法验证"
+      const target=document.elementFromPoint(x,y)
+      if(!target)return "视口内未取得命中目标"
       if(!el.contains(target))return "隐藏"
       target.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true}))
       return "透明时仍命中"
     }).filter(v=>v!=="隐藏"))
     await settle(page)
     const after=await items.count()
-    await item.hover()
+    await item.hover({position:{x:12,y:8}})
     await remove.click({trial:true})
     assert(await remove.evaluate(el=>el.checkVisibility({checkOpacity:true})),"悬停后操作仍不可见")
     assert.deepEqual({hit,after},{hit:[],after:count},"隐藏操作命中结果与数量")
