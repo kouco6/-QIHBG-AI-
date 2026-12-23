@@ -21,13 +21,14 @@ interface EditorProps {
   readonly edit:Edit
   readonly close:()=>void
   readonly warning:boolean
+  readonly readOnly:boolean
 }
 const numeric=(s:string)=>s.trim()===""?null:Number(s)
 const inRange=(n:number|null,max=1e12)=>n!==null&&Number.isFinite(n)&&Math.abs(n)<=max
 const named=(name:string,set:(s:string)=>void,label:string)=>
   <label className="grid gap-1">{label}<Input autoFocus required maxLength={120} value={name} onChange={e=>set(e.target.value)}/></label>
 
-export function Editor({target:t,doc,section,edit,close,warning}:EditorProps){
+export function Editor({target:t,doc,section,edit,close,warning,readOnly}:EditorProps){
   const group=doc[doc.mode]
   const v=t.type==="vendor"?t.item:undefined
   const row=t.type==="metric"||t.type==="cell"?t.row:undefined
@@ -104,23 +105,26 @@ export function Editor({target:t,doc,section,edit,close,warning}:EditorProps){
       const lines=row?[trimmed]:trimmed.split(/\r?\n/).map(n=>n.trim()).filter(Boolean)
       if(lines.some(n=>n.length>120))return fail("每行最多 120 字。")
       if(!row && group.sections.reduce((n,s)=>n+s.rows.length,0)+lines.length>3000)return fail("每种模式最多 3000 项指标。")
-      if(!inRange(numeric(low))||!inRange(numeric(high)))return fail("请填写有效范围。")
-      if(rule!=="手动"&&!threshold&&Number(low)>=Number(high))return fail("上限必须大于下限。")
+      const linear=rule==="越大越好"||rule==="越小越好"
+      const lower=rule==="手动"?(row?.low??0):numeric(low)
+      const upper=linear?numeric(high):(row?.high??10)
+      if(lower===null||upper===null||!inRange(lower)||!inRange(upper))return fail("请填写有效范围。")
+      if(linear&&lower>=upper)return fail("上限必须大于下限。")
       if(!checkWeights(weights))return
       const index=row?section.rows.indexOf(row):t.parent?subtree(section.rows,t.parent.id).end:section.rows.length
       commit((_,g)=>{
         const rows=getSection(g).rows
         rows.splice(index,row?1:0,...lines.map(n=>({
           id:row?.id??uid(),kind:t.kind,name:n,parent:row?.parent??t.parent?.id??null,
-          category,unit,rule,low:Number(low),high:Number(high),cells:row?.cells??{}
+          category,unit,rule,low:lower,high:upper,cells:row?.cells??{}
         })))
       })
     }
   }
-  if(remove)return <Form title={"删除「"+name+"」？"} confirm={submit} submit="确认删除" cancel={()=>deleting(false)}>
+  if(remove&&!readOnly)return <Form title={"删除「"+name+"」？"} confirm={submit} submit="确认删除" cancel={()=>deleting(false)}>
     {v?"这家竞品的全部对比值会一起删除。"+(v.ours?"剩余第一家将成为我方。":""):"下级指标及所有竞品在这些指标上的数据也会删除。"}
   </Form>
-  return <Form title={title} confirm={submit} cancel={close} error={warning?"请先确认或取消当前编辑。":error}>
+  return <Form title={title} confirm={submit} cancel={close} readOnly={readOnly} error={readOnly?"发生版本冲突，本次编辑无法提交。请先复制需要保留的内容，再关闭。":warning?"请先确认或取消当前编辑。":error}>
     {t.type==="weights"&&<>
       <p>具备计满分，部分具备默认计一半。不具备与不确定计零分。两种模式共用分值，各级指标独立计分。</p>
       {categories.map(k=><label key={k}>{k}<Input type="number" required min={0} max={10} step="0.1" defaultValue={weights[k]} onChange={e=>setWeights({...weights,[k]:Number(e.target.value)})}/></label>)}
@@ -134,17 +138,17 @@ export function Editor({target:t,doc,section,edit,close,warning}:EditorProps){
     {t.type==="metric"&&<>
       {row?named(name,setName,"指标名称"):<label>指标名称<Textarea aria-label="指标名称" autoFocus required placeholder="每行一个指标，可批量粘贴" value={name} onChange={e=>setName(e.target.value)}/>
         <span className="text-xs text-muted-foreground">{t.parent?"上级 · "+t.parent.name:"一级指标"} · 将新增 {name.split("\n").filter(n=>n.trim()).length} 项</span></label>}
-      {t.kind!=="性能"?<Select label="指标类别" value={category} options={options(categories)} onValueChange={s=>setCategory(s as typeof category)}/>:
+      {t.kind!=="性能"?<Select disabled={readOnly} label="指标类别" value={category} options={options(categories)} onValueChange={s=>setCategory(s as typeof category)}/>:
         <>
           <label>单位<Input maxLength={24} value={unit} onChange={e=>setUnit(e.target.value)}/></label>
-          <Select label="性能评分规则" value={rule} options={options(rules)} onValueChange={s=>setRule(s as typeof rule)}/>
+          <Select disabled={readOnly} label="性能评分规则" value={rule} options={options(rules)} onValueChange={s=>setRule(s as typeof rule)}/>
           {rule!=="手动"&&<label>{threshold?"达标阈值":"下限"}<Input required type="number" step="any" value={low} onChange={e=>setLow(e.target.value)}/></label>}
           {rule!=="手动"&&!threshold&&<label>上限<Input required type="number" step="any" value={high} onChange={e=>setHigh(e.target.value)}/></label>}
         </>}
     </>}
     {t.type==="cell"&&<>
       {perf?<label>性能数值 {unit}<Input autoFocus type="number" step="any" value={value} onChange={e=>setValue(e.target.value)}/></label>:
-        <Select label="功能状态" value={value} options={options(states)} onValueChange={setValue}/>}
+        <Select disabled={readOnly} label="功能状态" value={value} options={options(states)} onValueChange={setValue}/>}
       {(perf||value==="部分具备")&&<label>手动分（0–{max}）<Input type="number" step="0.1" min={0} max={max} placeholder={perf&&rule==="手动"?"留空计 0 分":"留空按规则计算"} value={manual} onChange={e=>setManual(e.target.value)}/></label>}
       <label>备注与依据<Textarea value={note} maxLength={2000} onChange={e=>setNote(e.target.value)}/></label>
     </>}

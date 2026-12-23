@@ -27,7 +27,11 @@ export function Workspace({initial,session}:WorkspaceProps){
   const group=doc[doc.mode]
   const section=group.sections.find(s=>s.id===sectionId)??group.sections[0]
   const scores=ranking(group,doc.weights)
-  const open=(next:Target)=>{work.modal(true);setTarget(next)}
+  const open=(next:Target)=>{
+    if(work.conflict)return
+    work.modal(true)
+    setTarget(next)
+  }
   const close=()=>{work.modal(false);setTarget(undefined);show(undefined);setRecover(undefined);fail("")}
   const versions=async()=>{
     work.modal(true)
@@ -41,14 +45,16 @@ export function Workspace({initial,session}:WorkspaceProps){
     finally{wait(false)}
   }
   const restore=async()=>{
-    if(!recover)return
+    if(!recover||busy||work.conflict)return
+    fail("")
     wait(true)
     try{
       await cards.write("/"+initial.id+"/revisions/"+recover.version+"/restore","POST",{requestId:recover.requestId,revision})
       work.reload()
     }catch(e){
-      fail(message(e))
       wait(false)
+      if(work.blockConflict(e)){close();return}
+      fail(message(e))
       if(denied(e))void session.refreshAccount()
     }
   }
@@ -59,7 +65,7 @@ export function Workspace({initial,session}:WorkspaceProps){
       <div className="flex flex-wrap items-center gap-2">
         <span role="status" className="flex items-center gap-1 text-xs text-muted-foreground">{work.status==="已保存"&&<CheckCircle2 className="size-4"/>}{work.status} · v{revision}</span>
         <Button size="sm" variant="outline" onClick={()=>void versions()} disabled={!!error}><History/>历史</Button>
-        <Button size="sm" variant="outline" onClick={()=>open({type:"weights"})}><Settings/>设置</Button>
+        <Button size="sm" variant="outline" disabled={work.conflict} onClick={()=>open({type:"weights"})}><Settings/>设置</Button>
         <Button size="sm" onClick={()=>void save(true)} disabled={work.conflict||work.status==="保存中…"}><Save/>保存</Button>
       </div>
     </div>
@@ -70,23 +76,25 @@ export function Workspace({initial,session}:WorkspaceProps){
     </div>}
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="border-b-2 border-primary px-2 py-1 text-sm font-medium text-primary">对比工作台</h2>
-      <SegmentedControl label="跑分模式" options={[{label:"单品",value:"single"},{label:"系统",value:"system"}]} value={doc.mode}
-        onChange={mode=>{if(mode!==doc.mode)edit(d=>{d.mode=mode==="single"?"single":"system"})}}/>
+      <fieldset disabled={work.conflict}>
+        <SegmentedControl label="跑分模式" options={[{label:"单品",value:"single"},{label:"系统",value:"system"}]} value={doc.mode}
+        onChange={mode=>{if(!work.conflict&&mode!==doc.mode)edit(d=>{d.mode=mode==="single"?"single":"system"})}}/>
+      </fieldset>
     </div>
     {doc.mode==="system"&&<div className="flex flex-wrap items-center gap-2">
       <Select label="子系统" className="max-w-64" value={section.id} options={group.sections.map(s=>({value:s.id,label:s.name}))} onValueChange={choose}/>
-      <Button size="sm" variant="outline" onClick={()=>open({type:"section",item:section})}><Pencil/>编辑子系统</Button>
-      <Button size="sm" variant="outline" onClick={()=>open({type:"section"})}><Plus/>添加子系统</Button>
+      <Button size="sm" variant="outline" disabled={work.conflict} onClick={()=>open({type:"section",item:section})}><Pencil/>编辑子系统</Button>
+      <Button size="sm" variant="outline" disabled={work.conflict} onClick={()=>open({type:"section"})}><Plus/>添加子系统</Button>
       <span className="text-xs text-muted-foreground">总分包含全部 {group.sections.length} 个子系统</span>
     </div>}
-    <Matrix key={section.id} doc={doc} section={section} scores={scores} open={open}/>
-    {target&&<Editor doc={doc} target={target} section={section} close={close} edit={edit} warning={work.discard}/>}
+    <Matrix key={section.id} doc={doc} section={section} scores={scores} open={open} readOnly={work.conflict}/>
+    {target&&<Editor doc={doc} target={target} section={section} close={close} edit={edit} warning={work.discard} readOnly={work.conflict}/>}
     {discard&&<Form title="载入服务器版本？" description="当前窗口尚未保存的修改将丢失。" cancel={()=>confirmDiscard(false)} confirm={work.reload} submit="放弃修改并载入"/>}
-    {history&&<Form title={recover?"恢复至 v"+recover.version+"？":"版本历史"} error={failed} busy={busy} cancel={close} confirm={recover?restore:undefined}>
+    {history&&<Form title={recover?"恢复至 v"+recover.version+"？":"版本历史"} error={failed||(work.discard?"请先关闭版本历史，再离开跑分表。":"")} busy={busy} cancel={close} confirm={recover?restore:undefined}>
       {recover?<p>将恢复两种模式的内容，保留当前表名，并生成新版本。现有历史仍可查看。</p>:<>
         {busy&&<p>正在读取历史…</p>}
         {history.map(v=><div key={v.revision} className="flex items-center justify-between gap-2 border-b py-2">
-          <div><strong>v{v.revision} · {actions[v.action]}</strong><p className="text-xs text-muted-foreground">{dateLabel(v.updated)}</p></div>
+          <div className="min-w-0"><strong>v{v.revision} · {actions[v.action]}</strong><p className="break-all">{v.name}</p><p className="text-xs text-muted-foreground">{dateLabel(v.updated)}</p></div>
           {v.revision===revision?<span>当前版本</span>:<Button type="button" size="sm" variant="outline" onClick={()=>setRecover({version:v.revision,requestId:uid()})}>恢复此版</Button>}
         </div>)}
       </>}

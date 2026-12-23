@@ -10,6 +10,7 @@ export type SessionProps = Readonly<{
 }>
 export const message = (e:unknown) => e instanceof PlatformApiError ? e.message : "未能确认操作结果，请重试。"
 export const denied = (e:unknown) => e instanceof PlatformApiError && [401,403].includes(e.status)
+export const isConflict = (e:unknown) => e instanceof PlatformApiError && e.status===409
 type Pending = {requestId:string;revision:number;action:"save"|"snapshot";document:Sheet}
 
 export function useScorecard(initial:Project,session:SessionProps){
@@ -23,8 +24,18 @@ export function useScorecard(initial:Project,session:SessionProps){
   const [editing,setEditing]=useState(false)
   const state=useRef({current:initial.document,saved:initial.document,revision:initial.revision,
     pending:null as Pending|null, running:null as Promise<boolean>|null, blocked:false, editing:false})
+  const blockConflict=useCallback((e:unknown)=>{
+    if(!isConflict(e))return false
+    state.current.blocked=true
+    state.current.pending=null
+    setConflict(true)
+    setStatus("版本冲突 · 只读")
+    setError(message(e)+" 本窗口只读，载入服务器版本后可继续编辑。")
+    return true
+  },[])
   const edit:Edit=change=>{
     const s=state.current
+    if(s.blocked)return
     const next=structuredClone(s.current)
     change(next,next[next.mode])
     s.current=next
@@ -53,10 +64,7 @@ export function useScorecard(initial:Project,session:SessionProps){
       return true
     }).catch((e:unknown)=>{
       if(denied(e)) void refreshAccount()
-      if(e instanceof PlatformApiError && e.status===409){
-        s.blocked=true
-        setConflict(true)
-      }
+      if(blockConflict(e))return false
       if(e instanceof PlatformApiError && e.status>=400 && e.status<500) s.pending=null
       setError(message(e))
       setStatus("未保存")
@@ -65,7 +73,7 @@ export function useScorecard(initial:Project,session:SessionProps){
     const ok=await s.running
     if(ok && s.current!==s.saved) return flush()
     return ok
-  },[initial.id,refreshAccount])
+  },[initial.id,refreshAccount,blockConflict])
 
   useEffect(()=>{
     if(error || conflict || status!=="待保存") return
@@ -110,5 +118,5 @@ export function useScorecard(initial:Project,session:SessionProps){
     s.editing=false
     location.reload()
   }
-  return {doc,revision,status,error,conflict,save,edit,reload,editing,modal,discard}
+  return {doc,revision,status,error,conflict,blockConflict,save,edit,reload,editing,modal,discard}
 }

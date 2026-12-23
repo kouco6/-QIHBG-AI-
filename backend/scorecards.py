@@ -54,10 +54,16 @@ class Scorecards:
                 for statement in SCHEMA.split(";"):
                     if statement.strip():
                         db.execute(statement)
+            check(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scorecard_projects'").fetchone(),
+                  '请指定独立的跑分库。', 503)
+            # Journal mode is persistent and must be changed outside the schema transaction.
+            db.commit()
+            mode = db.execute('PRAGMA journal_mode=WAL').fetchone()[0]
+            check(mode == 'wal', '跑分库无法启用并发读写。', 503)
 
     @contextmanager
     def connection(self, write=False):
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with closing(sqlite3.connect(self.path, timeout=15)) as db, db:
             db.row_factory = sqlite3.Row
             db.execute('PRAGMA foreign_keys=ON')
             db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')

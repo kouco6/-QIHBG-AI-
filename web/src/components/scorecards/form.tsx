@@ -8,14 +8,15 @@ interface FormProps {
   readonly children?:ReactNode
   readonly error?:string
   readonly busy?:boolean
+  readonly readOnly?:boolean
   readonly submit?:string
   readonly cancel:()=>void
   readonly confirm?:()=>void
 }
-export function Form({title,description,children,error,busy,submit="确定",cancel,confirm}:FormProps){
+export function Form({title,description,children,error,busy,readOnly,submit="确定",cancel,confirm}:FormProps){
   const fields=useRef<HTMLFieldSetElement>(null)
   const submitValid=()=>{
-    if(busy)return
+    if(busy||readOnly)return
     const invalid=fields.current?.querySelector<HTMLInputElement|HTMLTextAreaElement>("input:invalid,textarea:invalid")
     if(invalid){invalid.reportValidity();return}
     confirm?.()
@@ -32,11 +33,11 @@ export function Form({title,description,children,error,busy,submit="确定",canc
           submitValid()
         }
       }}>
-        <fieldset ref={fields} disabled={busy} className="grid min-w-0 gap-3">{children}</fieldset>
+        <fieldset ref={fields} disabled={busy||readOnly} className="grid min-w-0 gap-3">{children}</fieldset>
         {error&&<p role="alert" className="text-destructive">{error}</p>}
         <DialogFooter>
-          <Button type="button" disabled={busy} variant="outline" onClick={cancel}>{confirm?"取消":"关闭"}</Button>
-          {confirm&&<Button disabled={busy} type="button" onClick={submitValid}>{busy?"提交中…":submit}</Button>}
+          <Button type="button" disabled={busy} variant="outline" onClick={cancel}>{confirm&&!readOnly?"取消":"关闭"}</Button>
+          {confirm&&!readOnly&&<Button disabled={busy} type="button" onClick={submitValid}>{busy?"提交中…":submit}</Button>}
         </DialogFooter>
       </div>
     </DialogContent>

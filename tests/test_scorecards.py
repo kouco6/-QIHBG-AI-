@@ -42,6 +42,15 @@ class ScorecardTests(unittest.TestCase):
             self.assertCountEqual(executor.map(submit, range(2)), [2, 409])
         self.assertEqual(len(self.db.read('a', self.pid, True)['items']), 2)
 
+    def test_reader_snapshot_does_not_block_writer(self):
+        with self.db.connection() as reader:
+            self.assertEqual(reader.execute("PRAGMA journal_mode").fetchone()[0], "wal")
+            self.assertGreaterEqual(reader.execute("PRAGMA busy_timeout").fetchone()[0], 15000)
+            self.assertEqual(self.db.project(reader, "a", self.pid)["revision"], 1)
+            self.change("rename", name="并发更新")
+            self.assertEqual(self.db.project(reader, "a", self.pid)["revision"], 1)
+        self.assertEqual(self.db.read("a", self.pid)["revision"], 2)
+
     def test_validation_and_rollback(self):
         doc = blank('system')
         doc['system']['sections'][0]['rows'] = [dict(id='x')]

@@ -14,11 +14,12 @@
 .grid tr[data-current] td,.grid td[data-ours] { background:color-mix(in srgb,var(--primary) 5%,var(--card)) }
 .grid tr[data-current] td:first-child { color:var(--primary) }
 .grid [data-slot=button] { white-space:normal; height:auto; text-align:left; overflow-wrap:anywhere; min-height:calc(7 * var(--spacing)) }
+.grid :is([data-record],[data-state-label]):disabled { opacity:1 }
 .grid [data-state-label="具备"] { color:var(--status-success-fg) }
 .grid [data-state-label="部分具备"] { color:var(--status-review-fg) }
 .grid [data-state-label="不确定"],.grid [data-state-label="不具备"] { color:var(--muted-foreground) }
-.grid [data-kind="控标"] { background:var(--status-danger-bg); color:var(--status-danger-fg) }
-.grid [data-kind="应标"] { background:var(--status-info-bg); color:var(--status-info-fg) }
+.grid [data-kind="控标"] { background:color-mix(in srgb,var(--status-danger-fg) 12%,transparent); color:var(--status-danger-fg) }
+.grid [data-kind="应标"] { background:color-mix(in srgb,var(--status-info-fg) 12%,transparent); color:var(--status-info-fg) }
 .grid [data-kind="常规"] { background:var(--muted); color:var(--muted-foreground) }
 @media(max-width:70rem) {
   .layout:has(aside) { grid-template-columns:minmax(0,1fr) }

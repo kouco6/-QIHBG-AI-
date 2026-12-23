@@ -14,10 +14,11 @@ interface MatrixProps {
   readonly doc:Sheet
   readonly section:Section
   readonly scores:ReturnType<typeof ranking>
+  readonly readOnly:boolean
   readonly open:(target:Target)=>void
 }
 const symbols={"具备":CheckCircle2,"不确定":CircleHelp,"部分具备":CircleDashed,"不具备":CircleX}
-export function Matrix({doc,section,scores,open}:MatrixProps){
+export function Matrix({doc,section,scores,open,readOnly}:MatrixProps){
   const [query,search]=useState("")
   const [diff,filter]=useState(false)
   const [level,setLevel]=useState("全部层级")
@@ -30,7 +31,7 @@ export function Matrix({doc,section,scores,open}:MatrixProps){
   const parents=new Set(section.rows.map(r=>r.parent))
   const narrowed=diff||!!query.trim()||level!=="全部层级"
   const matches=tree.filter(({row,depth})=>
-    (!diff||different(row,vendors))&&
+    (!diff||different(row,vendors,doc.weights))&&
     (level==="全部层级"||level===depth+" 级")&&
     row.name.toLowerCase().includes(query.trim().toLowerCase()))
   const hidden=new Set<string>()
@@ -48,7 +49,7 @@ export function Matrix({doc,section,scores,open}:MatrixProps){
     return {kind,visible,entries}
   })
   const ordered=rows.flatMap(group=>group.entries.map(item=>item.row))
-  const differences=ordered.filter(r=>different(r,vendors))
+  const differences=ordered.filter(r=>different(r,vendors,doc.weights))
   const current=ordered.find(r=>r.id===selected)??differences[0]??ordered[0]
   const next=()=>{
     const target=differences[(differences.findIndex(r=>r.id===current?.id)+1)%differences.length]
@@ -67,14 +68,14 @@ export function Matrix({doc,section,scores,open}:MatrixProps){
         <Select label="指标层级" value={level} onValueChange={setLevel} options={options(["全部层级","1 级","2 级","3 级","4 级","5 级"])}/>
         <Button size="sm" variant="outline" onClick={()=>fold(collapsed.length?[]:[...kinds])}>{collapsed.length?"展开全部":"折叠全部"}</Button>
         <Button size="sm" variant={panel?"secondary":"outline"} aria-pressed={panel} className="sm:ml-auto" onClick={()=>toggle(!panel)}><PanelRight/>我方分析</Button>
-        <Button size="sm" variant="outline" className="text-primary" onClick={()=>open({type:"vendor"})}><Plus/>添加竞品</Button>
+        <Button size="sm" variant="outline" className="text-primary" disabled={readOnly} onClick={()=>open({type:"vendor"})}><Plus/>添加竞品</Button>
       </div>
       {!vendors.length&&<p className="p-4 text-sm text-muted-foreground">从「添加竞品」开始，首家默认为我方。点击各分组旁的加号添加指标。</p>}
       <Table aria-label="竞品对比矩阵" style={{minWidth:"calc(var(--tree) + "+vendors.length*(panel?9.25:11)+"rem)"}}>
         <TableHeader><TableRow>
           <TableHead>功能与性能指标</TableHead>
           {scores.map(({vendor:v,total,rank})=><TableHead key={v.id}>
-            <Button size="sm" variant="ghost" className={"grid w-full justify-start gap-1 "+(v.ours?"text-primary":"")} onClick={()=>open({type:"vendor",item:v})}>
+            <Button data-record="" size="sm" variant="ghost" className={"grid w-full justify-start gap-1 "+(v.ours?"text-primary":"")} disabled={readOnly} onClick={()=>open({type:"vendor",item:v})}>
               <span className="flex min-w-0 items-center gap-1">{v.ours&&<><Star className="shrink-0"/>我方 · </>}{vendorLabel(v)}</span>
               <span className="text-xs tabular-nums">{total}分 · 第{rank}名</span>
             </Button>
@@ -84,7 +85,7 @@ export function Matrix({doc,section,scores,open}:MatrixProps){
           <TableRow data-group="">
             <TableCell><div className="flex items-center gap-1">{expand(kind,kind)}<strong>{kind}</strong>
               <span className="text-xs text-muted-foreground">{entries.length}</span>
-              <Button variant="ghost" size="sm" className="ml-auto px-1" aria-label={"添加"+kind+"指标"} onClick={()=>{if(collapsed.includes(kind))collapse(kind);open({type:"metric",kind})}}><Plus/></Button>
+              <Button variant="ghost" size="sm" className="ml-auto px-1" aria-label={"添加"+kind+"指标"} disabled={readOnly} onClick={()=>{if(collapsed.includes(kind))collapse(kind);open({type:"metric",kind})}}><Plus/></Button>
             </div></TableCell>
             {vendors.map(v=><TableCell key={v.id}/>)}
           </TableRow>
@@ -92,9 +93,9 @@ export function Matrix({doc,section,scores,open}:MatrixProps){
             <TableCell>
               <div className="flex items-center gap-1" style={{paddingInlineStart:"calc(var(--spacing) * "+(depth-1)*2+")"}}>
                 {parents.has(r.id)&&!narrowed&&expand(r.id,r.name)}
-                <Button className="min-w-0 flex-1 justify-start px-1" variant="ghost" size="sm" onClick={()=>{select(r.id);open({type:"metric",row:r,kind})}}>{r.name}</Button>
+                <Button data-record="" className="min-w-0 flex-1 justify-start px-1" variant="ghost" size="sm" disabled={readOnly} onClick={()=>{select(r.id);open({type:"metric",row:r,kind})}}>{r.name}</Button>
                 {kind!=="性能"&&<span data-kind={r.category} className="shrink-0 rounded px-1 text-xs">{r.category}</span>}
-                {depth<5&&<Button variant="ghost" size="sm" className="shrink-0 px-1" aria-label={"为"+r.name+"添加子指标"} onClick={()=>{if(collapsed.includes(r.id))collapse(r.id);open({type:"metric",kind,parent:r})}}><Plus/></Button>}
+                {depth<5&&<Button variant="ghost" size="sm" className="shrink-0 px-1" aria-label={"为"+r.name+"添加子指标"} disabled={readOnly} onClick={()=>{if(collapsed.includes(r.id))collapse(r.id);open({type:"metric",kind,parent:r})}}><Plus/></Button>}
               </div>
             </TableCell>
             {vendors.map(v=>{
@@ -102,7 +103,7 @@ export function Matrix({doc,section,scores,open}:MatrixProps){
               const Icon=typeof value==="string"?symbols[value]:undefined
               const label=display(r,v)
               return <TableCell key={v.id} data-ours={v.ours?"":undefined}>
-                <Button variant="ghost" size="sm" data-state-label={label} className="w-full justify-start gap-2 px-1" title={r.cells[v.id]?.note} aria-label={vendorLabel(v)+" · "+r.name+" · "+label}
+                <Button variant="ghost" size="sm" disabled={readOnly} data-state-label={label} className="w-full justify-start gap-2 px-1" title={r.cells[v.id]?.note} aria-label={vendorLabel(v)+" · "+r.name+" · "+label}
                   onFocus={()=>select(r.id)} onClick={()=>{select(r.id);open({type:"cell",row:r,vendor:v})}}>
                   {Icon&&<Icon/>}{label}
                   <span className="ml-auto text-xs tabular-nums text-muted-foreground">{score(r,v,doc.weights)}分</span>

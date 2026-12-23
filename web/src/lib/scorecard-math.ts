@@ -6,7 +6,12 @@ export function display(r:Metric,v:Vendor){
   const value = raw(r,v)
   return value===null ? "未填写" : typeof value==="number" ? value+r.unit : value
 }
-export const different = (row:Metric, vendors:Vendor[]) => vendors.some(v=>raw(row,v)!==raw(row,vendors[0]))
+export function different(row:Metric, vendors:Vendor[], weights:Sheet["weights"]){
+  if(vendors.length<2)return false
+  const first=vendors[0]
+  const value=raw(row,first), points=score(row,first,weights)
+  return vendors.some(v=>raw(row,v)!==value || score(row,v,weights)!==points)
+}
 const round = (n:number) => Math.round(n*10)/10
 export function score(r:Metric,v:Vendor, weights:Sheet["weights"]){
   const entry=r.cells[v.id], value=raw(r,v)

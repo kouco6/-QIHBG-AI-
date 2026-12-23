@@ -381,7 +381,7 @@
 | [web/src/hooks/use-dingtalk-login.ts](../web/src/hooks/use-dingtalk-login.ts) | useDingTalkLogin |
 | [web/src/hooks/use-personnel-operation.ts](../web/src/hooks/use-personnel-operation.ts) | PersonnelOperationController、usePersonnelOperation |
 | [web/src/hooks/use-personnel.ts](../web/src/hooks/use-personnel.ts) | PersonnelController、PersonnelEdit、PersonnelSyncState、personnelWrite、usePersonnel |
-| [web/src/hooks/use-scorecard.ts](../web/src/hooks/use-scorecard.ts) | SessionProps、denied、message、useScorecard |
+| [web/src/hooks/use-scorecard.ts](../web/src/hooks/use-scorecard.ts) | SessionProps、denied、isConflict、message、useScorecard |
 
 ## web/src/lib/
 

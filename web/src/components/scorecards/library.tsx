@@ -8,7 +8,7 @@ import {Select} from "@capability-ui/select"
 import {Tabs,TabsList,TabsTrigger} from "@capability-ui/tabs"
 import {DropdownMenu,DropdownMenuContent,DropdownMenuTrigger,DropdownMenuItem} from "@capability-ui/dropdown-menu"
 import {cards,route,uid,modes,dateLabel,options,type Meta} from "@/lib/scorecard"
-import {denied,message,type SessionProps} from "@/hooks/use-scorecard"
+import {denied,isConflict,message,type SessionProps} from "@/hooks/use-scorecard"
 import {Form} from "./form"
 
 interface LibraryProps {
@@ -31,6 +31,7 @@ export function Library({items,session,update}:LibraryProps){
   const [choice,choose]=useState("single")
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState("")
+  const [stale,setStale]=useState(false)
   const [leaving,warn]=useState(false)
   const navigating=useRef(false)
   const request=useRef({payload:"",requestId:""})
@@ -46,6 +47,7 @@ export function Library({items,session,update}:LibraryProps){
   const start=(action:Action,row?:Meta)=>{
     setError("")
     warn(false)
+    setStale(false)
     request.current={payload:"",requestId:""}
     setName(row?(action==="copy"?row.name.slice(0,115)+" 副本":row.name):"")
     choose(action==="copy"?"全部内容":"single")
@@ -54,6 +56,10 @@ export function Library({items,session,update}:LibraryProps){
   async function submit(){
     if(!dialog || busy)return
     const {action,row}=dialog
+    if(["create","copy","rename"].includes(action)&&!name.trim()){
+      setError("跑分表名称不能为空。")
+      return
+    }
     const path=row?"/"+row.id+(action==="copy"||action==="restore"?"/"+action:""):""
     const method=action==="rename"?"PATCH":action==="trash"?"DELETE":"POST"
     const fields=action==="create"?{name:name.trim(),mode:choice}:action==="rename"?{name:name.trim(),action}:
@@ -70,8 +76,19 @@ export function Library({items,session,update}:LibraryProps){
       show(undefined)
       if(open){navigating.current=true;go(result.id)}
     }catch(e){
-      if(denied(e))void session.refreshAccount()
-      setError(message(e))
+      if(isConflict(e)){
+        setStale(true)
+        try{
+          update(await cards.list())
+          setError("跑分表已在其他窗口修改，列表已刷新。请关闭后核对，再重新操作。")
+        }catch(refreshError){
+          if(denied(refreshError))void session.refreshAccount()
+          setError("版本冲突，刷新列表失败。请重新加载页面后核对。")
+        }
+      }else{
+        if(denied(e))void session.refreshAccount()
+        setError(message(e))
+      }
     }finally{setBusy(false)}
   }
   const rows=items.filter(r=>r.deleted===trash && (mode==="all"||r.mode===mode) && r.name.toLowerCase().includes(query.trim().toLowerCase()))
@@ -114,7 +131,7 @@ export function Library({items,session,update}:LibraryProps){
         renderCompactRow={r=><div className="flex items-center justify-between gap-2 border-b p-3 text-sm">
           <div className="min-w-0"><div className="truncate font-medium">{r.name}</div><p className="text-muted-foreground">{modes[r.mode]} · {r.vendors} 家 · {r.metrics} 项</p></div>{actions(r)}</div>}/>
     </section>
-    {dialog&&<Form title={titles[dialog.action]} busy={busy} error={leaving?"请先提交或取消当前操作。":error} cancel={()=>show(undefined)} confirm={()=>void submit()}>
+    {dialog&&<Form title={titles[dialog.action]} busy={busy} readOnly={stale} error={!stale&&leaving?"请先提交或取消当前操作。":error} cancel={()=>show(undefined)} confirm={()=>void submit()}>
       {["trash","restore"].includes(dialog.action)?<p className="break-all">{dialog.action==="trash"?"移入回收站后可以恢复":"恢复到我的跑分表"}，确认操作「{dialog.row?.name}」？</p>:
         <label className="grid gap-2">跑分表名称<Input autoFocus value={name} required maxLength={120} onChange={e=>setName(e.target.value)}/></label>}
       {dialog.action==="create"&&<Select label="跑分模式" value={choice} options={modeOptions} onValueChange={choose}/>}

@@ -17,9 +17,23 @@ test("性能封顶、边界、空值与手动覆盖",()=>{
   const r=row("越大越好",32)
   r.cells.b={value:48}
   assert.equal(score(r,a,weights),score(r,b,weights))
-  assert(different(r,[a,b]))
-  assert(different(row("手动",0),[a,b]))
-  assert(!different(row("手动",null),[a,b]))
+  assert(different(r,[a,b],weights))
+  assert(different(row("手动",0),[a,b],weights))
+  assert(!different(row("手动",null),[a,b],weights))
+})
+test("同参数或同状态时按实际算分识别差异，手动值与自动值等分时一致",()=>{
+  const r=row("越大越好",0)
+  r.cells.b={value:0,score:0}
+  assert(different(r,[a,b],weights))
+  r.cells.b.score=2.5
+  assert(!different(r,[a,b],weights))
+  const feature={kind:"功能",category:"控标",cells:{a:{value:"部分具备"},b:{value:"部分具备",score:0.2}}}
+  const small={...weights,控标:0.5}
+  assert(different(feature,[a,b],small))
+  const totals=ranking({vendors:[a,b],sections:[{rows:[feature]}]},small)
+  assert.deepEqual(totals.map(t=>[t.total,t.rank]),[[0.25,1],[0.2,2]])
+  assert(!different(feature,[],small))
+  assert(!different(feature,[a],small))
 })
 test("分组汇总、并列名次、部分具备和 AI 指标不重复计分",()=>{
   const r={kind:"AI智慧力",category:"控标",cells:{a:{value:"部分具备"},b:{value:"具备"}}}
