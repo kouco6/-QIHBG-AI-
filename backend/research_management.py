@@ -7,7 +7,7 @@ class ResearchManagement:
     def __init__(self, store):
         self.store = store
 
-    def listing(self, owner):
+    def listing(self, owner, *, dossiers=False):
         with self.store.db() as db:
             rows = db.execute('''SELECT p.*,
                 EXISTS(SELECT 1 FROM wf_research_archives a WHERE a.project=p.id) AS library_archived,
@@ -17,8 +17,8 @@ class ResearchManagement:
                     AND (v.major<>s.major OR v.minor<>s.minor)) AS history_count
                 FROM research_projects p JOIN wf_subjects s ON s.project=p.id
                 JOIN wf_tasks t ON t.project=p.id
-                WHERE p.owner=? AND p.deleted=0 AND s.archived=0 AND NOT EXISTS(SELECT 1 FROM dc_trash d WHERE d.project=p.id)
-                ORDER BY management_updated DESC,p.id''', (owner,)).fetchall()
+                WHERE p.owner=? AND (?=0 OR t.engine='dossier') AND p.deleted=0 AND s.archived=0 AND NOT EXISTS(SELECT 1 FROM dc_trash d WHERE d.project=p.id)
+                ORDER BY management_updated DESC,p.id''', (owner, dossiers)).fetchall()
             result = []
             for record in rows:
                 from data_control_context import available
@@ -29,6 +29,14 @@ class ResearchManagement:
                 row = dict(record)
                 row['updated'] = row.pop('management_updated')
                 row['workflow'] = summary(self.store.owned(db, owner, row['id']))
+                if dossiers:
+                    meta = db.execute('''SELECT d.name_revision FROM research_dossiers d
+                                         JOIN wf_flows f ON f.id=d.project
+                                         WHERE d.project=? AND f.owner=? AND f.name=?''',
+                                      (row['id'], owner, row['name'])).fetchone()
+                    if not meta or row['workflow']['flow'] != row['id']:
+                        raise ReviewError('调研任务与正文信息不一致，请联系管理员。', 503)
+                    row['nameRevision'] = meta[0]
                 row['review_id'] = db.execute('''SELECT id FROM wf_reviews WHERE project=? AND major=? AND minor=?
                     AND status<>'withdrawn' ORDER BY created DESC,rowid DESC LIMIT 1''',
                     (row['id'], row['workflow']['major'], row['workflow']['minor'])).fetchone()

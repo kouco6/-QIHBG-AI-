@@ -36,6 +36,11 @@ def handle(h, parsed, cookie):
         if management: owner = management['owner']
         parts=parsed.path[len(PREFIX):].strip('/').split('/')
         read=h.command in ('GET','HEAD')
+        if parts[0] == 'dossiers':
+            if management:
+                return h._error(403, '普通调研入口不接受管理代理。')
+            from task_dossiers_http import handle_dossiers
+            return handle_dossiers(h, store, current, cookie, parts[1:])
         if read and len(parts)>=5 and parts[0]=='materials' and parts[2]=='files':
             f=store.file(owner,parts[1],parts[3])
             allowed_mimes={'image/png','image/jpeg','image/gif','image/webp','image/avif','image/svg+xml','application/pdf','video/mp4','video/webm','audio/mpeg','audio/ogg','audio/wav','application/vnd.openxmlformats-officedocument.presentationml.presentation'}

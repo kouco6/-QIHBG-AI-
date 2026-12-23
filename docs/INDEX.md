@@ -62,6 +62,7 @@
 | [backend/research_templates_http.py](../backend/research_templates_http.py) | handle |
 | [backend/research_v2_http.py](../backend/research_v2_http.py) | handle |
 | [backend/reviews_http.py](../backend/reviews_http.py) | handle、planning_factory |
+| [backend/task_dossiers_http.py](../backend/task_dossiers_http.py) | handle_dossiers |
 
 ## backend/template-contract/
 
@@ -334,11 +335,14 @@
 
 | 文件 | 主要导出或职责 |
 | --- | --- |
+| [web/src/components/dossier/dossier-details.tsx](../web/src/components/dossier/dossier-details.tsx) | DossierDetails |
 | [web/src/components/dossier/dossier-editor.tsx](../web/src/components/dossier/dossier-editor.tsx) | Editor |
+| [web/src/components/dossier/dossier-library.tsx](../web/src/components/dossier/dossier-library.tsx) | DossierLibrary |
 | [web/src/components/dossier/dossier-lightbox.tsx](../web/src/components/dossier/dossier-lightbox.tsx) | Album、Lightbox、Photo |
 | [web/src/components/dossier/dossier-matrix.tsx](../web/src/components/dossier/dossier-matrix.tsx) | Matrix |
 | [web/src/components/dossier/dossier-page.tsx](../web/src/components/dossier/dossier-page.tsx) | default DossierPage |
 | [web/src/components/dossier/dossier-reader.tsx](../web/src/components/dossier/dossier-reader.tsx) | FlagFilter、Reader |
+| [web/src/components/dossier/dossier-task-dialog.tsx](../web/src/components/dossier/dossier-task-dialog.tsx) | DossierTaskDialog |
 | [web/src/components/dossier/dossier-tree.tsx](../web/src/components/dossier/dossier-tree.tsx) | ReportSearch、Tree |
 | [web/src/components/dossier/outline.ts](../web/src/components/dossier/outline.ts) | Hit、flaggedRows、locate、outline、searchReport |
 | [web/src/components/dossier/use-action.ts](../web/src/components/dossier/use-action.ts) | useAction |
@@ -377,7 +381,7 @@
 | [web/src/lib/data-control-demo-data.ts](../web/src/lib/data-control-demo-data.ts) | DEMO_DEFAULT_SAVED_VIEWS、DEMO_OWNERS、createInitialDemoEvents、createInitialDemoExecutions、createInitialDemoOutputs、createInitialDemoReviews、createInitialDemoTasks、createInitialDemoTrash |
 | [web/src/lib/data-control-types.ts](../web/src/lib/data-control-types.ts) | DataControlAccountStatus、DataControlActionType、DataControlAuditEvent、DataControlBusinessKind、DataControlCapabilityGap、DataControlCategory、DataControlContentOverview、DataControlContentOverviewItem、DataControlExecutionItemResult、DataControlExecutionRecord、DataControlExecutionStatus、DataControlMode、DataControlOutputFormat、DataControlOutputPartition、DataControlOutputRecord、DataControlOutputReference、DataControlOutputRevisionEntry、DataControlOutputValidity、DataControlOwnerRef、DataControlPersonWorkload、DataControlPreflightResult、DataControlPreflightTarget、DataControlPurgeCarrierItem、DataControlReviewDisposition、DataControlReviewLevel、DataControlReviewRecord、DataControlReviewRevision、DataControlReviewStatus、DataControlRouteView、DataControlSavedView、DataControlSelectionScope、DataControlSlidePreview、DataControlSnapshot、DataControlTaskRecord、DataControlTaskStage、DataControlTaskTab、DataControlTaskVersionSnapshot、DataControlTopMode、DataControlTrashRecord、DataControlUserPreferences |
 | [web/src/lib/data-control-workbench.ts](../web/src/lib/data-control-workbench.ts) | ManagementWorkbench、closeManagementWorkbench、managementRequestPath、managementWorkbench、openManagementWorkbench |
-| [web/src/lib/dossier-api.ts](../web/src/lib/dossier-api.ts) | api、assetUrl、exportUrl、route |
+| [web/src/lib/dossier-api.ts](../web/src/lib/dossier-api.ts) | AssetRoot、DocumentState、NamedTask、api、route、useAssetUrl |
 | [web/src/lib/dossier-schema.ts](../web/src/lib/dossier-schema.ts) | Asset、Block、Chapter、Kind、Meta、Of、Point、Project、assetSchema、dossier、flatten、meta、pictures |
 | [web/src/lib/download.ts](../web/src/lib/download.ts) | downloadBlob、downloadJson、downloadText、safeFileName |
 | [web/src/lib/format-time.ts](../web/src/lib/format-time.ts) | currentShanghaiDay、formatClock、formatDate、formatDateTime、formatDateTimeFull、formatHistoryTime、formatListDate、formatListTime、formatMonthDayTime、formatRelativeTime |

@@ -89,6 +89,30 @@ class TaskStorageTests(Isolated):
         self.args = dict(type='system', name='正式长卷', key=uid())
         self.pid = self.store.create('owner', self.args)['project']
 
+    def test_library_isolated_from_legacy_paused_and_other_owners(self):
+        Tasks(self.reviews).create('owner', dict(kind='research', name='旧任务', type='single'))
+        self.store.create('other', self.args)
+        self.assertEqual([r['id'] for r in self.store.listing('owner')], [self.pid])
+        row = self.store.listing('owner')[0]
+        self.assertEqual(row['workflow']['engine'], 'dossier')
+        self.store.rename('owner', self.pid, dict(key=uid(), name='改名', nameRevision=row['nameRevision']))
+        self.assertEqual(self.store.listing('owner')[0]['nameRevision'], row['nameRevision'] + 1)
+        Tasks(self.reviews).manage('owner', self.pid, dict(action='pause', revision=row['workflow']['revision']))
+        self.assertEqual(self.store.listing('owner'), [])
+        self.assertFalse(self.store.read('owner', self.pid)['writable'])
+
+    def test_plan_is_atomic_and_not_reapplied_on_retry(self):
+        request = dict(self.args, key=uid(), due='2027-02-29')
+        with self.assertRaises(ReviewError):
+            self.store.create('owner', request)
+        self.assertEqual(len(self.store.listing('owner')), 1)
+        request['due'] = '2027-02-28'
+        result = self.store.create('owner', request, '负责人')
+        self.assertEqual(result, self.store.create('owner', request))
+        row = Progress(self.reviews).detail('owner', result['project'])
+        self.assertEqual((row['due'], row['planRevision']), (request['due'], 1))
+        self.assertEqual([e['action'] for e in row['events']], ['plan', 'created'])
+
     def picture(self):
         return self.store.upload('owner', self.pid, 1, 'a.png', 'image/png', b'\x89PNG\r\n\x1a\nbytes')
 

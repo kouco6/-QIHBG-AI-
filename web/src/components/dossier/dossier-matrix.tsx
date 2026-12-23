@@ -13,7 +13,7 @@ import {Button} from "@capability-ui/button"
 import {Badge} from "@capability-ui/badge"
 import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from "@capability-ui/table"
 import type {Asset,Of} from "@/lib/dossier-schema"
-import {assetUrl} from "@/lib/dossier-api"
+import {useAssetUrl} from "@/lib/dossier-api"
 import s from "./dossier.module.css"
 
 type MatrixProps=Readonly<{compact:boolean;heading:boolean;block:Of<"table">;open:(index:number)=>void;editable:boolean;active:boolean;start:()=>void
@@ -66,6 +66,7 @@ export function Matrix(props:MatrixProps){
   return <MatrixView {...props} open={open} start={start} update={update}/>
 }
 const MatrixView=memo(function MatrixView({compact,heading,block:b,open,editable,active,start,upload,update}:MatrixProps){
+  const assetUrl=useAssetUrl()
   const [pasteError,notify]=useState('')
   const [diff,set]=useState(false)
   const [hidden,hide]=useState<number[]>([])

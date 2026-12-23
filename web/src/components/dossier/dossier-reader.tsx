@@ -6,7 +6,7 @@ import katex from "katex"
 import "katex/dist/katex.min.css"
 import {Button} from "@capability-ui/button"
 import {Badge} from "@capability-ui/badge"
-import {assetUrl} from "@/lib/dossier-api"
+import {useAssetUrl} from "@/lib/dossier-api"
 import {flatten,pictures,type Chapter,type Block,type Of,type Point,type Project,type Asset} from "@/lib/dossier-schema"
 import {Matrix} from "./dossier-matrix"
 import {Photo,type Album} from "./dossier-lightbox"
@@ -77,7 +77,7 @@ const icons={bullets:List,table:Table2,gallery:Images,chart:ChartColumn,callout:
 const validTitle=(s:string)=>s.trim()&&[...s].length<=160
 type ReaderProps=Readonly<{compact:boolean;flags:boolean;sibling:(chapter:Chapter)=>void;hit?:Hit;batch:(files:File[])=>Promise<Asset[]>;project:Project;visible:ReturnType<typeof outline>;scope:string;editable:boolean;activeTarget:string
   activate:(target:string)=>void;change:(v:Partial<Project>)=>void;update:(id:string,v:Partial<Chapter>)=>void
-  show:(album:Album)=>void;start:()=>void;upload:(file:File)=>Promise<Asset>}>
+  show:(album:Album)=>void;start?:()=>void;rename:()=>void;upload:(file:File)=>Promise<Asset>}>
 type Controls=Pick<ReaderProps,"compact"|"editable"|"activate"|"activeTarget">
 function swap<T>(list:T[],i:number,d:number){
   const next=list.slice(), [item]=next.splice(i,1)
@@ -247,6 +247,7 @@ const Formula=memo(function Formula({latex}:Readonly<{latex:string}>){
 })
 type GalleryProps=Readonly<{block:Of<"gallery">;control:ChapterControl;active:boolean;set:(v:Block)=>void;open:(i:number)=>void}>
 function Gallery({block:b,control:c,active,set,open}:GalleryProps){
+  const assetUrl=useAssetUrl()
   const rail=useRef<HTMLDivElement>(null)
   const [drag,over]=useState(false)
   const many=b.items.length>1
@@ -426,9 +427,10 @@ export const Reader=memo(function Reader(props:ReaderProps){
   return <>
     {!scope&&<header className="relative">
       <div className="mb-4 text-xs font-semibold tracking-widest text-primary">研究报告　/　{props.flags?"红旗重点":"专题长卷"}</div>
-      <h2><Inline control={props} label="项目名称" target="name" required value={p.name} set={name=>change({name})}/></h2>
+      <h2>{p.name}{props.editable&&<Button size="icon-sm" variant="ghost" title="修改调研名称"
+        aria-label="修改调研名称" className="ml-2 align-middle" onClick={props.rename}><Pencil/></Button>}</h2>
       <div data-summary="" className="text-muted-foreground"><Inline control={props} label="项目摘要" target="summary" value={props.editable?p.summary:searchReport.plain(p.summary)} set={summary=>change({summary})}/></div>
-      {!p.nodes.length&&<Button className="mt-6" onClick={start}>创建首个章节</Button>}</header>}
+      {!p.nodes.length&&start&&<Button className="mt-6" onClick={start}>创建首个章节</Button>}</header>}
     {roots.map(chapter)}
   </>
 })

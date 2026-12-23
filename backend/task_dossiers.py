@@ -108,8 +108,14 @@ class TaskDossiers:
             raise ReviewError('当前调研仅可阅读。', 409)
         return dict(row), writable
 
-    def create(self, owner, body):
-        fields(body, 'key type name')
+    def listing(self, owner):
+        from research_management import ResearchManagement
+        with self.store.db() as db:
+            _ready(db)
+            return ResearchManagement(self.store).listing(owner, dossiers=True)
+
+    def create(self, owner, body, actor_name=''):
+        fields(body, 'key type name', 'due')
         name = required(body['name'], '120字以内的调研名称', 120)
         require(body['type'] in ('single', 'system'), '请选择单品或系统。')
         request = _request('create', None, body)
@@ -124,6 +130,13 @@ class TaskDossiers:
             db.execute('UPDATE research_projects SET revision=1 WHERE id=?', (pid,))
             db.execute('''INSERT INTO research_dossiers(project,content,checkpoint_revision,checkpoint_at)
                           VALUES(?,?,1,?)''', (pid, encode(dict(summary='', nodes=[], assets=[])), now))
+            if body.get('due') is not None:
+                from task_progress import Progress
+                progress = Progress(self.store)
+                row = progress.row(db, owner, pid)
+                # Reviews.db shares the outer transaction, including the plan and its audit event.
+                progress.plan(owner, pid, dict(stage=row['stage'], revision=row['subject']['revision'],
+                                              planRevision=0, due=body['due']), actor_name)
             return _record(db, owner, request, pid, revision=1)
 
     def read(self, owner, pid):

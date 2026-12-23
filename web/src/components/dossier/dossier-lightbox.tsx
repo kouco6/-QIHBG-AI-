@@ -3,7 +3,7 @@ import {memo,useCallback,useEffect,useRef,useState,type ComponentProps} from "re
 import {useAction} from "./use-action"
 import {createPortal} from "react-dom"
 import {Button} from "@capability-ui/button"
-import {assetUrl} from "@/lib/dossier-api"
+import {useAssetUrl} from "@/lib/dossier-api"
 import type {Of} from "@/lib/dossier-schema"
 import s from "./dossier.module.css"
 
@@ -22,6 +22,7 @@ const PhotoView=memo(function PhotoView({alt,preview,...props}:PhotoProps){
 type LightboxProps=Readonly<{album:Album;close:()=>void}>
 const origin={x:0,y:0,zoom:1}
 export function Lightbox({album,close}:LightboxProps){
+  const assetUrl=useAssetUrl()
   const [index,set]=useState(album.index)
   const [whole,toggle]=useState(false)
   const group=album.groups.find(g=>index>=g.offset&&index<g.offset+g.count)!

@@ -1,7 +1,8 @@
 const fs=require("node:fs"), assert=require("node:assert/strict")
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright-core")
 const fixture=JSON.parse(fs.readFileSync(process.argv[2])), shots=process.argv[3]
-const route=fixture.url+"/#planning/dossier"
+const formal=process.argv.includes("--formal-editor")
+const route=fixture.url+(formal?"/#planning/research":"/#planning/dossier")
 let errors=[]
 async function exercise(){
   const browser=await chromium.launch({channel:"chrome",headless:true})
@@ -18,7 +19,11 @@ async function exercise(){
   const wait=ms=>page.waitForTimeout(ms)
   const ready=async()=>{await page.locator("[data-reader]").waitFor()}
   const saved=()=>page.getByText("已保存 ✓",{exact:true}).waitFor()
-  const get=async()=> (await page.request.get(fixture.url+"/platform/v2/dossier/projects/"+page.url().split("/").pop())).json()
+  const resource=()=>fixture.url+(formal?"/platform/v2/reviews/dossiers/":"/platform/v2/dossier/projects/")+page.url().split("/").pop().split("?")[0]
+  const get=async()=>{
+    const data=await (await page.request.get(resource(),{headers:{"X-Account-Id":fixture.planner.id}})).json()
+    return formal?data.project:data
+  }
   const chapter=page.locator("section[data-chapter]").first()
   const press=k=>page.keyboard.press(k)
   const block=t=>page.locator('[data-content="'+t+'"]').first()
@@ -160,14 +165,15 @@ async function exercise(){
     assert(startup.every(e=>Array.isArray(e)?e[0]===fixture.url+"/platform/session"&&e[1]===401:/401/.test(e)))
     errors=[]
     await click("登录")
-    await page.getByText("我的调研",{exact:false}).first().waitFor()
+    if(formal)await btn("新建调研").waitFor()
+    else await page.getByText("我的调研",{exact:false}).first().waitFor()
     await page.getByText("数据总览",{exact:true}).first().click()
-    await page.getByText("调研工作台（内测）",{exact:true}).first().click()
-    await page.getByRole("button",{name:"新建空白调研"}).waitFor()
-    await click("新建空白调研")
+    await page.getByText(formal?"调研中心":"调研工作台（内测）",{exact:true}).first().click()
+    await click(formal?"新建调研":"新建空白调研")
     const name="桌面直播声卡 · 市场与定价"
-    await fill("项目名称",name)
-    await click("创建项目")
+    await fill(formal?"调研名称":"项目名称",name)
+    await click(formal?"创建并进入工作台":"创建项目")
+    if(formal)await click("创建首个章节")
     assert.equal(await active("章节标题").inputValue(),"")
     assert.equal(await page.locator("[data-content]").count(),0)
     await active("章节标题").fill("市场与定价")
@@ -194,7 +200,7 @@ async function exercise(){
     await click("删除块",block("bullets"))
     await click("退出全屏")
     await saved()
-    const currentUrl=fixture.url+"/platform/v2/dossier/projects/"+page.url().split("/").pop()
+    const currentUrl=resource()
     let resume
     const gate=new Promise(resolve=>{resume=resolve})
     await page.route(currentUrl,async route=>{
@@ -412,6 +418,11 @@ async function exercise(){
     assert.equal(first.nodes[0].sources.length,0)
     assert.equal(first.assets.length,1)
     console.log("Six types, table CRUD, chart, image, validation, guard, autosave and reload OK")
+    if(formal){
+      assert.deepEqual(errors,[])
+      console.log("Formal editor only. Beta archive and demo tests require the standalone interface.")
+      return
+    }
     const pending=page.waitForEvent("download")
     await page.getByRole("link",{name:"导出",exact:true}).click()
     const download=await pending

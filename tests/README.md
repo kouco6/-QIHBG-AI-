@@ -73,6 +73,15 @@ node tests/research-drafts.browser.cjs "$FIXTURE" "$SHOTS"
 
 [钉钉登录](dingtalk-login.browser.cjs)自行启动[模拟服务](dingtalk_fixture.py)，无需传通用夹具。运行 `node tests/dingtalk-login.browser.cjs` 验证合成流程，真实企业授权仍需单独验收。
 
+### 正式调研长卷夹具
+
+用 `python3.12 -B tests/serve.py --dossiers` 新建临时库，先备份、恢复再安装长卷表。只对这套一次性夹具运行以下命令。第一项会在临时企划账号上撤回并恢复企划标签、重新登录。不要与同账号的浏览器用例并行。第二项只覆盖正式编辑器，原独立内测界面的导入导出和示例用例留给对应版本。
+
+```sh
+node tests/task-dossiers.browser.cjs "$FIXTURE" "$SHOTS"
+node tests/dossier.browser.cjs "$FIXTURE" "$SHOTS" --formal-editor
+```
+
 ## CDP 专项（MJS）
 
 例如[数据管控](data-control-20261214.browser.mjs)自行启动通用夹具和 Chrome，通过调试端口连接。将 `CHROME_PATH` 和 `PYTHON312` 分别设为 Chrome 和 Python 3.12 可执行文件的绝对路径。

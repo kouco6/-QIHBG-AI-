@@ -1,5 +1,5 @@
 # 模块索引
-> 索引 ｜ 2026-12-18 ｜ 页面、路由、前后端与测试定位
+> 索引 ｜ 2026-12-23 ｜ 页面、路由、前后端与测试定位
 
 [SITE](../.stitch/SITE.md) 是设计地图，只列设计入口。本表定位运行时 Hash、别名、前后端文件、API 和回归测试。
 
@@ -11,9 +11,9 @@
 | 人员管理 | [personnel-page](../web/src/components/personnel-page.tsx) | `/platform/accounts` · `/platform/accounts/operations`（POST 提交生命周期操作，追加 `/preflight` 预检，追加 `/<id>` 用 GET/HEAD 查结果）· `/platform/accounts/events`（GET/HEAD 查事件）· [生命周期](../backend/personnel.py) · [组织同步](../backend/dingtalk_directory.py) | [操作](../tests/test_personnel_lifecycle.py) · [目录](../tests/test_dingtalk_directory.py) |
 | `#planning/overview` 数据总览，兼容 `#planning/dashboard`、`#planning` | [overview](../web/src/components/overview.tsx) · [迁入历史](../web/src/components/dashboard-page.tsx) | `work-overview` · [本人统计](../backend/work_overview.py) · `planning-dashboard` · [历史快照](../backend/dashboard_snapshot.py) | [总览](../tests/test_work_overview.py) |
 | `#planning/tasks` 任务进度主入口，兼容 `#planning/progress`，两者均可追加 `/<任务ID>` 打开详情 | [task-progress-page](../web/src/components/task-progress-page.tsx) | `reviews/tasks` · [任务](../backend/unified_tasks.py) · `reviews/progress` · [计划与排序](../backend/task_progress.py) | [统一任务](../tests/test_unified_tasks.py) |
-| `#planning/dossier`（详情追加 `/{id}`） | [内测调研工作台](../web/src/components/dossier/dossier-page.tsx) · [协议](../web/src/lib/dossier-schema.ts) | `dossier` · [路由](../backend/research_v2_http.py) · [独立库](../backend/research_v2.py) · [导入导出](../backend/research_v2_import.py) | [调研](../tests/test_research_v2.py) · [归档](../tests/test_research_v2_import.py) · [浏览器](../tests/dossier.browser.cjs) |
-| 正式调研长卷存储 | 尚未开放页面 | 仅内部调用 · [建项与保存](../backend/task_dossiers.py) · [存储结构](../backend/task_dossier_schema.py) · [副本演练](../scripts/research_backup.py) | [隔离存储与回滚](../tests/test_task_dossiers.py) |
-| `#planning/research` | [research-page](../web/src/components/research-page.tsx) · [导入](../web/src/lib/research-import.ts) | `research` · [路由](../backend/research_http.py) · [正文](../backend/research.py) · [历史版本](../backend/research_management.py) | [调研](../tests/test_research.py) |
+| `#planning/research`、`/{id}` | [项目库](../web/src/components/dossier/dossier-library.tsx) · [正式长卷](../web/src/components/dossier/dossier-page.tsx) · [客户端](../web/src/lib/dossier-api.ts) | `reviews/dossiers` · [路由](../backend/task_dossiers_http.py) · [建项与保存](../backend/task_dossiers.py) · [存储结构](../backend/task_dossier_schema.py) · [隔离副本](../scripts/research_backup.py) | [存储与回滚](../tests/test_task_dossiers.py) · [建项与权限](../tests/task-dossiers.browser.cjs) · [编辑](../tests/dossier.browser.cjs) |
+| `#planning/dossier` 及原内测详情书签 | 跳回调研中心，不沿用内测 ID | 保留独立内测接口 `dossier` · [路由](../backend/research_v2_http.py) · [独立库](../backend/research_v2.py) · [导入导出](../backend/research_v2_import.py) | [调研](../tests/test_research_v2.py) · [归档](../tests/test_research_v2_import.py) |
+| 旧调研兼容与管理代理 | [research-page](../web/src/components/research-page.tsx) · [导入](../web/src/lib/research-import.ts) | `research` · [路由](../backend/research_http.py) · [正文](../backend/research.py) · [历史版本](../backend/research_management.py) | [调研](../tests/test_research.py) |
 | `#planning/center`（`#planning/projects*` 改写至此） | [项目库](../web/src/components/planning-center-library.tsx) · [工作台](../web/src/components/planning-center-workspace.tsx) | `planning-center` · [路由](../backend/planning_center_http.py) · [存储](../backend/planning_center.py) · [PPTX](../backend/ppt_ooxml.py) | [企划流程](../tests/test_planning_center_workflow.py) |
 | 旧企划历史（新建任务走任务进度） | [历史读取](../web/src/components/workflow-actions.tsx) | `/platform/v2/planning-projects` 只读本人列表、详情和维度版本，授权后写请求返回 410 · [项目](../backend/planning_projects.py) · [分发](../backend/http_server.py) | [只读边界](../tests/test_backend.py) |
 | 旧企划模板包管理与预览 | 无独立前端入口，当前企划目录模板页使用 `planning-directory-templates` | `/platform/v2/planning-templates` · [旧包管理](../backend/planning_templates.py) · [版本迁移](../backend/planning_templates_v2.py) | [预览、导入与应用](../tests/test_backend.py) |

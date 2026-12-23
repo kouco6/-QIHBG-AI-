@@ -1,97 +1,70 @@
 import {useEffect,useRef,useState,useMemo,useLayoutEffect} from "react"
-import {BookOpen,PencilLine,Maximize,Minimize,ArrowLeft,Download,Trash2,Undo2,Redo2,PanelLeftOpen,Plus,Sparkles,Upload} from "lucide-react"
+import {BookOpen,PencilLine,Maximize,Minimize,ArrowLeft,Undo2,Redo2,PanelLeftOpen} from "lucide-react"
 import {Button} from "@capability-ui/button"
-import {Input} from "@capability-ui/input"
-import {Badge} from "@capability-ui/badge"
+import {DossierDetails} from "./dossier-details"
+import {DossierTaskDialog} from "./dossier-task-dialog"
+import {DossierLibrary} from "./dossier-library"
 import {ConfirmDialog} from "@capability-ui/confirm-dialog"
-import {api,route,exportUrl} from "@/lib/dossier-api"
-import {dossier,type Chapter,type Meta,type Project} from "@/lib/dossier-schema"
+import {api,route,AssetRoot,type DocumentState} from "@/lib/dossier-api"
+import {dossier,type Chapter,type Project} from "@/lib/dossier-schema"
 import type {LeaveGuard} from "../templates-page"
 import {flaggedRows,outline,locate,searchReport,type Hit} from "./outline"
 import {Tree,ReportSearch} from "./dossier-tree"
-import {PlatformApiError} from "@/lib/platform-api"
+import {PlatformApiError,type PlatformAccount} from "@/lib/platform-api"
 import {useAction} from "./use-action"
 import {FlagFilter,Reader} from "./dossier-reader"
 import {Lightbox,type Album} from "./dossier-lightbox"
 import s from "./dossier.module.css"
 
-type PageProps=Readonly<{id?:string;registerGuard:(fn:LeaveGuard|null)=>void}>
-let freshId=""
+type PageProps=Readonly<{account:PlatformAccount;hash:string;registerGuard:(fn:LeaveGuard|null)=>void}>
 function blank(parent:string|null):Chapter{
   return {id:crypto.randomUUID(),parent,title:"",flag:false,position:0,tags:[],blocks:[],sources:[]}
 }
-function download(p:Meta){
-  return <Button asChild variant="ghost" size="icon-sm"><a aria-label="导出" title="导出" onClick={e=>e.stopPropagation()} href={exportUrl(p.id)} download={p.name+".dossier.zip"}><Download/></a></Button>
-}
 const message=(e:unknown)=>e instanceof Error?e.message:"操作失败，请重试"
-const open=(p:Meta)=>{location.hash=route+"/"+p.id}
-export default function DossierPage({id,registerGuard}:PageProps){
-  const [project,show]=useState<Project>()
-  const [list,display]=useState<Meta[]>()
+export default function DossierPage({account,hash,registerGuard}:PageProps){
+  const [path,query]=hash.split("?")
+  const params=new URLSearchParams(query)
+  const match=/^#planning\/research\/([a-f0-9]{32})(?:\/versions\/(\d+\.\d+))?$/.exec(path)
+  const id=match?.[1],version=match?.[2]
+  const [doc,show]=useState<DocumentState>()
   const [error,fail]=useState("")
-  const [busy,lock]=useState(false)
-  const [dialog,toggle]=useState(false)
-  const [deleting,remove]=useState<Meta>()
-  const [name,rename]=useState("")
-  const input=useRef<HTMLInputElement>(null)
   const [attempt,retry]=useState(0)
   useEffect(()=>{
+    if(!id||version)return
     let live=true
-    void (id?api.get(id).then(p=>{if(live)show(p)}):api.list().then(l=>{if(live)display(l)})).catch(e=>{if(live)fail(message(e))})
+    void api.get(account.id,id).then(p=>{if(live)show(p)}).catch(e=>{if(live)fail(message(e))})
     return ()=>{live=false}
-  },[id,attempt])
-  async function run(fn:()=>Promise<void>){
-    lock(true);fail("")
-    try{await fn()}catch(e){fail(message(e))}finally{lock(false)}
-  }
-  if(project)return <Workspace initial={project} fresh={freshId===project.id} registerGuard={registerGuard}/>
-  if(!list)return error?<p role="alert">{error} <Button onClick={()=>{fail("");retry(attempt+1)}}>重试</Button></p>:<div role="status" className="h-48 animate-pulse rounded-xl bg-muted p-6">正在加载调研…</div>
-  return <div className="min-w-0">
-    <div className={s.row}><h1 className="mr-auto text-xl font-semibold">调研工作台 <Badge variant="secondary">内测</Badge></h1>
-      <input ref={input} hidden type="file" aria-label="调研压缩包" accept=".zip" onChange={e=>{
-        const file=e.target.files?.[0];e.target.value=""
-        if(file)void run(async()=>{if(!file.name.endsWith(".dossier.zip"))throw Error("请选择 .dossier.zip 文件");open(await api.import(file))})
-      }}/>
-      <Button disabled={busy} variant="outline" onClick={()=>input.current?.click()}><Upload/>导入 .dossier.zip</Button>
-      <Button disabled={busy} variant="outline" onClick={()=>run(async()=>open(await api.create("内置全组件示例调研","demo")))}><Sparkles/>创建示例调研</Button>
-      <Button disabled={busy} onClick={()=>{rename("");toggle(true)}}><Plus/>新建空白调研</Button>
-    </div>
-    {error&&<p role="alert" className="my-4 text-destructive">{error}</p>}
-    {busy&&<p role="status">正在处理…</p>}
-    <div className="mt-5 overflow-hidden rounded-xl border bg-card text-sm">
-      <h2 className="border-b p-4 font-semibold">我的调研 <Badge variant="secondary">{list.length}</Badge></h2>
-      <div className={s.head}><span>项目</span><span>版本</span><span>更新时间</span><span className="text-right">操作</span></div>
-      {!list.length&&<p className="p-8 text-center text-muted-foreground">还没有调研项目。创建示例调研，体验完整的阅读与编辑。</p>}
-      {list.map(p=><div key={p.id} className={s.record+" group cursor-pointer focus-within:bg-muted"} onClick={()=>open(p)}>
-        <div className="min-w-0"><Button variant="ghost" size="content" className="block max-w-full cursor-pointer truncate font-semibold group-hover:text-primary" onClick={e=>{e.stopPropagation();open(p)}}>{p.name}</Button>
-          <p className="truncate text-muted-foreground">{searchReport.plain(p.summary)}</p></div><span>V{p.revision}</span>
-        <time>{new Date(p.updated_at).toLocaleString("zh-CN",{hour12:false})}</time>
-        <div className="flex justify-end opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">{download(p)}
-          <Button aria-label="删除" title="删除" className="text-destructive" disabled={busy} variant="ghost" size="icon-sm" onClick={e=>{e.stopPropagation();remove(p)}}><Trash2/></Button></div>
-      </div>)}
-    </div>
-    <ConfirmDialog open={!!deleting} onOpenChange={v=>{if(!v)remove(undefined)}} tone="danger" title="删除调研"
-      description={"「"+deleting?.name+"」将从列表移除，保留历史记录。"} confirmLabel="确认删除"
-      onConfirm={()=>{if(deleting)void run(async()=>{await api.remove(deleting);display(await api.list())});remove(undefined)}}/>
-    <ConfirmDialog open={dialog} onOpenChange={toggle} title="新建空白调研" description="创建后可在编辑模式中添加章节和内容。"
-      confirmLabel="创建项目" confirmDisabled={!name.trim()||[...name].length>160}
-      onConfirm={()=>{toggle(false);void run(async()=>{const created=await api.create(name);freshId=created.id;open(created)})}}>
-      <Input aria-label="项目名称" placeholder="项目名称" value={name} onChange={e=>rename(e.target.value)}/>
-    </ConfirmDialog>
+  },[account.id,id,version,attempt])
+  if(path===route||path===route+"/")return <DossierLibrary owner={account.id}/>
+  const list=params.get("list")
+  const back=params.get("from")==="tasks"?"#planning/tasks":list?route+"?return="+encodeURIComponent(list):route
+  if(doc)return <AssetRoot.Provider value={api.assetRoot(doc.project.id)}>
+    <Workspace doc={doc} fresh={params.has("new")&&doc.writable&&doc.project.revision===1}
+      ownerName={account.name} back={back} registerGuard={registerGuard}/>
+  </AssetRoot.Provider>
+  if(!id||version||error)return <div className="grid justify-items-start gap-3">
+    <h1 className="text-xl font-semibold">调研详情</h1>
+    <p role="alert">{error||(version?"无法读取该历史版本。":"调研地址无效。")}</p>
+    <div className="flex gap-2"><Button variant="outline" onClick={()=>location.hash=back}>返回</Button>
+      {error&&<Button onClick={()=>{fail("");retry(attempt+1)}}>重试</Button>}</div>
   </div>
+  return <div role="status" className="h-48 animate-pulse rounded-xl bg-muted p-6">正在加载调研…</div>
 }
 
-type WorkspaceProps=PageProps&Readonly<{initial:Project;fresh:boolean}>
-function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
-  const [p,set]=useState(()=>fresh&&!initial.nodes.length?{...initial,nodes:[blank(null)]}:initial)
-  const [activeTarget,activate]=useState(fresh?"title:"+p.nodes[0].id:"")
-  useEffect(()=>{if(fresh)freshId=""},[fresh])
+type WorkspaceProps=Pick<PageProps,"registerGuard">&Readonly<{doc:DocumentState;fresh:boolean;ownerName:string;back:string}>
+function Workspace({doc,fresh,registerGuard,ownerName,back}:WorkspaceProps){
+  const {project:initial,writable}=doc
+  const [task,renamed]=useState({id:initial.id,name:initial.name,nameRevision:doc.nameRevision})
+  const [renaming,rename]=useState(false)
+  const [p,set]=useState(initial)
+  const view=useMemo(()=>({...p,name:task.name}),[p,task.name])
+  const [activeTarget,activate]=useState("")
+  const attempt=useRef<{project:Project;key:string}|null>(null)
   const [blocked,block]=useState(false)
   const [uploading,stage]=useState("")
   const [invalid,warn]=useState("")
   const pending=useRef<Promise<Project|undefined>|null>(null)
   const lastChange=useRef(0)
-  useLayoutEffect(()=>{if(fresh)lastChange.current=Date.now()},[fresh])
   const flush=useRef(false)
   const [baseline,commit]=useState(initial)
   const [history,record]=useState<Project[]>([])
@@ -195,7 +168,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     anchor.current=null
   },[edit,full,width,hidden,target])
   const rows=useMemo(()=>outline(p.nodes),[p.nodes])
-  const matches=useMemo(()=>searchReport(rows,p.name,query.trim()),[rows,p.name,query])
+  const matches=useMemo(()=>searchReport(rows,task.name,query.trim()),[rows,task.name,query])
   const imageCount=useMemo(()=>{
     if(edit)return 0
     const hashes=new Map(p.assets.map(a=>[a.id,a.sha256]))
@@ -368,32 +341,32 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
   },[edit,flags,scope,memory])
   useEffect(()=>{
     registerGuard(async()=>{
-      if(busy||uploading)return false
+      if(busy||uploading||question)return false
       if(!dirty)return true
       return new Promise<boolean>(answer=>ask({title:"放弃未保存的修改？",description:"离开后将丢失本次未保存的正文和分支修改。",answer}))
     })
     const unload=(e:BeforeUnloadEvent)=>{if(dirty||busy||uploading){e.preventDefault();e.returnValue=true}}
     window.addEventListener("beforeunload",unload)
     return ()=>{registerGuard(null);window.removeEventListener("beforeunload",unload)}
-  },[dirty,busy,uploading,registerGuard])
+  },[dirty,busy,uploading,question,registerGuard])
   function report(e:unknown){
-    if(e instanceof PlatformApiError&&e.status===409)block(true)
+    if(e instanceof PlatformApiError&&[401,403,404,409].includes(e.status))block(true)
     fail(message(e))
   }
   function save(){
-    if(!dirty||blocked||question)return
+    if(!writable||!dirty||blocked||question)return
     if(pending.current||uploading){flush.current=true;return}
     flush.current=false
     const parsed=dossier.safeParse(p)
     if(!parsed.success){warn(parsed.error.issues[0].message);return}
     lock(true);fail("")
-    pending.current=api.save(p).then(saved=>{
-      // The dossier API echoes the submitted nodes unchanged. Retain their
-      // identity while accepting the updated revision and filtered assets.
-      const result={...saved,nodes:p.nodes}
+    if(attempt.current?.project!==p)attempt.current={project:p,key:crypto.randomUUID()}
+    pending.current=api.save(p,attempt.current.key).then(saved=>{
+      const result={...p,revision:saved.revision,updated_at:saved.updated_at}
+      attempt.current=null
       commit(result)
       set(current=>current===p?result:{...current,revision:saved.revision,updated_at:saved.updated_at})
-      return saved
+      return result
     }).catch(e=>{report(e);return undefined}).finally(()=>{pending.current=null;lock(false)})
   }
   const saveLatest=useAction(save)
@@ -409,7 +382,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
       requestAnimationFrame(()=>panel.current?.closest("."+s.work)?.querySelector<HTMLInputElement>('input[type="search"]')?.focus())
   })
   const key=useAction((e:KeyboardEvent)=>{
-      if(e.isComposing||e.keyCode===229)return
+      if(e.isComposing||e.keyCode===229||(e.target as Element)?.closest?.("[role=dialog]"))return
       if(edit&&!album&&!question&&!uploading&&(e.ctrlKey||e.metaKey)&&!e.altKey&&
         !(e.target as Element)?.closest?.('input[type="search"],[role=dialog]')&&["z","y"].includes(e.key.toLowerCase())){
         e.preventDefault();restore(e.shiftKey||e.key.toLowerCase()==="y");return
@@ -490,8 +463,9 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
   }
   const actions={
     sibling:useAction((n:Chapter)=>add(n.parent,n)),batch:useAction(batch),upload:useAction(upload),
-    change:useAction(change),update:useAction(update),start:useAction(()=>{mode(true);add(null)})
+    change:useAction(change),update:useAction(update),rename:useAction(()=>rename(true))
   }
+  const start=useAction(()=>{mode(true);add(null)})
   function switchMode(next:boolean){
     if(edit===next){activate("");return}
     reflow(()=>{mode(next);activate("")})
@@ -503,11 +477,11 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     if(!(e.target as Element).closest("button,a,input,textarea,label,dialog,[data-inline],[data-slot=popover-content],[role=dialog],[role=listbox],[role=switch]"))activate("")
   }}>
     <div className={s.toolbar} onPointerDown={()=>{if(drawer)hide(true)}}>
-      <Button size="icon" title="项目列表" aria-label="项目列表" disabled={busy} onClick={()=>location.hash=route}><ArrowLeft/></Button>
-      <h1 className="min-w-0 flex-1 truncate font-semibold" title={p.name}>{p.name}</h1>
+      <Button size="icon" title={back==="#planning/tasks"?"任务进度":"项目列表"} aria-label={back==="#planning/tasks"?"任务进度":"项目列表"} disabled={busy} onClick={()=>location.hash=back}><ArrowLeft/></Button>
+      <h1 className="min-w-0 flex-1 truncate font-semibold" title={task.name}>{task.name}</h1>
       <div className={s.viewTabs}>
         <Button variant="ghost" aria-pressed={!edit} onClick={()=>switchMode(false)}><BookOpen/>阅读</Button>
-        <Button variant="ghost" aria-pressed={edit} onClick={()=>switchMode(true)}><PencilLine/>编辑</Button>
+        {writable?<Button variant="ghost" aria-pressed={edit} onClick={()=>switchMode(true)}><PencilLine/>编辑</Button>:<span className="text-sm text-muted-foreground">只读</span>}
       </div>
       <ReportSearch query={query} search={search} matches={matches} flags={flags}
         result={hit=>jump(hit.id,"",{...hit,reset:performance.now()})}/>
@@ -520,7 +494,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
         return <span key={title} title={empty?"暂无可"+title+"的操作":title+(forward?" (Ctrl/⌘ Shift Z)":" (Ctrl/⌘ Z)")}>
           <Button size="xs" variant="ghost" disabled={empty} onClick={()=>restore(forward)}>{forward?<Redo2/>:<Undo2/>}{title}</Button></span>
       })}
-      {dirty||busy?<Button disabled size="icon-sm" variant="ghost" aria-label="保存后导出"><Download/></Button>:download(p)}
+      <DossierDetails owner={p.owner} ownerName={ownerName} task={task} renamed={renamed}/>
       <Button size="icon-sm" variant="ghost" aria-label={full?"退出全屏":"全屏"} title={full?"退出全屏":"全屏"}
         onClick={()=>reflow(()=>fullscreen(!full))}>{full?<Minimize/>:<Maximize/>}</Button>
     </div>
@@ -537,19 +511,20 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
 
       <div inert={drawer} className="flex min-h-0 min-w-0 flex-1 flex-col">
       {(flags||current)&&<div className="flex items-center gap-2 border-b bg-muted/60 px-4 py-2 text-sm">
-        <span className="min-w-0 flex-1 truncate">{flags?"仅看红旗 · "+visible.filter(r=>r.node.flag).length+" 个重点章节":[p.name,...(current?.parents??[]).map(n=>n.title),current?.node.title].join(" / ")}</span>
+        <span className="min-w-0 flex-1 truncate">{flags?"仅看红旗 · "+visible.filter(r=>r.node.flag).length+" 个重点章节":[task.name,...(current?.parents??[]).map(n=>n.title),current?.node.title].join(" / ")}</span>
         <Button variant="outline" size="xs" onClick={()=>flags?toggleFlags(false):jump(scope||chapterId,"")}>返回全篇长卷</Button>
       </div>}
       <div className={s.pane} ref={panel} data-reader="" tabIndex={0} aria-label="专题长卷" onWheel={()=>stop.current=0} onPointerDown={()=>stop.current=0}
         onKeyDown={()=>stop.current=0}>
         <article className={s.report}>
           {flags&&!visible.length&&<p className="text-muted-foreground">暂无红旗章节</p>}
-          <Reader {...actions} compact={coarse||mobile} flags={flags} hit={target?.hit} project={p} visible={visible} scope={scope}
+          <Reader {...actions} compact={coarse||mobile} flags={flags} hit={target?.hit} start={writable?start:undefined} project={view} visible={visible} scope={scope}
             editable={edit} activeTarget={activeTarget} activate={activate} show={show}/>
         </article>
       </div>
       </div>
     </div>
+    {renaming&&<DossierTaskDialog owner={p.owner} task={task} close={()=>rename(false)} renamed={renamed}/>}
     {question&&<ConfirmDialog open title={question.title} description={question.description} tone="danger"
       confirmLabel="确认" onOpenChange={v=>{if(!v){question.answer(false);ask(undefined)}}}
       onConfirm={()=>{question.answer(true);ask(undefined)}}/>}
