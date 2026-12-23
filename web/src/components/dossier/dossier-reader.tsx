@@ -77,7 +77,7 @@ const icons={bullets:List,table:Table2,gallery:Images,chart:ChartColumn,callout:
 const validTitle=(s:string)=>s.trim()&&[...s].length<=160
 type ReaderProps=Readonly<{compact:boolean;flags:boolean;sibling:(chapter:Chapter)=>void;hit?:Hit;batch:(files:File[])=>Promise<Asset[]>;project:Project;visible:ReturnType<typeof outline>;scope:string;editable:boolean;activeTarget:string
   activate:(target:string)=>void;change:(v:Partial<Project>)=>void;update:(id:string,v:Partial<Chapter>)=>void
-  show:(album:Album)=>void;start?:()=>void;rename:()=>void;upload:(file:File)=>Promise<Asset>}>
+  show:(album:Album)=>void;start?:()=>void;rename?:(()=>void);upload:(file:File)=>Promise<Asset>}>
 type Controls=Pick<ReaderProps,"compact"|"editable"|"activate"|"activeTarget">
 function swap<T>(list:T[],i:number,d:number){
   const next=list.slice(), [item]=next.splice(i,1)
@@ -427,7 +427,7 @@ export const Reader=memo(function Reader(props:ReaderProps){
   return <>
     {!scope&&<header className="relative">
       <div className="mb-4 text-xs font-semibold tracking-widest text-primary">研究报告　/　{props.flags?"红旗重点":"专题长卷"}</div>
-      <h2>{p.name}{props.editable&&<Button size="icon-sm" variant="ghost" title="修改调研名称"
+      <h2>{p.name}{props.editable&&props.rename&&<Button size="icon-sm" variant="ghost" title="修改调研名称"
         aria-label="修改调研名称" className="ml-2 align-middle" onClick={props.rename}><Pencil/></Button>}</h2>
       <div data-summary="" className="text-muted-foreground"><Inline control={props} label="项目摘要" target="summary" value={props.editable?p.summary:searchReport.plain(p.summary)} set={summary=>change({summary})}/></div>
       {!p.nodes.length&&start&&<Button className="mt-6" onClick={start}>创建首个章节</Button>}</header>}

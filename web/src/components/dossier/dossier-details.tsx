@@ -10,10 +10,12 @@ import {progressGroup,dateText,type ProgressDetail} from "@/lib/task-progress"
 import {researchDetailLink,researchParams} from "@/lib/research-navigation"
 import {StagePlan} from "../stage-plan"
 import {TaskHistory} from "../task-history"
+import {WorkflowActions} from "../workflow-actions"
+import {DossierOutput} from "./dossier-tools"
 import {DossierTaskDialog} from "./dossier-task-dialog"
 
-type Props={owner:string;ownerName:string;task:NamedTask;renamed:(task:NamedTask)=>void}
-export function DossierDetails({owner,ownerName,task,renamed}:Props){
+type Props={revision:number;flush:()=>Promise<boolean>;owner:string;ownerName:string;task:NamedTask;renamed:(task:NamedTask)=>void}
+export function DossierDetails({revision,flush,owner,ownerName,task,renamed}:Props){
   const [opened,open]=useState(false)
   const [editing,edit]=useState(false)
   const [detail,display]=useState<ProgressDetail>()
@@ -55,6 +57,10 @@ export function DossierDetails({owner,ownerName,task,renamed}:Props){
               <p>负责人　{ownerName}</p><p>创建时间　{dateText(detail.created)}</p>
               <StagePlan accountId={owner} row={detail} onSaved={refresh}/>
             </div>
+            {!detail.subject.archived&&<>
+              <DossierOutput owner={owner} subject={detail.subject} artifact={detail.task?.artifact} onChanged={refresh}/>
+              <WorkflowActions compact workflow={detail.subject} owner={owner} pid={task.id} onChanged={refresh} projectRevision={revision} beforeAction={flush}/>
+            </>}
             <TaskHistory detail={detail}
               versionsRef={versionsRef} reviewsRef={reviewsRef} busy={false}
               onVersion={(major,minor)=>{open(false);location.hash=researchDetailLink(researchParams().get("list")||"",task.id,major+"."+minor)}}/>

@@ -4,7 +4,7 @@ import {type RefObject} from 'react'
 import {Button} from '@capability-ui/button'
 import {type ProgressDetail,dateText} from '@/lib/task-progress'
 
-const TASK_EVENT_NAMES:Record<string,string>={rename:'修改调研名称',created:'创建任务',submit:'提交评审',decision:'确认评审结论',reopen:'审核重启',pause:'暂停任务',resume:'恢复任务',artifact:'指定最终成果',link:'关联调研成果',reopen_request:'申请重新开启',archive:'归档',unarchive:'恢复归档',research_archive:'归档已完成调研',research_unarchive:'恢复已完成调研',planning_archive:'归档已完成企划',planning_unarchive:'恢复已完成企划',plan:'调整阶段计划',na:'维度适用性',minutes_draft:'保存纪要草稿',minutes_confirm:'确认纪要',minutes_edit:'编辑纪要',transfer:'转交任务',trash:'移入回收站',restore:'从回收站恢复',withdraw:'撤回内部评审'}
+const TASK_EVENT_NAMES:Record<string,string>={template_seed:'应用调研模板',rename:'修改调研名称',created:'创建任务',submit:'提交评审',decision:'确认评审结论',reopen:'审核重启',pause:'暂停任务',resume:'恢复任务',artifact:'指定最终成果',link:'关联调研成果',reopen_request:'申请重新开启',archive:'归档',unarchive:'恢复归档',research_archive:'归档已完成调研',research_unarchive:'恢复已完成调研',planning_archive:'归档已完成企划',planning_unarchive:'恢复已完成企划',plan:'调整阶段计划',na:'维度适用性',minutes_draft:'保存纪要草稿',minutes_confirm:'确认纪要',minutes_edit:'编辑纪要',transfer:'转交任务',trash:'移入回收站',restore:'从回收站恢复',withdraw:'撤回内部评审'}
 
 export function TaskHistory({detail,eventNames=TASK_EVENT_NAMES,versionsRef,reviewsRef,onVersion,busy,showTimeline=true,showOperations=true,showEmptyGroups=false,className=''}:{detail:ProgressDetail;eventNames?:Record<string,string>;versionsRef:RefObject<HTMLDetailsElement|null>;reviewsRef:RefObject<HTMLDetailsElement|null>;onVersion:(major:number,minor:number)=>void;busy:boolean;showTimeline?:boolean;showOperations?:boolean;showEmptyGroups?:boolean;className?:string}){
  const events=[...detail.events].sort((a,b)=>Date.parse(b.created)-Date.parse(a.created))

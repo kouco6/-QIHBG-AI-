@@ -3,13 +3,10 @@ import { SegmentedControl } from "@capability-ui/segmented-control"
 import { LayoutTemplate as PlanningHomeIcon } from "lucide-react"
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import type { PlatformAccount } from "@/lib/platform-api"
-import { ResearchTemplatesList } from "./research-templates-list"
 import { PlanningDirectoryTemplatesList } from "./planning-directory-templates-list"
 import "./templates-page.css"
 
-const ResearchTemplateDetail = lazy(() =>
-  import("./research-template-detail").then(module => ({ default: module.ResearchTemplateDetail })),
-)
+const DossierTemplates = lazy(() => import("./dossier/dossier-templates"))
 const PlanningDirectoryTemplateDetail = lazy(() =>
   import("./planning-directory-template-detail").then(module => ({ default: module.PlanningDirectoryTemplateDetail })),
 )
@@ -180,40 +177,12 @@ export function TemplatesPage({
             />
           </div>
         )
-      ) : route.itemId ? (
-        <div className="templates-research-card min-w-0">
-          <Suspense fallback={<p role="status" className="p-6 text-sm text-muted-foreground">正在加载调研模版编辑器…</p>}>
-            <ResearchTemplateDetail
-              key={`${route.itemId}:${route.versionId}`}
-              id={route.itemId}
-              mode={route.mode}
-              initialVersionId={route.versionId}
-              canManage={canManage}
-              registerGuard={registerChildGuard}
-              onBack={() => void navigate({ tab: "research", itemId: "", mode: "view", versionId: "" })}
-              onMode={mode => {
-                const next: TemplateRoute = { tab: "research", itemId: route.itemId, mode, versionId: "" }
-                setRoute(next)
-                history.replaceState(null, "", formatTemplateHash(next))
-              }}
-            />
-          </Suspense>
-        </div>
       ) : (
-        <div className="templates-window min-w-0">
-          <ResearchTemplatesList
-            canManage={canManage}
-            categorySwitcher={categorySwitcher}
-            onOpen={(id, mode, versionId) =>
-              void navigate({
-                tab: "research",
-                itemId: id,
-                mode: mode === "draft" ? "draft" : "view",
-                versionId: versionId || "",
-              })
-            }
-          />
-        </div>
+        <Suspense fallback={<p role="status">正在读取调研模板…</p>}>
+          {account && <DossierTemplates key={formatTemplateHash(route)+account.id}
+            owner={account.id} admin={canManage} category={categorySwitcher} id={route.itemId}
+            draft={route.mode==="draft"} version={route.versionId} registerGuard={registerChildGuard}/>}
+        </Suspense>
       )}
     </div>
   )

@@ -148,7 +148,10 @@ class Reviews:
             from unified_tasks import writable_minutes
             r['minutesEditable']=writable_minutes(db,s,r)
             task_row=db.execute('SELECT artifact,engine,link FROM wf_tasks WHERE project=?',(s['project'],)).fetchone()
-            r['artifact']=task_row['artifact'] if task_row else None
+            r['artifact']=r['snapshot'].get('artifact', task_row['artifact'] if task_row else None)
+            if s.get('engine') == 'dossier':
+                r['snapshot']['name'] = r['name']
+                r['snapshot']['dossier']['name'] = r['name']
             r['engine']=task_row['engine'] if task_row and 'engine' in task_row.keys() else ''
             if r['engine']=='planning_center':
                 r['pcExports']=[dict(e) for e in db.execute("SELECT id,kind,filename,theme_name,slide_count,size_bytes,note,created FROM pc_exports WHERE project_id=? AND kind='wps_final' ORDER BY created DESC",(s['project'],))]
@@ -183,7 +186,13 @@ class Reviews:
         return value
 
     def material(self, db, s, body):
-        reject_dossier(s)
+        if s.get('engine') == 'dossier':
+            from dossier_material import check_material, live_document
+            if body.get('ready') is not True:
+                raise ReviewError('请确认评审材料已保存。', 422)
+            value = live_document(self, db, s)
+            check_material(db, value, body)
+            return value
         pid = s['project']
         if body.get('ready') is not True: raise ReviewError('请确认所有材料已保存并准备完成。',422)
         if s['kind']=='research':
@@ -403,6 +412,11 @@ class Reviews:
                     self.record_minutes(db,r,action,r['draft'] or {},value,actor_name)
                 elif action=='confirm':
                     value=self.minutes(body.get('minutes'),s,r['level'])
+                    if s.get('engine') == 'dossier':
+                        from dossier_material import check_material
+                        if body.get('subjectRevision') != s['revision']:
+                            raise ReviewError('任务状态已变化，请刷新后重新确认。')
+                        check_material(db, r['snapshot'], body, value['outcome'] == 'pass')
                     if r['level']=='final' and s['kind']=='research' and value['outcome']=='pass' and value['disposition']=='planning' and not s.get('unified'):
                         raise ReviewError('旧十二维「企划项目」已下线，历史非统一调研终审请选择「通过，任务结束」，后续企划请在「任务进度」新建。', 410)
                     if s.get('unified'):
@@ -426,7 +440,10 @@ class Reviews:
                         if s.get('unified'):
                             from unified_tasks import live,is_task
                             artifact=is_task(db,s['project'])['artifact']
-                            if s.get('engine')=='planning_center':
+                            if s.get('engine') == 'dossier':
+                                from dossier_material import freeze
+                                mid = freeze(self, db, s)
+                            elif s.get('engine')=='planning_center':
                                 if artifact=='document':
                                     ok, msg = self.pc.has_substantive_content({'id':s['owner'],'role':'user'}, s['project'], db=db)
                                     if not ok: raise ReviewError(msg, 422)

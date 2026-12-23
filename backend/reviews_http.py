@@ -50,6 +50,13 @@ def handle(h, parsed, cookie):
             if h.command!='HEAD': h.wfile.write(f['payload'])
             return
         body={} if read else json.loads(h.rfile.read(h._length(512*1024)))
+        if not read:
+            latest = h.server.identity.current(cookie)
+            if not latest or latest['id'] != current['id'] or latest['must_change_password'] or 'bg' not in latest['modules']:
+                return h._error(403, '会话已变化，请刷新后重试。')
+            current = latest
+        if h.headers.get('X-Account-Id', current['id']) != current['id']:
+            return h._error(403, '账号已切换，请刷新页面。')
         if not isinstance(body,dict): raise ReviewError('请求须为对象。',422)
         from unified_tasks import Tasks
         tasks=Tasks(store)
@@ -69,6 +76,8 @@ def handle(h, parsed, cookie):
                     result=dict(row);result['material']=mid;result['outputRevision']=revision['number'] if revision else 1
                     result['adminRevisedUnreviewed']=bool(revision and not revision['reviewed'])
                     result['snapshot']=json.loads(db.execute('SELECT content FROM wf_materials WHERE id=?',(mid,)).fetchone()[0].replace('/platform/v2/data-control/materials/','/platform/v2/reviews/materials/'))
+                    if result['snapshot'].get('kind') == 'dossier':
+                        result['snapshot']['name'] = result['snapshot']['dossier']['name'] = result['name']
                     return h._json(200,result)
         if parts[0]=='requests':
             if current['role']!='admin': return h._error(403,'需要当前平台管理员权限。')
@@ -78,9 +87,6 @@ def handle(h, parsed, cookie):
                 return h._json(200,{'items':[r|{'owner_label':labels.get(r['owner'])} for r in items]})
             if len(parts)==2 and h.command=='POST': return h._json(200,tasks.decide(owner,parts[1],body))
         if parts[0]=='progress':
-            # Legacy callers omit this header. A supplied tab identity must match the live session.
-            if h.headers.get('X-Account-Id', current['id']) != current['id']:
-                return h._error(403, '账号已切换，请刷新页面。')
             from task_progress import Progress
             progress=Progress(store)
             if len(parts)==1 and read: return h._json(200,{'items':progress.listing(owner),'ownerName':current['name']})

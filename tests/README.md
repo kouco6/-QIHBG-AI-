@@ -82,6 +82,15 @@ node tests/task-dossiers.browser.cjs "$FIXTURE" "$SHOTS"
 node tests/dossier.browser.cjs "$FIXTURE" "$SHOTS" --formal-editor
 ```
 
+运行全量长卷浏览器用例前，在工作树的 `.runtime` 目录准备经授权并人工核对内容与图片的全量声卡包。用 [示例准备脚本](../scripts/prepare_dossier_example.py) 重置标识、清理元数据并检查清单。脚本不会覆盖已有文件。启动 `--dossiers` 时复制该目录下的 `soundcard.dossier.zip` 到一次性数据目录。示例素材单独交付，不纳入源码包。模板用例会设置默认模板，须使用新的隔离夹具，不能与空白建项验证共用。
+
+```sh
+python3.12 -B scripts/prepare_dossier_example.py "$EXAMPLE" .runtime
+python3.12 -B -m unittest discover -s tests -p 'test_dossier_round.py'
+node tests/dossier-recovery.browser.cjs "$FIXTURE" "$SHOTS"
+node tests/dossier-round.browser.cjs "$FIXTURE" "$SHOTS"
+```
+
 ## CDP 专项（MJS）
 
 例如[数据管控](data-control-20261214.browser.mjs)自行启动通用夹具和 Chrome，通过调试端口连接。将 `CHROME_PATH` 和 `PYTHON312` 分别设为 Chrome 和 Python 3.12 可执行文件的绝对路径。

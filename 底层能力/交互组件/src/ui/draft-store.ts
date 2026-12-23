@@ -193,7 +193,7 @@ export async function eraseBusinessDrafts(identifiers: readonly string[]): Promi
   })
 }
 
-export async function businessDraftIdentifiers(): Promise<string[]> {
+export async function draftKeys(): Promise<string[]> {
   const keys = Object.keys(localStorage)
   const db = await openDb()
   if (db) {
@@ -203,5 +203,10 @@ export async function businessDraftIdentifiers(): Promise<string[]> {
     })
     keys.push(...saved.map(String))
   }
+  return [...new Set(keys)]
+}
+
+export async function businessDraftIdentifiers(): Promise<string[]> {
+  const keys = await draftKeys()
   return [...new Set([...keys, location.hash].flatMap(key => key.match(/[a-f0-9]{32}/g) || []))]
 }

@@ -344,12 +344,10 @@ class TaskStorageTests(Isolated):
     def test_legacy_readers_reject_dossier_and_recycle_still_works(self):
         from complete_research_outline import plan, TEMPLATE_ID
         from planning_center import PlanningCenterError
-        from unified_tasks import live, freeze_version
         self.store.save('owner', self.pid, draft())
         with self.reviews.db() as db:
             s = self.reviews.owned(db, 'owner', self.pid)
-            for call in (lambda: live(self.reviews, db, s), lambda: freeze_version(self.reviews, db, s),
-                         lambda: self.reviews.material(db, s, {'ready': True}),
+            for call in (lambda: self.reviews.material(db, s, {'ready': True}),
                          lambda: self.reviews.freeze_material(db, s, {}),
                          lambda: Tasks(self.reviews).delete(db, s)):
                 with self.assertRaisesRegex(ReviewError, '正式长卷'):

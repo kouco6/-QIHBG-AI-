@@ -220,7 +220,7 @@ async function main(){
     await page.keyboard.press("Escape")
     await paused.waitFor({state:"hidden"})
     await page.setViewportSize({width:1440,height:900})
-    // Frozen dossiers arrive in a later phase. Exercise their display and links only.
+    // This synthetic task has no frozen version. Verify a missing version never falls back to live.
     const sample=await (await page.request.get(progress,{headers})).json()
     const stages={internal:"进入内部评审",final:"进入最终评审",ended:"查看正式成果"}
     for(const [state,action] of Object.entries(stages)){
@@ -243,11 +243,15 @@ async function main(){
       await page.getByRole("dialog").getByText(text,{exact:true}).first().waitFor()
     }
     await page.getByText("版本历史（1）",{exact:true}).click()
+    const missing=page.waitForResponse(api+"/"+pid+"/versions/1.0")
+    assert.deepEqual(errors,[])
     await click("V1.0 · 只读历史")
+    assert.equal((await missing).status(),404)
     await page.waitForURL(home+"/"+pid+"/versions/1.0")
     await page.getByText("无法读取该历史版本。").waitFor()
     assert.equal(await page.locator("[data-reader]").count(),0)
-    assert.deepEqual(errors,[])
+    assert.equal(errors.length,1)
+    assert.match(errors.shift(),/404 \(Not Found\)/)
     for(const role of ["admin","designer"]){
       const other=await browser.newPage()
       await login(other,fixture[role])

@@ -278,3 +278,10 @@ li[data-group=false]>[data-point]::before{content:"";position:absolute;top:.8em;
   .toolbar:has([role=status]:not(:empty))::before{content:"";order:3;flex-basis:100%}
   .toolbar>span[title] button{padding-inline:var(--u)}
 }
+.preview{display:flex;flex-direction:column;min-width:0;height:65dvh}
+@container (max-width:39rem){
+  .toolbar [data-copy]{order:5;margin-inline-start:auto}
+  .toolbar:has([data-copy]) .viewTabs{width:auto}
+  .toolbar:has([data-copy])::before{content:"";order:3;flex-basis:100%}
+  .toolbar [data-embedded]{display:none}
+}

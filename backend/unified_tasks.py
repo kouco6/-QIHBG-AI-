@@ -54,7 +54,9 @@ def _linked_pub(db, owner, pub_id, project=None):
     return dict(row) if row else None
 
 def live(store, db, s):
-    reject_dossier(s)
+    if s.get('engine') == 'dossier':
+        from dossier_material import live_document
+        return live_document(store, db, s)
     pid=s['project']
     if s['kind']=='research':
         p=db.execute('SELECT * FROM research_projects WHERE id=?',(pid,)).fetchone()
@@ -95,7 +97,9 @@ def live(store, db, s):
     return {'name':p['name'],'type':p['type'],'template':p['template'],'dimensions':{r['dim']:{'applied':json.loads(r['applied']) if r['applied'] else None,'working':json.loads(r['working']),'na':na.get(r['dim'])} for r in db.execute('SELECT * FROM planning.dimensions WHERE project=?',(pid,))}}
 
 def freeze_version(store, db, s):
-    reject_dossier(s)
+    if s.get('engine') == 'dossier':
+        from dossier_material import freeze
+        return freeze(store, db, s)
     task=is_task(db,s['project'])
     if s.get('engine')=='planning_center':
         artifact = (task['artifact'] if task else None) or 'document'
@@ -204,8 +208,6 @@ class Tasks:
             if not task: raise ReviewError('历史流程按原协议保留，暂不自动迁移。')
             is_pc = s.get('engine')=='planning_center'
             action=body.get('action')
-            if action in ('artifact', 'reopen_request'):
-                reject_dossier(s)
             if action in ('archive','unarchive'):
                 if s['kind']=='research':
                     archived=db.execute('SELECT 1 FROM wf_research_archives WHERE project=?',(pid,)).fetchone()
@@ -248,7 +250,12 @@ class Tasks:
                 if s['state'] not in ('content','internal') or s['archived']: raise ReviewError('请在进入最终评审前指定最终成果。')
                 artifact=body.get('artifact')
                 if artifact!='document':
-                    if s['kind']=='research':
+                    if s.get('engine') == 'dossier':
+                        from dossier_material import output
+                        if not isinstance(artifact, str):
+                            raise ReviewError('成果标识无效。', 422)
+                        output(db, pid, artifact)
+                    elif s['kind']=='research':
                         if not isinstance(artifact,str) or not db.execute('SELECT 1 FROM research_files f JOIN research_nodes n ON n.id=f.node WHERE n.project=? AND f.id=? AND n.deleted=0',(pid,artifact)).fetchone():
                             raise ReviewError('最终成果不可访问。',422)
                     elif is_pc:

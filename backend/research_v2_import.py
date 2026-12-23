@@ -26,7 +26,7 @@ def remap(p, refs):
     return assets
 
 
-def import_archive(store, owner, raw):
+def unpack(raw):
     require(len(raw) <= ARCHIVE, '压缩包超过 128 MiB。', 413)
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
@@ -51,7 +51,12 @@ def import_archive(store, owner, raw):
     except (zipfile.BadZipFile, zlib.error, ValueError, EOFError, RuntimeError, OSError) as exc:
         raise DossierError('无法读取调研压缩包。') from exc
     ids = remap(p, refs)
-    return store.create(owner, p['name'], imported=(p, {ids[k]: v for k,v in payloads.items()}))
+    return p, {ids[k]: v for k,v in payloads.items()}
+
+
+def import_archive(store, owner, raw):
+    p, files = unpack(raw)
+    return store.create(owner, p['name'], imported=(p, files))
 
 
 def export_archive(store, owner, pid):

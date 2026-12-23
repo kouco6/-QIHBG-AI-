@@ -29,24 +29,24 @@ def _request(action, pid, body):
     return key, hashlib.sha256(_canonical([action, pid, body])).hexdigest()
 
 
-def _previous(db, owner, request):
+def _previous(db, owner, request, table="research_dossier_receipts"):
     key, digest = request
-    row = db.execute('SELECT digest,result FROM research_dossier_receipts WHERE actor=? AND key=?',
+    row = db.execute(f'SELECT digest,result FROM {table} WHERE actor=? AND key=?',
                      (owner, key)).fetchone()
     if row:
         require(row['digest'] == digest, '同一请求标识不能用于不同操作。', 409)
         return json.loads(row['result'])
 
 
-def _record(db, owner, request, pid, **values):
+def _record(db, owner, request, pid, table="research_dossier_receipts", **values):
     result = dict(project=pid, **values)
-    db.execute('INSERT INTO research_dossier_receipts VALUES(?,?,?,?,?,?)',
+    db.execute(f'INSERT INTO {table} VALUES(?,?,?,?,?,?)',
                (pid, owner, *request, encode(result), stamp()))
     # The first receipt is always created in the same transaction as the project.
-    db.execute("""DELETE FROM research_dossier_receipts WHERE project=? AND rowid IN (
-                  SELECT rowid FROM research_dossier_receipts WHERE project=?
+    db.execute(f"""DELETE FROM {table} WHERE project=? AND rowid IN (
+                  SELECT rowid FROM {table} WHERE project=?
                   ORDER BY created DESC,rowid DESC LIMIT -1 OFFSET ?)
-                  AND rowid <> (SELECT min(rowid) FROM research_dossier_receipts WHERE project=?)""",
+                  AND rowid <> (SELECT min(rowid) FROM {table} WHERE project=?)""",
                (pid, pid, RECENT_RECEIPTS, pid))
     return result
 
@@ -63,9 +63,9 @@ def rename_task(store, db, pid, actor, before, name):
     store.event(db, pid, 'rename', dict(actor=actor, before=before, after=name))
 
 
-def _budget(db, pid, meta, content, extra=None):
+def _budget(db, pid, meta, content, extra=None, table='research_dossier_assets'):
     # Account for staged, active and historical bytes once, even after detaching a picture.
-    size = db.execute('SELECT coalesce(sum(length(payload)),0) FROM research_dossier_assets WHERE project=?',
+    size = db.execute(f'SELECT coalesce(sum(length(payload)),0) FROM {table} WHERE project=?',
                       (pid,)).fetchone()[0]
     project = dict(meta, format=FORMAT, **content)
     if extra:
@@ -114,11 +114,12 @@ class TaskDossiers:
             _ready(db)
             return ResearchManagement(self.store).listing(owner, dossiers=True)
 
-    def create(self, owner, body, actor_name=''):
-        fields(body, 'key type name', 'due')
+    def create(self, owner, body, actor_name='', package=None):
+        fields(body, 'key type name', 'due source')
+        from dossier_library import seed_project
         name = required(body['name'], '120字以内的调研名称', 120)
         require(body['type'] in ('single', 'system'), '请选择单品或系统。')
-        request = _request('create', None, body)
+        request = _request('create', None, body if package is None else dict(body, digest=hashlib.sha256(package).hexdigest()))
         with self.store.db() as db:
             _ready(db)
             old = _previous(db, owner, request)
@@ -130,6 +131,8 @@ class TaskDossiers:
             db.execute('UPDATE research_projects SET revision=1 WHERE id=?', (pid,))
             db.execute('''INSERT INTO research_dossiers(project,content,checkpoint_revision,checkpoint_at)
                           VALUES(?,?,1,?)''', (pid, encode(dict(summary='', nodes=[], assets=[])), now))
+            if package is not None or 'source' in body:
+                seed_project(self, db, owner, pid, body.get('source'), package)
             if body.get('due') is not None:
                 from task_progress import Progress
                 progress = Progress(self.store)
@@ -209,7 +212,13 @@ class TaskDossiers:
             validate(dict(**meta, format=FORMAT, **content))
             if changed:
                 _budget(db, pid, meta, content)
+                # The grace period starts when an image leaves the live document, even on old projects.
+                db.executemany('UPDATE research_dossier_assets SET created=? WHERE project=? AND id=?',
+                               ((meta['updated_at'], pid, item['id']) for item in previous['assets']
+                                if item['id'] not in needed))
                 db.execute('UPDATE research_dossiers SET content=? WHERE project=?', (encode(content), pid))
                 db.execute('UPDATE research_projects SET revision=?,updated=? WHERE id=?',
                            (meta['revision'], meta['updated_at'], pid))
+            from dossier_history import checkpoint
+            checkpoint(db, pid, meta['revision'], stamp())
             return _record(db, owner, request, pid, revision=meta['revision'], updated_at=meta['updated_at'])
