@@ -81,7 +81,7 @@ class DirectoryFetch:
             seen.add(cursor)
             page = self.call('topapi/v2/user/list', body | {'cursor': cursor})
             if (not isinstance(page, dict) or not isinstance(page.get('list'), list)
-                    or type(page.get('has_more')) is not bool):
+                    or type(page.get('has_more')) is not bool or (cursor and not page['list'])):
                 raise DingTalkError('provider')
             rows.extend(page['list'])
             if not page['has_more']:

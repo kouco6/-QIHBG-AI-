@@ -6,7 +6,7 @@ const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return
 ;(async()=>{
  const out=path.resolve(__dirname,'../artifacts/stitch-tmp/dingtalk-sync-20261223/validation');fs.mkdirSync(out,{recursive:true})
  const fixture=spawn('python3.12',['-B',path.join(__dirname,'personnel_fixture.py')],{env:{...process.env,PERSONNEL_REVIEW:'1',PERSONNEL_SYNC_DELAY:'1.5'},stdio:['ignore','pipe','inherit']})
- const syncGate=deferred(),readGate=deferred(),readArrived=deferred();let browser
+ const syncGate=deferred(),readGate=deferred(),readArrived=deferred(),sessionGate=deferred(),sessionArrived=deferred();let browser
  try{
   const lines=createInterface({input:fixture.stdout});const [line]=await Promise.race([once(lines,'line'),once(fixture,'exit').then(([code])=>{throw Error('fixture exited '+code)})]);const source=JSON.parse(line);assert.ok(source.data.includes('v2-personnel-browser-'))
   browser=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'})
@@ -63,10 +63,32 @@ const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return
   await page.getByRole('button',{name:'人员管理',exact:true}).click();await phase('syncing');await phase('complete');assert.equal(writes,6)
   await page.getByRole('button',{name:'同步钉钉',exact:true}).click();await phase('review')
   await panel.getByRole('alert').filter({hasText:'成员 4 → 2'}).waitFor()
+  await page.getByRole('button',{name:'数据总览',exact:true}).click();await panel.waitFor({state:'hidden'})
+  await page.getByRole('button',{name:'人员管理',exact:true}).click();await phase('review')
+  await panel.getByText(/^上次成功同步 /).waitFor()
   await page.screenshot({path:out+'/review-dark.png',animations:'disabled'})
   await panel.getByRole('button',{name:'确认范围并重新同步',exact:true}).click();await phase('complete');assert.equal(writes,8)
   await panel.getByLabel('同步统计').getByText('成员 2',{exact:true}).waitFor()
   await panel.getByRole('button',{name:'关闭同步结果',exact:true}).click();await panel.waitFor({state:'hidden'});assert.deepEqual(errors,[])
-  fs.writeFileSync(out+'/validation.json',JSON.stringify({passed:true,temporaryOnly:true,feedbackMs,writes,errors,checks:['immediate feedback before response','real ring animation','elapsed clock advances then freezes','start/end timestamps','sync then real list refresh stages','summary and done animation','failure retains rows and retries','refresh retry reads only','lost response is unknown and never auto resubmitted','resume across navigation','lost response recovered by GET','shrink requires confirmation','dismiss result','1440/1024/390 light and dark without overflow']},null,2));console.log(JSON.stringify({passed:true,feedbackMs,writes,errors}))
- }finally{syncGate.resolve();readGate.resolve();if(browser)await browser.close();fixture.kill('SIGTERM');await once(fixture,'exit')}
+  await page.route('**/platform/session',async route=>{
+   const response=await route.fetch()
+   assert.equal(response.status(),200)
+   sessionArrived.resolve();await sessionGate.promise;await route.fulfill({response})
+  },{times:1})
+  await page.getByRole('button',{name:'同步钉钉',exact:true}).click();await phase('refreshing');await sessionArrived.promise
+  await page.getByRole('button',{name:'打开用户菜单'}).click();await page.getByRole('menuitem',{name:'退出',exact:true}).click()
+  const login=page.getByRole('button',{name:'登录',exact:true});await login.waitFor()
+  await page.evaluate(()=>{
+   window.staleAdmin=false
+   new MutationObserver(()=>{if(document.querySelector('.personnel-page'))window.staleAdmin=true}).observe(document.body,{childList:true,subtree:true})
+  })
+  const delivered=page.waitForResponse(r=>r.url().endsWith('/platform/session')&&r.status()===200)
+  sessionGate.resolve();await (await delivered).finished();await page.waitForTimeout(350)
+  assert.ok(await login.isVisible(),'delayed session response must not restore signed out admin')
+  assert.equal(await page.evaluate(()=>window.staleAdmin),false)
+  assert.equal(await page.getByRole('button',{name:'人员管理',exact:true}).count(),0)
+  assert.equal((await context.request.get(source.url+'/platform/session')).status(),401)
+  assert.deepEqual(errors,[])
+  fs.writeFileSync(out+'/validation.json',JSON.stringify({passed:true,temporaryOnly:true,feedbackMs,writes,errors,checks:['immediate feedback before response','real ring animation','elapsed clock advances then freezes','start/end timestamps','sync then real list refresh stages','summary and done animation','failure retains rows and retries','refresh retry reads only','lost response is unknown and never auto resubmitted','resume across navigation','lost response recovered by GET','shrink requires confirmation','review restores latest sync time','no stale login after logout','dismiss result','1440/1024/390 light and dark without overflow']},null,2));console.log(JSON.stringify({passed:true,feedbackMs,writes,errors}))
+ }finally{syncGate.resolve();readGate.resolve();sessionGate.resolve();if(browser)await browser.close();fixture.kill('SIGTERM');await once(fixture,'exit')}
 })().catch(e=>{console.error(e);process.exit(1)})

@@ -50,6 +50,7 @@ class SyncJobs:
         self.directory = directory
         self._lock = threading.Lock()
         self._history = {}
+        self._aliases = {}
         self._review = None
         self._config = None
 
@@ -60,6 +61,7 @@ class SyncJobs:
             current = key == 'current'
             if current:
                 key = next(reversed(self._history), None)
+            key = self._aliases.get(key, key)
             if self._config != self.directory.service.config or key not in self._history:
                 if current:
                     return None
@@ -83,10 +85,17 @@ class SyncJobs:
                 if latest and latest['state'] == 'running':
                     raise Conflict('配置已变化，请稍后重试。')
                 self._history.clear()
+                self._aliases.clear()
                 self._config, self._review, latest = config, None, None
+            key = self._aliases.get(key, key)
             if key in self._history:
                 return dict(self._history[key])
             if latest and latest['state'] == 'running':
+                # A joining client may lose the response before learning the canonical ID.
+                if 'request_id' in data:
+                    if list(self._aliases.values()).count(latest['id']) >= 64:
+                        raise Conflict('已有多人查询同步，请刷新查看当前进度。')
+                    self._aliases[key] = latest['id']
                 return dict(latest)
             accepted = None
             if confirm is not None:
@@ -108,6 +117,7 @@ class SyncJobs:
             self._review = None
             if len(self._history) > 16:
                 del self._history[next(iter(self._history))]
+                self._aliases = {k: v for k, v in self._aliases.items() if v in self._history}
             return dict(job)
 
     def _run(self, job, identity, cookie, accepted):

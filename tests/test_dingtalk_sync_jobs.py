@@ -5,9 +5,10 @@ import time
 import unittest
 
 if __package__:
-    from . import test_dingtalk_directory as fixtures
+    from . import test_dingtalk_directory as fixtures, test_dingtalk_fetch as network
 else:
     import test_dingtalk_directory as fixtures
+    import test_dingtalk_fetch as network
 from dingtalk_directory import read, sync
 from personnel import Conflict
 
@@ -70,6 +71,55 @@ class JobTests(unittest.TestCase):
             self.get('absent')
         with self.assertRaises(ValueError):
             self.start(request_id='../bad')
+
+    def test_join_lost_response_recovers_by_original_request_id(self):
+        key, resume = self.hold()
+        joined = 'b' * 32
+        self.assertEqual(self.start(request_id=joined)['id'], key)
+        self.assertEqual(self.get(joined)['id'], key)
+        resume.set()
+        done = self.wait('complete', key)
+        self.assertEqual(self.get(joined), done)
+        self.assertEqual(self.start(request_id=joined), done)
+
+    def test_promised_page_empty_preserves_directory_accounts_and_summary(self):
+        provider = network.Provider(1, 150)
+        self.service = network.setup_service(provider)
+        self.jobs = self.service.directory.jobs
+        token = self.case.login('s149')
+        self.start()
+        self.wait('complete')
+        saved = read(self.identity, self.service, self.cookie)
+        account = self.identity.current(token)
+        original = provider.result
+        def truncated(path, body):
+            if path.endswith('user/list') and body['cursor']:
+                return {'list': [], 'has_more': False}
+            return original(path, body)
+        provider.result = truncated
+        self.start()
+        self.wait('failed')
+        after = read(self.identity, self.service, self.cookie)
+        for field in ('members', 'synced', 'summary', 'departments'):
+            self.assertEqual(saved[field], after[field])
+        self.assertTrue(after['error'])
+        self.assertEqual(self.identity.current(token), account)
+
+    def test_newer_profile_and_new_enrollment_survive_late_batch(self):
+        token = self.case.login(profile=self.case.person)
+        key, resume = self.hold()
+        self.case.login(profile=self.case.person | {'title': '刚更新的职位'})
+        def stored_profile():
+            with self.identity.db() as db:
+                account = self.identity.dingtalk_account(db, 'corp', 'client', 'union1')
+                return account['profile'], account['revision']
+        newer = stored_profile()
+        second = self.case.login('new-union')
+        resume.set()
+        self.wait('complete', key)
+        self.assertEqual(stored_profile(), newer)
+        self.assertEqual(self.identity.current(token)['profile']['title'], '刚更新的职位')
+        self.assertFalse(self.identity.current(second)['directory_missing'])
 
     def test_session_revocation_before_commit(self):
         key, resume = self.hold()

@@ -42,6 +42,7 @@ export function PersonnelSyncFeedback({controller:c}:PersonnelSyncFeedbackProps)
   </section>
  }
  const review=run.phase==='review'
+ const lastSynced=run.previousSynced??c.directory.synced
  const title=review?'请核对同步范围':run.phase==='refreshing'?'正在刷新人员列表…':run.phase==='complete'?'同步完成':run.phase==='refresh-failed'?'同步已完成，页面刷新未完成':run.phase==='unknown'?'未能确认同步结果':'同步未完成'
  const description=review?'确认后重新读取，仅在范围一致时保存。':run.phase==='refreshing'?'钉钉资料已同步，正在更新人员列表和当前用户资料。':run.phase==='complete'?'人员列表已更新，原账号权限与人工限制保持不变。':run.phase==='refresh-failed'?'钉钉资料已保存，重试刷新只读取最新资料。':run.phase==='unknown'?'连接中断，服务端可能仍在处理。请先查询任务或刷新当前资料。':'请检查错误信息后重新同步。'
  const result=run.summary,failed=review||run.phase==='failed'||run.phase==='unknown'||run.phase==='refresh-failed'
@@ -59,7 +60,7 @@ export function PersonnelSyncFeedback({controller:c}:PersonnelSyncFeedbackProps)
    {([['部门',result.departments],['成员',result.members],['新出现',result.new_members],['资料变化',result.changed_members],['本次未查到',result.missing_members],['重新出现',result.returned_members],['冻结档案保留',result.frozen_skipped]] as const).map(([label,value])=><span key={label}>{label} <strong className="ml-1 text-sm font-semibold tabular-nums text-foreground">{value??'—'}</strong></span>)}
   </div>}
   {failed&&<div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
-   <div className="min-w-0 flex-1 basis-72"><p role="alert" className="break-words text-xs text-destructive">{run.message}</p><p className="mt-1 text-xs text-muted-foreground">{run.phase==='refresh-failed'?'同步结果已保存。':run.previousSynced?'上次成功同步 '+personnelTime(run.previousSynced):'尚无成功同步记录。'}</p></div>
+   <div className="min-w-0 flex-1 basis-72"><p role="alert" className="break-words text-xs text-destructive">{run.message}</p><p className="mt-1 text-xs text-muted-foreground">{run.phase==='refresh-failed'?'同步结果已保存。':lastSynced?'上次成功同步 '+personnelTime(lastSynced):c.loading||c.error?'':'尚无成功同步记录。'}</p></div>
    {run.phase==='unknown'&&<Button size="sm" variant="outline" disabled={c.loading||c.busy} onClick={()=>void c.load()}>刷新当前资料</Button>}
    <Button size="sm" variant="outline" disabled={c.busy||c.syncing||c.loading} onClick={()=>void (run.phase==='refresh-failed'?c.retrySyncRefresh():run.phase==='unknown'?c.checkSync():c.syncDirectory(review?run.job?.id:undefined))}>{run.phase==='refresh-failed'?'重试刷新列表':run.phase==='unknown'?'查询同步结果':review?'确认范围并重新同步':'重新同步'}</Button>
   </div>}

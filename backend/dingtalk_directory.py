@@ -299,11 +299,20 @@ def sync(identity, service, cookie, *, protect_scope=False):
     return read(identity, service, cookie)
 
 
+def _linked_accounts(db, config):
+    return db.execute("""SELECT a.id,a.revision,a.profile,a.directory_missing,a.deleted_at,a.departed_at,e.subject
+                         FROM account a JOIN external_identity e ON a.id=e.account
+                         WHERE e.provider='dingtalk' AND e.corp=? AND e.client=?""", (config.corp_id, config.client_id))
+
+
 def _sync_locked(identity, service, cookie, c, progress=None, accepted=None, *, protect_scope=True):
     try:
         directory = service.directory
         if c != service.config:
             raise DingTalkError('provider')
+        # Read versions without holding a transaction across DingTalk requests.
+        with identity.db() as db:
+            versions = {a['subject']: ProfileRefresh._guard(a) for a in _linked_accounts(db, c)}
         snapshot = directory.fetch(progress=progress) if progress else directory.fetch()
         if progress:
             progress('saving', departments=len(snapshot['departments']), members=len(snapshot['members']))
@@ -341,15 +350,19 @@ def _sync_locked(identity, service, cookie, c, progress=None, accepted=None, *, 
                 summary['changed_members'] += int(bool(old and (old['name'] != p['name'] or any(json.loads(old['profile']).get(k) != p.get(k) for k in ('avatar', 'title', 'departments')))))
             summary['missing_members'] = len(set(previous) - found)
             subjects = {p['subject'] for p in snapshot['members'] if p['subject']}
-            for a in db.execute("SELECT a.*,e.subject FROM account a JOIN external_identity e ON a.id=e.account WHERE e.provider='dingtalk' AND e.corp=? AND e.client=?", (c.corp_id, c.client_id)).fetchall():
+            unchanged = set()
+            for a in _linked_accounts(db, c).fetchall():
+                summary['frozen_skipped'] += int(bool(a['deleted_at'] or a['departed_at']))
+                if versions.get(a['subject']) != ProfileRefresh._guard(a):
+                    continue
+                unchanged.add(a['subject'])
                 missing = int(a['subject'] not in subjects)
                 if missing != a['directory_missing']:
                     db.execute('UPDATE account SET directory_missing=?,revision=revision+1 WHERE id=?', (missing, a['id']))
-                summary['frozen_skipped'] += int(bool(a['deleted_at'] or a['departed_at']))
             db.execute('INSERT INTO dingtalk_directory VALUES (?,?,?,?,?) ON CONFLICT(corp,client) DO UPDATE SET snapshot=excluded.snapshot,synced=excluded.synced,error=excluded.error',
                        (c.corp_id, c.client_id, json.dumps(snapshot), int(time.time()), ''))
             for person in snapshot['members']:
-                if person['subject']:
+                if person['subject'] in unchanged:
                     save_profile(db, c.corp_id, c.client_id, person)
             migrate_logins(db)
             db.execute('INSERT INTO personnel_sync VALUES (?,?,?) ON CONFLICT(corp,client) DO UPDATE SET summary=excluded.summary', (c.corp_id, c.client_id, encode(summary)))
