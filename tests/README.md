@@ -91,6 +91,27 @@ node tests/dossier-recovery.browser.cjs "$FIXTURE" "$SHOTS"
 node tests/dossier-round.browser.cjs "$FIXTURE" "$SHOTS"
 ```
 
+### 正式工作台交互回归
+
+正式接入时，`--formal-editor` 仅执行[编辑器脚本](dossier.browser.cjs)前半段。原内测界面专属的项目列表、导入导出和示例流程留在内测入口。不要用这个参数的结果代替正式工作台的整卷验证。
+
+准备上节全量声卡包后，重新启动 `python3.12 -B tests/serve.py --dossiers`，使用新输出的夹具路径和单独的截图目录。脚本会导入独立项目、建立历史节点并制造保存冲突。仅在一次性测试库运行。
+
+```sh
+node tests/dossier-inheritance.browser.cjs "$FIXTURE" "$SHOTS"
+```
+
+[交互专项](dossier-inheritance.browser.cjs)按场景独立报告。用例名可定位要求和失败截图。
+
+| 范围 | 核对目标 |
+| --- | --- |
+| 原型与阅读 | 亮暗三档宽度下红旗在标题左侧，阅读编辑切换不跳动，同名表题不重复，画廊有可读的图片说明 |
+| 编辑与触屏 | 从要点悬停发现插入菜单，隐藏操作不能误删，图表控件布局不退化，无标题画廊能补标题，触屏可打开菜单且目录计数不受遮挡 |
+| 搜索与看图 | 键盘操作、范围内外筛选、单分支定位、名称与摘要、按型号检索参数、切图路径、小图适应与原始大小 |
+| 正式业务 | 历史节点独立记忆位置，返回保留任务来源和列表查询，冲突时草稿可下载且正文只读 |
+
+这些是验收目标。缺样本、执行异常或断言失败均返回非零。按场景区分已有差距和新增退化，不能按失败数量直接推算缺陷数。另跑编辑器、恢复和全量声卡脚本核对内容保存、旧有编辑操作及业务流程。`node scripts/check.mjs` 和 `--full` 均不运行本专项。
+
 ## CDP 专项（MJS）
 
 例如[数据管控](data-control-20261214.browser.mjs)自行启动通用夹具和 Chrome，通过调试端口连接。将 `CHROME_PATH` 和 `PYTHON312` 分别设为 Chrome 和 Python 3.12 可执行文件的绝对路径。
