@@ -2,6 +2,14 @@ const fs=require("node:fs"), assert=require("node:assert/strict")
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright-core")
 const fixture=JSON.parse(fs.readFileSync(process.argv[2])), shots=process.argv[3]
 const formal=process.argv.includes("--formal-editor")
+if(formal){
+  const path=require("node:path")
+  const root=path.dirname(fs.realpathSync(process.argv[2]))
+  assert(path.basename(root).startsWith("v2-independent-"))
+  assert.equal(root,fs.realpathSync(path.dirname(fixture.data)))
+  assert.equal(new URL(fixture.url).hostname,"127.0.0.1")
+  assert(new URL(fixture.url).port)
+}
 const route=fixture.url+(formal?"/#planning/research":"/#planning/dossier")
 let errors=[]
 async function exercise(){
@@ -39,8 +47,12 @@ async function exercise(){
   const pop=page.locator("[data-slot=popover-content][data-state=open]")
   const patches=[]
   page.on("request",r=>{if(r.method()==="PATCH")patches.push(Date.now())})
+  async function insertAt(trigger){
+    await trigger.locator("xpath=..").hover()
+    await trigger.click()
+  }
   async function add(type,root=chapter){
-    await btn("添加内容",root).last().click()
+    await insertAt(btn("添加内容",root).last())
     await pop.waitFor()
     assert.deepEqual(await pop.getByRole("button").allTextContents(),["要点","表格","画廊","图表","提示","指标"])
     await click(type,pop)
@@ -62,6 +74,92 @@ async function exercise(){
   const pause=async()=>{await page.mouse.move(2,2);await wait(350)}
   const file=(buffer,name)=>({name:name+".png",mimeType:"image/png",buffer})
   const light=page.getByRole("dialog",{name:"图片预览"})
+  const normalize=p=>JSON.parse(JSON.stringify(p.nodes,(key,value)=>key==="id"?undefined:key==="assetId"?p.assets.find(a=>a.id===value).sha256:key==="parent"?p.nodes.findIndex(n=>n.id===value):value))
+  async function sharedEditor(reimported){
+    const finder=page.getByPlaceholder("搜索目录或正文"),readerPane=page.locator("[data-reader]")
+    for(const title of ["旧报告出处","原段落链接"])assert.equal(await page.getByRole("link",{name:title}).getAttribute("href"),fixture.url)
+    await page.locator(".katex").first().waitFor()
+    assert.equal(await block("bullets").locator("strong").first().innerText(),"双人直播：")
+    await click("编辑")
+    const leadPoint=block("bullets").locator("[data-point]").first()
+    await leadPoint.locator("span[role=button]").click()
+    await active("要点正文").evaluate(el=>el.setSelectionRange(0,4))
+    await btn("加粗").waitFor()
+    assert.equal(await btn("加粗").getAttribute("aria-pressed"),"true")
+    await click("警示红");await press("Escape")
+    await leadPoint.locator('strong [data-ink=danger]').waitFor()
+    await press("Control+s");await saved()
+    const leadAfter=(await get()).nodes.flatMap(n=>n.blocks).find(b=>b.type==="bullets").items[0]
+    assert.equal(leadAfter.lead,"{danger:双人直播}")
+    assert.equal(leadAfter.text,"优先选择独立耳返。")
+    await click("撤销");await saved();await click("阅读")
+    const single=page.locator('[data-many=false] img').first()
+    await single.click();await click("放大",light)
+    const zoom=await light.locator("img").getAttribute("style")
+    await press("ArrowLeft");await press("ArrowRight")
+    assert.equal(await light.locator("img").getAttribute("style"),zoom)
+    await press("Escape")
+    await finder.fill("合并表题");await press("Enter")
+    const merged=page.locator("[data-matrix]").filter({hasText:"合并表题"})
+    assert.equal(await merged.locator("h2").count(),1)
+    assert(await page.evaluate(()=>Array.from(CSS.highlights.get("dossier-match")).some(r=>r.startContainer.parentElement.closest("h2"))))
+    const mergedTop=()=>merged.evaluate(el=>el.getBoundingClientRect().top)
+    const geometry=()=>merged.locator("thead").evaluate(h=>[h,h.rows[0].cells[0],h.closest("table").tBodies[0].rows[0]].flatMap(el=>{
+      const r=el.getBoundingClientRect()
+      return [r.x,r.y,r.width,r.height]
+    }))
+    await page.evaluate(()=>document.fonts.ready)
+    await page.locator('img[alt="流程图"]').first().waitFor()
+    await wait(300)
+    const beforeGrid=await geometry()
+    const beforeEdit=await mergedTop()
+    await click("编辑")
+    assert(Math.abs(await mergedTop()-beforeEdit)<2)
+    for(const state of ["阅读","编辑"]){
+      await wait(250)
+      const grid=await geometry()
+      assert(grid.every((v,i)=>Math.abs(v-beforeGrid[i])<1),JSON.stringify({state,beforeGrid,grid}))
+      assert(await page.evaluate(()=>[...CSS.highlights.get("dossier-match")].some(r=>r.getBoundingClientRect().width>0)))
+      await click(state)
+    }
+    await readerPane.evaluate(el=>el.scrollTop=0)
+    await page.waitForFunction(()=>!CSS.highlights.has("dossier-match"))
+    for(const action of ["阅读","退出全屏","全屏","编辑"]){
+      await click(action)
+      assert.equal(await page.evaluate(()=>CSS.highlights.has("dossier-match")),false)
+    }
+    const leadCell=merged.locator('[data-cell="10:0"]')
+    await leadCell.evaluate(cell=>{
+      const pane=cell.closest("[data-reader]"),head=cell.closest("table").tHead
+      pane.scrollTop+=cell.getBoundingClientRect().top-pane.getBoundingClientRect().top-head.offsetHeight-4
+    })
+    await wait(120)
+    assert(await merged.locator("thead").evaluate(head=>getComputedStyle(head).transform==="none"&&
+      Math.abs(head.getBoundingClientRect().top-head.closest("[data-reader]").getBoundingClientRect().top)<1))
+    await click("列名",merged)
+    assert(await active("列名").evaluate(el=>document.activeElement===el))
+    await press("Escape")
+    await click("单元格",leadCell);await press("Shift+Tab");await wait(160)
+    assert(await active("单元格").evaluate(el=>{
+      const r=el.getBoundingClientRect(),cell=el.closest("td")
+      return document.activeElement===el&&cell.dataset.cell==="9:4"&&
+        r.top>=el.closest("table").tHead.getBoundingClientRect().bottom-1&&
+        document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest("td")===cell
+    }))
+    await press("Escape")
+    await tool("编辑块",block("mermaid"));await fill("Mermaid 源码","not a diagram")
+    await page.getByText(/流程图无法渲染/).waitFor()
+    await click("撤销")
+    await tool("编辑块",block("math"));await fill("LaTeX 公式","x^{")
+    await page.getByText(/公式暂时无法显示/).waitFor()
+    await click("撤销")
+    await tool("删除块",block("paragraph"));await click("撤销")
+    await tool("删除块",block("details"));await click("撤销")
+    await saved();await click("阅读")
+    assert.deepEqual(normalize(await get()),normalize(reimported))
+    await touchTest()
+    console.log("Lead, single photo, merged table, sticky header, formula fallback and touch tools OK")
+  }
   async function touchTest(){
     const phone=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:360,height:800},storageState:await page.context().storageState()})
     phone.setDefaultTimeout(6000)
@@ -274,7 +372,7 @@ async function exercise(){
     assert.equal(await page.locator("[data-chapter]").count(),4)
     await tree("市场与定价").getByText("市场与定价").click();await wait(950)
     console.log("Blank, inline metrics, keyboard bullets, tree and undo OK")
-    await btn("添加内容",chapter).nth(1).click()
+    await insertAt(btn("添加内容",chapter).nth(1))
     await pop.waitFor();await wait(320);await shot("six-picker")
     await click("要点",pop)
     await active("要点正文").fill("中间插入")
@@ -426,6 +524,26 @@ async function exercise(){
     assert.equal(first.assets.length,1)
     console.log("Six types, table CRUD, chart, image, validation, guard, autosave and reload OK")
     if(formal){
+      // Reuse the isolated project's uploaded image and add the same legacy block shapes.
+      const id=()=>crypto.randomUUID()
+      const root={...first.nodes[0],sources:[{title:"旧报告出处",url:fixture.url}],blocks:[
+        {id:id(),type:"bullets",items:[{lead:"双人直播",text:"优先选择独立耳返。"}]},
+        blocks[1],{id:id(),type:"paragraph",text:"资料",links:[{label:"原段落链接",url:fixture.url}]},
+        {id:id(),type:"gallery",items:[{assetId:first.assets[0].id,caption:"流程图"}]},
+        {id:id(),type:"mermaid",code:"graph LR; A-->B"},
+        {id:id(),type:"math",latex:"x^2"},
+        {id:id(),type:"details",summary:"更多",blocks:[{id:id(),type:"paragraph",text:"备注"}]}
+      ]}
+      const columns=["参数","甲","乙","丙","丁"]
+      const rows=Array.from({length:24},(_,i)=>columns.map(col=>col+i))
+      const child={...root,id:id(),parent:root.id,title:"合并表题",tags:[],flag:false,sources:[],blocks:[
+        {id:id(),type:"table",caption:"合并表题（旧版）",columns,rows,sortable:true,diffToggle:true}
+      ]}
+      const response=await page.request.patch(resource(),{headers:{Origin:fixture.url,"X-Account-Id":fixture.planner.id},
+        data:{key:id(),revision:first.revision,summary:"",nodes:[root,child]}})
+      assert.equal(response.status(),200)
+      await page.reload();await ready()
+      await sharedEditor(await get())
       assert.deepEqual(errors,[])
       console.log("Formal editor only. Beta archive and demo tests require the standalone interface.")
       return
@@ -439,7 +557,6 @@ async function exercise(){
     await ready()
     const copy=await get()
     assert.notEqual(copy.id,first.id)
-    const normalize=p=>JSON.parse(JSON.stringify(p.nodes,(key,value)=>key==="id"?undefined:key==="assetId"?p.assets.find(a=>a.id===value).sha256:key==="parent"?p.nodes.findIndex(n=>n.id===value):value))
     assert.deepEqual(normalize(first),normalize(copy))
     assert.deepEqual(first.assets.map(a=>a.sha256),copy.assets.map(a=>a.sha256))
     console.log("ZIP round trip OK")
@@ -545,7 +662,7 @@ async function exercise(){
     const branch=tree("竞品功能对比")
     await branch.getByText("竞品功能对比").click();await wait(1050);await pause();await shot("edit-idle")
     const section=page.locator("[data-chapter]").filter({has:block("table")})
-    await btn("添加内容",section).nth(1).click();await wait(300);await shot("edit-popover");await press("Escape")
+    await insertAt(btn("添加内容",section).nth(1));await wait(300);await shot("edit-popover");await press("Escape")
     await block("table").locator("tbody tr").nth(1).locator("td").last().hover();await wait(300);await shot("edit-table-hover")
     await branch.hover();await click("章节操作",branch);await wait(300);await shot("edit-tree-menu");await press("Escape")
     await tree("市场分析").getByText("市场分析").click();await wait(1000);await click("编辑块",block("chart"))
@@ -677,87 +794,7 @@ sys.stdout.buffer.write(data.getvalue())
     await click("项目列表")
     await page.locator("input[accept='.zip']").setInputFiles({name:"旧版.dossier.zip",mimeType:"application/zip",buffer:legacy})
     await ready();reimported=await get()
-    for(const title of ["旧报告出处","原段落链接"])assert.equal(await page.getByRole("link",{name:title}).getAttribute("href"),fixture.url)
-    await page.locator(".katex").first().waitFor()
-    assert.equal(await block("bullets").locator("strong").first().innerText(),"双人直播：")
-    await click("编辑")
-    const leadPoint=block("bullets").locator("[data-point]").first()
-    await leadPoint.locator("span[role=button]").click()
-    await active("要点正文").evaluate(el=>el.setSelectionRange(0,4))
-    await btn("加粗").waitFor()
-    assert.equal(await btn("加粗").getAttribute("aria-pressed"),"true")
-    await click("警示红");await press("Escape")
-    await leadPoint.locator('strong [data-ink=danger]').waitFor()
-    await press("Control+s");await saved()
-    const leadAfter=(await get()).nodes.flatMap(n=>n.blocks).find(b=>b.type==="bullets").items[0]
-    assert.equal(leadAfter.lead,"{danger:双人直播}")
-    assert.equal(leadAfter.text,"优先选择独立耳返。")
-    await click("撤销");await saved();await click("阅读")
-    const single=page.locator('[data-many=false] img').first()
-    await single.click();await click("放大",light)
-    const zoom=await light.locator("img").getAttribute("style")
-    await press("ArrowLeft");await press("ArrowRight")
-    assert.equal(await light.locator("img").getAttribute("style"),zoom)
-    await press("Escape")
-    await finder.fill("合并表题");await press("Enter")
-    const merged=page.locator("[data-matrix]").filter({hasText:"合并表题"})
-    assert.equal(await merged.locator("h2").count(),1)
-    assert(await page.evaluate(()=>Array.from(CSS.highlights.get("dossier-match")).some(r=>r.startContainer.parentElement.closest("h2"))))
-    const mergedTop=()=>merged.evaluate(el=>el.getBoundingClientRect().top)
-    const geometry=()=>merged.locator("thead").evaluate(h=>[h,h.rows[0].cells[0],h.closest("table").tBodies[0].rows[0]].flatMap(el=>{
-      const r=el.getBoundingClientRect()
-      return [r.x,r.y,r.width,r.height]
-    }))
-    await page.evaluate(()=>document.fonts.ready)
-    await page.locator('img[alt="流程图"]').first().waitFor()
-    await wait(300)
-    const beforeGrid=await geometry()
-    const beforeEdit=await mergedTop()
-    await click("编辑")
-    assert(Math.abs(await mergedTop()-beforeEdit)<2)
-    for(const state of ["阅读","编辑"]){
-      await wait(250)
-      const grid=await geometry()
-      assert(grid.every((v,i)=>Math.abs(v-beforeGrid[i])<1),JSON.stringify({state,beforeGrid,grid}))
-      assert(await page.evaluate(()=>[...CSS.highlights.get("dossier-match")].some(r=>r.getBoundingClientRect().width>0)))
-      await click(state)
-    }
-    await readerPane.evaluate(el=>el.scrollTop=0)
-    await page.waitForFunction(()=>!CSS.highlights.has("dossier-match"))
-    for(const action of ["阅读","退出全屏","全屏","编辑"]){
-      await click(action)
-      assert.equal(await page.evaluate(()=>CSS.highlights.has("dossier-match")),false)
-    }
-    const leadCell=merged.locator('[data-cell="10:0"]')
-    await leadCell.evaluate(cell=>{
-      const pane=cell.closest("[data-reader]"),head=cell.closest("table").tHead
-      pane.scrollTop+=cell.getBoundingClientRect().top-pane.getBoundingClientRect().top-head.offsetHeight-4
-    })
-    await wait(120)
-    assert(await merged.locator("thead").evaluate(head=>getComputedStyle(head).transform==="none"&&
-      Math.abs(head.getBoundingClientRect().top-head.closest("[data-reader]").getBoundingClientRect().top)<1))
-    await click("列名",merged)
-    assert(await active("列名").evaluate(el=>document.activeElement===el))
-    await press("Escape")
-    await click("单元格",leadCell);await press("Shift+Tab");await wait(160)
-    assert(await active("单元格").evaluate(el=>{
-      const r=el.getBoundingClientRect(),cell=el.closest("td")
-      return document.activeElement===el&&cell.dataset.cell==="9:4"&&
-        r.top>=el.closest("table").tHead.getBoundingClientRect().bottom-1&&
-        document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest("td")===cell
-    }))
-    await press("Escape")
-    await click("编辑块",block("mermaid"));await fill("Mermaid 源码","not a diagram")
-    await page.getByText(/流程图无法渲染/).waitFor()
-    await click("撤销")
-    await click("编辑块",block("math"));await fill("LaTeX 公式","x^{")
-    await page.getByText(/公式暂时无法显示/).waitFor()
-    await click("撤销")
-    await click("删除块",block("paragraph"));await click("撤销")
-    await click("删除块",block("details"));await click("撤销")
-    await saved();await click("阅读")
-    assert.deepEqual(normalize(await get()),normalize(reimported))
-    await touchTest()
+    await sharedEditor(reimported)
     const legacyExport=page.waitForEvent("download")
     await page.getByRole("link",{name:"导出",exact:true}).click()
     const savedLegacy=await legacyExport

@@ -12,7 +12,7 @@ import {Switch} from "@capability-ui/switch"
 import {Button} from "@capability-ui/button"
 import {Badge} from "@capability-ui/badge"
 import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from "@capability-ui/table"
-import type {Asset,Of} from "@/lib/dossier-schema"
+import {pictures,type Asset,type Of} from "@/lib/dossier-schema"
 import {useAssetUrl} from "@/lib/dossier-api"
 import s from "./dossier.module.css"
 
@@ -151,7 +151,7 @@ const MatrixView=memo(function MatrixView({compact,heading,hideCaption,block:b,o
     if(!(compact&&photo)&&(!active||selected!==k))return tools
     return <Editor.Actions label="单元格操作" className="absolute top-0 right-0 z-1">{tools}</Editor.Actions>
   }
-  const diffSwitch=b.diffToggle&&<label className="flex items-center gap-2">仅看差异行<Switch checked={diff} onCheckedChange={set}/>
+  const diffSwitch=b.diffToggle&&<label className="ml-auto flex items-center gap-2">仅看差异行<Switch checked={diff} onCheckedChange={set}/>
     {diff&&<span>显示 {rows.length} / {b.rows.length} 行</span>}</label>
   const ordered=(b.diffToggle&&diff)||(b.sortable&&column>=0)
   return <div data-matrix="" data-compact={compact} className={s.matrix+" relative"}>
@@ -210,7 +210,7 @@ const MatrixView=memo(function MatrixView({compact,heading,hideCaption,block:b,o
               (/^[×—]$/.test(val.text)?" text-muted-foreground":/^[√✓]$/.test(val.text)?" font-bold":"")}>
             {val.assetId&&<Photo preview={()=>open(
               b.rows.slice(0,i+1).flatMap((r,k)=>k===i?r.slice(0,j):r).filter(c=>typeof c==="object"&&c.assetId).length)}
-              alt={val.text||b.columns[j]} className="h-22 w-full object-contain" src={assetUrl(val.assetId)}/>}
+              alt={Photo.description({assetId:val.assetId,caption:pictures.caption(row,b.columns[j],val.text)},b.caption||"表格配图",i)} className="h-22 w-full object-contain" src={assetUrl(val.assetId)}/>}
             {input(i+":"+j,"单元格",val.text,text=>change(write(cell,text)),i,j)}
             {val.badge&&<Badge data-tone={val.badgeTone} variant="secondary">{val.badge}</Badge>}
             {editable&&actions(i+":"+j,<>{!j&&<div className={s.rowTools+" flex rounded bg-card "+reveal}>

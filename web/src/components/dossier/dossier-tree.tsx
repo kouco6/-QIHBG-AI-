@@ -24,9 +24,19 @@ export function ReportSearch({query,search,matches,flags,result,scope,inRange}:S
   useEffect(()=>{
     if(popup)panel.current?.querySelector('[aria-selected=true]')?.scrollIntoView({block:"nearest"})
   },[selected,popup])
-  function excerpt(text:string){
-    const i=text.toLocaleLowerCase().indexOf(term.toLocaleLowerCase())
-    return <>{i>14?"…":""}{text.slice(Math.max(0,i-14),i)}<mark>{text.slice(i,i+term.length)}</mark>{text.slice(i+term.length,i+32)}</>
+  function excerpt({text,context}:Hit){
+    const lower=text.toLocaleLowerCase()
+    const words=context?term.toLocaleLowerCase().split(/\s+/):[term.toLocaleLowerCase()]
+    const spans=words.map(word=>({at:lower.indexOf(word),length:word.length})).filter(s=>s.at>=0).sort((a,b)=>a.at-b.at)
+    if(!spans.length)return text
+    let offset=0
+    const parts=spans.map(({at,length})=>{
+      if(at<offset)return null
+      const start=Math.max(offset,at-14),before=(start>offset?"…":"")+text.slice(start,at)
+      offset=at+length
+      return <span key={at}>{before}<mark>{text.slice(at,offset)}</mark></span>
+    })
+    return <>{parts}{text.slice(offset,offset+32)}</>
   }
   return <div ref={panel} className={s.finder}>
         <Search aria-hidden className="absolute left-3 size-4 text-muted-foreground"/>
@@ -47,7 +57,7 @@ export function ReportSearch({query,search,matches,flags,result,scope,inRange}:S
           {!matches.length&&<p className="p-3 text-sm">无匹配内容</p>}
           {matches.map((hit,i)=><Button key={i} size="content" variant="ghost" role="option" id={"match-"+i} aria-selected={selected===i}
             className="block w-full border-0 p-2 text-left whitespace-normal aria-selected:bg-muted" onClick={()=>pick(hit)}>
-            <span className="block text-xs text-muted-foreground">{hit.path}</span>{excerpt(hit.text)}
+            <span className="block text-xs text-muted-foreground">{hit.path}</span>{excerpt(hit)}
             {!inRange.has(hit.id)&&(flags&&!hit.header||scope)&&<small className="block text-destructive">{flags?"定位时退出红旗筛选":"定位时返回全篇长卷"}</small>}
           </Button>)}
         </div>}
@@ -170,7 +180,7 @@ export function Tree({hidden,query,search,matches,measure,flags,filter,width,res
                 {matrix&&<span className={s.pill}><Table2 className="size-3"/>{matrix}</span>}{images>0&&<><ImageIcon className="size-3"/>{images}</>}
               </small>}
             </Button>
-            <div className="absolute right-0 flex rounded-md bg-card opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto pointer-coarse:pointer-events-auto">
+            <div className="absolute right-0 flex rounded-md bg-card opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-events-none group-hover:pointer-events-auto group-has-focus-visible:pointer-events-auto pointer-coarse:pointer-events-auto">
               {canFocus&&<Button variant="ghost" size="icon-xs" title="只看此分支" aria-label={"只看此分支 "+n.title} onClick={()=>{set(new Set([...open,n.id]));isolate(n.id)}}><Focus/></Button>}
               {editable&&<>
                 <Button size="icon-xs" variant="ghost" title="新建子章节" aria-label="新建子章节" onClick={()=>create(()=>child(n.id),[...parents.map(p=>p.id),n.id])}><Plus/></Button>

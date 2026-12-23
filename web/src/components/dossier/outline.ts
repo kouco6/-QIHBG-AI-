@@ -79,11 +79,12 @@ export function flaggedRows(rows:Row[]){
   return counts(subset.map(r=>({...r,children:parents.has(r.node.id),images:r.assets.length})))
 }
 
-export type Hit={id:string;header?:"name"|"summary";path:string;term:string;text:string;block?:string;cell?:string;point?:string;reset?:number}
+export type Hit={id:string;context?:boolean;header?:"name"|"summary";path:string;term:string;text:string;block?:string;cell?:string;point?:string;reset?:number}
 export function searchReport(rows:ReturnType<typeof outline>,name:string,term:string,summary:string){
   const hits:Hit[]=[]
-  if(!term)return hits
-  const query=term.toLocaleLowerCase()
+  if(!term.trim())return hits
+  const query=term.trim().toLocaleLowerCase()
+  const words=query.split(/\s+/)
   for(const header of ["name","summary"] as const){
     const text=header==="name"?name:searchReport.plain(summary)
     if(text.toLocaleLowerCase().includes(query))hits.push({term,text,path:header==="name"?"调研名称":"项目摘要",id:"",header})
@@ -116,14 +117,25 @@ export function searchReport(rows:ReturnType<typeof outline>,name:string,term:st
         continue
       }
       if(b.type!=="table"){visit(b,b.id);continue}
-      visit(b.caption,b.id)
+      if(b.caption?.trim()!==node.title.trim())visit(b.caption,b.id)
       b.columns.forEach((c,j)=>match(c,b.id,"head:"+j))
-      const models=b.columns.map(col=>searchReport.plain(col).toLocaleLowerCase().includes(query))
-      b.rows.forEach((row,i)=>row.forEach((c,j)=>{
-        const value=typeof c==="string"?c:[c.text,c.badge].filter(Boolean).join(" ")
-        const text=j&&models[j]?[b.columns[j],rowLabel(row),value].filter(Boolean).join(" · "):value
-        match(text,b.id,i+":"+j)
-      }))
+      const models=b.columns.map(col=>searchReport.plain(col))
+      const columns=models.map(model=>model.toLocaleLowerCase())
+      const related=columns.map(model=>words.some(word=>model.includes(word)))
+      b.rows.forEach((row,i)=>{
+        const label=searchReport.plain(rowLabel(row))
+        const parameter=label.toLocaleLowerCase()
+        row.forEach((c,j)=>{
+          const value=searchReport.plain(typeof c==="string"?c:[c.text,c.badge].filter(Boolean).join(" "))
+          const cell=i+":"+j
+          const lower=value.toLocaleLowerCase()
+          // A row label alone belongs to its first cell, not every model.
+          const linked=j&&related[j]&&words.every(word=>
+            parameter.includes(word)||columns[j].includes(word)||lower.includes(word))
+          if(linked)hits.push({term,text:[models[j],label,value].filter(Boolean).join(" · "),path,id:node.id,block:b.id,cell,context:true})
+          else if(lower.includes(query))hits.push({term,text:value,path,id:node.id,block:b.id,cell})
+        })
+      })
     }
   }
   return hits
@@ -147,34 +159,44 @@ export function locate(section:HTMLElement,hit?:Hit){
     if(parent instanceof HTMLDetailsElement)parent.open=true
   }
   if(!hit.term)return target
-  const walker=document.createTreeWalker(target,NodeFilter.SHOW_TEXT)
   const ranges:Range[]=[]
-  let focus:HTMLElement|undefined
-  const term=hit.term.toLocaleLowerCase()
-  // A phrase may span multiple <strong> and color runs.
-  let buffer=""
-  const texts:{node:Node;offset:number}[]=[]
-  for(let n=walker.nextNode();n;n=walker.nextNode()){
-    if(!hit.block&&n.parentElement?.closest("[data-block], [data-crumb]")&&!n.parentElement.closest("h2"))continue
-    texts.push({node:n,offset:buffer.length})
-    buffer+=n.textContent
+  const terms=hit.context?hit.term.toLocaleLowerCase().split(/\s+/):[hit.term.toLocaleLowerCase()]
+  const collect=(root:HTMLElement)=>{
+    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
+    // A phrase may span multiple <strong> and color runs.
+    let buffer=""
+    const texts:{node:Node;offset:number}[]=[]
+    for(let n=walker.nextNode();n;n=walker.nextNode()){
+      if(!hit.block&&n.parentElement?.closest("[data-block], [data-crumb]")&&!n.parentElement.closest("h2"))continue
+      texts.push({node:n,offset:buffer.length})
+      buffer+=n.textContent
+    }
+    buffer=buffer.toLocaleLowerCase()
+    for(const term of new Set(terms.filter(Boolean))){
+      let first=0
+      for(let i=buffer.indexOf(term);i>=0;i=buffer.indexOf(term,i+term.length)){
+        while(texts[first+1]?.offset<=i)first++
+        let last=first
+        while(texts[last+1]?.offset<i+term.length)last++
+        const a=texts[first],b=texts[last]
+        if(!a||!b||i+term.length-b.offset>b.node.textContent!.length)continue
+        const range=new Range()
+        range.setStart(a.node,i-a.offset)
+        range.setEnd(b.node,i+term.length-b.offset)
+        ranges.push(range)
+      }
+    }
   }
-  buffer=buffer.toLocaleLowerCase()
-  let first=0
-  for(let i=buffer.indexOf(term);i>=0;i=buffer.indexOf(term,i+term.length)){
-    while(texts[first+1]?.offset<=i)first++
-    let last=first
-    while(texts[last+1]?.offset<i+term.length)last++
-    const a=texts[first],b=texts[last]
-    if(!a||!b||i+term.length-b.offset>b.node.textContent!.length)continue
-    const range=new Range()
-    range.setStart(a.node,i-a.offset)
-    range.setEnd(b.node,i+term.length-b.offset)
-    ranges.push(range)
-    focus??=a.node.parentElement!
+  collect(target)
+  if(hit.context&&hit.cell){
+    const [row,column]=hit.cell.split(":")
+    for(const key of ["head:"+column,row+":0"]){
+      const label=block.querySelector<HTMLElement>('[data-cell="'+key+'"]')
+      if(label)collect(label)
+    }
   }
   if(CSS.highlights)CSS.highlights.set("dossier-match",new Highlight(...ranges))
-  const el=focus??target
+  const el=ranges[0]?.startContainer.parentElement??target
   for(let parent:HTMLElement|null=el;parent&&parent!==section;parent=parent.parentElement){
     if(parent instanceof HTMLDetailsElement)parent.open=true
   }

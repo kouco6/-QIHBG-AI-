@@ -40,9 +40,9 @@
   .branch[data-node]>div:last-child{position:static;flex:none}
 }
 @media not (pointer:coarse){
-  .branch[data-node]:is(:hover,:focus-within,[data-menu=true]) small{display:none}
-  .branch[data-node]:is(:hover,:focus-within,[data-menu=true])>button[title]{margin-right:calc(7 * var(--u))}
-  .branch[data-edit=true]:is(:hover,:focus-within,[data-menu=true])>button[title]{margin-right:calc(19 * var(--u))}
+  .branch[data-node]:is(:hover,:has(:focus-visible),[data-menu=true]) small{display:none}
+  .branch[data-node]:is(:hover,:has(:focus-visible),[data-menu=true])>button[title]{margin-right:calc(7 * var(--u))}
+  .branch[data-edit=true]:is(:hover,:has(:focus-visible),[data-menu=true])>button[title]{margin-right:calc(19 * var(--u))}
 }
 .results{position:absolute;top:calc(100% + var(--u));right:0;width:min(26rem,80vw);max-height:55dvh;overflow:auto;z-index:20;background:var(--popover);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);overflow-wrap:anywhere}
 .results mark{color:var(--foreground);background:color-mix(in srgb,var(--status-warning-fg) 25%,var(--card))}
@@ -111,7 +111,7 @@
 :is(.report,.format) [data-ink=success]{color:var(--status-success-fg)}
 :is(.report,.format) [data-ink=muted]{color:var(--muted-foreground)}
 .format button[aria-pressed=true]{background:var(--accent);box-shadow:inset 0 0 0 1px var(--primary)}
-.branch[data-menu=true]>div{opacity:1}
+.branch[data-menu=true]>div{opacity:1;pointer-events:auto}
 .branch[data-nav-point] button{font-weight:400}
 
 /* The toolbar responds to its host, including the embedded platform view. */
@@ -165,7 +165,15 @@
 .report header h2{font-size:2.25rem;line-height:1.3}
 .report [data-summary]>[data-blank]{position:absolute;inset-inline:0;top:100%}
 .report [data-point]>div[data-point-tools][data-compact=false]{bottom:calc(100% - var(--u))}
-/* Keep the diagonal path from the text to the tools inside the hovered row. */
+/* A gap receives hover, but only its visible button handles clicks. Keep the
+   previous toolbar reachable while the pointer crosses the gap diagonally. */
+@media (hover:hover) and (pointer:fine){
+  .blocks [data-picker][data-empty=false]:not(:hover,:focus-within,:has([data-state=open])) button{pointer-events:none}
+  .blocks [data-picker][data-empty=false]:hover{transition:none}
+  .blocks:has([data-picker]:hover) :is([data-point-tools],[data-block-tools])[data-compact=false]{
+    transition:opacity 0s .45s,pointer-events 0s .45s allow-discrete
+  }
+}
 [data-point]:hover:has(>[data-point-tools][data-compact=false])::after{
   content:"";position:absolute;inset-inline:0;bottom:100%;height:calc(var(--item-gap) / 2);z-index:9
 }

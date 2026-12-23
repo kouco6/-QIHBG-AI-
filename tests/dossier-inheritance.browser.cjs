@@ -193,6 +193,66 @@ for(const width of [1440,1024,390]){
   },{width,touch:width===390})
 }
 
+scenario("desktop-nav","鼠标跳转后计数恢复，键盘聚焦可操作",async page=>{
+  await edit(page)
+  const item=page.locator("[data-node]:has(small)").first()
+  const title=item.locator("button[title]:has(small)")
+  await title.click()
+  await page.mouse.move(1,1)
+  await settle(page)
+  const tools=item.locator(":scope > div")
+  await tools.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
+  assert(await title.locator("small").isVisible())
+  assert(await tools.evaluate(el=>getComputedStyle(el).opacity==="0"&&[...el.querySelectorAll("button")].every(btn=>{
+    const r=btn.getBoundingClientRect()
+    return r.width>0&&!btn.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+  })))
+  await title.focus()
+  await page.keyboard.press("Tab")
+  await settle(page)
+  assert(await tools.evaluate(el=>el.contains(document.activeElement)&&el.checkVisibility({checkOpacity:true})&&getComputedStyle(el).pointerEvents==="auto"))
+  await page.screenshot({animations:"disabled",path:path.join(shots,"desktop-nav.png")})
+})
+scenario("picker-gap","透明插入条不抢点击，悬停后可插入",async page=>{
+  await edit(page)
+  const gap=page.locator('[data-picker][data-empty=false]').first()
+  await gap.evaluate(el=>el.scrollIntoView({block:"center"}))
+  await page.mouse.move(1,1)
+  await settle(page)
+  const add=button(gap,"添加内容")
+  assert(await add.evaluate(el=>{
+    const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+    return hit&&!el.contains(hit)&&!el.checkVisibility({checkOpacity:true})
+  }))
+  await gap.hover()
+  await add.click()
+  await button(page.locator('[data-slot="popover-content"]'),"要点").waitFor()
+})
+for(const point of [false,true]){
+  scenario("diagonal-"+(point?"point":"block"),"斜移到上方工具栏时保持可见和可点击",async page=>{
+    await edit(page)
+    const host=point?page.locator("[data-point]").first():page.locator('[data-content="table"],[data-content="callout"],[data-content="chart"]').nth(1)
+    await host.evaluate(el=>{
+      const pane=el.closest("[data-reader]")
+      pane.scrollTop+=el.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientHeight/3
+    })
+    await settle(page)
+    const tool=button(host,point?"在此要点添加内容":"删除块")
+    const box=await host.boundingBox(),b=await tool.boundingBox()
+    await page.mouse.move(box.x+box.width*.25,box.y+12)
+    await settle(page)
+    await page.mouse.move(box.x+box.width*.45,box.y-13,{steps:6})
+    await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:10})
+    await settle(page)
+    assert(await tool.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return el.checkVisibility({checkOpacity:true})&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }))
+    await tool.click({trial:true})
+    await page.screenshot({animations:"disabled",path:path.join(shots,point?"diagonal-point.png":"diagonal-block.png")})
+  })
+}
+
 scenario("point-hover","从要点正文悬停发现本行添加入口并打开菜单",async page=>{
   await edit(page)
   const point=page.locator("[data-point]").first()
@@ -255,12 +315,18 @@ scenario("chart","图表标题、单位与类型同排，添加操作有间隔",
   const chart=page.locator('[data-content="chart"]').first()
   await chart.hover()
   await button(chart,"编辑块").click()
-  const fields=await Promise.all(["图表标题","单位","图表类型"].map(label=>chart.getByLabel(label,{exact:true}).boundingBox()))
+  const fields=["图表标题","单位","图表类型"].map(label=>chart.getByLabel(label,{exact:true}))
+  const controls=[...fields,button(chart,"添加一项"),button(chart,"添加系列")]
+  await Promise.all(controls.map(control=>control.waitFor({state:"visible"})))
+  await settle(page)
+  // Read all five rectangles in one frame, even while the viewport is scrolling.
+  const handles=await Promise.all(controls.map(control=>control.elementHandle()))
+  const {centers,gap}=await page.evaluate(elements=>{
+    const rects=elements.map(el=>el.getBoundingClientRect())
+    if(rects.some(r=>!r.width||!r.height))throw Error("图表编辑控件不可见")
+    return {centers:rects.slice(0,3).map(r=>r.y+r.height/2),gap:rects[4].left-rects[3].right}
+  },handles)
   await page.screenshot({path:path.join(shots,"chart.png")})
-  const add=await button(chart,"添加一项").boundingBox()
-  const series=await button(chart,"添加系列").boundingBox()
-  const gap=series.x-add.x-add.width
-  const centers=fields.map(f=>f.y+f.height/2)
   assert(centers.every(y=>Math.abs(y-centers[0])<3)&&gap>0,"控件中心纵坐标 "+centers+"，操作间距 "+gap)
 })
 
@@ -376,6 +442,32 @@ scenario("model","按型号检索对比表时能辨认具体参数",async page=>
   await page.screenshot({path:path.join(shots,"model.png")})
   for(const label of ["价格","无线蓝牙伴奏"])assert(options.some(v=>v.includes(label)&&v.includes("SK600")),"缺少型号对应的"+label)
 })
+for(const param of ["价格","无线蓝牙伴奏"]){
+  scenario("context-"+param,"同一列型号和行参数组合定位",async page=>{
+    const results=await search(page,"SK600 "+param)
+    const match=results.filter({hasText:"竞品功能对比"}).filter({hasText:param})
+    assert(await match.count()>0)
+    await page.screenshot({animations:"disabled",path:path.join(shots,"context-"+param+".png")})
+    await match.first().click()
+    await settle(page)
+    const table=chapter(page,"竞品功能对比").locator("[data-matrix]").first()
+    assert(await table.evaluate((el,param)=>{
+      const head=[...el.querySelectorAll("th[data-cell]")].find(h=>h.textContent.includes("SK600"))
+      const row=[...el.querySelectorAll("tbody tr")].find(r=>r.cells[0].textContent.includes(param))
+      const target=row?.cells[head?.cellIndex]
+      const marked=[...CSS.highlights.get("dossier-match")||[]]
+      return !!target&&marked.some(range=>head.contains(range.startContainer))&&marked.some(range=>row.cells[0].contains(range.startContainer))&&
+        target.getBoundingClientRect().top>=el.closest("[data-reader]").getBoundingClientRect().top&&target.getBoundingClientRect().bottom<=el.closest("[data-reader]").getBoundingClientRect().bottom
+    },param))
+  })
+}
+scenario("matrix-alt","表格缩略图说明含行与列",async page=>{
+  const labels=await chapter(page,"竞品功能对比").locator("td img").evaluateAll(images=>images.map(img=>img.alt))
+  assert(labels.length>=2)
+  for(const [index,name] of ["好牧人SK600","森然ST10mini"].entries()){
+    assert(labels[index].includes("产品外观")&&labels[index].includes(name),labels[index])
+  }
+})
 async function switchPhoto(page,light,key){
   const image=light.locator("img")
   const old=await image.getAttribute("src")
@@ -431,6 +523,24 @@ scenario("fit","小图初始适应屏幕，原始大小和再次适应可逆",as
   await page.screenshot({path:path.join(shots,"fit.png")})
   await button(light,"1:1").click()
   const original=await size()
+  await button(light,"缩小").click()
+  const reduced=await size()
+  assert(reduced.width<original.width,JSON.stringify(reduced))
+  await button(light,"1:1").click()
+  await image.hover()
+  await page.mouse.wheel(0,100)
+  await page.waitForFunction(()=>document.querySelector("[data-stage] img").getBoundingClientRect().width<280)
+  await button(light,"1:1").click()
+  await page.setViewportSize({width:390,height:844})
+  const phone=await size()
+  assert(Math.abs(phone.width-phone.nw)<2)
+  for(const label of ["关闭","上一张","下一张"]){
+    const box=await button(light,label).boundingBox()
+    assert(box&&box.x>=0&&box.x+box.width<=390)
+  }
+  await page.screenshot({path:path.join(shots,"phone-light.png")})
+  await page.setViewportSize({width:1440,height:900})
+  assert(Math.abs((await size()).width-original.width)<2)
   await button(light,"适应屏幕").click()
   const fit=await size()
   assert(Math.abs(original.width-original.nw)<2&&Math.abs(original.height-original.nh)<2,JSON.stringify(original))
@@ -445,6 +555,46 @@ scenario("fit","小图初始适应屏幕，原始大小和再次适应可逆",as
   assert(Math.abs(initial.width-fit.width)<2&&Math.abs(initial.height-fit.height)<2,"再次适应未还原")
 })
 
+scenario("phone-groups","窄屏长路径图组可浏览整章和关闭",async page=>{
+  const group=chapter(page,"采购项目明细").locator('[data-content="gallery"]').first()
+  await group.locator("img").first().click()
+  const light=page.locator("dialog[open]")
+  await light.locator("img").evaluate(img=>img.decode())
+  await settle(page)
+  for(const name of ["浏览整章","仅看本组","关闭"]){
+    const action=button(light,name)
+    const r=await action.boundingBox()
+    assert(r&&r.x>=0&&r.x+r.width<=390&&r.y>=0)
+    if(name==="浏览整章")await page.screenshot({path:path.join(shots,"phone-groups.png")})
+    await action.tap()
+  }
+  await light.waitFor({state:"hidden"})
+},{width:390,touch:true})
+scenario("gallery-save","补标题后保存重载，清空不影响另一组",async page=>{
+  const {read}=await createSample(page,{id:key(),type:"gallery",items:[]})
+  const content=page.locator('[data-content="gallery"]')
+  await page.locator("[data-picker]").last().hover()
+  await button(page,"添加内容").last().click()
+  await button(page.locator("[data-slot=popover-content]"),"画廊").click()
+  await page.keyboard.press("Escape")
+  for(const [i,title] of [[1,"保留标题"],[0,"临时标题"],[0,""]]){
+    const gallery=content.nth(i)
+    await gallery.getByRole("button",{name:/画廊标题/}).click()
+    const input=gallery.getByRole("textbox",{name:"画廊标题"})
+    await input.fill(title)
+    await input.press("Enter")
+    await page.keyboard.press("Control+s")
+    await page.getByText("已保存 ✓",{exact:true}).waitFor()
+    const blocks=(await read()).nodes[0].blocks
+    assert.equal(blocks[i].caption??"",title)
+    assert.equal(blocks[1].caption,"保留标题")
+    await page.reload()
+    await content.nth(1).getByText("保留标题",{exact:true}).waitFor()
+    if(title)await content.nth(i).getByText(title,{exact:true}).waitFor()
+    else assert.equal(await content.first().locator("strong").count(),0)
+    await edit(page)
+  }
+},{autoOpen:false})
 scenario("gallery-title","已有无标题画廊可添加标题",async page=>{
   await edit(page)
   const gallery=chapter(page,"产品类型总结").locator('[data-content="gallery"]').first()
@@ -477,6 +627,13 @@ scenario("caption","阅读时相同的章节标题和表题只显示一次",asyn
     const labels=section.locator("[data-heading] h2,[data-matrix] strong,[data-matrix] h2")
     const values=await labels.allInnerTexts()
     assert.equal(values.filter(v=>v.trim()===title).length,1,title)
+    const results=await search(page,title)
+    const labelsFound=results.filter({has:page.locator("mark",{hasText:title})})
+    const exact=await labelsFound.evaluateAll((list,title)=>list.filter(el=>el.querySelector("span").textContent.endsWith(" / "+title)&&el.textContent.slice(el.querySelector("span").textContent.length)===title).length,title)
+    assert.equal(exact,1,title)
+    await labelsFound.first().click()
+    await settle(page)
+    assert(await section.evaluate(el=>[...CSS.highlights.get("dossier-match")||[]].some(r=>el.querySelector("h2").contains(r.startContainer))))
   }
 })
 scenario("return","从任务进度查看历史后仍能原路返回",async page=>{
@@ -756,6 +913,58 @@ for(const touch of [false,true]){
     assert.equal(await row.locator("xpath=..").getByText("甲一子",{exact:true}).count(),1)
   },{autoOpen:false,width:touch?390:1440,touch})
 }
+
+for(const [kind,label] of Object.entries({chart:"图表",gallery:"画廊",callout:"提示",metrics:"指标"})){
+  scenario("insert-"+kind,"从子要点插入"+label+"，保留上下文并能撤销",async page=>{
+    const items=[{text:"首项",children:[{text:"子项"}]},{text:"次项"}]
+    const block={id:key(),type:"bullets",items}
+    const {read}=await createSample(page,block)
+    const row=page.locator("[data-point]").nth(1)
+    await row.hover()
+    const add=button(row,"在此要点添加内容")
+    await add.click()
+    const menu=page.locator('[data-slot=popover-content][data-state=open]')
+    await button(menu,label).click()
+    await page.locator('[data-content="'+kind+'"]').waitFor()
+    await page.keyboard.press("Control+s")
+    await page.getByText("已保存 ✓",{exact:true}).waitFor()
+    const saved=(await read()).nodes[0].blocks
+    assert.deepEqual(saved.map(b=>b.type),["bullets",kind,"bullets"])
+    assert.equal(new Set(saved.map(b=>b.id)).size,3)
+    assert.deepEqual(saved[0].items,[items[0]])
+    assert.deepEqual(saved[2].items,[items[1]])
+    await button(workspace(page),"撤销").click()
+    await page.keyboard.press("Control+s")
+    await page.getByText("已保存 ✓",{exact:true}).waitFor()
+    assert.deepEqual((await read()).nodes[0].blocks,[block])
+  },{autoOpen:false})
+}
+scenario("hidden-default","折叠块隐藏开关不可命中，悬停后可切换",async page=>{
+  await createSample(page,{id:key(),type:"details",summary:"折叠测试",blocks:[{id:key(),type:"paragraph",text:"备注"}]})
+  const control=page.getByRole("switch",{name:"默认展开"})
+  await page.mouse.move(1,1)
+  await settle(page)
+  assert(await control.evaluate(el=>{
+    const box=el.getBoundingClientRect(),hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)
+    return box.width>0&&hit&&!el.contains(hit)&&!el.checkVisibility({checkOpacity:true})
+  }))
+  await page.locator("summary").first().hover()
+  await control.click()
+  assert.equal(await control.getAttribute("aria-checked"),"true")
+},{autoOpen:false})
+scenario("denied-confirm","转交时取消未决的删除确认，保留原有章节",async page=>{
+  const {id,read}=await createSample(page,{id:key(),type:"paragraph",text:"保留正文"})
+  const node=page.locator("[data-node]").first()
+  await node.hover()
+  await button(node,"章节操作").click()
+  await button(page,"删除章节").click()
+  await button(page,"确认").waitFor()
+  await page.evaluate(id=>window.dispatchEvent(new CustomEvent("platform-business-invalidated",{detail:[id]})),id)
+  await page.getByText("只读",{exact:true}).waitFor()
+  await button(page,"确认").waitFor({state:"hidden"})
+  assert.equal(await page.locator(chapters).count(),1)
+  assert.equal((await read()).nodes[0].blocks[0].text,"保留正文")
+},{autoOpen:false})
 
 scenario("late-upload","任务转交时丢弃迟到的上传结果，停止其余上传与保存",async page=>{
   const {id,target,read}=await createSample(page,{id:key(),type:"gallery",items:[]})

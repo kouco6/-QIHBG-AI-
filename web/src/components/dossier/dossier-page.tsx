@@ -73,10 +73,12 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,historyId,vers
   const [activeTarget,activate]=useState("")
   const attempt=useRef<{project:Project;key:string}|null>(null)
   const [blocked,block]=useState<"conflict"|"denied">()
+  const [question,ask]=useState<{title:string;description:string;answer:(ok:boolean)=>void}>()
   const stopped=useRef(false)
   const stopEditing=useAction((reason:"conflict"|"denied")=>{
     stopped.current=true
     block(current=>current==="denied"?current:reason)
+    question?.answer(false);ask(undefined)
     activate("");rename(false)
   })
   const [uploading,stage]=useState("")
@@ -90,7 +92,6 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,historyId,vers
   const typing=useRef<{element:EventTarget;time:number}|undefined>(undefined)
   const inputEvent=useRef<EventTarget|null>(null)
   const dirty=p!==baseline
-  const [question,ask]=useState<{title:string;description:string;answer:(ok:boolean)=>void}>()
   const [editing,mode]=useState(fresh)
   const canEdit=(writable||trial)&&!blocked
   const edit=editing&&canEdit
@@ -295,7 +296,7 @@ export function Workspace({doc,fresh,registerGuard,ownerName,back,historyId,vers
   function jump(id:string,root?:string,hit?:Hit){
     if(hit?.header){
       if(mobile)hide(true)
-      activate("");focus("");go({id,hit,instant:true})
+      activate("");focus("");select(treeRows[0]?.node.id??"");go({id,hit,instant:true})
       return
     }
     if(root!==undefined||!inRange.has(id)){

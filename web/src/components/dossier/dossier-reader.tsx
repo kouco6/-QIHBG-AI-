@@ -12,7 +12,7 @@ import {Matrix} from "./dossier-matrix"
 import {Photo,type Album} from "./dossier-lightbox"
 import {Flag,ArrowUp,ArrowDown,ArrowLeft,ArrowRight,Trash2,X,Plus,Pencil,Tag,List,ChartColumn,Table2,Images,Info,Hash} from "lucide-react"
 import {Switch} from "@capability-ui/switch"
-import {Popover,PopoverContent,PopoverTrigger} from "@capability-ui/popover"
+import {Popover,PopoverAnchor,PopoverContent} from "@capability-ui/popover"
 import {Editor} from "./dossier-editor"
 import {searchReport,type outline,type Hit} from "./outline"
 import s from "./dossier.module.css"
@@ -124,14 +124,18 @@ function Body({text,label,set}:Readonly<{text:string;label:string;set:(v:string)
 }
 function Picker({insert,empty=false,point=false,compact=false}:Readonly<{insert:(b:Block)=>void;empty?:boolean;point?:boolean;compact?:boolean}>){
   const [open,toggle]=useState(false)
-  const menu=<Popover open={open} onOpenChange={toggle}>
-      <PopoverTrigger asChild><Button variant="outline" className="h-6 rounded-full text-xs" title={point?"在此要点添加内容":undefined} aria-label={point?"在此要点添加内容":"添加内容"}>{compact?<Plus/>:"+ 添加内容"}</Button></PopoverTrigger>
-      <PopoverContent collisionPadding={12} onCloseAutoFocus={e=>e.preventDefault()} className="grid w-65 grid-cols-2 gap-1 p-2">
+  const trigger=useRef<HTMLButtonElement>(null)
+  const menu=<><Button ref={trigger} variant="outline" className="h-6 rounded-full text-xs" title={point?"在此要点添加内容":undefined}
+      aria-label={point?"在此要点添加内容":"添加内容"} aria-haspopup="dialog" aria-expanded={open} data-state={open?"open":"closed"} onClick={()=>toggle(!open)}>{compact?<Plus/>:"+ 添加内容"}</Button>
+    {open&&<Popover open onOpenChange={toggle}>
+      <PopoverAnchor virtualRef={trigger}/>
+      <PopoverContent collisionPadding={12} onEscapeKeyDown={()=>trigger.current?.focus({preventScroll:true})}
+        onInteractOutside={e=>{if(trigger.current?.contains(e.target as Node))e.preventDefault()}} onCloseAutoFocus={e=>e.preventDefault()} className="grid w-65 grid-cols-2 gap-1 p-2">
         {point&&<p className="col-span-2 px-2 py-1 text-xs text-muted-foreground">要点插在当前项之后，与它同级。其他内容插在所属顶层要点及其子项之后。</p>}
         {(Object.keys(icons) as (keyof typeof icons)[]).map(k=>{const Icon=icons[k];return <Button key={k} size="sm" variant="ghost" className="justify-start"
           onClick={()=>{toggle(false);insert(create(k))}}><Icon className="text-muted-foreground"/>{names[k]}</Button>})}
       </PopoverContent>
-    </Popover>
+    </Popover>}</>
   if(point)return menu
   return <div data-picker="" data-empty={empty} className={"flex h-6 items-center gap-2 text-primary transition-opacity "+(open||empty?"":"opacity-0 hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100")}>
     {!empty&&<i className="h-px flex-1 bg-border"/>}
@@ -362,7 +366,7 @@ const ChapterView=memo(function ChapterView(c:ChapterProps){
             <Inline control={c} target={b.id} label="折叠标题" value={b.summary} set={summary=>set({...b,summary})}/>
           </span>
           <small className="ml-2 font-normal text-muted-foreground">· {count?count+" 张图":b.blocks.length+" 项内容"}</small>
-          {editable&&<span className="float-right flex items-center gap-2 text-xs font-normal text-muted-foreground opacity-0 group-hover/block:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+          {editable&&<span className="float-right flex items-center gap-2 text-xs font-normal text-muted-foreground pointer-events-none group-hover/block:pointer-events-auto focus-within:pointer-events-auto pointer-coarse:pointer-events-auto opacity-0 group-hover/block:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
             默认展开<Switch aria-label="默认展开" checked={!!b.defaultOpen} onCheckedChange={defaultOpen=>set({...b,defaultOpen})}/></span>}
         </summary>
         <div className={s.nest}>{blocks(b.blocks,children=>set({...b,blocks:children}))}</div>

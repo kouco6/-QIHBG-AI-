@@ -43,12 +43,14 @@ export function rowLabel(row:Of<"table">["rows"][number]){
   const cell=row[0]
   return typeof cell==="string"?cell:cell?.text??""
 }
+pictures.caption=(row:Of<"table">["rows"][number],column:string,text:string)=>
+  [...new Set([rowLabel(row),column,text].filter(Boolean))].join(" / ")
 export function pictures(b:Block){
   if(b.type==="gallery")return b.items
   if(b.type!=="table")return []
   return b.rows.flatMap(row=>row.flatMap((c,j)=>{
     if(typeof c==="string"||!c.assetId)return []
-    const caption=[...new Set([rowLabel(row),b.columns[j],c.text].filter(Boolean))].join(" / ")
+    const caption=pictures.caption(row,b.columns[j],c.text)
     return [{assetId:c.assetId,caption,alt:caption}]
   }))
 }
