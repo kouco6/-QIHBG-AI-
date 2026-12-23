@@ -18,6 +18,7 @@ from planning_directory_templates import PREFIX as PLANNING_DIR_TEMPLATE_PREFIX
 from planning_directory_templates_http import handle as handle_planning_directory_templates
 from project_content import validate as validate_project_content
 from research import PREFIX as RESEARCH_PREFIX
+from scorecards_http import PREFIX as SCORECARDS_PREFIX, handle as handle_scorecards
 from research_v2_http import PREFIX as DOSSIER_PREFIX, handle as handle_dossier
 from research_http import handle as handle_research
 from research_templates import PREFIX as RESEARCH_TEMPLATE_PREFIX
@@ -484,6 +485,8 @@ class Handler(BaseHTTPRequestHandler):
             return handle_reviews(self, parsed, cookie)
         if path == RESEARCH_TEMPLATE_PREFIX or path.startswith(RESEARCH_TEMPLATE_PREFIX + '/'):
             return handle_research_templates(self, parsed, cookie)
+        if path == SCORECARDS_PREFIX or path.startswith(SCORECARDS_PREFIX + '/'):
+            return handle_scorecards(self, parsed, cookie)
         if path == DOSSIER_PREFIX or path.startswith(DOSSIER_PREFIX + "/"):
             return handle_dossier(self, parsed, cookie)
         if path == RESEARCH_PREFIX or path.startswith(RESEARCH_PREFIX + '/'):

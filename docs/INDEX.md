@@ -43,6 +43,8 @@
 | [backend/review_schema.py](../backend/review_schema.py) | guard、metadata、schema、subject |
 | [backend/reviews.py](../backend/reviews.py) | ReviewError、Reviews、required、summary |
 | [backend/runtime.py](../backend/runtime.py) | Settings、workspace_lock |
+| [backend/scorecard_document.py](../backend/scorecard_document.py) | ScorecardError、blank、check、entities、number、points、shape、text、validate、validate_row |
+| [backend/scorecards.py](../backend/scorecards.py) | Scorecards、encode、metadata |
 | [backend/task_progress.py](../backend/task_progress.py) | Progress、waiting_days |
 | [backend/unified_tasks.py](../backend/unified_tasks.py) | Tasks、freeze_version、is_task、live、pin_publication、writable_minutes |
 | [backend/work_overview.py](../backend/work_overview.py) | local_date、readonly、replay、tables、work_overview |
@@ -60,6 +62,7 @@
 | [backend/research_templates_http.py](../backend/research_templates_http.py) | handle |
 | [backend/research_v2_http.py](../backend/research_v2_http.py) | handle |
 | [backend/reviews_http.py](../backend/reviews_http.py) | handle、planning_factory |
+| [backend/scorecards_http.py](../backend/scorecards_http.py) | access、handle |
 
 ## backend/template-contract/
 
@@ -229,6 +232,7 @@
 | [web/src/components/research-history-workspace.css](../web/src/components/research-history-workspace.css) | research-history-workspace 样式 |
 | [web/src/components/research-page.css](../web/src/components/research-page.css) | research-page 样式 |
 | [web/src/components/reviews-page.css](../web/src/components/reviews-page.css) | reviews-page 样式 |
+| [web/src/components/scorecards/matrix.module.css](../web/src/components/scorecards/matrix.module.css) | matrix.module 样式 |
 | [web/src/components/templates-page.css](../web/src/components/templates-page.css) | templates-page 样式 |
 | [web/src/components/work-overview.css](../web/src/components/work-overview.css) | work-overview 样式 |
 | [web/src/index.css](../web/src/index.css) | index 样式 |
@@ -341,6 +345,18 @@
 | [web/src/components/dossier/outline.ts](../web/src/components/dossier/outline.ts) | Hit、flaggedRows、locate、outline、searchReport |
 | [web/src/components/dossier/use-action.ts](../web/src/components/dossier/use-action.ts) | useAction |
 
+## web/src/components/scorecards/
+
+| 文件 | 主要导出或职责 |
+| --- | --- |
+| [web/src/components/scorecards/analysis.tsx](../web/src/components/scorecards/analysis.tsx) | Analysis |
+| [web/src/components/scorecards/editor.tsx](../web/src/components/scorecards/editor.tsx) | Editor、Target |
+| [web/src/components/scorecards/form.tsx](../web/src/components/scorecards/form.tsx) | Form |
+| [web/src/components/scorecards/library.tsx](../web/src/components/scorecards/library.tsx) | Library |
+| [web/src/components/scorecards/matrix.tsx](../web/src/components/scorecards/matrix.tsx) | Matrix |
+| [web/src/components/scorecards/scorecard-page.tsx](../web/src/components/scorecards/scorecard-page.tsx) | default ScorecardPage |
+| [web/src/components/scorecards/workspace.tsx](../web/src/components/scorecards/workspace.tsx) | Workspace |
+
 ## web/src/components/ui/
 
 | 文件 | 主要导出或职责 |
@@ -365,6 +381,7 @@
 | [web/src/hooks/use-dingtalk-login.ts](../web/src/hooks/use-dingtalk-login.ts) | useDingTalkLogin |
 | [web/src/hooks/use-personnel-operation.ts](../web/src/hooks/use-personnel-operation.ts) | PersonnelOperationController、usePersonnelOperation |
 | [web/src/hooks/use-personnel.ts](../web/src/hooks/use-personnel.ts) | PersonnelController、PersonnelEdit、PersonnelSyncState、personnelWrite、usePersonnel |
+| [web/src/hooks/use-scorecard.ts](../web/src/hooks/use-scorecard.ts) | SessionProps、denied、isConflict、message、useScorecard |
 
 ## web/src/lib/
 
@@ -393,6 +410,8 @@
 | [web/src/lib/research-templates.ts](../web/src/lib/research-templates.ts) | ParsedImport、RESEARCH_TEMPLATE_API、TemplateCatalog、TemplateDetail、TemplateEvent、TemplateNode、TemplateSummary、TemplateVersionInfo、blankDoc、downloadText、exportResearchTemplateJson、exportResearchTemplateMarkdown、newTemplateId、orderedNodes、parseResearchTemplateImport、researchTemplateApi、safeFileName |
 | [web/src/lib/research-utils.ts](../web/src/lib/research-utils.ts) | LiveDraftPatch、NodeSaveState、RESEARCH_API、ResearchNode、ResearchProject、dateDividerInfo、downloadBlob、formatRelativeTime、formatShanghaiClock、formatShanghaiDateTime、isTransientNetworkError、researchPost、statusKindOf |
 | [web/src/lib/reviews.ts](../web/src/lib/reviews.ts) | Minutes、MinutesEdit、PlanningCenterSnapshot、PlanningCenterSnapshotFile、REVIEW_API、Review、ReviewRow、Workflow、WorkflowInfo、dimensionNames、levelName、reviewPost、stageName、statusName |
+| [web/src/lib/scorecard-math.ts](../web/src/lib/scorecard-math.ts) | different、display、outline、ranking、raw、score、subtree、vendorLabel |
+| [web/src/lib/scorecard.ts](../web/src/lib/scorecard.ts) | Cell、Edit、Meta、Metric、Project、Section、Sheet、Vendor、Version、cards、categories、dateLabel、different、display、kinds、modes、options、outline、ranking、raw、route、rules、score、states、subtree、uid、vendorLabel |
 | [web/src/lib/task-progress.ts](../web/src/lib/task-progress.ts) | ProgressDetail、ProgressRow、Publication、dateText、pausedDays、progressGroup、progressStage、taskDate、taskOutcome、timingName |
 | [web/src/lib/work-overview.ts](../web/src/lib/work-overview.ts) | History、Period、Range、TimeSelection、ViewMode、WorkFacts、WorkProduction、WorkPublication、WorkTask、at、calculate、chartRanges、compareRanges、days、eventsIn、fromInput、initialSelection、inputValue、moveUnit、nextStep、periodLabel、selectedRange、shift、shortDate、stageColor、stageNames、unitRange |
 
