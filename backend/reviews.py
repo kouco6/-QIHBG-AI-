@@ -19,6 +19,11 @@ class ReviewError(Exception):
         self.status = status
 
 
+def reject_dossier(subject):
+    if subject.get('engine') == 'dossier':
+        raise ReviewError('此操作尚未适配正式长卷，不能使用旧调研材料。')
+
+
 def required(value, label, limit=100000):
     if not isinstance(value, str) or not value.strip() or len(value) > limit:
         raise ReviewError('请填写'+label+'。', 422)
@@ -49,6 +54,7 @@ class Reviews:
             with PC_LOCK:
                 db = sqlite3.connect(self.path, timeout=15)
                 db.row_factory = sqlite3.Row
+                db.execute('PRAGMA foreign_keys=ON')
                 db.execute('ATTACH DATABASE ? AS planning', (str(self.path.parent/'planning-projects.sqlite3'),))
                 db.execute('ATTACH DATABASE ? AS pc', (str(self.path.parent/'planning-center.sqlite3'),))
                 try:
@@ -177,6 +183,7 @@ class Reviews:
         return value
 
     def material(self, db, s, body):
+        reject_dossier(s)
         pid = s['project']
         if body.get('ready') is not True: raise ReviewError('请确认所有材料已保存并准备完成。',422)
         if s['kind']=='research':
@@ -293,6 +300,7 @@ class Reviews:
         return mid
 
     def freeze_material(self, db, s, value, all_files=False):
+        reject_dossier(s)
         mid=secrets.token_hex(16)
         raw=encode(value)
         attachments=[]

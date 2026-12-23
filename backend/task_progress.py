@@ -67,7 +67,7 @@ class Progress:
             extra['published']=bool(db.execute('SELECT 1 FROM wf_publications WHERE project=?',(s['project'],)).fetchone())
             extra['request']=bool(db.execute("SELECT 1 FROM wf_requests WHERE project=? AND status='pending'",(s['project'],)).fetchone())
             if s.get('engine') == 'dossier':
-                updated = db.execute('SELECT updated FROM research_projects WHERE id=?', (s['project'],)).fetchone()[0]
+                updated = db.execute('SELECT max(updated) FROM research_projects WHERE id=?', (s['project'],)).fetchone()[0]
             elif s['kind']=='research':
                 updated=db.execute('SELECT max(t) FROM (SELECT updated t FROM research_nodes WHERE project=? AND deleted=0 UNION ALL SELECT f.created FROM research_files f JOIN research_nodes n ON n.id=f.node WHERE n.project=? AND n.deleted=0)',(s['project'],s['project'])).fetchone()[0]
             elif s.get('engine')=='planning_center':

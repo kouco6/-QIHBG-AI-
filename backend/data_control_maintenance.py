@@ -344,6 +344,10 @@ class Maintenance:
 
     def export(self,db,actor,pids,params,action='export_package'):
         from data_control import future
+        if action == 'export_package':
+            from reviews import reject_dossier
+            for pid in pids:
+                reject_dossier(self.service.source(db, pid)[0])
         identifier=secrets.token_hex(16);filename=identifier+('.csv' if action=='export_table' else '.zip')
         path=self.root/filename;manifest={'format':'qihbg-data-control-package-v1','actor':actor['id'],'generatedAt':stamp(),'tasks':[],'files':[]}
         try:

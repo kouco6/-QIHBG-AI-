@@ -4947,6 +4947,12 @@ class PlanningCenter:
 
     # -------------------- Read-only Research Integration --------------------
 
+    @staticmethod
+    def _legacy_research_filter(conn):
+        if not any(row[1] == 'engine' for row in conn.execute('PRAGMA table_info(wf_tasks)')):
+            return ''
+        return " AND NOT EXISTS(SELECT 1 FROM wf_tasks t WHERE t.project=research_projects.id AND t.engine='dossier')"
+
     def _verify_research_owner(self, owner, research_pid):
         r_db_path = self.data_dir / 'research.sqlite3'
         if not r_db_path.exists():
@@ -4954,7 +4960,7 @@ class PlanningCenter:
         conn = sqlite3.connect(f'file:{r_db_path}?mode=ro', uri=True, timeout=5)
         conn.row_factory = sqlite3.Row
         try:
-            row = conn.execute('SELECT id,name FROM research_projects WHERE id=? AND owner=? AND COALESCE(deleted,0)=0', (research_pid, owner)).fetchone()
+            row = conn.execute('SELECT id,name FROM research_projects WHERE id=? AND owner=? AND COALESCE(deleted,0)=0' + self._legacy_research_filter(conn), (research_pid, owner)).fetchone()
             if not row:
                 raise PlanningCenterError('所选调研项目不存在或不属于当前账号。', 404)
             return row['name']
@@ -4969,7 +4975,8 @@ class PlanningCenter:
         conn.row_factory = sqlite3.Row
         try:
             rows = conn.execute(
-                'SELECT id,name,updated FROM research_projects WHERE owner=? AND COALESCE(deleted,0)=0 ORDER BY updated DESC LIMIT 80',
+                'SELECT id,name,updated FROM research_projects WHERE owner=? AND COALESCE(deleted,0)=0'
+                + self._legacy_research_filter(conn) + ' ORDER BY updated DESC LIMIT 80',
                 (account['id'],),
             ).fetchall()
             return [dict(r) for r in rows]
@@ -5038,7 +5045,7 @@ class PlanningCenter:
         conn = sqlite3.connect(f'file:{r_db_path}?mode=ro', uri=True, timeout=5)
         conn.row_factory = sqlite3.Row
         try:
-            owned = conn.execute('SELECT name FROM research_projects WHERE id=? AND owner=? AND COALESCE(deleted,0)=0', (rpid, account['id'])).fetchone()
+            owned = conn.execute('SELECT name FROM research_projects WHERE id=? AND owner=? AND COALESCE(deleted,0)=0' + self._legacy_research_filter(conn), (rpid, account['id'])).fetchone()
             if not owned:
                 return {'linked': False, 'items': []}
             nodes = conn.execute(

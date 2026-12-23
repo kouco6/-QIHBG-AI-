@@ -41,10 +41,10 @@
 | [backend/research_v2.py](../backend/research_v2.py) | DossierError、Dossiers、array、asset、blocks、bullets、chart、decode、demo、encode、fields、integer、referenced_assets、require、stamp、string、uid、validate |
 | [backend/research_v2_import.py](../backend/research_v2_import.py) | export_archive、import_archive、remap |
 | [backend/review_schema.py](../backend/review_schema.py) | content_editable、guard、metadata、schema、subject |
-| [backend/reviews.py](../backend/reviews.py) | ReviewError、Reviews、required、summary |
+| [backend/reviews.py](../backend/reviews.py) | ReviewError、Reviews、reject_dossier、required、summary |
 | [backend/runtime.py](../backend/runtime.py) | Settings、workspace_lock |
 | [backend/task_dossier_schema.py](../backend/task_dossier_schema.py) | install、verify_storage |
-| [backend/task_dossiers.py](../backend/task_dossiers.py) | TaskDossiers |
+| [backend/task_dossiers.py](../backend/task_dossiers.py) | TaskDossiers、rename_task |
 | [backend/task_progress.py](../backend/task_progress.py) | Progress、waiting_days |
 | [backend/unified_tasks.py](../backend/unified_tasks.py) | Tasks、freeze_version、is_task、live、pin_publication、writable_minutes |
 | [backend/work_overview.py](../backend/work_overview.py) | local_date、readonly、replay、tables、work_overview |

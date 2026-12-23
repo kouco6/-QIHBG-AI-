@@ -4,17 +4,29 @@ import json
 import re
 
 from data_control_context import ADMIN
-from research_v2 import FORMAT, TOTAL, asset, encode, fields, referenced_assets, require, stamp, uid, validate
+from research_v2 import FORMAT, TOTAL, DossierError, asset, encode, fields, referenced_assets, require, stamp, uid, validate
 from review_schema import content_editable
 from reviews import ReviewError, required
 from unified_tasks import Tasks
 
 
+# Adapters must preserve both protocol validation and workflow errors, including their status.
+TASK_ERRORS = (DossierError, ReviewError)
+RECENT_RECEIPTS = 200
+
+
+def _canonical(value):
+    try:
+        return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'),
+                          allow_nan=False).encode()
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise DossierError('调研请求无法编码为有效的 JSON。') from exc
+
+
 def _request(action, pid, body):
     key = body['key']
     require(isinstance(key, str) and re.fullmatch(r'[a-zA-Z0-9_-]{16,128}', key), '请求标识无效。')
-    raw = json.dumps([action, pid, body], sort_keys=True, ensure_ascii=False, separators=(',', ':'))
-    return key, hashlib.sha256(raw.encode()).hexdigest()
+    return key, hashlib.sha256(_canonical([action, pid, body])).hexdigest()
 
 
 def _previous(db, owner, request):
@@ -30,7 +42,38 @@ def _record(db, owner, request, pid, **values):
     result = dict(project=pid, **values)
     db.execute('INSERT INTO research_dossier_receipts VALUES(?,?,?,?,?,?)',
                (pid, owner, *request, encode(result), stamp()))
+    # The first receipt is always created in the same transaction as the project.
+    db.execute("""DELETE FROM research_dossier_receipts WHERE project=? AND rowid IN (
+                  SELECT rowid FROM research_dossier_receipts WHERE project=?
+                  ORDER BY created DESC,rowid DESC LIMIT -1 OFFSET ?)
+                  AND rowid <> (SELECT min(rowid) FROM research_dossier_receipts WHERE project=?)""",
+               (pid, pid, RECENT_RECEIPTS, pid))
     return result
+
+
+def rename_task(store, db, pid, actor, before, name):
+    """Caller has checked owner/nameRevision or the scoped administrator preflight."""
+    if before == name:
+        return
+    if not db.execute('UPDATE research_dossiers SET name_revision=name_revision+1 WHERE project=?',
+                      (pid,)).rowcount:
+        raise ReviewError('调研正文缺失，无法改名。')
+    db.execute('UPDATE wf_flows SET name=? WHERE id=?', (name, pid))
+    db.execute('UPDATE research_projects SET name=? WHERE id=?', (name, pid))
+    store.event(db, pid, 'rename', dict(actor=actor, before=before, after=name))
+
+
+def _budget(db, pid, meta, content, extra=None):
+    # Account for staged, active and historical bytes once, even after detaching a picture.
+    size = db.execute('SELECT coalesce(sum(length(payload)),0) FROM research_dossier_assets WHERE project=?',
+                      (pid,)).fetchone()[0]
+    project = dict(meta, format=FORMAT, **content)
+    if extra:
+        project['assets'] = [*content['assets'], extra]
+        size += extra['size']
+        validate(project)
+    require(size + len(encode(project).encode()) <= TOTAL,
+            '正文与项目全部图片（含暂存及历史）合计超过 150 MiB。', 413)
 
 
 def _check(version, actual):
@@ -102,12 +145,8 @@ class TaskDossiers:
                 return old
             revision = meta['name_revision']
             _check(body['nameRevision'], revision)
-            if name != meta['name']:
-                db.execute('UPDATE wf_flows SET name=? WHERE id=?', (name, pid))
-                db.execute('UPDATE research_projects SET name=? WHERE id=?', (name, pid))
-                db.execute('UPDATE research_dossiers SET name_revision=name_revision+1 WHERE project=?', (pid,))
-                self.store.event(db, pid, 'rename', dict(actor=owner, before=meta['name'], after=name))
-                revision += 1
+            rename_task(self.store, db, pid, owner, meta['name'], name)
+            revision += int(name != meta['name'])
             return _record(db, owner, request, pid, nameRevision=revision, name=name)
 
     def upload(self, owner, pid, revision, filename, mime, raw):
@@ -119,10 +158,9 @@ class TaskDossiers:
                                   (pid, item['sha256'])).fetchone()
             if existing:
                 return json.loads(existing[0])
-            size = db.execute('''SELECT coalesce(sum(json_extract(a.value,'$.size')),0)
-                                 FROM research_dossiers d, json_each(d.content,'$.assets') a
-                                 WHERE d.project=?''', (pid,)).fetchone()[0]
-            require(size + item['size'] <= TOTAL, '长卷图片合计超过 150 MiB。', 413)
+            meta.pop('name_revision')
+            content = db.execute('SELECT content FROM research_dossiers WHERE project=?', (pid,)).fetchone()[0]
+            _budget(db, pid, meta, json.loads(content), item)
             db.execute('INSERT INTO research_dossier_assets VALUES(?,?,?,?,?,?)',
                        (pid, item['id'], item['sha256'], encode(item), raw, stamp()))
             return item
@@ -152,11 +190,12 @@ class TaskDossiers:
                 'SELECT id,metadata FROM research_dossier_assets WHERE project=? ORDER BY rowid', (pid,))
                       if r['id'] in needed]
             content = dict(summary=body['summary'], nodes=body['nodes'], assets=assets)
-            changed = previous != content
+            changed = _canonical(previous) != _canonical(content)
             if changed:
                 meta.update(updated_at=stamp(), revision=meta['revision'] + 1)
             validate(dict(**meta, format=FORMAT, **content))
             if changed:
+                _budget(db, pid, meta, content)
                 db.execute('UPDATE research_dossiers SET content=? WHERE project=?', (encode(content), pid))
                 db.execute('UPDATE research_projects SET revision=?,updated=? WHERE id=?',
                            (meta['revision'], meta['updated_at'], pid))

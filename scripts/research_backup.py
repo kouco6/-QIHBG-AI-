@@ -31,7 +31,10 @@ def verify(path):
             raise ValueError('这不是完整的调研数据库。')
         if db.execute('PRAGMA foreign_key_check').fetchone():
             raise ValueError('数据库关联校验失败。')
-        required.update(verify_storage(db, found))
+        try:
+            required.update(verify_storage(db, found))
+        except sqlite3.DatabaseError as exc:
+            raise ValueError('长卷或统一任务结构异常。') from exc
         for sha, payload in db.execute('SELECT sha256,payload FROM research_files'):
             if hashlib.sha256(payload).hexdigest() != sha:
                 raise ValueError('附件校验失败。')
@@ -74,6 +77,9 @@ def prepare_dossier_copy(source, directory):
     """Rehearse an upgrade offline, retaining a verified pre-upgrade copy after ledger filtering."""
     _load_backend()
     from task_dossier_schema import install
+    if not source.is_file():
+        raise ValueError('源数据库不存在。')
+    verify(source.resolve())
     directory = directory.resolve()
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
     backup = directory / 'before.sqlite3'

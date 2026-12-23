@@ -6,8 +6,9 @@ published artifacts are frozen. Old workflow rows are never silently migrated.
 import json
 import secrets
 from research import stamp, encode
+from review_schema import subject
 from research_content import material_node
-from reviews import ReviewError, required, summary
+from reviews import ReviewError, reject_dossier, required, summary
 from planning_projects import DIMS
 from planning_center import PlanningCenterError, PREFIX as PC_PREFIX
 
@@ -53,6 +54,7 @@ def _linked_pub(db, owner, pub_id, project=None):
     return dict(row) if row else None
 
 def live(store, db, s):
+    reject_dossier(s)
     pid=s['project']
     if s['kind']=='research':
         p=db.execute('SELECT * FROM research_projects WHERE id=?',(pid,)).fetchone()
@@ -93,6 +95,7 @@ def live(store, db, s):
     return {'name':p['name'],'type':p['type'],'template':p['template'],'dimensions':{r['dim']:{'applied':json.loads(r['applied']) if r['applied'] else None,'working':json.loads(r['working']),'na':na.get(r['dim'])} for r in db.execute('SELECT * FROM planning.dimensions WHERE project=?',(pid,))}}
 
 def freeze_version(store, db, s):
+    reject_dossier(s)
     task=is_task(db,s['project'])
     if s.get('engine')=='planning_center':
         artifact = (task['artifact'] if task else None) or 'document'
@@ -201,6 +204,8 @@ class Tasks:
             if not task: raise ReviewError('历史流程按原协议保留，暂不自动迁移。')
             is_pc = s.get('engine')=='planning_center'
             action=body.get('action')
+            if action in ('artifact', 'reopen_request'):
+                reject_dossier(s)
             if action in ('archive','unarchive'):
                 if s['kind']=='research':
                     archived=db.execute('SELECT 1 FROM wf_research_archives WHERE project=?',(pid,)).fetchone()
@@ -281,6 +286,8 @@ class Tasks:
 
     def delete(self,db,s):
         pid=s['project']
+        # Dossiers use whole-task recycling and ledger-aware scrub only.
+        reject_dossier(subject(db, pid) or s)
         for table,key in [('wf_minutes_edits','review'),('wf_corrections','review')]:
             db.execute(f'DELETE FROM {table} WHERE {key} IN (SELECT id FROM wf_reviews WHERE project=?)',(pid,))
         db.execute('DELETE FROM wf_files WHERE material IN (SELECT id FROM wf_materials WHERE project=?)',(pid,))

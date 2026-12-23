@@ -272,8 +272,144 @@ class TaskStorageTests(Isolated):
         self.assertEqual(verify(backup), counts)
 
 
+    def test_sqlite_foreign_keys_and_missing_parent_progress(self):
+        with self.reviews.db() as db:
+            self.assertEqual(db.execute('PRAGMA foreign_keys').fetchone()[0], 1)
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute('DELETE FROM research_projects WHERE id=?', (self.pid,))
+        with closing(sqlite3.connect(self.reviews.path)) as db, db:
+            db.execute('PRAGMA foreign_keys=OFF')
+            db.execute('DELETE FROM research_projects WHERE id=?', (self.pid,))
+        row = Progress(self.reviews).listing('owner')[0]
+        self.assertEqual(row['contentUpdated'], row['created'])
+        with self.assertRaises(ValueError):
+            verify(self.reviews.path)
+
+    def test_legacy_readers_reject_dossier_and_recycle_still_works(self):
+        from complete_research_outline import plan, TEMPLATE_ID
+        from planning_center import PlanningCenterError
+        from unified_tasks import live, freeze_version
+        self.store.save('owner', self.pid, draft())
+        with self.reviews.db() as db:
+            s = self.reviews.owned(db, 'owner', self.pid)
+            for call in (lambda: live(self.reviews, db, s), lambda: freeze_version(self.reviews, db, s),
+                         lambda: self.reviews.material(db, s, {'ready': True}),
+                         lambda: self.reviews.freeze_material(db, s, {}),
+                         lambda: Tasks(self.reviews).delete(db, s)):
+                with self.assertRaisesRegex(ReviewError, '正式长卷'):
+                    call()
+            db.execute('UPDATE research_projects SET template_id=? WHERE id=?', (TEMPLATE_ID, self.pid))
+            with self.assertRaisesRegex(ValueError, '正式长卷'):
+                plan(db, self.pid)
+            for table in ('research_nodes', 'wf_materials', 'wf_business_versions'):
+                self.assertEqual(db.execute(f'SELECT count(*) FROM {table}').fetchone()[0], 0)
+        pc = self.reviews.pc
+        with self.assertRaises(PlanningCenterError):
+            pc._verify_research_owner('owner', self.pid)
+        self.assertEqual(pc.list_owned_research({'id': 'owner'}), [])
+        result = Tasks(self.reviews).manage('owner', self.pid, dict(action='delete', revision=0, confirmation=self.pid))
+        self.assertTrue(result['recycled'])
+        with self.assertRaises(ReviewError):
+            self.current()
+        self.assertEqual(verify(self.reviews.path)['research_dossiers'], 1)
+
+    def test_project_budget_includes_uncommitted_and_detached_payloads(self):
+        data = b'GIF89a' + b'x' * 2048
+        def upload(suffix):
+            return self.store.upload('owner', self.pid, self.current()['revision'], 'pic.gif', 'image/gif', data + suffix)
+        with patch('task_dossiers.TOTAL', 4096):
+            first = upload(b'1')
+            self.assertEqual(first, upload(b'1'))
+            with self.assertRaises(DossierError) as error:
+                upload(b'2')
+            self.assertEqual(error.exception.status, 413)
+            self.store.save('owner', self.pid, draft(picture=first['id']))
+            self.store.save('owner', self.pid, draft(2))
+            with self.assertRaises(DossierError):
+                upload(b'3')
+            with self.assertRaises(DossierError):
+                self.store.save('owner', self.pid, draft(3, text='字' * 500))
+        self.assertEqual(self.current()['revision'], 3)
+        self.assertEqual(verify(self.reviews.path)['research_dossier_assets'], 1)
+
+    def test_budget_checks_current_json_and_filename_before_insert(self):
+        from research_v2 import asset
+        for name in ('../a', 'x\\file', 'z\x00', 'q\r\n', 'a\t.png'):
+            with self.assertRaises(DossierError):
+                asset(name, 'image/gif', b'GIF89a')
+        with self.assertRaises(DossierError):
+            asset('test.gif', 'image/gif', b' GIF89a')
+        self.assertEqual(asset('test.svg', 'image/svg+xml', b' <svg/>')['size'], 7)
+        with patch('task_dossiers.TOTAL', 128), self.assertRaises(DossierError):
+            self.picture()
+        self.assertEqual(verify(self.reviews.path)['research_dossier_assets'], 0)
+
+    def test_receipts_bounded_and_creation_retry_survives(self):
+        with patch('task_dossiers.RECENT_RECEIPTS', 3):
+            for i in range(10):
+                last = draft(1 if i == 0 else 2)
+                result = self.store.save('owner', self.pid, last)
+            self.assertEqual(verify(self.reviews.path)['research_dossier_receipts'], 4)
+            self.assertEqual(self.store.save('owner', self.pid, last), result)
+            self.assertEqual(self.store.create('owner', self.args)['project'], self.pid)
+
+    def test_strict_json_and_chart_numeric_type(self):
+        body = draft()
+        body['nodes'][0]['blocks'] = [dict(id='c', type='chart', chartType='bar', title='测试',
+            xKey='year', series=[dict(key='value', label='数量')], data=[dict(year='2026', value=1)])]
+        self.store.save('owner', self.pid, body)
+        cell = body['nodes'][0]['blocks'][0]['data'][0]
+        for bad in (float('nan'), float('inf'), object()):
+            cell['value'] = bad
+            with self.assertRaises(DossierError):
+                self.store.save('owner', self.pid, dict(body, key=uid(), revision=2))
+        cell['value'] = 1.0
+        result = self.store.save('owner', self.pid, dict(body, key=uid(), revision=2))
+        self.assertEqual(result['revision'], 3)
+        self.assertIs(type(self.current()['nodes'][0]['blocks'][0]['data'][0]['value']), float)
+
+    def test_archived_rename_preserves_frozen_record_and_boundary_backup(self):
+        from research_v2 import encode
+        self.store.save('owner', self.pid, draft())
+        before = self.current()
+        with self.reviews.db() as db:
+            db.execute("""INSERT INTO research_dossier_history
+                          SELECT project,?,2,'manual','留存',content,checkpoint_at FROM research_dossiers""", (uid(),))
+            db.execute("UPDATE wf_subjects SET state='ended' WHERE project=?", (self.pid,))
+            db.execute('INSERT INTO wf_business_versions VALUES(?,1,0,1,?,?)',
+                       (self.pid, encode(before), before['updated_at']))
+        Tasks(self.reviews).manage('owner', self.pid, dict(action='archive', revision=0))
+        with patch('research_v2.BODY', len(encode(before).encode())):
+            self.store.rename('owner', self.pid, dict(key=uid(), nameRevision=1, name='新'*120))
+            with self.assertRaises(ReviewError):
+                self.store.save('owner', self.pid, draft(2))
+            copy_database(self.reviews.path, self.base / 'renamed.sqlite3')
+        with self.reviews.db() as db:
+            frozen = db.execute('SELECT content FROM wf_business_versions WHERE project=?', (self.pid,)).fetchone()
+        self.assertEqual(frozen[0], encode(before))
+        self.assertEqual(self.current(), dict(before, name='新'*120))
+
+    def test_invalid_source_leaves_destination_available_and_drift_fails(self):
+        target = self.base / 'retry'
+        with self.assertRaises(ValueError):
+            prepare_dossier_copy(self.base / 'absent', target)
+        self.assertFalse(target.exists())
+        for sql in ('UPDATE research_projects SET deleted=1', 'UPDATE research_dossiers SET name_revision=0',
+                    'UPDATE research_dossiers SET checkpoint_revision=0', 'DROP INDEX research_dossier_requests',
+                    'DROP TABLE wf_tasks', 'DROP TABLE wf_flows', 'DROP TABLE wf_subjects'):
+            with self.subTest(sql=sql):
+                broken = self.base / uid()
+                copy_database(self.reviews.path, broken)
+                with closing(sqlite3.connect(broken)) as db, db:
+                    db.execute(sql)
+                with self.assertRaises(ValueError):
+                    prepare_dossier_copy(broken, target)
+                self.assertFalse(target.exists())
+        prepare_dossier_copy(self.reviews.path, target)
+
+
 class TransferTests(unittest.TestCase):
-    def test_transfer_through_control_revokes_old_window_and_preserves_media(self):
+    def setUp(self):
         from test_data_control import DataControlTest
         control = DataControlTest()
         control.setUp()
@@ -285,6 +421,46 @@ class TransferTests(unittest.TestCase):
         service = TaskDossiers(control.svc.store)
         creation = dict(key=uid(), type='single', name='转交演练')
         pid = service.create(control.alice, creation)['project']
+        self.control, self.service, self.creation, self.pid = control, service, creation, pid
+
+    def test_admin_title_uses_independent_version_and_preflight(self):
+        control, service, pid = self.control, self.service, self.pid
+        before = service.read(control.alice, pid)['project']
+        control.operation(pid, 'edit_meta', {'title': '管理员修订'})
+        after = service.read(control.alice, pid)
+        self.assertEqual(after['nameRevision'], 2)
+        self.assertEqual(after['project'], dict(before, name='管理员修订'))
+        with self.assertRaises(DossierError):
+            service.rename(control.alice, pid, dict(name='过期修改', key=uid(), nameRevision=1))
+        service.save(control.alice, pid, draft())
+        with control.svc.store.db() as db:
+            version = control.svc.revision(db, pid)
+            event = db.execute("SELECT body FROM wf_events WHERE action='rename'").fetchone()
+            self.assertIn(control.actor['id'], event[0])
+        for revision, title in [(2, '临时名称'), (3, '管理员修订')]:
+            service.rename(control.alice, pid, dict(key=uid(), name=title, nameRevision=revision))
+        with control.svc.store.db() as db:
+            self.assertNotEqual(control.svc.revision(db, pid), version)
+
+    def test_unsupported_management_operations_fail_before_writing(self):
+        from data_control_http import workbench_proxy
+        control, pid = self.control, self.pid
+        self.service.save(control.alice, pid, draft())
+        for action in ('export_package', 'submit_review', 'reopen', 'revision_edit', 'output_replace'):
+            pre = control.svc.preflight(control.actor, control.accounts, dict(action=action, targetIds=[pid]))
+            self.assertFalse(pre['targets'][0]['eligible'])
+        with self.assertRaisesRegex(ReviewError, '正式长卷'):
+            workbench_proxy(None, control.svc, control.actor, pid, {'path':['/platform/v2/research/projects']}, None)
+        with control.svc.scope(control.actor, [pid]) as db:
+            with self.assertRaisesRegex(ReviewError, '正式长卷'):
+                control.svc.maintenance.export(db, control.actor, [pid], {})
+            self.assertEqual(db.execute('SELECT count(*) FROM dc_exports').fetchone()[0], 0)
+            record = control.svc.task_record(db, pid, control.accounts)
+            self.assertIn('第一版', record['bodyExcerpt'])
+            self.assertNotIn('open_workbench', record['allowedActions'])
+
+    def test_transfer_through_control_revokes_old_window_and_preserves_media(self):
+        control, service, pid, creation = self.control, self.service, self.pid, self.creation
         item = service.upload(control.alice, pid, 1, 'x.gif', 'image/gif', b'GIF89a')
         payload = draft(picture=item['id'])
         service.save(control.alice, pid, payload)

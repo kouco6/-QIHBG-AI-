@@ -36,11 +36,17 @@ def install(db):
         raise ValueError('长卷升级必须在事务中运行。')
     if not db.execute("SELECT 1 FROM pragma_table_info('wf_tasks') WHERE name='engine'").fetchone():
         raise ValueError('缺少统一任务结构，无法接入正式长卷。')
+    _definitions(db, create=True)
+
+
+def _definitions(db, create=False):
     for statement in DDL:
         name = statement.split()[2].split('(')[0]
         current = db.execute('SELECT sql FROM sqlite_master WHERE name=?', (name,)).fetchone()
-        if not current:
+        if not current and create:
             db.execute(statement)
+        elif not current:
+            raise ValueError('正式长卷缺少表或索引。')
         elif current[0] != statement:
             raise ValueError('已有长卷结构不兼容，已中止升级。')
 
@@ -53,13 +59,17 @@ def verify_storage(db, found):
             return set()
     if not set(TABLES) <= found:
         raise ValueError('正式长卷存储不完整。')
+    if not {'wf_tasks', 'wf_subjects', 'wf_flows'} <= found:
+        raise ValueError('正式长卷缺少统一任务表。')
+    _definitions(db)
     missing = db.execute("""SELECT 1 FROM wf_tasks t LEFT JOIN research_dossiers d ON d.project=t.project
                             WHERE t.engine='dossier' AND d.project IS NULL LIMIT 1""").fetchone()
     if missing:
         raise ValueError('正式任务缺少长卷。')
     for pid, raw, owner, name, rev, created, updated, valid in db.execute("""
         SELECT d.project,d.content,p.owner,p.name,p.revision,p.created,p.updated,
-               s.kind='research' AND s.owner=p.owner AND f.owner=s.owner AND f.name=p.name
+               p.deleted=0 AND d.name_revision>=1 AND d.checkpoint_revision BETWEEN 1 AND p.revision
+               AND s.kind='research' AND s.owner=p.owner AND f.owner=s.owner AND f.name=p.name
                AND s.flow=d.project AND t.engine='dossier'
         FROM research_dossiers d LEFT JOIN research_projects p ON p.id=d.project
         LEFT JOIN wf_subjects s ON s.project=d.project LEFT JOIN wf_flows f ON f.id=s.flow
@@ -75,17 +85,18 @@ def verify_storage(db, found):
                 if check['sha256'] != digest or {**check, 'id': aid} != meta:
                     raise ValueError('长卷图片校验失败。')
                 files[aid] = meta
-            def verify_content(content):
+            def verify_content(content, revision, timestamp):
                 value = json.loads(content)
                 if set(value) != {'nodes', 'summary', 'assets'}:
                     raise ValueError('长卷正文结构异常。')
-                validate(dict(id=pid, owner=owner, name=name, revision=rev, created_at=created,
-                              updated_at=updated, format=FORMAT, **value))
+                validate(dict(id=pid, owner=owner, name=name, revision=revision, created_at=created,
+                              updated_at=timestamp, format=FORMAT, **value), stored_content=True)
                 if any(files.get(item['id']) != item for item in value['assets']):
                     raise ValueError('长卷或编辑历史引用的图片缺失。')
-            verify_content(raw)
-            for snapshot, in db.execute('SELECT content FROM research_dossier_history WHERE project=?', (pid,)):
-                verify_content(snapshot)
+            verify_content(raw, rev, updated)
+            for snapshot, version, at in db.execute(
+                    'SELECT content,revision,created FROM research_dossier_history WHERE project=?', (pid,)):
+                verify_content(snapshot, version, at)
         except (DossierError, KeyError, TypeError) as error:
             raise ValueError('长卷内容校验失败。') from error
     return set(TABLES)
