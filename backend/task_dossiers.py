@@ -1,0 +1,163 @@
+"""Formal task dossiers. The standalone beta database is never opened here."""
+import hashlib
+import json
+import re
+
+from data_control_context import ADMIN
+from research_v2 import FORMAT, TOTAL, asset, encode, fields, referenced_assets, require, stamp, uid, validate
+from review_schema import content_editable
+from reviews import ReviewError, required
+from unified_tasks import Tasks
+
+
+def _request(action, pid, body):
+    key = body['key']
+    require(isinstance(key, str) and re.fullmatch(r'[a-zA-Z0-9_-]{16,128}', key), '请求标识无效。')
+    raw = json.dumps([action, pid, body], sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+    return key, hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _previous(db, owner, request):
+    key, digest = request
+    row = db.execute('SELECT digest,result FROM research_dossier_receipts WHERE actor=? AND key=?',
+                     (owner, key)).fetchone()
+    if row:
+        require(row['digest'] == digest, '同一请求标识不能用于不同操作。', 409)
+        return json.loads(row['result'])
+
+
+def _record(db, owner, request, pid, **values):
+    result = dict(project=pid, **values)
+    db.execute('INSERT INTO research_dossier_receipts VALUES(?,?,?,?,?,?)',
+               (pid, owner, *request, encode(result), stamp()))
+    return result
+
+
+def _check(version, actual):
+    require(type(version) is int and actual == version, '版本已变化，请保留本机修改并重新载入。', 409)
+
+
+def _ready(db):
+    if ADMIN.get() is not None:
+        raise ReviewError('普通入口不接受管理代理。', 403)
+    exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='research_dossiers'")
+    if not exists.fetchone():
+        raise ReviewError('正式调研存储尚未初始化。', 503)
+
+
+class TaskDossiers:
+    def __init__(self, reviews):
+        self.store = reviews
+
+    def _owned(self, db, owner, pid, write=False):
+        _ready(db)
+        subject = self.store.owned(db, owner, pid)
+        if subject['kind'] != 'research' or subject.get('engine') != 'dossier' or subject['flow'] != pid:
+            raise ReviewError('调研不存在或不可访问。', 404)
+        row = db.execute("""SELECT p.id,p.owner,p.name,p.revision,p.created AS created_at,p.updated AS updated_at,
+                                   d.name_revision FROM research_projects p JOIN research_dossiers d ON d.project=p.id
+                            JOIN wf_flows f ON f.id=p.id AND f.owner=p.owner AND f.name=p.name
+                            WHERE p.id=? AND p.owner=? AND p.deleted=0""", (pid, owner)).fetchone()
+        if not row:
+            raise ReviewError('调研不存在或不可访问。', 404)
+        writable = content_editable(subject)
+        if write and not writable:
+            raise ReviewError('当前调研仅可阅读。', 409)
+        return dict(row), writable
+
+    def create(self, owner, body):
+        fields(body, 'key type name')
+        name = required(body['name'], '120字以内的调研名称', 120)
+        require(body['type'] in ('single', 'system'), '请选择单品或系统。')
+        request = _request('create', None, body)
+        with self.store.db() as db:
+            _ready(db)
+            old = _previous(db, owner, request)
+            if old:
+                self._owned(db, owner, old['project'])
+                return old
+            pid, now = uid(), stamp()
+            Tasks(self.store).start(db, pid, owner, name, 'research', body['type'], now, 'dossier')
+            db.execute('UPDATE research_projects SET revision=1 WHERE id=?', (pid,))
+            db.execute('''INSERT INTO research_dossiers(project,content,checkpoint_revision,checkpoint_at)
+                          VALUES(?,?,1,?)''', (pid, encode(dict(summary='', nodes=[], assets=[])), now))
+            return _record(db, owner, request, pid, revision=1)
+
+    def read(self, owner, pid):
+        with self.store.db() as db:
+            meta, writable = self._owned(db, owner, pid)
+            name_revision = meta.pop('name_revision')
+            raw = db.execute('SELECT content FROM research_dossiers WHERE project=?', (pid,)).fetchone()[0]
+            project = dict(**meta, format=FORMAT, **json.loads(raw))
+            return dict(project=project, writable=writable, nameRevision=name_revision)
+
+    def rename(self, owner, pid, body):
+        fields(body, 'key nameRevision name')
+        name = required(body['name'], '120字以内的调研名称', 120)
+        request = _request('rename', pid, body)
+        with self.store.db() as db:
+            meta, _ = self._owned(db, owner, pid)
+            old = _previous(db, owner, request)
+            if old:
+                return old
+            revision = meta['name_revision']
+            _check(body['nameRevision'], revision)
+            if name != meta['name']:
+                db.execute('UPDATE wf_flows SET name=? WHERE id=?', (name, pid))
+                db.execute('UPDATE research_projects SET name=? WHERE id=?', (name, pid))
+                db.execute('UPDATE research_dossiers SET name_revision=name_revision+1 WHERE project=?', (pid,))
+                self.store.event(db, pid, 'rename', dict(actor=owner, before=meta['name'], after=name))
+                revision += 1
+            return _record(db, owner, request, pid, nameRevision=revision, name=name)
+
+    def upload(self, owner, pid, revision, filename, mime, raw):
+        with self.store.db() as db:
+            meta, _ = self._owned(db, owner, pid, write=True)
+            _check(revision, meta['revision'])
+            item = asset(filename, mime, raw)
+            existing = db.execute('SELECT metadata FROM research_dossier_assets WHERE project=? AND sha256=?',
+                                  (pid, item['sha256'])).fetchone()
+            if existing:
+                return json.loads(existing[0])
+            size = db.execute('''SELECT coalesce(sum(json_extract(a.value,'$.size')),0)
+                                 FROM research_dossiers d, json_each(d.content,'$.assets') a
+                                 WHERE d.project=?''', (pid,)).fetchone()[0]
+            require(size + item['size'] <= TOTAL, '长卷图片合计超过 150 MiB。', 413)
+            db.execute('INSERT INTO research_dossier_assets VALUES(?,?,?,?,?,?)',
+                       (pid, item['id'], item['sha256'], encode(item), raw, stamp()))
+            return item
+
+    def binary(self, owner, pid, aid):
+        with self.store.db() as db:
+            self._owned(db, owner, pid)
+            row = db.execute('SELECT metadata,payload FROM research_dossier_assets WHERE project=? AND id=?',
+                             (pid, aid)).fetchone()
+            require(row, '调研图片不存在。', 404)
+            return json.loads(row['metadata']), row['payload']
+
+    def save(self, owner, pid, body):
+        fields(body, 'key revision nodes summary')
+        request = _request('save', pid, body)
+        with self.store.db() as db:
+            meta, _ = self._owned(db, owner, pid, write=True)
+            old = _previous(db, owner, request)
+            if old:
+                return old
+            _check(body['revision'], meta['revision'])
+            meta.pop('name_revision')
+            raw = db.execute('SELECT content FROM research_dossiers WHERE project=?', (pid,)).fetchone()[0]
+            previous = json.loads(raw)
+            needed = referenced_assets(previous['nodes'], previous['assets'], body['nodes'])
+            assets = [json.loads(r['metadata']) for r in db.execute(
+                'SELECT id,metadata FROM research_dossier_assets WHERE project=? ORDER BY rowid', (pid,))
+                      if r['id'] in needed]
+            content = dict(summary=body['summary'], nodes=body['nodes'], assets=assets)
+            changed = previous != content
+            if changed:
+                meta.update(updated_at=stamp(), revision=meta['revision'] + 1)
+            validate(dict(**meta, format=FORMAT, **content))
+            if changed:
+                db.execute('UPDATE research_dossiers SET content=? WHERE project=?', (encode(content), pid))
+                db.execute('UPDATE research_projects SET revision=?,updated=? WHERE id=?',
+                           (meta['revision'], meta['updated_at'], pid))
+            return _record(db, owner, request, pid, revision=meta['revision'], updated_at=meta['updated_at'])

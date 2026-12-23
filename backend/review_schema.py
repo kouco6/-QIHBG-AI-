@@ -51,13 +51,17 @@ def subject(db, pid, alias='main'):
     return result
 
 
+def content_editable(subject):
+    return not subject['archived'] and (subject['state'] == 'content' or
+            bool(subject.get('unified')) and subject['state'] in ('internal', 'final'))
+
+
 def guard(db, pid, error, alias='main', deletion=False):
     from data_control_context import available, authorized
     available(db, pid, error, alias)
     s = subject(db, pid, alias)
     if authorized(pid): return s
-    editable = s and (s['state']=='content' or s.get('unified') and s['state'] in ('internal','final'))
-    if s and (deletion or not editable or s['archived']):
+    if s and (deletion or not content_editable(s)):
         raise error('流程项目不可删除。' if deletion else '当前流程内容只读；评审不通过退回整改后，或结束后重启，才可修改内容。')
     return s
 

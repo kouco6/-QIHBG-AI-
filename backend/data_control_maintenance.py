@@ -52,6 +52,9 @@ def scrub(db,pid,alias='main'):
         columns={r[1] for r in db.execute(f'PRAGMA {alias}.table_info(pc_projects)')}
         if 'research_publication_id' in columns:
             for pub in pubs: db.execute(f"UPDATE {prefix}pc_projects SET research_publication_id='',research_project_name='' WHERE research_publication_id=?",(pub,))
+    from task_dossier_schema import TABLES as dossier_tables
+    for table in dossier_tables:
+        delete_in(table, 'project', [pid])
     # Child-before-parent, including later-added snapshots and audit copies.
     for t in ('wf_publications','wf_reviews','wf_materials','wf_events','wf_plans','wf_na','wf_business_versions','wf_requests','wf_research_archives','wf_planning_archives','wf_tasks','wf_subjects','research_snapshots','research_nodes','dc_events','dc_history','dc_workbench_receipts','dc_meta','dc_trash'):
         delete_in(t,'project',[pid])

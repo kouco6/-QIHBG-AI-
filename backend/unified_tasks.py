@@ -118,6 +118,20 @@ def writable_minutes(db,s,r):
 class Tasks:
     def __init__(self, store): self.store=store
 
+    def start(self, db, pid, owner, name, kind, product, now, engine, link=None):
+        """Insert common workflow rows in the same transaction as the selected editor's content."""
+        planning = kind == 'planning'
+        db.execute('INSERT INTO wf_flows(id,owner,name,type,planning,created) VALUES(?,?,?,?,?,?)',
+                   (pid, owner, name, product, pid if planning else None, now))
+        db.execute('INSERT INTO wf_subjects(project,flow,owner,kind,updated) VALUES(?,?,?,?,?)',
+                   (pid, pid, owner, kind, now))
+        db.execute("INSERT INTO wf_tasks(project,artifact,link,engine) VALUES(?,'document',?,?)",
+                   (pid, link if planning else None, engine))
+        if not planning:
+            db.execute('INSERT INTO research_projects(id,owner,name,created,updated) VALUES(?,?,?,?,?)',
+                       (pid, owner, name, now, now))
+        self.store.event(db, pid, 'created', {'kind': kind, 'version': 'V1.0', 'engine': engine})
+
     def create(self, owner, body, factory=None, account=None):
         name=required(body.get('name'),'120字以内的任务标题',120)
         kind, product=body.get('kind'),body.get('type')
@@ -144,17 +158,14 @@ class Tasks:
                 if not prow:
                     raise ReviewError('请选择可访问的正式调研成果。', 422)
                 linked_name = f"{prow['name']} V{prow['major']}.{prow['minor']}"
-            db.execute('INSERT INTO wf_flows(id,owner,name,type,planning,created) VALUES(?,?,?,?,?,?)',(pid,owner,name,product,pid if kind=='planning' else None,now))
-            db.execute('INSERT INTO wf_subjects(project,flow,owner,kind,updated) VALUES(?,?,?,?,?)',(pid,pid,owner,kind,now))
+            engine = 'planning_center' if kind == 'planning' else ''
+            self.start(db, pid, owner, name, kind, product, now, engine, link_pub)
             if kind=='research':
-                db.execute("INSERT INTO wf_tasks(project,artifact,engine) VALUES(?,'document','')",(pid,))
-                db.execute('INSERT INTO research_projects(id,owner,name,created,updated) VALUES(?,?,?,?,?)',(pid,owner,name,now,now))
                 from research_template import seed
                 from research_templates import ResearchTemplateError
                 try: seed(db,pid,now,self.store.path.parent,body.get('templateId'))
                 except ResearchTemplateError as error: raise ReviewError(str(error),error.status) from None
             else:
-                db.execute("INSERT INTO wf_tasks(project,artifact,link,engine) VALUES(?,'document',?,'planning_center')",(pid,link_pub))
                 resolved = pc_seed['resolved']
                 db.execute(
                     '''INSERT INTO pc.pc_projects(id,owner,name,preset,template_id,template_name,template_version,
@@ -179,7 +190,6 @@ class Tasks:
                             sec['content_model_json'], now,
                         ),
                     )
-            self.store.event(db,pid,'created',{'kind':kind,'version':'V1.0','engine':'planning_center' if kind=='planning' else ''})
             if link_pub: pin_publication(db,pid,link_pub)
         return self.store.info(owner,pid)
 

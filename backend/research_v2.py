@@ -146,6 +146,19 @@ def blocks(items, seen, refs, depth=0):
                             refs.append(cell)
 
 
+def referenced_assets(previous, assets, current):
+    """Preserve imported originals, remove detached pictures and exclude abandoned uploads."""
+    def references(nodes):
+        seen, refs = set(), []
+        for node in array(nodes):
+            require(isinstance(node, dict))
+            blocks(node.get('blocks'), seen, refs)
+        return {string(ref['assetId']) for ref in refs}
+
+    originals = {a['id'] for a in assets} - references(previous)
+    return originals | references(current)
+
+
 def validate(p):
     fields(p, META + ' nodes assets')
     require(p['format'] == FORMAT and integer(p['revision']) >= 1)
@@ -288,15 +301,7 @@ class Dossiers:
             p = self._read(db,owner,pid)
             require(body['revision'] == p['revision'], '版本冲突，请保留本地修改并重新加载。',409)
             if 'nodes' in body:
-                # Keep unreferenced originals from imported packages, but exclude removed and abandoned images.
-                previous = {ref['assetId'] for ref in validate(p)}
-                originals = {a['id'] for a in p['assets']} - previous
-                refs = []
-                seen = set()
-                for node in array(body['nodes']):
-                    require(isinstance(node,dict))
-                    blocks(node.get('blocks'),seen,refs)
-                needed = originals | {string(ref['assetId']) for ref in refs}
+                needed = referenced_assets(p['nodes'], p['assets'], body['nodes'])
                 p['assets'] = [json.loads(row['metadata']) for row in db.execute(
                     'SELECT id,metadata FROM dossier_assets WHERE project=? ORDER BY rowid', (pid,))
                     if row['id'] in needed]

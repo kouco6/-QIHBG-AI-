@@ -38,11 +38,13 @@
 | [backend/research_template.py](../backend/research_template.py) | blank、builtin_nodes、chapter、instruction_callout、metrics、seed、seed_blank、seed_nodes、table |
 | [backend/research_templates.py](../backend/research_templates.py) | ResearchTemplateError、ResearchTemplates、new_id、normalize_nodes、stamp |
 | [backend/research_transfer.py](../backend/research_transfer.py) | export_archive、import_archive |
-| [backend/research_v2.py](../backend/research_v2.py) | DossierError、Dossiers、array、asset、blocks、bullets、chart、decode、demo、encode、fields、integer、require、stamp、string、uid、validate |
+| [backend/research_v2.py](../backend/research_v2.py) | DossierError、Dossiers、array、asset、blocks、bullets、chart、decode、demo、encode、fields、integer、referenced_assets、require、stamp、string、uid、validate |
 | [backend/research_v2_import.py](../backend/research_v2_import.py) | export_archive、import_archive、remap |
-| [backend/review_schema.py](../backend/review_schema.py) | guard、metadata、schema、subject |
+| [backend/review_schema.py](../backend/review_schema.py) | content_editable、guard、metadata、schema、subject |
 | [backend/reviews.py](../backend/reviews.py) | ReviewError、Reviews、required、summary |
 | [backend/runtime.py](../backend/runtime.py) | Settings、workspace_lock |
+| [backend/task_dossier_schema.py](../backend/task_dossier_schema.py) | install、verify_storage |
+| [backend/task_dossiers.py](../backend/task_dossiers.py) | TaskDossiers |
 | [backend/task_progress.py](../backend/task_progress.py) | Progress、waiting_days |
 | [backend/unified_tasks.py](../backend/unified_tasks.py) | Tasks、freeze_version、is_task、live、pin_publication、writable_minutes |
 | [backend/work_overview.py](../backend/work_overview.py) | local_date、readonly、replay、tables、work_overview |
@@ -105,7 +107,7 @@
 | [scripts/launch.py](../scripts/launch.py) | Open the running V2 application, or build and start it before opening it. · launch、open_browser、running_v2 |
 | [scripts/migrate_planning.py](../scripts/migrate_planning.py) | Explicit one-time legacy import. Never starts or writes to the old platform. · accounts、backup、content_of、main、prepare、project_projection、publish、read_db |
 | [scripts/package_source.py](../scripts/package_source.py) | Package only this independent V2 project; never include the parent workspace. · allowed、main、sha |
-| [scripts/research_backup.py](../scripts/research_backup.py) | Consistent research SQLite backup/restore, including immutable attachments. · copy_database、verify |
+| [scripts/research_backup.py](../scripts/research_backup.py) | Consistent research SQLite backup/restore, including immutable attachments. · copy_database、prepare_dossier_copy、verify |
 | [scripts/research_compliance.py](../scripts/research_compliance.py) | Verify Docmost provenance and collect exact installed third-party license notices. · check_provenance、collect_notices、sha |
 | [scripts/research_font_metadata.cjs](../scripts/research_font_metadata.cjs) | 读取调研字体元数据 |
 | [scripts/run.py](../scripts/run.py) | Start the independent V2 server without original portal or experience services. · main |
