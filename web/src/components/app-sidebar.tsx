@@ -1,5 +1,5 @@
 import {
-  CalendarDays,
+  BookOpen, CalendarDays,
   ClipboardCheck,
   Database,
   LayoutDashboard,
@@ -34,6 +34,7 @@ import type { PlatformAccount } from "@/lib/platform-api"
 const planningItems = [
   { id: "progress", title: "任务进度", icon: ListChecks },
   { id: "research", title: "调研中心", icon: Search },
+  { id: "dossier", title: "调研工作台（内测）", icon: BookOpen },
   { id: "planning-center", title: "企划中心", icon: Presentation },
   { id: "reviews", title: "评审项目", icon: ClipboardCheck },
   { id: "exhibitions", title: "展会情况", icon: CalendarDays },
@@ -82,7 +83,7 @@ export function AppSidebar({
       <SidebarContent>
         <SidebarMenuList
           label={moduleId === "planning" ? "业务菜单" : "底层能力"}
-          items={moduleId === "planning" ? planningItems : capabilityItems}
+          items={moduleId === "planning" ? planningItems.filter(item => item.id !== "dossier" || account?.modules.includes("bg")) : capabilityItems}
           activeId={activeId}
           onSelect={onSelect}
         />
@@ -118,7 +119,7 @@ function SidebarMenuList({
                 className="h-9"
                 isActive={item.id === activeId}
                 tooltip={item.title}
-                onClick={item.id.startsWith("hub") || item.id === "progress" || item.id === "outputs" || item.id === "reviews" || item.id === "research" || item.id === "planning-center" || item.id === "overview" || item.id === "templates" || item.id === "exhibitions" || item.id === "dashboard" || item.id === "people" || item.id === "approval-center" || item.id === "data-control" || label === "底层能力" ? () => onSelect(item.id) : undefined}
+                onClick={item.id.startsWith("hub") || item.id === "progress" || item.id === "outputs" || item.id === "reviews" || item.id === "research" || item.id === "dossier" || item.id === "planning-center" || item.id === "overview" || item.id === "templates" || item.id === "exhibitions" || item.id === "dashboard" || item.id === "people" || item.id === "approval-center" || item.id === "data-control" || label === "底层能力" ? () => onSelect(item.id) : undefined}
               >
                 <item.icon />
                 <span>{item.title}</span>
