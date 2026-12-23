@@ -2,7 +2,7 @@
 import re
 from urllib.parse import unquote
 
-from research_v2 import BODY, IMAGE, decode, require
+from research_v2 import BODY, IMAGE, DossierError, decode, require
 from task_dossiers import TASK_ERRORS, TaskDossiers
 
 
@@ -12,7 +12,14 @@ def handle_dossiers(h, reviews, account, cookie, parts):
     read = h.command in ('GET', 'HEAD')
 
     def payload(limit=8192):
-        length = h._length(limit)
+        try:
+            length = h._length(limit)
+        except ValueError as exc:
+            if str(exc) == '请求内容过大。':
+                message = {BODY: f'调研正文请求不能超过 {BODY // 1024**2} MiB。',
+                           IMAGE: f'单张图片不能超过 {IMAGE // 1024**2} MiB。'}
+                raise DossierError(message.get(limit, str(exc)), 413) from exc
+            raise DossierError(str(exc), 400) from exc
         raw = h.rfile.read(length)
         require(len(raw) == length, '请求不完整。')
         current = h.server.identity.current(cookie)

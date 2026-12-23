@@ -24,12 +24,12 @@ export function DossierDetails({owner,ownerName,task,renamed}:Props){
     const ticket=++generation.current
     fail("");display(undefined)
     try{
-      const info=await platformApi<ProgressDetail>(REVIEW_API+"/progress/"+task.id)
+      const info=await platformApi<ProgressDetail>(REVIEW_API+"/progress/"+task.id,{headers:{"X-Account-Id":owner}})
       if(ticket!==generation.current)return
       display(info)
       if(info.nameRevision)renamed({id:info.id,name:info.name,nameRevision:info.nameRevision})
     }catch(e){if(ticket===generation.current)fail(e instanceof Error?e.message:"无法读取任务详情。")}
-  },[task.id,renamed])
+  },[task.id,owner,renamed])
   function toggle(value:boolean){
     open(value)
     if(value)void refresh()
@@ -53,9 +53,9 @@ export function DossierDetails({owner,ownerName,task,renamed}:Props){
               current={{research:0,internal:1,final:2,done:3}[progressGroup(detail)]||0}/>
             <div className="grid gap-3">
               <p>负责人　{ownerName}</p><p>创建时间　{dateText(detail.created)}</p>
-              <StagePlan row={detail} onSaved={refresh}/>
+              <StagePlan accountId={owner} row={detail} onSaved={refresh}/>
             </div>
-            <TaskHistory detail={detail} eventNames={{created:"创建任务",rename:"修改调研名称",plan:"调整阶段计划",pause:"暂停任务",resume:"恢复任务"}}
+            <TaskHistory detail={detail}
               versionsRef={versionsRef} reviewsRef={reviewsRef} busy={false}
               onVersion={(major,minor)=>{open(false);location.hash=researchDetailLink(researchParams().get("list")||"",task.id,major+"."+minor)}}/>
             <Button variant="outline" onClick={()=>{open(false);location.hash="planning/tasks/"+task.id}}>前往任务进度</Button>

@@ -7,7 +7,7 @@ export function readResearchList(owner:string, token:string):ResearchListState {
   return initialResearchList()
 }
 export function saveResearchList(owner:string, token:string, state:ResearchListState) { try { sessionStorage.setItem(storageKey(owner,token),JSON.stringify(state)) } catch { /* State persistence must not block navigation. */ } }
-export function researchDetailLink(token:string, pid:string, version?:string) { return `planning/research/${pid}${version?'/versions/'+version:''}?list=${token}` }
+export function researchDetailLink(token:string, pid:string, version?:string) { return `planning/research/${pid}${version?'/versions/'+version:''}${token?'?list='+encodeURIComponent(token):''}` }
 export function researchReviewLink(token:string, pid:string, rid:string, version:string) { return `planning/reviews/${rid}?research=${pid}&version=${version}&list=${token}` }
 export function rememberResearchReturn(token:string) { history.replaceState(null,'',`#planning/research?return=${token}`) }
 export function returnResearch(token:string) { location.hash=`planning/research?return=${token}` }

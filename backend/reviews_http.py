@@ -78,6 +78,9 @@ def handle(h, parsed, cookie):
                 return h._json(200,{'items':[r|{'owner_label':labels.get(r['owner'])} for r in items]})
             if len(parts)==2 and h.command=='POST': return h._json(200,tasks.decide(owner,parts[1],body))
         if parts[0]=='progress':
+            # Legacy callers omit this header. A supplied tab identity must match the live session.
+            if h.headers.get('X-Account-Id', current['id']) != current['id']:
+                return h._error(403, '账号已切换，请刷新页面。')
             from task_progress import Progress
             progress=Progress(store)
             if len(parts)==1 and read: return h._json(200,{'items':progress.listing(owner),'ownerName':current['name']})

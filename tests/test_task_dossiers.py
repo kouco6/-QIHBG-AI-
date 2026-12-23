@@ -1,4 +1,4 @@
-"""Storage rehearsal on synthetic SQLite copies; no HTTP cutover or live data."""
+"""Formal storage and HTTP boundaries on synthetic SQLite copies."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from hashlib import sha256
@@ -92,6 +92,8 @@ class TaskStorageTests(Isolated):
     def test_library_isolated_from_legacy_paused_and_other_owners(self):
         Tasks(self.reviews).create('owner', dict(kind='research', name='旧任务', type='single'))
         self.store.create('other', self.args)
+        legacy = ResearchManagement(self.reviews).listing('owner')
+        self.assertEqual([row['name'] for row in legacy], ['旧任务'])
         self.assertEqual([r['id'] for r in self.store.listing('owner')], [self.pid])
         row = self.store.listing('owner')[0]
         self.assertEqual(row['workflow']['engine'], 'dossier')
@@ -100,6 +102,36 @@ class TaskStorageTests(Isolated):
         Tasks(self.reviews).manage('owner', self.pid, dict(action='pause', revision=row['workflow']['revision']))
         self.assertEqual(self.store.listing('owner'), [])
         self.assertFalse(self.store.read('owner', self.pid)['writable'])
+
+    def test_payload_rejected_before_reading_or_writing(self):
+        from http.client import HTTPMessage
+        from http_server import Handler
+        from research_v2 import BODY, IMAGE
+        from task_dossiers_http import handle_dossiers
+        from unittest.mock import Mock
+
+        for suffix, header, value, status, hint in (
+            ([], 'Content-Length', str(BODY + 1), 413, '8 MiB'),
+            (['assets'], 'Content-Length', str(IMAGE + 1), 413, '50 MiB'),
+            (['name'], 'Content-Length', '8193', 413, '过大'),
+            ([], 'Content-Length', 'invalid', 400, '长度无效'),
+            ([], 'Transfer-Encoding', 'chunked', 400, '传输格式'),
+        ):
+            with self.subTest(header=header, value=value):
+                h = Handler.__new__(Handler)
+                h.command = 'POST' if suffix == ['assets'] else 'PATCH'
+                h.headers = HTTPMessage()
+                h.headers['X-Account-Id'] = 'owner'
+                h.headers['If-Match'] = '1'
+                h.headers[header] = value
+                h._error = Mock()
+                h.rfile = Mock()
+                handle_dossiers(h, self.reviews, {'id': 'owner'}, None, [self.pid, *suffix])
+                h.rfile.read.assert_not_called()
+                code, message = h._error.call_args.args
+                self.assertEqual(code, status)
+                self.assertIn(hint, message)
+        self.assertEqual(self.current()['revision'], 1)
 
     def test_plan_is_atomic_and_not_reapplied_on_retry(self):
         request = dict(self.args, key=uid(), due='2027-02-29')
@@ -181,7 +213,7 @@ class TaskStorageTests(Isolated):
             self.store.rename('owner', self.pid, dict(change, key=uid(), name='过时'))
         self.store.save('owner', self.pid, draft())
         self.assertEqual(self.current()['name'], change['name'])
-        self.assertEqual(ResearchManagement(self.reviews).listing('owner')[0]['name'], change['name'])
+        self.assertEqual(self.store.listing('owner')[0]['name'], change['name'])
         info = self.reviews.info('owner', self.pid)
         self.assertEqual(info['flow']['name'], change['name'])
         self.assertEqual((info['version'], info['revision']), ('V1.0', 0))

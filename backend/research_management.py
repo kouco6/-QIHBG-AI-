@@ -17,7 +17,7 @@ class ResearchManagement:
                     AND (v.major<>s.major OR v.minor<>s.minor)) AS history_count
                 FROM research_projects p JOIN wf_subjects s ON s.project=p.id
                 JOIN wf_tasks t ON t.project=p.id
-                WHERE p.owner=? AND (?=0 OR t.engine='dossier') AND p.deleted=0 AND s.archived=0 AND NOT EXISTS(SELECT 1 FROM dc_trash d WHERE d.project=p.id)
+                WHERE p.owner=? AND coalesce(t.engine='dossier',0)=? AND p.deleted=0 AND s.archived=0 AND NOT EXISTS(SELECT 1 FROM dc_trash d WHERE d.project=p.id)
                 ORDER BY management_updated DESC,p.id''', (owner, dossiers)).fetchall()
             result = []
             for record in rows:

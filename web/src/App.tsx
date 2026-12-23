@@ -179,12 +179,21 @@ export default function App() {
   }
   async function openPage(id: string) {
     if ((id === 'people' || id === 'approval-center' || id === 'data-control' || id === 'hub-admin') && account?.role !== 'admin') return
+    const library = "#planning/research"
+    const from = location.hash
     if (id === "research") {
-      if (account?.modules.includes("bg")) location.hash = "#planning/research"
+      if (!account?.modules.includes("bg") || (pageId === "research" && /^#planning\/research\/?(?:[?]|$)/.test(from))) return
+    } else if (id === pageId) return
+    if (leaveGuard.current && !await leaveGuard.current()) return
+    if (id === "research") {
+      if (from !== location.hash) return
+      // Commit only after consent. No hashchange for the outgoing page to handle.
+      history.pushState(null, "", library)
+      setModuleId("planning")
+      setResearchRoute(library)
+      setPageId("research")
       return
     }
-    if (id === pageId) return
-    if (leaveGuard.current && !await leaveGuard.current()) return
     setPageId(id as PageId)
     if (id === "data-control") { if (!location.hash.startsWith("#management/data-control")) history.replaceState(null, "", "#management/data-control/tasks") }
     else if (id === "templates") { if (!location.hash.startsWith("#planning/templates")) history.replaceState(null, "", "#planning/templates/research") }
