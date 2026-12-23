@@ -9,6 +9,6 @@
 | 人员、登录、审核 | 人员管理（A 版组织树与资料抽屉）、扫码与本地登录、审核中心的任务重启审核与其他事项演示 |
 | 模板管理 | 调研模板 `#planning/templates/research`、企划目录模板 `#planning/templates/planning` |
 | 企划与调研 | 展会情况（列表和月历）、任务进度、企划项目库与工作台、调研目录与编辑器、调研工作台（内测）项目列表 `#planning/dossier` 与专题长卷、轻编辑 `#planning/dossier/{id}` |
-| 竞品跑分表 | 对比工作台设计 `/planning/scorecards/:id`，默认全宽矩阵（B），按需展开「我方分析」侧栏（C） |
+| 竞品跑分表 | 个人表库与回收站 `#planning/scorecards`，对比工作台 `#planning/scorecards/{id}`，默认全宽矩阵（B），按需展开「我方分析」侧栏（C） |
 | 数据管控 | 管理员入口 `#management/data-control`，子视图见[模块索引](../docs/MODULES.md) |
 | Hub | Hub 广场、个人工作台、能力库管理。原调度七页已停用，仅保留历史设计 |

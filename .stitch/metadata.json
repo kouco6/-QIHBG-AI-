@@ -1057,7 +1057,7 @@
       "screenId": "534e4fc464a443249f27875af6f38ec3",
       "analysisPanelScreenId": "d71a6b9a061f4a8f8c37822c622290dc",
       "baselineScreenId": "fca136e47c334ffb8d551e33bef6d7e4",
-      "status": "selected",
+      "status": "implemented-pending-review",
       "scope": "默认使用 B 版全宽矩阵，表头显示总分和排名。点击「我方分析」展开 C 版右侧面板，随当前指标展示差距并支持定位下一处差异。关闭后恢复全宽矩阵并保留当前位置。",
       "artifacts": [
         "artifacts/stitch-tmp/scorecard-v279-YWQffQ/B1.png",

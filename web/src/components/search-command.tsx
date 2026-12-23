@@ -23,7 +23,7 @@ const entries = [
   "产出管理",
 ]
 
-export function SearchCommand({ dossier }: { dossier?: () => void }) {
+export function SearchCommand({ dossier, scorecards }: { scorecards?: () => void; dossier?: () => void }) {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -57,6 +57,7 @@ export function SearchCommand({ dossier }: { dossier?: () => void }) {
             <CommandEmpty>没有匹配结果</CommandEmpty>
             <CommandGroup heading="页面">
               {dossier && <CommandItem value="调研工作台（内测）" onSelect={() => { setOpen(false); dossier() }}>调研工作台（内测）</CommandItem>}
+              {scorecards && <CommandItem value="竞品跑分表" onSelect={() => { setOpen(false); scorecards() }}>竞品跑分表</CommandItem>}
               {entries.map((entry) => (
                 <CommandItem key={entry} value={entry} onSelect={() => setOpen(false)}>
                   {entry}
