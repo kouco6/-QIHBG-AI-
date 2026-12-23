@@ -41,6 +41,8 @@ def plan(db, pid):
         raise ValueError('仅支持明确指定的现有行业调研项目。')
     guard(db, pid, ResearchError)
     flow = subject(db, pid)
+    if flow and flow.get('engine') == 'dossier':
+        raise ValueError('正式长卷不可使用旧目录补齐工具。')
     if flow and flow['state'] != 'content':
         raise ValueError('仅在内容完善阶段补齐；不会改写评审或正式材料。')
     existing = [dict(n) for n in db.execute('SELECT * FROM research_nodes WHERE project=? AND deleted=0', (pid,))]

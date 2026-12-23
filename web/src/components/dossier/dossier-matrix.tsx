@@ -12,11 +12,11 @@ import {Switch} from "@capability-ui/switch"
 import {Button} from "@capability-ui/button"
 import {Badge} from "@capability-ui/badge"
 import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from "@capability-ui/table"
-import type {Asset,Of} from "@/lib/dossier-schema"
-import {assetUrl} from "@/lib/dossier-api"
+import {pictures,type Asset,type Of} from "@/lib/dossier-schema"
+import {useAssetUrl} from "@/lib/dossier-api"
 import s from "./dossier.module.css"
 
-type MatrixProps=Readonly<{compact:boolean;heading:boolean;block:Of<"table">;open:(index:number)=>void;editable:boolean;active:boolean;start:()=>void
+type MatrixProps=Readonly<{compact:boolean;heading:boolean;hideCaption:boolean;block:Of<"table">;open:(index:number)=>void;editable:boolean;active:boolean;start:()=>void
   upload:(file:File)=>Promise<Asset>;update:(b:Of<"table">)=>void}>
 type Cell=Of<"table">["rows"][number][number]
 const value=(cell:Cell)=>typeof cell==="string"?cell:cell.text
@@ -65,7 +65,8 @@ export function Matrix(props:MatrixProps){
   const open=useAction(props.open),start=useAction(props.start),update=useAction(props.update)
   return <MatrixView {...props} open={open} start={start} update={update}/>
 }
-const MatrixView=memo(function MatrixView({compact,heading,block:b,open,editable,active,start,upload,update}:MatrixProps){
+const MatrixView=memo(function MatrixView({compact,heading,hideCaption,block:b,open,editable,active,start,upload,update}:MatrixProps){
+  const assetUrl=useAssetUrl()
   const [pasteError,notify]=useState('')
   const [diff,set]=useState(false)
   const [hidden,hide]=useState<number[]>([])
@@ -150,15 +151,15 @@ const MatrixView=memo(function MatrixView({compact,heading,block:b,open,editable
     if(!(compact&&photo)&&(!active||selected!==k))return tools
     return <Editor.Actions label="单元格操作" className="absolute top-0 right-0 z-1">{tools}</Editor.Actions>
   }
-  const diffSwitch=b.diffToggle&&<label className="flex items-center gap-2">仅看差异行<Switch checked={diff} onCheckedChange={set}/>
+  const diffSwitch=b.diffToggle&&<label className="ml-auto flex items-center gap-2">仅看差异行<Switch checked={diff} onCheckedChange={set}/>
     {diff&&<span>显示 {rows.length} / {b.rows.length} 行</span>}</label>
   const ordered=(b.diffToggle&&diff)||(b.sortable&&column>=0)
   return <div data-matrix="" data-compact={compact} className={s.matrix+" relative"}>
-    <div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
+    {(!hideCaption||diffSwitch)&&<div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
       {heading?<h2 className="mr-auto">{b.caption}</h2>:
-        <strong className="mr-auto text-sm">{input("caption","表格标题",b.caption??"",caption=>patch({caption}))}</strong>}
+        !hideCaption&&<strong className="mr-auto text-sm">{input("caption","表格标题",b.caption??"",caption=>patch({caption}))}</strong>}
       {diffSwitch}
-    </div>
+    </div>}
     <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
       <div className="order-last ml-auto flex h-8 w-26 items-center justify-between text-muted-foreground">
       {editable?<><span className="sr-only">{count}</span><Popover>
@@ -209,7 +210,7 @@ const MatrixView=memo(function MatrixView({compact,heading,block:b,open,editable
               (/^[×—]$/.test(val.text)?" text-muted-foreground":/^[√✓]$/.test(val.text)?" font-bold":"")}>
             {val.assetId&&<Photo preview={()=>open(
               b.rows.slice(0,i+1).flatMap((r,k)=>k===i?r.slice(0,j):r).filter(c=>typeof c==="object"&&c.assetId).length)}
-              alt={val.text||b.columns[j]} className="h-22 w-full object-contain" src={assetUrl(val.assetId)}/>}
+              alt={Photo.description({assetId:val.assetId,caption:pictures.caption(row,b.columns[j],val.text)},b.caption||"表格配图",i)} className="h-22 w-full object-contain" src={assetUrl(val.assetId)}/>}
             {input(i+":"+j,"单元格",val.text,text=>change(write(cell,text)),i,j)}
             {val.badge&&<Badge data-tone={val.badgeTone} variant="secondary">{val.badge}</Badge>}
             {editable&&actions(i+":"+j,<>{!j&&<div className={s.rowTools+" flex rounded bg-card "+reveal}>

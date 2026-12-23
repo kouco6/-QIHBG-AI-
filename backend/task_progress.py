@@ -66,7 +66,15 @@ class Progress:
             extra['completedAt']=completed[0] if completed else None
             extra['published']=bool(db.execute('SELECT 1 FROM wf_publications WHERE project=?',(s['project'],)).fetchone())
             extra['request']=bool(db.execute("SELECT 1 FROM wf_requests WHERE project=? AND status='pending'",(s['project'],)).fetchone())
-            if s['kind']=='research':
+            if s.get('engine') == 'dossier':
+                meta = db.execute('''SELECT p.updated,p.revision,d.name_revision FROM research_projects p
+                                     JOIN research_dossiers d ON d.project=p.id
+                                     WHERE p.id=? AND p.owner=? AND p.deleted=0''', (s['project'], owner)).fetchone()
+                updated = meta['updated'] if meta else None
+                if meta:
+                    extra['nameRevision'] = meta['name_revision']
+                    extra['projectRevision'] = meta['revision']
+            elif s['kind']=='research':
                 updated=db.execute('SELECT max(t) FROM (SELECT updated t FROM research_nodes WHERE project=? AND deleted=0 UNION ALL SELECT f.created FROM research_files f JOIN research_nodes n ON n.id=f.node WHERE n.project=? AND n.deleted=0)',(s['project'],s['project'])).fetchone()[0]
             elif s.get('engine')=='planning_center':
                 updated=db.execute('SELECT max(t) FROM (SELECT updated t FROM pc_projects WHERE id=? UNION ALL SELECT updated FROM pc_sections WHERE project_id=? UNION ALL SELECT created FROM pc_exports WHERE project_id=?)',(s['project'],s['project'],s['project'])).fetchone()[0]
@@ -86,7 +94,12 @@ class Progress:
             row=self.row(db,owner,fid)
             row['publications']=[dict(r) for r in db.execute('SELECT * FROM wf_publications WHERE project=? ORDER BY created DESC',(row['subject']['project'],))]
             row['versions']=[dict(r) for r in db.execute('SELECT major,minor,round,created FROM wf_business_versions WHERE project=? ORDER BY major DESC,minor DESC',(row['subject']['project'],))]
-            if row['subject']['kind']=='research':
+            if row['subject'].get('engine') == 'dossier':
+                row['files'] = [dict(f) for f in db.execute("""SELECT f.id,f.filename FROM wf_files f
+                    JOIN wf_materials m ON m.id=f.material WHERE m.project=? AND f.id=f.material
+                    AND json_extract(m.content,'$.kind')='dossier-file'
+                    AND f.id=(SELECT artifact FROM wf_tasks WHERE project=m.project)""", (fid,))]
+            elif row['subject']['kind']=='research':
                 row['files']=[dict(r) for r in db.execute('SELECT f.id,f.filename FROM research_files f JOIN research_nodes n ON n.id=f.node WHERE n.project=? AND n.deleted=0',(row['subject']['project'],))]
             elif row['subject'].get('engine')=='planning_center':
                 row['files']=[dict(r) for r in db.execute("SELECT id,filename,theme_name,slide_count,size_bytes,note,created FROM pc_exports WHERE project_id=? AND kind='wps_final' ORDER BY created DESC",(row['subject']['project'],))]

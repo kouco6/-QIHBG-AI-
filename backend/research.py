@@ -189,7 +189,8 @@ class Research:
     def owned(self, db, owner, pid, include_deleted=False):
         from data_control_context import available
         available(db, pid, ResearchError)
-        row = db.execute('SELECT * FROM research_projects WHERE id=? AND owner=?', (pid, owner)).fetchone()
+        row = db.execute('SELECT * FROM research_projects WHERE id=? AND owner=? '
+                         "AND NOT EXISTS(SELECT 1 FROM wf_tasks WHERE project=research_projects.id AND engine='dossier')", (pid, owner)).fetchone()
         if not row or (row['deleted'] and not include_deleted):
             raise ResearchError('调研项目不存在或不可访问。', 404)
         return dict(row)
@@ -218,7 +219,9 @@ class Research:
         with self.db() as db:
             from data_control_context import available
             result=[]
-            for row in db.execute('SELECT p.*, (SELECT count(*) FROM research_nodes n WHERE n.project=p.id AND n.deleted=0) AS node_count FROM research_projects p WHERE p.owner=? AND p.deleted=? AND NOT EXISTS(SELECT 1 FROM dc_trash t WHERE t.project=p.id) ORDER BY p.updated DESC', (owner, int(deleted))):
+            for row in db.execute('SELECT p.*, (SELECT count(*) FROM research_nodes n WHERE n.project=p.id AND n.deleted=0) AS node_count FROM research_projects p WHERE p.owner=? AND p.deleted=? AND NOT EXISTS(SELECT 1 FROM dc_trash t WHERE t.project=p.id) '
+                                  "AND NOT EXISTS(SELECT 1 FROM wf_tasks WHERE project=p.id AND engine='dossier') "
+                                  'ORDER BY p.updated DESC', (owner, int(deleted))):
                 try:available(db,row['id'],ResearchError)
                 except ResearchError as error:
                     if error.status==404:continue

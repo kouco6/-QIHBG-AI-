@@ -19,6 +19,11 @@ class ReviewError(Exception):
         self.status = status
 
 
+def reject_dossier(subject):
+    if subject.get('engine') == 'dossier':
+        raise ReviewError('此操作尚未适配正式长卷，不能使用旧调研材料。')
+
+
 def required(value, label, limit=100000):
     if not isinstance(value, str) or not value.strip() or len(value) > limit:
         raise ReviewError('请填写'+label+'。', 422)
@@ -49,6 +54,7 @@ class Reviews:
             with PC_LOCK:
                 db = sqlite3.connect(self.path, timeout=15)
                 db.row_factory = sqlite3.Row
+                db.execute('PRAGMA foreign_keys=ON')
                 db.execute('ATTACH DATABASE ? AS planning', (str(self.path.parent/'planning-projects.sqlite3'),))
                 db.execute('ATTACH DATABASE ? AS pc', (str(self.path.parent/'planning-center.sqlite3'),))
                 try:
@@ -142,7 +148,10 @@ class Reviews:
             from unified_tasks import writable_minutes
             r['minutesEditable']=writable_minutes(db,s,r)
             task_row=db.execute('SELECT artifact,engine,link FROM wf_tasks WHERE project=?',(s['project'],)).fetchone()
-            r['artifact']=task_row['artifact'] if task_row else None
+            r['artifact']=r['snapshot'].get('artifact', task_row['artifact'] if task_row else None)
+            if s.get('engine') == 'dossier':
+                from dossier_material import current_title
+                current_title(r['snapshot'], r['name'])
             r['engine']=task_row['engine'] if task_row and 'engine' in task_row.keys() else ''
             if r['engine']=='planning_center':
                 r['pcExports']=[dict(e) for e in db.execute("SELECT id,kind,filename,theme_name,slide_count,size_bytes,note,created FROM pc_exports WHERE project_id=? AND kind='wps_final' ORDER BY created DESC",(s['project'],))]
@@ -177,6 +186,13 @@ class Reviews:
         return value
 
     def material(self, db, s, body):
+        if s.get('engine') == 'dossier':
+            from dossier_material import check_material, live_document
+            if body.get('ready') is not True:
+                raise ReviewError('请确认评审材料已保存。', 422)
+            value = live_document(self, db, s)
+            check_material(db, value, body)
+            return value
         pid = s['project']
         if body.get('ready') is not True: raise ReviewError('请确认所有材料已保存并准备完成。',422)
         if s['kind']=='research':
@@ -293,6 +309,7 @@ class Reviews:
         return mid
 
     def freeze_material(self, db, s, value, all_files=False):
+        reject_dossier(s)
         mid=secrets.token_hex(16)
         raw=encode(value)
         attachments=[]
@@ -395,6 +412,11 @@ class Reviews:
                     self.record_minutes(db,r,action,r['draft'] or {},value,actor_name)
                 elif action=='confirm':
                     value=self.minutes(body.get('minutes'),s,r['level'])
+                    if s.get('engine') == 'dossier':
+                        from dossier_material import check_material
+                        if body.get('subjectRevision') != s['revision']:
+                            raise ReviewError('任务状态已变化，请刷新后重新确认。')
+                        check_material(db, r['snapshot'], body, value['outcome'] == 'pass')
                     if r['level']=='final' and s['kind']=='research' and value['outcome']=='pass' and value['disposition']=='planning' and not s.get('unified'):
                         raise ReviewError('旧十二维「企划项目」已下线，历史非统一调研终审请选择「通过，任务结束」，后续企划请在「任务进度」新建。', 410)
                     if s.get('unified'):
@@ -408,6 +430,9 @@ class Reviews:
                             freeze_version(self,db,s)
                             default_art='document' if (s['kind']=='research' or s.get('engine')=='planning_center') else None
                             db.execute('UPDATE wf_tasks SET artifact=? WHERE project=?',(default_art,s['project']))
+                            if s.get('engine') == 'dossier':
+                                from dossier_material import discard_replaced
+                                discard_replaced(db, s['project'])
                         major=s['major']+1;minor=0
                         db.execute("UPDATE wf_subjects SET state='content',major=?,minor=?,last_rejection=?,revision=revision+1,updated=? WHERE project=?",(major,minor,r['level'],stamp(),s['project']))
                     elif r['level']=='internal':
@@ -418,7 +443,10 @@ class Reviews:
                         if s.get('unified'):
                             from unified_tasks import live,is_task
                             artifact=is_task(db,s['project'])['artifact']
-                            if s.get('engine')=='planning_center':
+                            if s.get('engine') == 'dossier':
+                                from dossier_material import freeze
+                                mid = freeze(self, db, s)
+                            elif s.get('engine')=='planning_center':
                                 if artifact=='document':
                                     ok, msg = self.pc.has_substantive_content({'id':s['owner'],'role':'user'}, s['project'], db=db)
                                     if not ok: raise ReviewError(msg, 422)

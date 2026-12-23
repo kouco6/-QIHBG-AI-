@@ -18,7 +18,7 @@
 1. **页面入口** 在 [App.tsx](src/App.tsx) 导入组件，补齐 `PageId` 和对应的渲染分支，核对所属模块与 `permittedModules`。
 2. **路由** 对照首次加载、`followHash` 和 `openPage` 的读写逻辑。保留 Hash 别名，例如 `progress` 对应 `#planning/tasks`，旧的 `#planning/projects` 转到 `#planning/center`。
 3. **侧栏** 在 [app-sidebar.tsx](src/components/app-sidebar.tsx) 核对菜单数组、分组、角色过滤与选中态。检查 `SidebarMenuList` 的显式 `onClick` 条件，确保点击能触发 `onSelect`。
-4. **搜索** 同步 [search-command.tsx](src/components/search-command.tsx) 的 `entries`。当前仅检索静态页面名称，选中后只关闭弹窗，不跳转，也不按权限过滤。
+4. **搜索** 同步 [search-command.tsx](src/components/search-command.tsx) 的 `entries`。调研中心支持从“调研工作台”搜索词跳转，仅向有企划权限者显示。其他静态条目仍只关闭弹窗。
 5. **离开保护** 有未保存内容时接入 `leaveGuard`，验证切页、切模块和修改 Hash 时取消离开能保留原页与输入。
 6. **接口与权限** 对照[后端分发](../backend/http_server.py)核对会话、角色和模块授权。检查 [Vite 代理](vite.config.ts) 的 `/platform` 和 `/api/auth/dingtalk` 是否覆盖所用前缀。
 7. **地图与台账** 更新[模块索引](../docs/MODULES.md)的路由、源码、接口和测试。多页任务增量维护 [SITE.md](../.stitch/SITE.md)。以平台路由为屏幕名，按[项目技能](../.agents/skills/v2-stitch-ui/SKILL.md#流程补充)处理选稿与例外，只登记真实的[台账](../.stitch/metadata.json)条目。

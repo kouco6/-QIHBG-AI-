@@ -12,10 +12,14 @@ import {REVIEW_API,dimensionNames,type PlanningCenterSnapshot,type Review} from 
 import {dateText,type Publication} from '@/lib/task-progress'
 import {ContentView} from './project-report'
 
+const DossierPreview=lazy(()=>import('./dossier/dossier-page').then(m=>({default:m.DossierPreview})))
 const ResearchMaterial=lazy(()=>import('./research-material').then(m=>({default:m.ResearchMaterial})))
 const PlanningSlideViewer=lazy(()=>import('./planning-slide-viewer').then(m=>({default:m.PlanningSlideViewer})))
 
 export function ArtifactContent({value,owner,live=false}:{value:Review['snapshot'];owner:string;live?:boolean}){
+ if(value?.kind==='dossier'){
+  return <Suspense fallback={<p>正在打开调研长卷…</p>}><DossierPreview value={value} live={live}/></Suspense>
+ }
  if(value?.kind==='planning_center'){
   return <Suspense fallback={<p className="text-sm text-muted-foreground">正在加载 16:9 企划幻灯片预览…</p>}><PlanningSlideViewer snapshot={value as PlanningCenterSnapshot} live={live}/></Suspense>
  }

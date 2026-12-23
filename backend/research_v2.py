@@ -146,7 +146,20 @@ def blocks(items, seen, refs, depth=0):
                             refs.append(cell)
 
 
-def validate(p):
+def referenced_assets(previous, assets, current):
+    """Preserve imported originals, remove detached pictures and exclude abandoned uploads."""
+    def references(nodes):
+        seen, refs = set(), []
+        for node in array(nodes):
+            require(isinstance(node, dict))
+            blocks(node.get('blocks'), seen, refs)
+        return {string(ref['assetId']) for ref in refs}
+
+    originals = {a['id'] for a in assets} - references(previous)
+    return originals | references(current)
+
+
+def validate(p, *, stored_content=False):
     fields(p, META + ' nodes assets')
     require(p['format'] == FORMAT and integer(p['revision']) >= 1)
     for k in ('id','owner','created_at','updated_at','name'):
@@ -181,17 +194,21 @@ def validate(p):
         done.update(path)
     for ref in refs:
         require(string(ref['assetId']) in assets, '图片不存在或无权引用。')
-    size = len(encode(p).encode())
+    # Historical rows contain only these fields. Current display metadata can change independently.
+    measured = {k: p[k] for k in ('summary', 'nodes', 'assets')} if stored_content else p
+    size = len(encode(measured).encode())
     require(size <= BODY and size + sum(a['size'] for a in p['assets']) <= TOTAL, '正文或附件超限。',413)
     return refs
 
 
 def asset(filename, mime, raw):
     string(filename,255)
-    require(0 < len(raw) <= IMAGE)
+    require(filename not in ('.', '..') and not re.search(r'[\x00-\x1f\x7f/\\]', filename), '图片文件名无效。')
+    require(isinstance(raw, bytes) and 0 < len(raw) <= IMAGE)
     signatures = {'image/png': b'\x89PNG\r\n\x1a\n', 'image/jpeg': b'\xff\xd8\xff',
                   'image/gif': b'GIF8', 'image/webp': b'RIFF', 'image/svg+xml': b'<svg'}
-    require(mime in signatures and raw.lstrip().startswith(signatures[mime])
+    data = raw.lstrip() if mime == 'image/svg+xml' else raw
+    require(isinstance(mime, str) and mime in signatures and data.startswith(signatures[mime])
             and (mime != 'image/webp' or raw[8:12] == b'WEBP'), '图片格式与内容不符。')
     return dict(id=uid(), filename=filename, mime=mime, size=len(raw), sha256=hashlib.sha256(raw).hexdigest())
 
@@ -288,15 +305,7 @@ class Dossiers:
             p = self._read(db,owner,pid)
             require(body['revision'] == p['revision'], '版本冲突，请保留本地修改并重新加载。',409)
             if 'nodes' in body:
-                # Keep unreferenced originals from imported packages, but exclude removed and abandoned images.
-                previous = {ref['assetId'] for ref in validate(p)}
-                originals = {a['id'] for a in p['assets']} - previous
-                refs = []
-                seen = set()
-                for node in array(body['nodes']):
-                    require(isinstance(node,dict))
-                    blocks(node.get('blocks'),seen,refs)
-                needed = originals | {string(ref['assetId']) for ref in refs}
+                needed = referenced_assets(p['nodes'], p['assets'], body['nodes'])
                 p['assets'] = [json.loads(row['metadata']) for row in db.execute(
                     'SELECT id,metadata FROM dossier_assets WHERE project=? ORDER BY rowid', (pid,))
                     if row['id'] in needed]

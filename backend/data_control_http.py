@@ -194,6 +194,10 @@ def handle(h,parsed,cookie):
                     f=svc.research.file(s['owner'],oid[17:]) if oid.startswith('process:research:') else svc.store.pc.get_export_file({'id':s['owner'],'role':'user'},pid,oid[8:])
                     return binary(h,f['payload'],f['mime'],f['filename'],True)
                 p,rev,raw=svc.material(db,oid,int(query['revision'][0]) if 'revision' in query else None)
+                from dossier_material import frozen_output
+                frozen = frozen_output(db, rev['material'], raw, download=True)
+                if frozen:
+                    return binary(h, frozen['payload'], frozen['mime'], frozen['filename'], True)
                 file=raw.get('pptxFile') or raw.get('externalFile')
                 if not file and raw.get('file'):
                     import re
@@ -311,7 +315,9 @@ def workbench_proxy(h,svc,actor,pid,query,cookie):
         or any(part in ('.','..') for part in decoded.split('/')) or any(ord(c)<32 for c in decoded)):
         raise ReviewError('工作台资源地址无效。',422)
     with svc.scope(actor,[pid]) as db:
+        from reviews import reject_dossier
         s,_=svc.source(db,pid);allowed=False
+        reject_dossier(s)
         if h.command not in ('GET','HEAD') and db.execute('SELECT 1 FROM dc_trash WHERE project=?',(pid,)).fetchone():raise ReviewError('回收中的任务内容冻结，请先恢复。')
         version_id=query.get('versionId',[None])[0]
         if version_id and '/reviews/' in parsed.path:raise ReviewError('历史内容编辑不执行当前任务流转。',409)

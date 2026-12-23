@@ -126,9 +126,9 @@ export async function loadDraft<T>(key: string): Promise<StoredDraft<T> | null> 
   return idbRow || legacy
 }
 
-export async function removeDraft(key: string): Promise<void> {
+export async function removeDraft(key: string, through?: number): Promise<void> {
   try {
-    localStorage.removeItem(key)
+    if (through === undefined || (readLegacyLocalStorage(key)?.updatedAt ?? 0) <= through) localStorage.removeItem(key)
   } catch {
     /* Ignore localStorage cleanup error. */
   }
@@ -137,7 +137,14 @@ export async function removeDraft(key: string): Promise<void> {
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite')
-      tx.objectStore(STORE_NAME).delete(key)
+      const store = tx.objectStore(STORE_NAME)
+      if (through === undefined) store.delete(key)
+      else {
+        const request = store.get(key)
+        request.onsuccess = () => {
+          if (request.result && request.result.updatedAt <= through) store.delete(key)
+        }
+      }
       tx.oncomplete = () => resolve()
       tx.onerror = () => reject(tx.error)
     })
@@ -193,7 +200,7 @@ export async function eraseBusinessDrafts(identifiers: readonly string[]): Promi
   })
 }
 
-export async function businessDraftIdentifiers(): Promise<string[]> {
+export async function draftKeys(): Promise<string[]> {
   const keys = Object.keys(localStorage)
   const db = await openDb()
   if (db) {
@@ -203,5 +210,10 @@ export async function businessDraftIdentifiers(): Promise<string[]> {
     })
     keys.push(...saved.map(String))
   }
+  return [...new Set(keys)]
+}
+
+export async function businessDraftIdentifiers(): Promise<string[]> {
+  const keys = await draftKeys()
   return [...new Set([...keys, location.hash].flatMap(key => key.match(/[a-f0-9]{32}/g) || []))]
 }

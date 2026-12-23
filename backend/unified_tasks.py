@@ -6,8 +6,9 @@ published artifacts are frozen. Old workflow rows are never silently migrated.
 import json
 import secrets
 from research import stamp, encode
+from review_schema import subject
 from research_content import material_node
-from reviews import ReviewError, required, summary
+from reviews import ReviewError, reject_dossier, required, summary
 from planning_projects import DIMS
 from planning_center import PlanningCenterError, PREFIX as PC_PREFIX
 
@@ -27,6 +28,8 @@ def pin_publication(db, project, publication):
     copied=secrets.token_hex(16)
     raw=raw.replace('/materials/'+mid+'/','/materials/'+copied+'/')
     value=json.loads(raw)
+    if value.get('kind') == 'dossier':
+        value['material'] = copied
     value['sourcePublication']={'id':publication,'project':row['project'],'major':row['major'],'minor':row['minor'],'name':row['name'],'created':row['created']}
     db.execute('INSERT INTO wf_materials VALUES(?,?,?,?)',(copied,project,encode(value),stamp()))
     for f in db.execute('SELECT * FROM wf_files WHERE material=?',(mid,)).fetchall():db.execute('INSERT INTO wf_files VALUES(?,?,?,?,?)',(f['id'],copied,f['filename'],f['mime'],f['payload']))
@@ -53,6 +56,9 @@ def _linked_pub(db, owner, pub_id, project=None):
     return dict(row) if row else None
 
 def live(store, db, s):
+    if s.get('engine') == 'dossier':
+        from dossier_material import live_document
+        return live_document(store, db, s)
     pid=s['project']
     if s['kind']=='research':
         p=db.execute('SELECT * FROM research_projects WHERE id=?',(pid,)).fetchone()
@@ -93,6 +99,9 @@ def live(store, db, s):
     return {'name':p['name'],'type':p['type'],'template':p['template'],'dimensions':{r['dim']:{'applied':json.loads(r['applied']) if r['applied'] else None,'working':json.loads(r['working']),'na':na.get(r['dim'])} for r in db.execute('SELECT * FROM planning.dimensions WHERE project=?',(pid,))}}
 
 def freeze_version(store, db, s):
+    if s.get('engine') == 'dossier':
+        from dossier_material import freeze
+        return freeze(store, db, s)
     task=is_task(db,s['project'])
     if s.get('engine')=='planning_center':
         artifact = (task['artifact'] if task else None) or 'document'
@@ -117,6 +126,20 @@ def writable_minutes(db,s,r):
 
 class Tasks:
     def __init__(self, store): self.store=store
+
+    def start(self, db, pid, owner, name, kind, product, now, engine, link=None):
+        """Insert common workflow rows in the same transaction as the selected editor's content."""
+        planning = kind == 'planning'
+        db.execute('INSERT INTO wf_flows(id,owner,name,type,planning,created) VALUES(?,?,?,?,?,?)',
+                   (pid, owner, name, product, pid if planning else None, now))
+        db.execute('INSERT INTO wf_subjects(project,flow,owner,kind,updated) VALUES(?,?,?,?,?)',
+                   (pid, pid, owner, kind, now))
+        db.execute("INSERT INTO wf_tasks(project,artifact,link,engine) VALUES(?,'document',?,?)",
+                   (pid, link if planning else None, engine))
+        if not planning:
+            db.execute('INSERT INTO research_projects(id,owner,name,created,updated) VALUES(?,?,?,?,?)',
+                       (pid, owner, name, now, now))
+        self.store.event(db, pid, 'created', {'kind': kind, 'version': 'V1.0', 'engine': engine})
 
     def create(self, owner, body, factory=None, account=None):
         name=required(body.get('name'),'120字以内的任务标题',120)
@@ -144,17 +167,14 @@ class Tasks:
                 if not prow:
                     raise ReviewError('请选择可访问的正式调研成果。', 422)
                 linked_name = f"{prow['name']} V{prow['major']}.{prow['minor']}"
-            db.execute('INSERT INTO wf_flows(id,owner,name,type,planning,created) VALUES(?,?,?,?,?,?)',(pid,owner,name,product,pid if kind=='planning' else None,now))
-            db.execute('INSERT INTO wf_subjects(project,flow,owner,kind,updated) VALUES(?,?,?,?,?)',(pid,pid,owner,kind,now))
+            engine = 'planning_center' if kind == 'planning' else ''
+            self.start(db, pid, owner, name, kind, product, now, engine, link_pub)
             if kind=='research':
-                db.execute("INSERT INTO wf_tasks(project,artifact,engine) VALUES(?,'document','')",(pid,))
-                db.execute('INSERT INTO research_projects(id,owner,name,created,updated) VALUES(?,?,?,?,?)',(pid,owner,name,now,now))
                 from research_template import seed
                 from research_templates import ResearchTemplateError
                 try: seed(db,pid,now,self.store.path.parent,body.get('templateId'))
                 except ResearchTemplateError as error: raise ReviewError(str(error),error.status) from None
             else:
-                db.execute("INSERT INTO wf_tasks(project,artifact,link,engine) VALUES(?,'document',?,'planning_center')",(pid,link_pub))
                 resolved = pc_seed['resolved']
                 db.execute(
                     '''INSERT INTO pc.pc_projects(id,owner,name,preset,template_id,template_name,template_version,
@@ -179,7 +199,6 @@ class Tasks:
                             sec['content_model_json'], now,
                         ),
                     )
-            self.store.event(db,pid,'created',{'kind':kind,'version':'V1.0','engine':'planning_center' if kind=='planning' else ''})
             if link_pub: pin_publication(db,pid,link_pub)
         return self.store.info(owner,pid)
 
@@ -233,7 +252,12 @@ class Tasks:
                 if s['state'] not in ('content','internal') or s['archived']: raise ReviewError('请在进入最终评审前指定最终成果。')
                 artifact=body.get('artifact')
                 if artifact!='document':
-                    if s['kind']=='research':
+                    if s.get('engine') == 'dossier':
+                        from dossier_material import output
+                        if not isinstance(artifact, str):
+                            raise ReviewError('成果标识无效。', 422)
+                        output(db, pid, artifact)
+                    elif s['kind']=='research':
                         if not isinstance(artifact,str) or not db.execute('SELECT 1 FROM research_files f JOIN research_nodes n ON n.id=f.node WHERE n.project=? AND f.id=? AND n.deleted=0',(pid,artifact)).fetchone():
                             raise ReviewError('最终成果不可访问。',422)
                     elif is_pc:
@@ -247,6 +271,9 @@ class Tasks:
                         raise ReviewError('最终成果不可访问。',422)
                 db.execute('UPDATE wf_tasks SET artifact=? WHERE project=?',(artifact,pid))
                 db.execute('UPDATE wf_subjects SET revision=revision+1 WHERE project=?',(pid,))
+                if s.get('engine') == 'dossier':
+                    from dossier_material import discard_replaced
+                    discard_replaced(db, pid)
                 self.store.event(db,pid,action,{'artifact':artifact})
             elif action=='link':
                 if s['kind']!='planning' or s['state'] in TERMINAL or s['archived']: raise ReviewError('当前不能修改调研关联。')
@@ -271,6 +298,8 @@ class Tasks:
 
     def delete(self,db,s):
         pid=s['project']
+        # Dossiers use whole-task recycling and ledger-aware scrub only.
+        reject_dossier(subject(db, pid) or s)
         for table,key in [('wf_minutes_edits','review'),('wf_corrections','review')]:
             db.execute(f'DELETE FROM {table} WHERE {key} IN (SELECT id FROM wf_reviews WHERE project=?)',(pid,))
         db.execute('DELETE FROM wf_files WHERE material IN (SELECT id FROM wf_materials WHERE project=?)',(pid,))
@@ -311,6 +340,9 @@ class Tasks:
                 db.execute("UPDATE wf_subjects SET state='content',major=major+1,minor=0,last_rejection=NULL,revision=revision+1,updated=? WHERE project=?",(stamp(),s['project']))
                 default_art = 'document' if (s['kind']=='research' or s.get('engine')=='planning_center') else None
                 db.execute('UPDATE wf_tasks SET round=round+1,artifact=? WHERE project=?',(default_art,s['project']))
+                if s.get('engine') == 'dossier':
+                    from dossier_material import discard_replaced
+                    discard_replaced(db, s['project'])
                 self.store.event(db,s['project'],'reopen',{'request':rid,'actor':actor,'reason':r['reason']})
             db.execute('UPDATE wf_requests SET status=?,actor=?,decision=?,decided=? WHERE id=?',(decision,actor,str(body.get('note',''))[:2000],stamp(),rid))
         return {'status':decision}

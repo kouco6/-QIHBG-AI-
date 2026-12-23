@@ -1,11 +1,11 @@
-.work,.record,.head,.row{--u:var(--spacing)}
+.library:global(.capability-page){gap:0}
+.library :global(.ant-pagination-item-active){border-color:var(--primary)}
+.library :global(.ant-pagination-item-active) a{color:var(--primary)}
+.work{--u:var(--spacing)}
 .work{display:flex;flex-direction:column;min-width:0;height:0;flex:1 1 0;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.row input{min-width:min(100%,9rem);flex:1}
 .row,.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:calc(2 * var(--u))}
-.row input:not([type=checkbox],[type=file]){min-width:min(100%,9rem);flex:1}
 .record,.head{display:grid;grid-template-columns:minmax(0,1fr) 5rem 11rem auto;align-items:center;gap:calc(3 * var(--u));padding:calc(3 * var(--u)) calc(4 * var(--u));border-bottom:1px solid var(--border)}
-.record>:last-child,.head>:last-child{min-width:12rem}
-.head,.record:hover{background:var(--muted)}
-.head,.record time{font-size:var(--text-xs);color:var(--muted-foreground)}
 .tree{display:flex;position:relative;flex-direction:column;flex:none;max-width:52%;background:var(--paper-wash);border-right:1px solid var(--paper-line)}
 .resize{position:absolute;inset:0 calc(-1 * var(--u)) 0 auto;width:calc(2 * var(--u));cursor:col-resize;touch-action:none;z-index:2}
 .resize:is(:hover,:active){background:var(--accent)}
@@ -36,9 +36,14 @@
 .branch[aria-current=true]::before{content:"";position:absolute;inset-block:var(--u);left:0;width:calc(.75 * var(--u));border-radius:var(--radius);background:var(--primary)}
 .branch i[data-last=true]{border-color:transparent}
 .branch i:last-of-type[data-last=true]:before{content:"";position:absolute;inset:0 0 50% calc(-.25 * var(--u));border-left:1px solid var(--border)}
-.branch[data-node]:is(:hover,[data-menu=true]) small{display:none}
-.branch[data-node]:is(:hover,[data-menu=true])>button[title]{margin-right:calc(7 * var(--u))}
-.branch[data-edit=true]:is(:hover,[data-menu=true])>button[title]{margin-right:calc(19 * var(--u))}
+@media(pointer:coarse){
+  .branch[data-node]>div:last-child{position:static;flex:none}
+}
+@media not (pointer:coarse){
+  .branch[data-node]:is(:hover,:has(:focus-visible),[data-menu=true]) small{display:none}
+  .branch[data-node]:is(:hover,:has(:focus-visible),[data-menu=true])>button[title]{margin-right:calc(7 * var(--u))}
+  .branch[data-edit=true]:is(:hover,:has(:focus-visible),[data-menu=true])>button[title]{margin-right:calc(19 * var(--u))}
+}
 .results{position:absolute;top:calc(100% + var(--u));right:0;width:min(26rem,80vw);max-height:55dvh;overflow:auto;z-index:20;background:var(--popover);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);overflow-wrap:anywhere}
 .results mark{color:var(--foreground);background:color-mix(in srgb,var(--status-warning-fg) 25%,var(--card))}
 ::highlight(dossier-match){color:var(--foreground);background-color:color-mix(in srgb,var(--status-warning-fg) 36%,var(--card))}
@@ -67,9 +72,6 @@
 .lightbox>div{min-width:0}
 .lightbox[open]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;background:color-mix(in srgb,var(--sidebar) 90%,transparent)}
 @media(max-width:1080px){
- .record{grid-template-columns:1fr auto}
- .head{display:none}
- .record>:last-child{min-width:0}
 }
 @container (max-width:760px){
  .tree{position:absolute;inset:0 auto 0 0;z-index:12;max-width:90%;box-shadow:var(--shadow-lg)}
@@ -109,7 +111,7 @@
 :is(.report,.format) [data-ink=success]{color:var(--status-success-fg)}
 :is(.report,.format) [data-ink=muted]{color:var(--muted-foreground)}
 .format button[aria-pressed=true]{background:var(--accent);box-shadow:inset 0 0 0 1px var(--primary)}
-.branch[data-menu=true]>div{opacity:1}
+.branch[data-menu=true]>div{opacity:1;pointer-events:auto}
 .branch[data-nav-point] button{font-weight:400}
 
 /* The toolbar responds to its host, including the embedded platform view. */
@@ -123,7 +125,7 @@
 .toolbar{border-bottom:1px solid var(--paper-line);min-height:calc(18 * var(--u));padding:calc(3 * var(--u)) calc(6 * var(--u));gap:calc(3 * var(--u))}
 .toolbar h1{flex:0 1 auto;max-width:22%}
 .toolbar [role=status]:empty{display:none}
-.viewTabs{display:flex;gap:calc(3 * var(--u));margin-inline:auto}
+.viewTabs{display:flex;align-items:center;gap:calc(3 * var(--u));margin-inline:auto}
 .viewTabs button{height:calc(10 * var(--u));position:relative;color:var(--muted-foreground);font-weight:600}
 .viewTabs button[aria-pressed=true]{color:var(--primary)}
 .viewTabs button[aria-pressed=true]::after{content:"";position:absolute;bottom:calc(-4 * var(--u));height:calc(.75 * var(--u));border-radius:var(--radius);inset-inline:var(--u);background:currentColor}
@@ -163,9 +165,22 @@
 .report header h2{font-size:2.25rem;line-height:1.3}
 .report [data-summary]>[data-blank]{position:absolute;inset-inline:0;top:100%}
 .report [data-point]>div[data-point-tools][data-compact=false]{bottom:calc(100% - var(--u))}
+/* A gap receives hover, but only its visible button handles clicks. Keep the
+   previous toolbar reachable while the pointer crosses the gap diagonally. */
+@media (hover:hover) and (pointer:fine){
+  .blocks [data-picker][data-empty=false]:not(:hover,:focus-within,:has([data-state=open])) button{pointer-events:none}
+  .blocks [data-picker][data-empty=false]:hover{transition:none}
+  .blocks:has([data-picker]:hover) :is([data-point-tools],[data-block-tools])[data-compact=false]{
+    transition:opacity 0s .45s,pointer-events 0s .45s allow-discrete
+  }
+}
+[data-point]:hover:has(>[data-point-tools][data-compact=false])::after{
+  content:"";position:absolute;inset-inline:0;bottom:100%;height:calc(var(--item-gap) / 2);z-index:9
+}
 .report [data-sources]{margin-top:var(--block-gap)}
-.report [data-heading]{padding-inline-end:calc(8 * var(--u))}
-.report [data-heading]>button[aria-label="红旗"]{position:absolute;right:0;top:var(--u)}
+.report [data-heading]:has([aria-label="红旗"][aria-pressed=false]){padding-inline-end:calc(8 * var(--u))}
+.report [data-heading] h2>button[aria-label="红旗"]{font:inherit;height:1lh}
+.report [data-point-tools]:has([data-state=open]){opacity:1;pointer-events:auto}
 .report [data-children]:empty{display:none}
 .report [data-chapter-group]+[data-chapter-group],.report [data-children]{margin-block-start:var(--block-gap)}
 .report [data-chapter-group="1"]>[data-children],.report [data-chapter-group="2"]+[data-chapter-group="2"]{margin-block-start:var(--section-gap)}
@@ -175,9 +190,8 @@
 .nest::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:1px;background:var(--paper-line);pointer-events:none}
 .blocks{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--block-gap)}
 .report [data-merged=false]>.blocks{margin-top:var(--block-gap)}
-.blocks [data-picker][data-empty=false]{position:absolute;top:calc(100% + var(--block-gap) / 2);transform:translateY(-50%);inset-inline:0;z-index:9;pointer-events:none}
+.blocks [data-picker][data-empty=false]{position:absolute;top:calc(100% + var(--block-gap) / 2);transform:translateY(-50%);inset-inline:0;z-index:9;height:var(--block-gap)}
 .blocks>[data-picker][data-empty=false]{top:calc(var(--block-gap) / -2)}
-.blocks [data-picker] button{pointer-events:auto}
 .empty{display:flex;align-items:center;gap:calc(4 * var(--u));height:var(--block-gap)}
 .report section>.empty{position:absolute;inset-inline:0;top:100%;z-index:5}
 .empty [data-picker] button{border:0;background:transparent;box-shadow:none;padding:0}
@@ -253,15 +267,13 @@ li[data-group=false]>[data-point]::before{content:"";position:absolute;top:.8em;
   .report [data-heading] h2{min-width:0}
 }
 @media(max-width:760px){
-  .record{grid-template-columns:1fr}
-  .record>:last-child{justify-content:start}
   .lightbox>div:first-child{gap:var(--spacing);padding-inline:calc(2 * var(--spacing))}
   .lightbox [data-light-controls]{margin-inline:var(--spacing);justify-self:center}
 }
-/* Use opposite ends of the insertion gap for the block and active point. */
+/* Touch tools share the active editing row, leaving the block insertion gap clear. */
 .report [data-block-tools][data-compact=true]{height:var(--block-gap)}
-.report [data-point-tools][data-compact=true]{height:var(--item-gap);bottom:100%}
-.report [data-content=bullets]>ul>li:first-child>[data-point]>[data-compact=true]{height:var(--block-gap)}
+.report [data-point-tools][data-compact=true]{position:static;flex:none;align-self:flex-start;gap:var(--u);height:calc(8 * var(--u))}
+.report [data-point-tools][data-compact=true]>button:first-child{width:calc(8 * var(--u));padding:0}
 .report [data-compact=true]>button{height:100%;min-height:0;padding-block:0}
 .report .empty button,.report .blocks [data-picker] button{height:var(--block-gap);font-size:var(--text-xs)}
 .cellActions :is(button,label){display:flex;align-items:center;justify-content:center;min-height:calc(9 * var(--spacing));min-width:calc(9 * var(--spacing))}
@@ -283,4 +295,13 @@ li[data-group=false]>[data-point]::before{content:"";position:absolute;top:.8em;
   .toolbar:has([role=status]:not(:empty)){row-gap:calc(.5 * var(--u))}
   .toolbar:has([role=status]:not(:empty))::before{content:"";order:3;flex-basis:100%}
   .toolbar>span[title] button{padding-inline:var(--u)}
+}
+.preview{display:flex;flex-direction:column;min-width:0;height:65dvh}
+@container (max-width:39rem){
+  .toolbar [data-copy]{order:5;margin-inline-start:auto}
+  .toolbar [data-output]{order:6;flex:1;min-width:0;text-align:center}
+  .toolbar:has([data-output]) .viewTabs{margin-inline:0}
+  .toolbar:has([data-copy]) .viewTabs{width:auto}
+  .toolbar:has([data-copy])::before{content:"";order:3;flex-basis:100%}
+  .toolbar [data-embedded]{display:none}
 }

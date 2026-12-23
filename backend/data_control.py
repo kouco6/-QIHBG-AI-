@@ -17,11 +17,13 @@ from data_control_context import ADMIN, schema, move_to_trash
 from research import Research, ResearchError, stamp, encode, unpack_version_content
 from planning_center import PlanningCenterError
 from review_schema import subject
-from reviews import Reviews, ReviewError, required
+from reviews import Reviews, ReviewError, reject_dossier, required
 from unified_tasks import Tasks, TERMINAL, live, freeze_version
 from task_progress import Progress, TZ
 
 PREFIX = '/platform/v2/data-control'
+UNSUPPORTED_DOSSIER = frozenset(('submit_review', 'withdraw_review', 'review_decision', 'review_correction',
+                                 'revision_edit', 'output_replace', 'reopen', 'export_package', 'open_workbench'))
 ACTIONS = ('edit_meta','pause','resume','archive','unarchive','submit_review',
            'withdraw_review','review_decision','review_correction','revision_edit',
            'output_replace','transfer','change_category','change_plan_date',
@@ -125,6 +127,16 @@ def _truncate(text_val, limit=120):
 def summarize_content(raw, kind='research'):
     """Build clean structured overview + concise summaryText + clean full-text searchText."""
     if isinstance(raw, dict):
+        from research_v2 import FORMAT
+        if raw.get('kind') == 'dossier' or raw.get('format') == FORMAT:
+            from dossier_material import chapter_text
+            doc = raw.get('dossier', raw)
+            chapters = list(chapter_text(doc))
+            selected = next((f.get('name') for f in raw.get('attachments', [])
+                             if f.get('id') == raw.get('artifact')), None)
+            raw = dict(name=raw.get('name'), nodes=chapters)
+            if selected and not any(n['content'] for n in chapters):
+                raw['externalFile'] = dict(filename=selected)
         ext = raw.get('externalFile')
         if isinstance(ext, dict) and ext.get('filename'):
             fname = str(ext['filename'])
@@ -294,6 +306,11 @@ class DataControl:
     def revision(self, db, pid):
         s,p = self.source(db,pid)
         parts = [s,p]
+        if s.get('engine') == 'dossier':
+            name_row = db.execute('SELECT name_revision FROM research_dossiers WHERE project=?', (pid,)).fetchone()
+            if not name_row:
+                raise ReviewError('调研正文缺失。')
+            parts.append(name_row[0])
         for sql in (
             'SELECT id,revision,updated,deleted FROM research_nodes WHERE project=? ORDER BY id',
             'SELECT id,revision,updated FROM pc_sections WHERE project_id=? ORDER BY id',
@@ -341,7 +358,14 @@ class DataControl:
         for r in db.execute('SELECT * FROM wf_business_versions WHERE project=? ORDER BY major DESC,minor DESC',(pid,)):
             ver_info = summarize_content(parse(r['content']), s['kind'])
             snapshots.append({'id':f"{pid}:{r['major']}.{r['minor']}",'businessVersion':f"V{r['major']}.{r['minor']}",'taskRound':r['round'],'isCurrent':False,'updatedAt':r['created'],'updatedBy':'历史未记录','adminRevised':False,'contentSummary':ver_info['summaryText'],'contentOverview':ver_info['overview']})
-        raw = self.content(db,s)
+        if s.get('engine') == 'dossier':
+            row = db.execute('SELECT content FROM research_dossiers WHERE project=?', (pid,)).fetchone()
+            if not row:
+                raise ReviewError('调研正文缺失。')
+            current = parse(row[0])
+            raw = dict(kind='dossier', name=p['name'], dossier=current)
+        else:
+            raw = self.content(db,s)
         cur_info = summarize_content(raw, s['kind'])
         snapshots.insert(0,{'id':pid+':current','businessVersion':f"V{s['major']}.{s['minor']}",'taskRound':s.get('round',1),'isCurrent':True,'updatedAt':p['updated'],'updatedBy':'未记录','adminRevised':False,'contentSummary':cur_info['summaryText'],'contentOverview':cur_info['overview']})
         meta = db.execute('SELECT * FROM dc_meta WHERE project=?',(pid,)).fetchone()
@@ -368,6 +392,9 @@ class DataControl:
                 if 'withdraw_review' in actions:actions.remove('withdraw_review')
             if not pending or s['archived']:
                 if 'review_decision' in actions:actions.remove('review_decision')
+        if s.get('engine') == 'dossier':
+            actions = [action for action in actions if action not in UNSUPPORTED_DOSSIER]
+            disabled.update(dict.fromkeys(UNSUPPORTED_DOSSIER, '此操作尚未适配正式长卷。'))
         counts = db.execute('SELECT count(*) FROM wf_publications WHERE project=?',(pid,)).fetchone()[0]
         last = db.execute('SELECT actor FROM dc_events WHERE project=? ORDER BY created DESC,rowid DESC LIMIT 1',(pid,)).fetchone()
         pin = db.execute('SELECT * FROM dc_pins WHERE project=?',(pid,)).fetchone()
@@ -407,12 +434,16 @@ class DataControl:
             for pin in db.execute('SELECT * FROM dc_pins WHERE publication=?',(p['id'],)):
                 ref=tasks.get(pin['project'])
                 if ref: refs.append({'taskId':ref['id'],'taskTitle':ref['title'],'ownerName':ref['owner']['name'],'pinnedRevision':pin['number'],'hasNewerRevision':pin['number']<revision['number'],'sourceInvalidated':bool(state and state[0]),'sourceDeleted':pin['source_state']=='deleted'})
-            external=raw.get('externalFile') or {}
+            from dossier_material import frozen_output
+            external=frozen_output(db, revision['material'], raw) or raw.get('externalFile') or {}
             if not external and raw.get('file'):
                 match=re.search(r'/files/([a-f0-9]{32})/',raw['file'])
                 f=db.execute('SELECT * FROM wf_files WHERE id=? AND material=?',(match[1],revision['material'])).fetchone() if match else None
                 if f:external={'id':f['id'],'filename':f['filename'],'mime':f['mime'],'sizeBytes':len(f['payload'])}
-            fmt=Path(external.get('filename','')).suffix.lstrip('.') or ('platform_research' if t['kind']=='research' else 'platform_planning')
+            if external:
+                fmt = Path(external.get('filename', '')).suffix.lstrip('.').lower() or 'other'
+            else:
+                fmt = 'platform_research' if t['kind'] == 'research' else 'platform_planning'
             if fmt not in ('platform_research','platform_planning','pptx','pdf','docx','zip'):fmt='other'
             out_info = summarize_content(raw, t['kind'])
             result.append({'id':p['id'],'name':t['title'],'partition':'formal','kind':t['kind'],'taskId':t['id'],'taskTitle':t['title'],'owner':t['owner'],'format':fmt,'fileSizeLabel':str(external.get('sizeBytes','')),'businessVersion':f"V{p['major']}.{p['minor']}",'outputRevision':revision['number'],'concurrencyRevision':t['concurrencyRevision'],'validity':'invalidated' if state and state[0] else 'latest' if latest==p['id'] else 'historical','adminRevisedUnreviewed':not bool(revision['reviewed']),'publishedAt':p['created'],'updatedAt':revision['created'],'linkedReviewId':p['review'],'previewSummary':out_info['summaryText'],'contentOverview':out_info['overview'],'searchableText':out_info['searchText'],'revisionHistory':[{'revisionNumber':r['number'],'createdAt':r['created'],'actorName':accounts.get(r['actor'],{}).get('name','未记录'),'adminRevised':not bool(r['reviewed']),'reviewed':bool(r['reviewed']),'linkedReviewId':p['review'],'note':r['note']} for r in db.execute('SELECT * FROM dc_output_revisions WHERE publication=? ORDER BY number DESC',(p['id'],))],'references':refs,'snapshot':raw,'downloadUrl':PREFIX+'/outputs/'+p['id']+'/download'})
@@ -519,6 +550,8 @@ class DataControl:
                     if db.execute('SELECT 1 FROM dc_trash WHERE project=?',(pid,)).fetchone() and action not in ('restore_from_trash','purge_now','export_package'):
                         raise ReviewError('回收中的业务资料整体冻结，请先恢复任务。')
                     if target.get('concurrencyRevision',rev)!=rev: raise ReviewError('内容或状态已变化，请重新核对。')
+                    if action in UNSUPPORTED_DOSSIER:
+                        reject_dossier(subject(db, pid) or {})
                     if action not in task['allowedActions'] and action not in ('review_correction','revision_edit','output_replace','clean_process_export','review_decision'):
                         raise ReviewError(task['disabledReasons'].get(action,'当前任务不支持此操作。'))
                     if action=='transfer':
@@ -613,6 +646,8 @@ class DataControl:
 
     def apply(self,db,actor,accounts,tid,action,params,reason):
         pid=self.resolve_target(db,tid);s,p=self.source(db,pid);owner=s['owner']
+        if action in UNSUPPORTED_DOSSIER:
+            reject_dossier(s)
         before={'title':p['name'],'state':s['state'],'version':f"V{s['major']}.{s['minor']}",'owner':owner}
         if action=='move_to_trash': move_to_trash(db,pid,actor['id'],reason)
         elif action=='restore_from_trash':
@@ -665,9 +700,15 @@ class DataControl:
                 db.execute('UPDATE wf_flows SET type=? WHERE id=?',(category,s.get('flow',pid)))
             if name is not None:
                 name=required(name,'任务名称',120)
-                db.execute('UPDATE wf_flows SET name=? WHERE id=?',(name,s.get('flow',pid)))
-                db.execute('UPDATE '+('research_projects' if s['kind']=='research' else 'pc_projects')+' SET name=?,revision=revision+1,updated=? WHERE id=?',(name,stamp(),pid))
-            db.execute('UPDATE wf_subjects SET revision=revision+1,updated=? WHERE project=?',(stamp(),pid))
+                if s.get('engine') == 'dossier':
+                    from task_dossiers import rename_task
+                    rename_task(self.store, db, pid, actor['id'], p['name'], name)
+                    p['name'] = name
+                else:
+                    db.execute('UPDATE wf_flows SET name=? WHERE id=?',(name,s.get('flow',pid)))
+                    db.execute('UPDATE '+('research_projects' if s['kind']=='research' else 'pc_projects')+' SET name=?,revision=revision+1,updated=? WHERE id=?',(name,stamp(),pid))
+            if s.get('engine') != 'dossier' or category is not None:
+                db.execute('UPDATE wf_subjects SET revision=revision+1,updated=? WHERE project=?',(stamp(),pid))
         elif action=='submit_review':
             ready={'level':params.get('level','internal'),'revision':s['revision'],'ready':True,'projectRevision':p['revision']}
             if s['kind']=='research': ready['nodes']={r['id']:r['revision'] for r in db.execute('SELECT id,revision FROM research_nodes WHERE project=? AND deleted=0',(pid,))}

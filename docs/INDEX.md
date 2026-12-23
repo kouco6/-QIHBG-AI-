@@ -21,6 +21,9 @@
 | [backend/dingtalk_fetch.py](../backend/dingtalk_fetch.py) | DirectoryFetch |
 | [backend/dingtalk_refresh.py](../backend/dingtalk_refresh.py) | ProfileRefresh |
 | [backend/dingtalk_sync_jobs.py](../backend/dingtalk_sync_jobs.py) | SyncJobs、handle |
+| [backend/dossier_history.py](../backend/dossier_history.py) | check_restore、checkpoint、collect、historical、snapshot、timeline |
+| [backend/dossier_library.py](../backend/dossier_library.py) | catalog、collect_library_assets、content、copy_content、create_entry、document、edit_entry、entry、import_empty、install_content、manage、put、seed_project |
+| [backend/dossier_material.py](../backend/dossier_material.py) | chapter_text、check_material、current_title、discard_replaced、fingerprint、freeze、frozen_output、link、live_document、meaningful、output、upload_output、version |
 | [backend/drawio_assets.py](../backend/drawio_assets.py) | DrawioAssets、digest、install、installed |
 | [backend/exhibitions.py](../backend/exhibitions.py) | ExhibitionError、Exhibitions、clean、date_range、import_website、read_xlsx、relationships、safe_url、scale_fields、signature、validate、warnings_for、xml_part |
 | [backend/http_server.py](../backend/http_server.py) | Handler、Server |
@@ -41,14 +44,16 @@
 | [backend/research_template.py](../backend/research_template.py) | blank、builtin_nodes、chapter、instruction_callout、metrics、seed、seed_blank、seed_nodes、table |
 | [backend/research_templates.py](../backend/research_templates.py) | ResearchTemplateError、ResearchTemplates、new_id、normalize_nodes、stamp |
 | [backend/research_transfer.py](../backend/research_transfer.py) | export_archive、import_archive |
-| [backend/research_v2.py](../backend/research_v2.py) | DossierError、Dossiers、array、asset、blocks、bullets、chart、decode、demo、encode、fields、integer、require、stamp、string、uid、validate |
-| [backend/research_v2_import.py](../backend/research_v2_import.py) | export_archive、import_archive、remap |
-| [backend/review_schema.py](../backend/review_schema.py) | guard、metadata、schema、subject |
-| [backend/reviews.py](../backend/reviews.py) | ReviewError、Reviews、required、summary |
+| [backend/research_v2.py](../backend/research_v2.py) | DossierError、Dossiers、array、asset、blocks、bullets、chart、decode、demo、encode、fields、integer、referenced_assets、require、stamp、string、uid、validate |
+| [backend/research_v2_import.py](../backend/research_v2_import.py) | export_archive、import_archive、remap、unpack |
+| [backend/review_schema.py](../backend/review_schema.py) | content_editable、guard、metadata、schema、subject |
+| [backend/reviews.py](../backend/reviews.py) | ReviewError、Reviews、reject_dossier、required、summary |
 | [backend/runtime.py](../backend/runtime.py) | Settings、workspace_lock |
 | [backend/scorecard_assets.py](../backend/scorecard_assets.py) | extract、hydrate、images |
 | [backend/scorecard_document.py](../backend/scorecard_document.py) | ScorecardError、blank、check、entities、number、points、shape、text、validate、validate_row、validate_settings |
 | [backend/scorecards.py](../backend/scorecards.py) | Scorecards、encode、metadata |
+| [backend/task_dossier_schema.py](../backend/task_dossier_schema.py) | install、verify_storage |
+| [backend/task_dossiers.py](../backend/task_dossiers.py) | TaskDossiers、rename_task |
 | [backend/task_progress.py](../backend/task_progress.py) | Progress、waiting_days |
 | [backend/unified_tasks.py](../backend/unified_tasks.py) | Tasks、freeze_version、is_task、live、pin_publication、writable_minutes |
 | [backend/work_overview.py](../backend/work_overview.py) | local_date、readonly、replay、tables、work_overview |
@@ -67,6 +72,7 @@
 | [backend/research_v2_http.py](../backend/research_v2_http.py) | handle |
 | [backend/reviews_http.py](../backend/reviews_http.py) | handle、planning_factory |
 | [backend/scorecards_http.py](../backend/scorecards_http.py) | access、handle |
+| [backend/task_dossiers_http.py](../backend/task_dossiers_http.py) | handle_dossiers |
 
 ## backend/template-contract/
 
@@ -112,7 +118,8 @@
 | [scripts/launch.py](../scripts/launch.py) | Open the running V2 application, or build and start it before opening it. · launch、open_browser、running_v2 |
 | [scripts/migrate_planning.py](../scripts/migrate_planning.py) | Explicit one-time legacy import. Never starts or writes to the old platform. · accounts、backup、content_of、main、prepare、project_projection、publish、read_db |
 | [scripts/package_source.py](../scripts/package_source.py) | Package only this independent V2 project; never include the parent workspace. · allowed、main、sha |
-| [scripts/research_backup.py](../scripts/research_backup.py) | Consistent research SQLite backup/restore, including immutable attachments. · copy_database、verify |
+| [scripts/prepare_dossier_example.py](../scripts/prepare_dossier_example.py) | Prepare a standalone, vetted example for offline installation in a data directory. · prepare |
+| [scripts/research_backup.py](../scripts/research_backup.py) | Consistent research SQLite backup/restore, including immutable attachments. · copy_database、prepare_dossier_copy、verify |
 | [scripts/research_compliance.py](../scripts/research_compliance.py) | Verify Docmost provenance and collect exact installed third-party license notices. · check_provenance、collect_notices、sha |
 | [scripts/research_font_metadata.cjs](../scripts/research_font_metadata.cjs) | 读取调研字体元数据 |
 | [scripts/run.py](../scripts/run.py) | Start the independent V2 server without original portal or experience services. · main |
@@ -340,11 +347,16 @@
 
 | 文件 | 主要导出或职责 |
 | --- | --- |
+| [web/src/components/dossier/dossier-details.tsx](../web/src/components/dossier/dossier-details.tsx) | DossierDetails |
 | [web/src/components/dossier/dossier-editor.tsx](../web/src/components/dossier/dossier-editor.tsx) | Editor |
+| [web/src/components/dossier/dossier-library.tsx](../web/src/components/dossier/dossier-library.tsx) | DossierLibrary |
 | [web/src/components/dossier/dossier-lightbox.tsx](../web/src/components/dossier/dossier-lightbox.tsx) | Album、Lightbox、Photo |
 | [web/src/components/dossier/dossier-matrix.tsx](../web/src/components/dossier/dossier-matrix.tsx) | Matrix |
-| [web/src/components/dossier/dossier-page.tsx](../web/src/components/dossier/dossier-page.tsx) | default DossierPage |
+| [web/src/components/dossier/dossier-page.tsx](../web/src/components/dossier/dossier-page.tsx) | DossierPreview、Workspace、default DossierPage |
 | [web/src/components/dossier/dossier-reader.tsx](../web/src/components/dossier/dossier-reader.tsx) | FlagFilter、Reader |
+| [web/src/components/dossier/dossier-task-dialog.tsx](../web/src/components/dossier/dossier-task-dialog.tsx) | DossierTaskDialog |
+| [web/src/components/dossier/dossier-templates.tsx](../web/src/components/dossier/dossier-templates.tsx) | TemplateCreate、default DossierTemplates |
+| [web/src/components/dossier/dossier-tools.tsx](../web/src/components/dossier/dossier-tools.tsx) | DossierOutput、DossierTools |
 | [web/src/components/dossier/dossier-tree.tsx](../web/src/components/dossier/dossier-tree.tsx) | ReportSearch、Tree |
 | [web/src/components/dossier/outline.ts](../web/src/components/dossier/outline.ts) | Hit、flaggedRows、locate、outline、searchReport |
 | [web/src/components/dossier/use-action.ts](../web/src/components/dossier/use-action.ts) | useAction |
@@ -403,8 +415,9 @@
 | [web/src/lib/data-control-demo-data.ts](../web/src/lib/data-control-demo-data.ts) | DEMO_DEFAULT_SAVED_VIEWS、DEMO_OWNERS、createInitialDemoEvents、createInitialDemoExecutions、createInitialDemoOutputs、createInitialDemoReviews、createInitialDemoTasks、createInitialDemoTrash |
 | [web/src/lib/data-control-types.ts](../web/src/lib/data-control-types.ts) | DataControlAccountStatus、DataControlActionType、DataControlAuditEvent、DataControlBusinessKind、DataControlCapabilityGap、DataControlCategory、DataControlContentOverview、DataControlContentOverviewItem、DataControlExecutionItemResult、DataControlExecutionRecord、DataControlExecutionStatus、DataControlMode、DataControlOutputFormat、DataControlOutputPartition、DataControlOutputRecord、DataControlOutputReference、DataControlOutputRevisionEntry、DataControlOutputValidity、DataControlOwnerRef、DataControlPersonWorkload、DataControlPreflightResult、DataControlPreflightTarget、DataControlPurgeCarrierItem、DataControlReviewDisposition、DataControlReviewLevel、DataControlReviewRecord、DataControlReviewRevision、DataControlReviewStatus、DataControlRouteView、DataControlSavedView、DataControlSelectionScope、DataControlSlidePreview、DataControlSnapshot、DataControlTaskRecord、DataControlTaskStage、DataControlTaskTab、DataControlTaskVersionSnapshot、DataControlTopMode、DataControlTrashRecord、DataControlUserPreferences |
 | [web/src/lib/data-control-workbench.ts](../web/src/lib/data-control-workbench.ts) | ManagementWorkbench、closeManagementWorkbench、managementRequestPath、managementWorkbench、openManagementWorkbench |
-| [web/src/lib/dossier-api.ts](../web/src/lib/dossier-api.ts) | api、assetUrl、exportUrl、route |
-| [web/src/lib/dossier-schema.ts](../web/src/lib/dossier-schema.ts) | Asset、Block、Chapter、Kind、Meta、Of、Point、Project、assetSchema、dossier、flatten、meta、pictures |
+| [web/src/lib/dossier-api.ts](../web/src/lib/dossier-api.ts) | AssetRoot、Checkpoint、DocumentState、Entry、NamedTask、Source、api、route、useAssetUrl |
+| [web/src/lib/dossier-drafts.ts](../web/src/lib/dossier-drafts.ts) | pendingDrafts、prefix、recorder、recoverable |
+| [web/src/lib/dossier-schema.ts](../web/src/lib/dossier-schema.ts) | Asset、Block、Chapter、Kind、Meta、Of、Point、Project、assetSchema、dossier、flatten、meta、pictures、rowLabel |
 | [web/src/lib/download.ts](../web/src/lib/download.ts) | downloadBlob、downloadJson、downloadText、safeFileName |
 | [web/src/lib/format-time.ts](../web/src/lib/format-time.ts) | currentShanghaiDay、formatClock、formatDate、formatDateTime、formatDateTimeFull、formatHistoryTime、formatListDate、formatListTime、formatMonthDayTime、formatRelativeTime |
 | [web/src/lib/planning-center-divider.ts](../web/src/lib/planning-center-divider.ts) | DerivedDividerMeta、LAYOUT_CATEGORY_OPTIONS、LayoutStructureCategory、classifyLayoutCategory、deriveDividerDefaults、filterAndRankLayouts、getLayoutChapterTags、isCoverSectionRef、isDividerLayout、isDividerSection、isFrameLayout、isFrameSectionRef、resolveEffectiveDividerContent |
@@ -417,7 +430,7 @@
 | [web/src/lib/platform-api.ts](../web/src/lib/platform-api.ts) | Department、DirectoryJob、DirectoryMember、PersonnelAction、PersonnelDirectory、PersonnelEvent、PersonnelOperation、PersonnelProfile、PersonnelTarget、PlatformAccount、PlatformApiError、PlatformApiOptions、platformApi |
 | [web/src/lib/project-labels.ts](../web/src/lib/project-labels.ts) | fieldLabels |
 | [web/src/lib/research-import.ts](../web/src/lib/research-import.ts) | researchImportArchive |
-| [web/src/lib/research-navigation.ts](../web/src/lib/research-navigation.ts) | ResearchListState、initialResearchList、readResearchList、rememberResearchReturn、researchDetailLink、researchParams、researchReviewLink、returnResearch、saveResearchList |
+| [web/src/lib/research-navigation.ts](../web/src/lib/research-navigation.ts) | ResearchListState、dossierLink、initialResearchList、readResearchList、rememberResearchReturn、researchDetailLink、researchParams、researchReviewLink、returnResearch、saveResearchList |
 | [web/src/lib/research-templates.ts](../web/src/lib/research-templates.ts) | ParsedImport、RESEARCH_TEMPLATE_API、TemplateCatalog、TemplateDetail、TemplateEvent、TemplateNode、TemplateSummary、TemplateVersionInfo、blankDoc、downloadText、exportResearchTemplateJson、exportResearchTemplateMarkdown、newTemplateId、orderedNodes、parseResearchTemplateImport、researchTemplateApi、safeFileName |
 | [web/src/lib/research-utils.ts](../web/src/lib/research-utils.ts) | LiveDraftPatch、NodeSaveState、RESEARCH_API、ResearchNode、ResearchProject、dateDividerInfo、downloadBlob、formatRelativeTime、formatShanghaiClock、formatShanghaiDateTime、isTransientNetworkError、researchPost、statusKindOf |
 | [web/src/lib/reviews.ts](../web/src/lib/reviews.ts) | Minutes、MinutesEdit、PlanningCenterSnapshot、PlanningCenterSnapshotFile、REVIEW_API、Review、ReviewRow、Workflow、WorkflowInfo、dimensionNames、levelName、reviewPost、stageName、statusName |

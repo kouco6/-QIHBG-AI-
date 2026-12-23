@@ -9,6 +9,16 @@ from http_server import Server
 
 def main():
     with tempfile.TemporaryDirectory(prefix='v2-independent-') as tmp:
+        if '--dossiers' in sys.argv:
+            sys.path.insert(0, str(ROOT / 'scripts'))
+            from research_backup import prepare_dossier_copy
+            from reviews import Reviews
+            source = Reviews(Path(tmp) / 'before')
+            prepare_dossier_copy(source.path, Path(tmp) / 'data')
+            example = ROOT / '.runtime' / 'soundcard.dossier.zip'
+            if example.is_file():
+                import shutil
+                shutil.copyfile(example, Path(tmp) / 'data' / example.name)
         settings=Settings(0,Path(tmp)/'data')
         accounts=Identity(settings.data/'identity.sqlite3')
         initial,password,salt=secrets.token_urlsafe(24),secrets.token_urlsafe(24),secrets.token_hex(16)
