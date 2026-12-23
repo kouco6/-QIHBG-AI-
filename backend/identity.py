@@ -330,17 +330,25 @@ class Identity:
                                  (self.digest(token), now + (REMEMBER_AGE if remember else SESSION_AGE), account))
         return token if created.rowcount else None
 
-    def dingtalk_login(self, corp, client, subject, name, tag, provision, remember=False, profile=None):
+    @staticmethod
+    def dingtalk_account(db, corp, client, subject):
+        return db.execute('''SELECT a.* FROM external_identity e JOIN account a ON a.id=e.account
+            WHERE e.provider='dingtalk' AND e.client=? AND e.corp=? AND e.subject=?''',
+                          (client, corp, subject)).fetchone()
+
+    def dingtalk_login(self, corp, client, subject, name, tag, provision, remember=False, profile=None,
+                       *, directory=None):
         """Create a normal platform account once; never match existing people by name."""
         if tag not in TAGS or not all(isinstance(v, str) and v for v in (corp, client, subject, name)):
             raise ValueError('钉钉账号参数无效。')
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
-            row = db.execute('''SELECT a.* FROM external_identity e JOIN account a ON a.id=e.account
-                WHERE e.provider='dingtalk' AND e.client=? AND e.corp=? AND e.subject=?''',
-                             (client, corp, subject)).fetchone()
+            row = self.dingtalk_account(db, corp, client, subject)
             if db.execute('SELECT 1 FROM personnel_member WHERE corp=? AND client=? AND subject=? AND banned=1', (corp, client, subject)).fetchone():
                 raise PermissionError('该钉钉身份已被禁止开通。')
+            if row and directory is not None:
+                # Another callback may have completed enrollment during our network request.
+                profile = None
             if not row:
                 if not profile or profile.get('subject') != subject or not profile.get('userid') or not profile.get('name'):
                     from dingtalk import DingTalkError
@@ -365,18 +373,23 @@ class Identity:
                 audit(db, None, self.public(row), '首次钉钉开通', {}, self.public(row))
             if not row['active'] or row['deleted_at'] or row['departed_at']:
                 raise PermissionError('平台账号已停用、离职或删除，请联系管理员处理。')
+            error = row['profile_error'] if directory is not None else '本次未更新钉钉资料，沿用最近成功资料。'
             db.execute("UPDATE account SET login_method='dingtalk',must_change_password=0,last_login_at=?,profile_error=? WHERE id=?",
-                (int(time.time()), '' if profile else '本次未更新钉钉资料，沿用最近成功资料。', row['id']))
+                (int(time.time()), '' if profile else error, row['id']))
             from dingtalk_directory import save_profile, migrate_logins
             if profile:
                 save_profile(db, corp, client, profile)
                 db.execute('UPDATE account SET directory_missing=0 WHERE id=?', (row['id'],))
-            migrate_logins(db)
+                row = self.dingtalk_account(db, corp, client, subject)
+            if re.fullmatch(r'dt_[a-f0-9]{32}', row['login']):
+                migrate_logins(db)
             now = int(time.time())
             db.execute('DELETE FROM session WHERE expires <= ?', (now,))
             token = secrets.token_urlsafe(32)
             db.execute('INSERT INTO session VALUES (?,?,?)',
                        (self.digest(token), row['id'], now + (REMEMBER_AGE if remember else SESSION_AGE)))
+        if directory is not None:
+            directory.refresh.schedule(self, corp, client, subject, row, profile)
         return token
 
     def owner_labels(self, token, accounts):

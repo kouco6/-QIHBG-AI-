@@ -49,6 +49,61 @@ class DirectoryTests(unittest.TestCase):
         self.assertEqual(len({p['id'] for p in people}),3)
         self.assertTrue(all(p['role']=='user' and p['tags']==['企划'] for p in people))
 
+    def test_application_token_concurrent_refresh_expiry_and_config_isolation(self):
+        directory = self.service.directory
+        replies = [{'accessToken': str(i), 'expireIn': 7200} for i in range(3)]
+        with patch.object(self.service, 'request_json', side_effect=replies) as network, \
+                patch('dingtalk_directory.time.monotonic', return_value=10) as now:
+            with ThreadPoolExecutor(8) as pool:
+                self.assertEqual(list(pool.map(lambda _: directory.token(), range(20))), ['0'] * 20)
+            self.assertEqual(network.call_count, 1)
+            now.return_value = 6909
+            self.assertEqual(directory.token(), '0')
+            now.return_value = 6910
+            self.assertEqual(directory.token(), '1')
+            self.service.config = Config('other', 'client', 'rotated', self.service.config.redirect_uri)
+            self.assertEqual(directory.token(), '2')
+
+    def test_rejected_token_retried_once_only_and_reused_by_following_requests(self):
+        directory = self.service.directory
+        old, new = [{'accessToken': token, 'expireIn': 7200} for token in ('old', 'new')]
+        success = {'errcode': 0, 'result': {'verified': True}}
+        with patch.object(self.service, 'request_json', side_effect=[
+                old, {'errcode': 40014}, new, success, success, {'errcode': 50004}]) as network:
+            token = directory.token()
+            for _ in range(2):
+                self.assertTrue(directory.call(token, 'auth/scopes')['verified'])
+            self.assertIn('access_token=new', network.call_args.args[0])
+            with self.assertRaises(DingTalkError):
+                directory.call(token, 'auth/scopes')
+            self.assertEqual(network.call_count, 6)
+        with patch.object(self.service, 'request_json', side_effect=[
+                {'errcode': 42001}, old, {'errcode': 42001}]) as network:
+            with self.assertRaises(DingTalkError):
+                directory.call(token, 'auth/scopes')
+            self.assertEqual(network.call_count, 3)
+        with patch.object(self.service, 'request_json', return_value=new) as network:
+            self.assertEqual(directory.token(), 'new')
+            self.assertEqual(network.call_count, 1)
+
+    def test_personal_checks_both_identifiers_and_preserves_unsupplied_fields(self):
+        directory = self.service.directory
+        raw = {'userid': 'uid1', 'unionid': 'union1', 'name': '更新', 'title': ''}
+        with patch.object(directory, 'token', return_value='test'), patch.object(directory, 'call',
+                side_effect=[{'userid': 'uid1'}, raw]) as network:
+            person = directory.personal('union1', resolve=False, previous=self.person)
+            self.assertEqual(network.call_count, 2)
+            self.assertEqual(person['title'], '')
+            self.assertEqual(person['avatar'], self.person['avatar'])
+            self.assertEqual(person['department_ids'], ['12'])
+            known = {d['id']: d for d in self.snapshot['departments']}
+            resolved = directory.resolve_departments(person, known=known | {'99': {'id':'99','name':'总部','parent_id':'0'}})
+            self.assertEqual(resolved['departments'][0]['path'], '总部 / 业务部 / 产品组')
+        for key in ('userid', 'unionid'):
+            with patch.object(directory, 'token', return_value='test'), patch.object(directory, 'call',
+                    side_effect=[{'userid': 'uid1'}, raw | {key: 'wrong'}]), self.assertRaises(DingTalkError):
+                directory.personal('union1', resolve=False)
+
     def test_sync_maps_identity_keeps_grants_and_unopened_members(self):
         token = self.login()
         before = self.identity.current(token)

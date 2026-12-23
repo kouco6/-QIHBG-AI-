@@ -1,6 +1,7 @@
 """Small public OAuth surface; all authorization still comes from Identity."""
 from http.cookies import CookieError, SimpleCookie
 import sqlite3
+from time import perf_counter
 from urllib.parse import parse_qs, urlsplit
 from dingtalk import DingTalkError, ERRORS, PREFIX, STATE_COOKIE, STATE_AGE
 from identity import REMEMBER_AGE
@@ -45,23 +46,28 @@ def handle(handler, parsed):
         remember = service.consume(query.get('state', [''])[0], browser)
         if 'error' in query:
             raise DingTalkError('cancelled')
+        started = perf_counter()
         subject, name = service.profile(query.get('authCode', [''])[0])
+        authenticated = perf_counter()
         config = service.config
+        identity = handler.server.identity
+        with identity.db() as db:
+            linked = identity.dingtalk_account(db, config.corp_id, config.client_id, subject)
+        profile = None if linked else service.directory.personal(subject, resolve=False)
+        verified = perf_counter()
         try:
-            profile = service.directory.personal(subject)
-            name = profile['name']
-        except DingTalkError:
-            # OAuth remains available if directory permissions temporarily fail.
-            profile = None
-        try:
-            token = handler.server.identity.dingtalk_login(config.corp_id, config.client_id, subject,
-                name, config.default_tag, handler.server.settings.provision_account, remember, profile)
+            token = identity.dingtalk_login(config.corp_id, config.client_id, subject,
+                name, config.default_tag, handler.server.settings.provision_account, remember, profile,
+                directory=service.directory)
         except PermissionError:
             raise DingTalkError('account') from None
         previous = handler._token()
         if previous:
-            handler.server.identity.logout(previous)
+            identity.logout(previous)
+        timing = (f'oauth;dur={(authenticated-started)*1000:.1f}, '
+                  f'verify;dur={(verified-authenticated)*1000:.1f}, session;dur={(perf_counter()-verified)*1000:.1f}')
         return handler._headers(303, None, 0, (('Location', '/'), state_cookie(),
+            ('Server-Timing', timing),
             *handler._cookie(token, REMEMBER_AGE if remember else None)))
     except DingTalkError as error:
         if parsed.path.endswith('/callback'):

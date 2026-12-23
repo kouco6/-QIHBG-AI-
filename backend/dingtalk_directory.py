@@ -5,6 +5,7 @@ import threading
 import time
 from urllib.parse import urlencode, urlsplit
 from dingtalk import DingTalkError
+from dingtalk_refresh import ProfileRefresh
 from account_initials import available_login
 
 
@@ -37,20 +38,46 @@ class Directory:
     def __init__(self, service):
         self.service = service
         self.lock = threading.Lock()
+        self._token_lock = threading.Lock()
+        self._cached = None
+        self.refresh = ProfileRefresh(self)
 
-    def token(self):
+    def token(self, rejected=None):
         c = self.service.config
         if not c:
             raise DingTalkError('disabled')
-        result = self.service.request_json('https://api.dingtalk.com/v1.0/oauth2/accessToken',
-            {'appKey': c.client_id, 'appSecret': c.client_secret})
-        token = result.get('accessToken')
-        if not isinstance(token, str) or not 1 <= len(token) <= 8192:
-            raise DingTalkError('provider')
-        return token
+        # The application credential is scoped to this immutable configuration.
+        # Never use the directory sync lock or the browser state lock for network I/O.
+        with self._token_lock:
+            now = time.monotonic()
+            if self._cached:
+                config, token, deadline = self._cached
+                if config == c and token != rejected and now < deadline:
+                    return token
+                self._cached = None
+            result = self.service.request_json('https://api.dingtalk.com/v1.0/oauth2/accessToken',
+                {'appKey': c.client_id, 'appSecret': c.client_secret})
+            token = result.get('accessToken')
+            if not isinstance(token, str) or not 1 <= len(token) <= 8192:
+                raise DingTalkError('provider')
+            ttl = result.get('expireIn')
+            if type(ttl) is int and 0 < ttl <= 86400:
+                self._cached = (c, token, now + ttl - min(300, ttl / 10))
+            return token
 
     def call(self, token, endpoint, body=None):
-        result = self.service.request_json('https://oapi.dingtalk.com/' + endpoint + '?' + urlencode({'access_token': token}), body)
+        if self._cached:
+            token = self.token()
+        for attempt in range(2):
+            result = self.service.request_json('https://oapi.dingtalk.com/' + endpoint + '?' + urlencode({'access_token': token}), body)
+            if result.get('errcode') not in (40014, 42001):
+                break
+            if attempt:
+                with self._token_lock:
+                    if self._cached and self._cached[1] == token:
+                        self._cached = None
+                raise DingTalkError('provider')
+            token = self.token(rejected=token)
         if result.get('errcode') != 0:
             raise DingTalkError('provider')
         value = result.get('result', result)
@@ -58,36 +85,45 @@ class Directory:
             raise DingTalkError('provider')
         return value
 
-    def personal(self, subject):
+    def personal(self, subject, *, resolve=True, previous=None):
         token = self.token()
         user = self.call(token, 'topapi/user/getbyunionid', {'unionid': subject})
-        result = member(self.call(token, 'topapi/v2/user/get', {'userid': user.get('userid'), 'language': 'zh_CN'}))
-        if result['subject'] != subject:
+        userid = text(user.get('userid')) if isinstance(user, dict) else ''
+        if not userid:
             raise DingTalkError('provider')
-        for dept in result['department_ids']:
-            try:
-                value = self.call(token, 'topapi/v2/department/get', {'dept_id': int(dept), 'language': 'zh_CN'})
-                if text(value.get('name')):
-                    result['departments'].append({'id': dept, 'name': text(value['name']), 'parent_id': str(value.get('parent_id', ''))})
-            except DingTalkError:
-                pass  # An unreadable parent is not a fabricated department name.
-        known = {d['id']: d for d in result['departments']}
-        pending = [d['parent_id'] for d in result['departments']]
-        attempted = set(known)
+        raw = self.call(token, 'topapi/v2/user/get', {'userid': userid, 'language': 'zh_CN'})
+        result = member(raw)
+        if raw.get('unionid') != subject or raw.get('userid') != userid or user['userid'] != userid:
+            raise DingTalkError('provider')
+        if previous:
+            for key in ('avatar', 'title'):
+                if key not in raw:
+                    result[key] = previous.get(key, '')
+            if 'dept_id_list' not in raw:
+                result['department_ids'] = previous.get('department_ids', [])
+        return self.resolve_departments(result, token) if resolve else result
+
+    def resolve_departments(self, person, token=None, known=None):
+        known = dict(known or {})
+        pending = list(reversed(person['department_ids']))
+        attempted = set()
         while pending and len(attempted) < 100:
-            parent = pending.pop()
-            if parent in attempted or not parent.isdigit() or parent == '0':
+            dept = pending.pop()
+            if dept in attempted or not dept.isdigit() or dept == '0':
                 continue
-            attempted.add(parent)
-            try:
-                value = self.call(token, 'topapi/v2/department/get', {'dept_id': int(parent), 'language': 'zh_CN'})
-                if text(value.get('name')):
-                    known[parent] = {'id': parent, 'name': text(value['name']), 'parent_id': str(value.get('parent_id', ''))}
-                    pending.append(known[parent]['parent_id'])
-            except DingTalkError:
-                pass
-        result['departments'] = with_paths(result['departments'], list(known.values()))
-        return result
+            attempted.add(dept)
+            if dept not in known:
+                try:
+                    token = token or self.token()
+                    value = self.call(token, 'topapi/v2/department/get', {'dept_id': int(dept), 'language': 'zh_CN'})
+                except DingTalkError:
+                    continue  # Only readable nodes can contribute names to the path.
+                if not isinstance(value, dict) or not text(value.get('name')):
+                    continue
+                known[dept] = {'id': dept, 'name': text(value['name']), 'parent_id': str(value.get('parent_id', ''))}
+            pending.insert(0, known[dept]['parent_id'])
+        memberships = [known[d] for d in person['department_ids'] if d in known]
+        return person | {'departments': with_paths(memberships, list(known.values()))}
 
     def fetch(self):
         token = self.token()
@@ -214,7 +250,7 @@ def save_profile(db, corp, client, person):
         value.update(source='dingtalk', corp=corp, client=client, synced=int(time.time()))
         previous = json.loads(account['profile'])
         changed = account['name'] != person['name'] or any(previous.get(k) != value.get(k) for k in ('avatar', 'title', 'department_ids', 'departments'))
-        db.execute('UPDATE account SET name=?,profile=?,revision=revision+? WHERE id=?', (person['name'], json.dumps(value), int(changed), row['account']))
+        db.execute("UPDATE account SET name=?,profile=?,profile_error='',revision=revision+? WHERE id=?", (person['name'], json.dumps(value), int(changed), row['account']))
         if changed:
             from personnel import audit
             audit(db, None, {'id': account['id'], 'name': person['name'], 'login': account['login']}, '同步人员资料', {'name': account['name'], 'profile': {k: v for k, v in previous.items() if k not in ('corp', 'client')}}, {'name': person['name'], 'profile': {k: v for k, v in value.items() if k not in ('corp', 'client')}})

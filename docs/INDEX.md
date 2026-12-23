@@ -18,6 +18,7 @@
 | [backend/data_control_maintenance.py](../backend/data_control_maintenance.py) | Maintenance、scrub、tables |
 | [backend/dingtalk.py](../backend/dingtalk.py) | Config、DingTalk、DingTalkError、NoRedirect |
 | [backend/dingtalk_directory.py](../backend/dingtalk_directory.py) | Directory、avatar_url、member、migrate_logins、profile_for、read、save_profile、schema、sync、text、with_paths |
+| [backend/dingtalk_refresh.py](../backend/dingtalk_refresh.py) | ProfileRefresh |
 | [backend/drawio_assets.py](../backend/drawio_assets.py) | DrawioAssets、digest、install、installed |
 | [backend/exhibitions.py](../backend/exhibitions.py) | ExhibitionError、Exhibitions、clean、date_range、import_website、read_xlsx、relationships、safe_url、scale_fields、signature、validate、warnings_for、xml_part |
 | [backend/http_server.py](../backend/http_server.py) | Handler、Server |

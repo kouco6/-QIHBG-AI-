@@ -129,6 +129,7 @@ class DingTalkHttpTests(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
         self.thread.join()
+        self.assertTrue(self.server.dingtalk.directory.refresh.wait_idle(2))
 
     def req(self, path, cookie='', method='GET', headers=None):
         connection = http.client.HTTPConnection('127.0.0.1', self.port, timeout=3)
@@ -175,6 +176,113 @@ class DingTalkHttpTests(unittest.TestCase):
         self.assertEqual(json.loads(self.req('/platform/session', again)[1])['id'], account['id'])
         with self.identity.db() as db:
             self.assertEqual(db.execute('SELECT count(*) FROM account').fetchone()[0], 1)
+        self.server.dingtalk.directory.personal.assert_called_once_with('union-test', resolve=False)
+
+    def test_returning_user_only_waits_for_two_oauth_calls(self):
+        self.login()
+        service = self.server.dingtalk
+        state, cookie = self.begin()
+        with patch.object(service, 'request_json', side_effect=[
+                {'corpId': self.config.corp_id, 'accessToken': 'test-user'},
+                {'unionId': 'union-test', 'nick': '外部昵称'}]) as network, patch('dingtalk_directory.migrate_logins') as scan:
+            _, _, headers = self.req(PREFIX + '/callback?' + urlencode({'state': state, 'authCode': 'test'}), cookie)
+            self.assertEqual(dict(headers)['Location'], '/')
+            self.assertEqual(network.call_count, 2)
+            scan.assert_not_called()
+            self.assertRegex(dict(headers)['Server-Timing'], r'^oauth;dur=[\d.]+, verify;dur=[\d.]+, session;dur=[\d.]+$')
+        with self.identity.db() as db:
+            self.assertEqual(tuple(db.execute('SELECT name,profile_error FROM account').fetchone()), ('测试人员', ''))
+
+    def test_failed_verification_never_provisions(self):
+        directory = self.server.dingtalk.directory
+        directory.personal.side_effect = DingTalkError('provider')
+        self.assertEqual(dict(self.callback(*self.begin())[2])['Location'], '/?dingtalk_error=provider')
+        with self.identity.db() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM account').fetchone()[0], 0)
+
+    def test_department_resolution_does_not_hold_up_enrollment_or_duplicate_requests(self):
+        directory = self.server.dingtalk.directory
+        directory.personal.return_value['department_ids'] = ['17']
+        started, release = threading.Event(), threading.Event()
+
+        def delayed(person, **options):
+            started.set()
+            release.wait(5)
+            return person | {'departments': [{'id': '17', 'name': '技术部', 'parent_id': '0'}]}
+
+        with patch.object(directory, 'resolve_departments', side_effect=delayed) as resolve:
+            try:
+                cookie, _ = self.login()
+                self.assertTrue(started.wait(1))
+                self.assertEqual(self.req('/platform/session', cookie)[0], 200)
+                self.login()
+                self.assertEqual(resolve.call_count, 1)
+                self.assertEqual(directory.personal.call_count, 1)
+            finally:
+                release.set()
+                self.assertTrue(directory.refresh.wait_idle(2))
+        self.assertEqual(json.loads(self.req('/platform/session', cookie)[1])['profile']['departments'][0]['name'], '技术部')
+
+    def expire_profile(self):
+        with self.identity.db() as db:
+            db.execute("UPDATE account SET profile=json_set(profile,'$.synced',1)")
+
+    def test_six_hour_threshold_does_not_cache_account_authority(self):
+        directory = self.server.dingtalk.directory
+        self.login()
+        with self.identity.db() as db:
+            synced = json.loads(db.execute('SELECT profile FROM account').fetchone()[0])['synced']
+        with patch('dingtalk_refresh.time') as clock:
+            clock.time.return_value = synced + 21599
+            self.login()
+            self.assertTrue(directory.refresh.wait_idle(2))
+            self.assertEqual(directory.personal.call_count, 1)
+            clock.time.return_value += 1
+            self.login()
+            self.assertTrue(directory.refresh.wait_idle(2))
+            self.assertEqual(directory.personal.call_count, 2)
+        for flag in ('departed_at', 'deleted_at'):
+            with self.identity.db() as db:
+                db.execute(f'UPDATE account SET {flag}=1')
+            self.assertEqual(dict(self.callback(*self.begin())[2])['Location'], '/?dingtalk_error=account')
+            with self.identity.db() as db:
+                db.execute(f'UPDATE account SET {flag}=NULL')
+
+    def test_stale_refresh_fails_safely_and_recovers(self):
+        directory = self.server.dingtalk.directory
+        self.login()
+        self.expire_profile()
+        directory.personal.side_effect = DingTalkError('provider')
+        cookie, _ = self.login()
+        self.assertTrue(directory.refresh.wait_idle(2))
+        account = json.loads(self.req('/platform/session', cookie)[1])
+        self.assertTrue(account['profile_error'])
+        self.assertEqual(account['name'], '测试人员')
+        directory.personal.side_effect = None
+        directory.personal.return_value['name'] = '已更新'
+        self.login()
+        self.assertTrue(directory.refresh.wait_idle(2))
+        account = json.loads(self.req('/platform/session', cookie)[1])
+        self.assertEqual(account['name'], '已更新')
+        self.assertFalse(account['profile_error'])
+
+    def test_background_refresh_cannot_overwrite_newer_data_or_frozen_account(self):
+        directory = self.server.dingtalk.directory
+        self.login()
+        for change in ("profile=json_set(profile,'$.synced',2),name='新资料'", "active=0", "departed_at=1",
+                       "deleted_at=1", "revision=revision+1"):
+            with self.subTest(change=change):
+                self.expire_profile()
+                def update(*args, **kwargs):
+                    with self.identity.db() as db:
+                        db.execute("UPDATE account SET " + change)
+                    return directory.personal.return_value | {'name': '延迟返回'}
+                directory.personal.side_effect = update
+                self.login()
+                self.assertTrue(directory.refresh.wait_idle(2))
+                with self.identity.db() as db:
+                    self.assertEqual(db.execute('SELECT name FROM account').fetchone()[0], '新资料')
+                    db.execute('UPDATE account SET active=1,departed_at=NULL,deleted_at=NULL')
 
     def test_disable_blocks_oauth_but_old_password_flag_does_not(self):
         cookie, _ = self.login()
