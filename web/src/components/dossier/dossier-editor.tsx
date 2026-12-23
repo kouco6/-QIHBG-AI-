@@ -1,14 +1,28 @@
 import {createPortal} from "react-dom"
 import {searchReport} from "./outline"
-import {useMemo,useState,type ComponentProps,useLayoutEffect,useRef} from "react"
+import {useMemo,useState,type ComponentProps,type ReactNode,useLayoutEffect,useRef} from "react"
 import {Select} from "@capability-ui/select"
 import {Table} from "@capability-ui/table"
-import {ArrowDown,ArrowUp,Trash2} from "lucide-react"
+import {Popover,PopoverContent,PopoverTrigger} from "@capability-ui/popover"
+import {ArrowDown,ArrowUp,Trash2,MoreHorizontal,ChevronDown} from "lucide-react"
 import {Button} from "@capability-ui/button"
 import {Input} from "@capability-ui/input"
 import {Textarea} from "@capability-ui/textarea"
 import type {Block,Of} from "@/lib/dossier-schema"
 import s from "./dossier.module.css"
+
+Editor.Actions=function Actions({label,children,text,className}:Readonly<{label:string;children:ReactNode;text?:string;className?:string}>){
+  const [open,toggle]=useState(false)
+  return <Popover open={open} onOpenChange={toggle}>
+    <PopoverTrigger asChild><Button variant="outline" size={text?"content":"icon-sm"} aria-label={label}
+      className={text?"w-13 gap-0 rounded-full text-xs font-normal text-muted-foreground":className}>
+      {text?<>{text}<ChevronDown className="size-3"/></>:<MoreHorizontal/>}
+    </Button></PopoverTrigger>
+    <PopoverContent className={s.cellActions+" flex w-auto gap-1 p-1"} collisionPadding={12} onCloseAutoFocus={e=>e.preventDefault()}
+      onClick={e=>{if((e.target as Element).closest("button"))toggle(false)}}
+      onChange={e=>{if((e.target as Element).matches('input[type="file"]'))toggle(false)}}>{children}</PopoverContent>
+  </Popover>
+}
 
 const charts = {bar:"柱形",grouped_bar:"分组柱形",hbar:"条形",pie:"饼图",line:"折线"}
 const id=()=>crypto.randomUUID()

@@ -44,7 +44,7 @@
 | [底层能力/交互组件/src/ui/page-header.tsx](../底层能力/交互组件/src/ui/page-header.tsx) | — | PageHeader、PageToolbar | 8 |
 | [底层能力/交互组件/src/ui/page-search.tsx](../底层能力/交互组件/src/ui/page-search.tsx) | — | PageSearch | 7 |
 | [底层能力/交互组件/src/ui/page-shell.tsx](../底层能力/交互组件/src/ui/page-shell.tsx) | 列表与分栏骨架 · 统一筛选、批量操作和分页，搭配 SplitWorkspaceShell 添加分类导航 | ListPageShell、ListPageShellProps、SplitWorkspaceShell、SplitWorkspaceShellProps | 1 |
-| [底层能力/交互组件/src/ui/popover.tsx](../底层能力/交互组件/src/ui/popover.tsx) | 浮层 · 轻量筛选及辅助操作面板 | Popover、PopoverAnchor、PopoverContent、PopoverTrigger | 3 |
+| [底层能力/交互组件/src/ui/popover.tsx](../底层能力/交互组件/src/ui/popover.tsx) | 浮层 · 轻量筛选及辅助操作面板 | Popover、PopoverAnchor、PopoverContent、PopoverTrigger | 4 |
 | [底层能力/交互组件/src/ui/project-library.tsx](../底层能力/交互组件/src/ui/project-library.tsx) | — | ProjectLibraryHeader、ProjectLibraryPanel | 4 |
 | [底层能力/交互组件/src/ui/review-record-card.tsx](../底层能力/交互组件/src/ui/review-record-card.tsx) | — | ReviewRecordCard | 1 |
 | [底层能力/交互组件/src/ui/review-stage.tsx](../底层能力/交互组件/src/ui/review-stage.tsx) | — | ReviewStage | 4 |

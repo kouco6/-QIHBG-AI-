@@ -70,7 +70,7 @@ async function exercise(){
           })
         }))
       }
-      for(const [key,label,tool] of [["head:1","列名","删除列"],["1:0","单元格","下移行"]]){
+      for(const [key,label,tool] of [["1:0","单元格","下移行"],["head:1","列名","删除列"]]){
         await table.evaluate(m=>{
           const pane=m.closest("[data-reader]")
           pane.scrollTop+=m.getBoundingClientRect().top-pane.getBoundingClientRect().top
@@ -81,7 +81,32 @@ async function exercise(){
         await cell.locator("textarea").evaluate(el=>el.blur())
         await btn("单元格操作",cell).tap()
         assert(await btn(tool,tools).isEnabled())
-        if(key==="1:0")assert.equal(await tools.locator("input[type=file]").count(),1)
+        if(key==="head:1"){
+          await tools.getByRole("button",{name:/^排序 /}).tap()
+          assert.equal(await cell.getAttribute("aria-sort"),"ascending")
+        }else{
+          assert.equal(await tools.locator("input[type=file]").count(),1)
+          await phone.keyboard.press("Escape")
+        }
+        await tools.waitFor({state:"hidden"})
+      }
+      const sortedCell=table.locator("tbody tr").nth(1).locator("td").first()
+      await btn("单元格",sortedCell).tap()
+      await btn("单元格操作",sortedCell).tap()
+      assert(await btn("下移行",tools).isDisabled())
+      await phone.keyboard.press("Escape")
+      await tools.waitFor({state:"hidden"})
+      await btn("单元格",sortedCell).tap()
+      for(const key of ["Tab","Shift+Tab","Enter"]){
+        await phone.keyboard.press(key)
+        const focused=table.locator("td:has(textarea:focus)")
+        await btn("单元格操作",focused).waitFor()
+        assert.equal(await table.locator("td:not(:has(img)) [aria-label=单元格操作]").count(),1)
+      }
+      await phone.keyboard.press("Escape")
+      for(const item of ["指标","图片"]){
+        await btn(item+"操作",phone).first().tap()
+        await btn("删除"+item,tools).waitFor()
         await phone.keyboard.press("Escape")
         await tools.waitFor({state:"hidden"})
       }
@@ -422,6 +447,15 @@ async function exercise(){
     await splitter.press("ArrowRight")
     assert.equal(Number(await splitter.getAttribute("aria-valuenow")),widthBefore+16)
     await splitter.press("ArrowLeft")
+    const bar=await splitter.boundingBox()
+    await page.mouse.move(bar.x+bar.width/2,bar.y+bar.height/2)
+    await page.mouse.down()
+    try{
+      await splitter.evaluate((el,w)=>el.dispatchEvent(new PointerEvent("pointerup",{bubbles:true,clientX:el.closest("aside").getBoundingClientRect().left+w+.75})),widthBefore)
+      assert.equal(Number(await splitter.getAttribute("aria-valuenow")),widthBefore+1)
+      await page.mouse.move(await splitter.evaluate(el=>el.closest("aside").getBoundingClientRect().left)+widthBefore,bar.y+bar.height/2)
+    }finally{await page.mouse.up()}
+    assert.equal(Number(await splitter.getAttribute("aria-valuenow")),widthBefore)
     await click("退出全屏")
     await click("全屏")
     assert(await btn("退出全屏").evaluate(b=>b.closest("h1")===null&&b.parentElement.parentElement.clientWidth===innerWidth))
@@ -669,6 +703,12 @@ sys.stdout.buffer.write(data.getvalue())
       assert(grid.every((v,i)=>Math.abs(v-beforeGrid[i])<1),JSON.stringify({state,beforeGrid,grid}))
       assert(await page.evaluate(()=>[...CSS.highlights.get("dossier-match")].some(r=>r.getBoundingClientRect().width>0)))
       await click(state)
+    }
+    await readerPane.evaluate(el=>el.scrollTop=0)
+    await page.waitForFunction(()=>!CSS.highlights.has("dossier-match"))
+    for(const action of ["阅读","退出全屏","全屏","编辑"]){
+      await click(action)
+      assert.equal(await page.evaluate(()=>CSS.highlights.has("dossier-match")),false)
     }
     const leadCell=merged.locator('[data-cell="10:0"]')
     await leadCell.evaluate(cell=>{

@@ -10,7 +10,7 @@ import {assetUrl} from "@/lib/dossier-api"
 import {flatten,pictures,type Chapter,type Block,type Of,type Point,type Project,type Asset} from "@/lib/dossier-schema"
 import {Matrix} from "./dossier-matrix"
 import {Photo,type Album} from "./dossier-lightbox"
-import {Flag,ChevronDown,ArrowUp,ArrowDown,ArrowLeft,ArrowRight,Trash2,X,Plus,Pencil,Tag,List,ChartColumn,Table2,Images,Info,Hash} from "lucide-react"
+import {Flag,ArrowUp,ArrowDown,ArrowLeft,ArrowRight,Trash2,X,Plus,Pencil,Tag,List,ChartColumn,Table2,Images,Info,Hash} from "lucide-react"
 import {Switch} from "@capability-ui/switch"
 import {Popover,PopoverContent,PopoverTrigger} from "@capability-ui/popover"
 import {Editor} from "./dossier-editor"
@@ -92,15 +92,10 @@ function Tools({label,index,length,move,horizontal,min=0}:Readonly<{label:string
   })}</>
 }
 function EditTools({compact,point=false,left=false,children}:Readonly<{compact:boolean;point?:boolean;left?:boolean;children:ReactNode}>){
-  const [open,toggle]=useState(false)
   const pos="absolute bottom-full z-10 "+(left?"left-0 ":"right-0 ")
   return <div data-point-tools={point?"":undefined} data-block-tools={point?undefined:""} data-compact={compact}
     className={pos+(compact?"flex":(point?reveal:"opacity-0 group-hover/block:opacity-100 focus-within:opacity-100")+" flex rounded-md bg-card shadow-sm transition-opacity")}>
-    {compact?<Popover open={open} onOpenChange={toggle}>
-      <PopoverTrigger asChild><Button variant="outline" size="content" className="w-13 gap-0 rounded-full text-xs font-normal text-muted-foreground" aria-label={point?"要点操作":"块操作"}>{point?"要点":"块"}<ChevronDown className="size-3"/></Button></PopoverTrigger>
-      <PopoverContent className={s.cellActions+" flex w-auto gap-1 p-1"} collisionPadding={12} onCloseAutoFocus={e=>e.preventDefault()}
-        onClick={e=>{if((e.target as Element).closest("button"))toggle(false)}}>{children}</PopoverContent>
-    </Popover>:children}
+    {compact?<Editor.Actions label={point?"要点操作":"块操作"} text={point?"要点":"块"}>{children}</Editor.Actions>:children}
   </div>
 }
 function Inline({control:c,target,label,value,set,required=false,enter}:Readonly<{enter?:()=>void;control:Controls;target:string;label:string;value:string;set:(v:string)=>void;required?:boolean}>){
@@ -217,6 +212,12 @@ function Points({b,set,control:c}:Readonly<{b:Of<"bullets">;set:(v:Block)=>void;
   }
   return b.items.length?render(b.items,[],items=>set({...b,items})):c.editable?<Button variant="ghost" onClick={()=>{set({...b,items:[{text:""}]});c.activate(target([0]))}}>添加要点</Button>:null
 }
+function ItemTools({compact,label,index,length,move}:Readonly<{compact:boolean;label:"图片"|"指标";index:number;length:number;move:(d:number)=>void}>){
+  const tools=<Tools horizontal label={label} min={label==="指标"?1:0} index={index} length={length} move={move}/>
+  const pos=label==="图片"?"top-1 right-1":"top-0 right-0"
+  return compact?<Editor.Actions label={label+"操作"} className={"absolute "+pos}>{tools}</Editor.Actions>:
+    <div className={reveal+" absolute flex rounded-md bg-card shadow-sm "+(label==="图片"?pos:"-top-2 right-0")}>{tools}</div>
+}
 function Metrics({b,set,control:c,active}:Readonly<{b:Of<"metrics">;set:(v:Block)=>void;control:Controls;active:boolean}>){
   const [focus,choose]=useState("0label")
   return <div className="flex flex-wrap items-stretch gap-3">{b.items.map((v,i)=>
@@ -224,16 +225,14 @@ function Metrics({b,set,control:c,active}:Readonly<{b:Of<"metrics">;set:(v:Block
       {(["label","value","note"] as const).map((k,j)=>{
         const label=["指标名","指标值","可选备注"][j]
         if(k==="note"&&!v.note&&!active)return null
-        return <div key={k} data-tone={j===1?v.tone:undefined} className={j===1?"mt-1 text-2xl font-bold text-foreground tabular-nums":k==="note"?"mt-1":""}>
+        return <div key={k} data-tone={j===1?v.tone:undefined} className={j===1?"mt-1 text-2xl font-bold text-foreground tabular-nums":k==="note"?"mt-1":c.editable&&c.compact?"pr-8":""}>
           {active&&k==="note"?<Editor.Field style={{font:"inherit"}} className={field+" resize-none"} aria-label={label} placeholder={label} raw={v.note??""} autoFocus={focus===i+k}
             save={note=>set({...b,items:replace(b.items,i,{...v,note})})}/>:active?<Input style={{font:"inherit"}} className={field} aria-label={label} placeholder={label} value={v[k]??""} autoFocus={focus===i+k}
             onChange={e=>set({...b,items:replace(b.items,i,{...v,[k]:e.target.value})})}/>:
             c.editable?<Button variant="ghost" size="content" style={{font:"inherit"}} className="block w-full cursor-text rounded-sm border-0 text-left hover:bg-transparent" onClick={()=>{choose(i+k);c.activate(b.id)}}>{v[k]?<Editor.Text value={v[k]} edit/>:<span className={s.placeholder}>{label}</span>}</Button>:<Editor.Text value={v[k]??""}/>}
         </div>
       })}
-      {c.editable&&<div className={reveal+" absolute -top-2 right-0 rounded bg-card shadow-sm"}>
-        <Tools horizontal label="指标" min={1} index={i} length={b.items.length} move={d=>set({...b,items:swap(b.items,i,d)})}/>
-      </div>}
+      {c.editable&&<ItemTools compact={c.compact} label="指标" index={i} length={b.items.length} move={d=>set({...b,items:swap(b.items,i,d)})}/>}
     </div>)}
     {c.editable&&(active||!b.items.length)&&<Button variant="ghost" size="content" className="min-h-16 min-w-28 flex-1 cursor-pointer rounded-lg border border-dashed text-xs text-muted-foreground hover:text-primary"
       aria-label="加指标" onClick={()=>{choose(b.items.length+"label");c.activate(b.id);set({...b,items:[...b.items,{label:"",value:""}]})}}>＋ 加指标</Button>}
@@ -280,9 +279,7 @@ function Gallery({block:b,control:c,active,set,open}:GalleryProps){
       {b.items.map((v,i)=><figure key={i} className="group/item relative shrink-0 snap-start text-center text-sm text-muted-foreground">
         <Photo preview={()=>open(i)} loading="lazy" className="w-full rounded-lg border bg-muted/40 object-contain" src={assetUrl(v.assetId)} alt={v.alt||v.caption||"查看图片"}/>
         <Inline control={c} target={"caption:"+b.id+":"+i} label="图片说明" value={v.caption??""} set={caption=>set({...b,items:replace(b.items,i,{...v,caption})})}/>
-        {c.editable&&<div className={reveal+" absolute top-1 right-1 flex rounded-md bg-card shadow-sm"}>
-          <Tools label="图片" horizontal index={i} length={b.items.length} move={d=>set({...b,items:swap(b.items,i,d)})}/>
-        </div>}
+        {c.editable&&<ItemTools compact={c.compact} label="图片" index={i} length={b.items.length} move={d=>set({...b,items:swap(b.items,i,d)})}/>}
       </figure>)}
       {c.editable&&<label className={"flex min-h-36 w-44 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-dashed text-sm "+(drag?"border-primary bg-muted text-primary":"text-muted-foreground")}
         onDragOver={e=>{e.preventDefault();over(true)}} onDragLeave={()=>over(false)}

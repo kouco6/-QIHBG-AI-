@@ -96,6 +96,7 @@ export function Tree({hidden,query,search,matches,measure,flags,filter,width,res
   const open=expandedAll??(flags?flagOpen:normalOpen),set=flags?setFlagOpen:setNormal
   const panel=useRef<HTMLElement>(null)
   const drag=useRef<{left:number;width:number}|null>(null)
+  const dragWidth=(delta:number)=>Math.max(260,Math.min(580,Math.round(delta)))
   const current=rows.find(r=>r.node.id===active||r.points.some(p=>p.id===active))
   const point=current?.points.find(p=>p.id===active)
   const path=JSON.stringify(current?[...current.parents.map(n=>n.id),...point?[current.node.id,...point.ancestors]:[]]:[])
@@ -232,12 +233,12 @@ export function Tree({hidden,query,search,matches,measure,flags,filter,width,res
       }}
       onPointerMove={e=>{
         if(!drag.current||!e.currentTarget.hasPointerCapture(e.pointerId))return
-        const next=Math.max(260,Math.min(580,Math.round(e.clientX-drag.current.left)))
+        const next=dragWidth(e.clientX-drag.current.left)
         e.currentTarget.style.transform="translateX("+(next-drag.current.width)+"px)"
       }}
       onLostPointerCapture={e=>{drag.current=null;e.currentTarget.style.transform=""}}
       onPointerUp={e=>{
-        if(drag.current)resize(Math.max(260,Math.min(580,e.clientX-drag.current.left)))
+        if(drag.current)resize(dragWidth(e.clientX-drag.current.left))
       }}/>
   </aside>
 }

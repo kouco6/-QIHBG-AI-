@@ -144,15 +144,23 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
   const stop=useRef(0)
   const panel=useRef<HTMLDivElement>(null)
   const anchor=useRef<{el:HTMLElement;y:number;block?:string}|null>(null)
+  function releaseMovedPin(y:number){
+    if(pinnedY.current===null||pinnedY.current===y)return
+    // Keep the hit key stable so leaving a search does not remount the table.
+    pinnedY.current=null
+    stop.current=0
+    CSS.highlights?.delete("dossier-match")
+  }
   function reflow(change:()=>void){
     stop.current=0
     const area=panel.current
+    if(area)releaseMovedPin(area.scrollTop)
     if(area&&area.scrollTop>0){
       const {top,bottom}=area.getBoundingClientRect()
       // The single-table heading splits into two editable titles. Anchor its
       // persistent block when the user is looking at the search result.
-      const table=target&&document.getElementById("chapter-"+target.id)?.querySelector<HTMLElement>('[data-content="table"]')
-      const y=table?.getBoundingClientRect().top
+      const table=target&&(!target.hit?.term||pinnedY.current!==null)&&document.getElementById("chapter-"+target.id)?.querySelector<HTMLElement>('[data-content="table"]')
+      const y=table?table.getBoundingClientRect().top:undefined
       const row=Array.from(area.querySelectorAll<HTMLTableElement>("[data-matrix] table")).find(t=>{
         const rect=t.getBoundingClientRect()
         return rect.top<top&&rect.bottom>top
@@ -177,7 +185,7 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
     }
     const switched=previousMode.current!==edit
     previousMode.current=edit
-    if((switched||point)&&area&&target?.hit?.term){
+    if((switched||point)&&area&&pinnedY.current!==null&&target?.hit?.term){
       const section=document.getElementById("chapter-"+target.id)
       if(section){
         locate(section,target.hit)
@@ -216,8 +224,8 @@ function Workspace({initial,fresh,registerGuard}:WorkspaceProps){
           table.offset=offset
         }
       }
+      releaseMovedPin(y)
       if(performance.now()<stop.current||!anchors.length||pinnedY.current===y)return
-      pinnedY.current=null
       let lo=0,hi=anchors.length
       while(lo<hi){
         const mid=(lo+hi)>>1

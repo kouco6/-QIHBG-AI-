@@ -6,7 +6,7 @@ import {useAction} from "./use-action"
 import {Editor} from "./dossier-editor"
 import {searchReport} from "./outline"
 import {memo,useState,useRef,type KeyboardEvent,type ClipboardEvent} from "react"
-import {ArrowUp,ArrowDown,X,ImagePlus,Settings2,MoreHorizontal} from "lucide-react"
+import {ArrowUp,ArrowDown,X,ImagePlus,Settings2} from "lucide-react"
 import {Popover,PopoverContent,PopoverTrigger} from "@capability-ui/popover"
 import {Switch} from "@capability-ui/switch"
 import {Button} from "@capability-ui/button"
@@ -124,7 +124,7 @@ const MatrixView=memo(function MatrixView({compact,heading,block:b,open,editable
     else return
     if(!rows[r]&&e.key==="Tab")return
     e.preventDefault()
-    if(rows[r])edit(rows[r].i+":"+cols[c])
+    if(rows[r])begin(rows[r].i+":"+cols[c])
     else e.currentTarget.blur()
   }
   function begin(k:string){
@@ -148,10 +148,7 @@ const MatrixView=memo(function MatrixView({compact,heading,block:b,open,editable
   const count=Math.max(1,cols.length-1)+" 列 × "+rows.length+" 行"
   function actions(k:string,tools:React.ReactNode,photo=false){
     if(!(compact&&photo)&&(!active||selected!==k))return tools
-    return <Popover>
-      <PopoverTrigger asChild><Button aria-label="单元格操作" variant="outline" size="icon-sm" className="absolute top-0 right-0 z-1"><MoreHorizontal/></Button></PopoverTrigger>
-      <PopoverContent className={s.cellActions+" flex w-auto gap-1 p-1"} collisionPadding={12} onCloseAutoFocus={e=>e.preventDefault()}>{tools}</PopoverContent>
-    </Popover>
+    return <Editor.Actions label="单元格操作" className="absolute top-0 right-0 z-1">{tools}</Editor.Actions>
   }
   const diffSwitch=b.diffToggle&&<label className="flex items-center gap-2">仅看差异行<Switch checked={diff} onCheckedChange={set}/>
     {diff&&<span>显示 {rows.length} / {b.rows.length} 行</span>}</label>
@@ -163,7 +160,7 @@ const MatrixView=memo(function MatrixView({compact,heading,block:b,open,editable
       {diffSwitch}
     </div>
     <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
-      <div className="order-last flex h-8 w-26 items-center justify-between text-muted-foreground">
+      <div className="order-last ml-auto flex h-8 w-26 items-center justify-between text-muted-foreground">
       {editable?<><span className="sr-only">{count}</span><Popover>
         <PopoverTrigger asChild><Button title={"表格设置 · "+count} className="size-8" size="icon-sm" variant="ghost" aria-label="表格设置"><Settings2/></Button></PopoverTrigger>
         <PopoverContent className="grid w-auto gap-3 text-sm">
