@@ -193,6 +193,26 @@ class DirectoryTests(unittest.TestCase):
         self.assertTrue(self.identity.current(token)['active'])
         self.assertEqual(self.identity.current(token)['profile']['title'],'产品经理')
 
+    def test_missing_optional_fields_and_identity_loss_during_bulk_fetch(self):
+        token = self.login(profile=self.person)
+        directory = self.service.directory
+        raw = {'name': '新姓名', 'userid': 'uid1', 'unionid': 'union1', 'dept_id_list': [12], 'avatar': ''}
+        def provider(token, endpoint, body=None):
+            if endpoint == 'auth/scopes':
+                return {'auth_org_scopes': {'authed_user': ['uid1']}}
+            self.assertEqual(endpoint, 'topapi/v2/user/get')
+            return raw
+        with patch.object(directory, 'token', return_value='test'), patch.object(directory, 'call', side_effect=provider):
+            result = sync(self.identity, self.service, self.cookie)
+            self.assertNotIn('_absent', result['members'][0])
+            self.assertEqual(result['members'][0]['title'], '产品经理')
+            self.assertEqual(self.identity.current(token)['profile']['avatar'], '')
+            raw.pop('unionid')
+            with self.assertRaises(DingTalkError):
+                sync(self.identity, self.service, self.cookie)
+        self.assertFalse(self.identity.current(token)['directory_missing'])
+        self.assertEqual(read(self.identity, self.service, self.cookie)['members'], result['members'])
+
     def test_random_rename_is_idempotent_preserves_sessions_passwords_ownership(self):
         token = self.login(); before = self.identity.current(token)
         with self.identity.db() as db:

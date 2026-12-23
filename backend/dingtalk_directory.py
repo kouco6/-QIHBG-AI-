@@ -23,15 +23,15 @@ def avatar_url(value):
         return ''
 
 
-def member(value):
-    if not isinstance(value, dict) or not text(value.get('userid')) or not text(value.get('name')):
+def member(value, *, require_name=True):
+    if not isinstance(value, dict) or not text(value.get('userid')) or (require_name and not text(value.get('name'))):
         raise DingTalkError('provider')
     if not isinstance(value.get('dept_id_list', []), list):
         raise DingTalkError('provider')
     ids = (str(v) for v in value.get('dept_id_list', []))
     departments = list(dict.fromkeys(v for v in ids if v.isdecimal() and v.strip('0')))[:100]
     return {'userid': text(value['userid']), 'subject': text(value.get('unionid'), 256),
-            'name': text(value['name'], 64), 'avatar': avatar_url(value.get('avatar')),
+            'name': text(value.get('name'), 64), 'avatar': avatar_url(value.get('avatar')),
             'title': text(value.get('title')), 'department_ids': departments, 'departments': []}
 
 
@@ -93,7 +93,7 @@ class Directory:
                         self._cached = None
                 raise _TokenFailure('provider')
         if result.get('errcode') != 0:
-            raise DingTalkError('provider')
+            raise DingTalkError('provider', retryable=result.get('errcode') in (-1, 88, 429, 130101))
         value = result.get('result', result)
         if not isinstance(value, (dict, list)):
             raise DingTalkError('provider')
@@ -142,75 +142,9 @@ class Directory:
         memberships = [known[d] for d in person['department_ids'] if d in known]
         return person | {'departments': with_paths(memberships, list(known.values()))}
 
-    def fetch(self):
-        token = self.token()
-        scopes = self.call(token, 'auth/scopes')
-        scope = scopes.get('auth_org_scopes')
-        if not isinstance(scope, dict):
-            raise DingTalkError('provider')
-        if any(not isinstance(scope.get(k, []), list) for k in ('authed_dept', 'authed_user', 'authed_role')):
-            raise DingTalkError('provider')
-        pending = list(scope.get('authed_dept', []))
-        if scopes.get('auth_org_type') == 1:
-            pending.append(1)
-        departments, people = {}, {}
-        while pending:
-            dept = str(pending.pop(0))
-            if dept in departments:
-                continue
-            if not dept.isdigit() or len(departments) >= 2000:
-                raise DingTalkError('provider')
-            body = {'dept_id': int(dept), 'language': 'zh_CN'}
-            detail = self.call(token, 'topapi/v2/department/get', body)
-            if not text(detail.get('name')):
-                raise DingTalkError('provider')
-            departments[dept] = {'id': dept, 'name': text(detail['name']), 'parent_id': _parent_id(detail)}
-            children = self.call(token, 'topapi/v2/department/listsub', body)
-            if not isinstance(children, list):
-                raise DingTalkError('provider')
-            pending.extend(c.get('dept_id') for c in children if isinstance(c, dict))
-            cursor, seen = 0, set()
-            while True:
-                page = self.call(token, 'topapi/v2/user/list', body | {'cursor': cursor, 'size': 100})
-                if not isinstance(page, dict) or not isinstance(page.get('list'), list):
-                    raise DingTalkError('provider')
-                for raw in page['list']:
-                    person = member(raw)
-                    old = people.get(person['userid'])
-                    person['department_ids'] = list(dict.fromkeys((old or {}).get('department_ids', []) + person['department_ids'] + [dept]))
-                    people[person['userid']] = person
-                if not page.get('has_more'):
-                    break
-                cursor = page.get('next_cursor')
-                if type(cursor) is not int or cursor in seen or len(seen) > 1000:
-                    raise DingTalkError('provider')
-                seen.add(cursor)
-        for userid in scope.get('authed_user', []):
-            if str(userid) not in people:
-                person = member(self.call(token, 'topapi/v2/user/get', {'userid': str(userid), 'language': 'zh_CN'}))
-                people[person['userid']] = person
-        if scope.get('authed_role'):
-            # Do not silently erase a role-authorized directory we did not enumerate.
-            raise DingTalkError('provider')
-        # Department lists can omit avatar/title. Read each unique member's official
-        # detail once, retaining memberships discovered through all authorized pages.
-        for userid, listed in list(people.items()):
-            detail = member(self.call(token, 'topapi/v2/user/get', {'userid': userid, 'language': 'zh_CN'}))
-            if detail['userid'] != userid or (listed['subject'] and detail['subject'] != listed['subject']):
-                raise DingTalkError('provider')
-            detail['department_ids'] = list(dict.fromkeys(detail['department_ids'] + listed['department_ids']))
-            people[userid] = detail
-        for department in departments.values():
-            visited, current = set(), department['id']
-            while current in departments:
-                if current in visited:
-                    raise DingTalkError('provider')
-                visited.add(current)
-                current = departments[current]['parent_id']
-        # Only readable nodes are named. Missing ancestors remain multiple roots.
-        for person in people.values():
-            person['departments'] = with_paths([departments[d] for d in person['department_ids'] if d in departments], list(departments.values()))
-        return {'departments': list(departments.values()), 'members': list(people.values())}
+    def fetch(self, progress=None):
+        from dingtalk_fetch import DirectoryFetch
+        return DirectoryFetch(self, progress).run()
 
 
 def with_paths(memberships, departments):
@@ -316,20 +250,36 @@ def sync(identity, service, cookie):
     with identity.db() as db:
         identity._admin(db, cookie)
     directory = service.directory
+    c = service.config
+    if not c:
+        raise DingTalkError('disabled')
     if not directory.lock.acquire(blocking=False):
         raise ValueError('正在同步钉钉，请稍后刷新。')
     try:
         snapshot = directory.fetch()
-        c = service.config
         with identity.db() as db:
             db.execute('BEGIN IMMEDIATE')
+            if c != service.config:
+                raise DingTalkError('provider')
             actor = identity._admin(db, cookie)  # Recheck live privileges after network I/O.
             from personnel import upsert_member, member_id, audit, encode
             previous = {r['id']: dict(r) for r in db.execute('SELECT * FROM personnel_member WHERE corp=? AND client=?', (c.corp_id, c.client_id))}
+            verified = {row['subject']: row for row in previous.values() if row['subject']}
+            known_ids = {row['userid'] for row in verified.values()}
             db.execute('UPDATE personnel_member SET missing=1 WHERE corp=? AND client=?', (c.corp_id, c.client_id))
             summary = {'departments': len(snapshot['departments']), 'members': len(snapshot['members']), 'new_members': 0, 'changed_members': 0, 'missing_members': 0, 'returned_members': 0, 'frozen_skipped': 0}
             found = set()
             for p in snapshot['members']:
+                if not p['subject'] and p['userid'] in known_ids:
+                    raise DingTalkError('provider')
+                absent = p.pop('_absent', ())
+                if absent and p['subject']:
+                    linked = identity.dingtalk_account(db, c.corp_id, c.client_id, p['subject'])
+                    saved = linked or verified.get(p['subject'])
+                    if saved:
+                        fields = json.loads(saved['profile'])
+                        for field in absent:
+                            p[field] = fields.get(field, '')
                 p['departments'] = with_paths(p.get('departments', []), snapshot['departments'])
                 mid = upsert_member(db, c.corp_id, c.client_id, p, int(time.time())); found.add(mid)
                 old = previous.get(mid)
@@ -352,9 +302,8 @@ def sync(identity, service, cookie):
             db.execute('INSERT INTO personnel_sync VALUES (?,?,?) ON CONFLICT(corp,client) DO UPDATE SET summary=excluded.summary', (c.corp_id, c.client_id, encode(summary)))
             audit(db, actor, {'id': 'directory', 'name': '钉钉通讯录', 'login': ''}, '同步通讯录', {}, summary)
     except DingTalkError:
-        if service.config:
+        if c == service.config:
             with identity.db() as db:
-                c = service.config
                 db.execute('UPDATE dingtalk_directory SET error=? WHERE corp=? AND client=?',
                            ('本次同步失败，已保留上次成功资料。请检查通讯录权限和数据范围后重试。', c.corp_id, c.client_id))
                 from personnel import audit
