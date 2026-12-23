@@ -418,8 +418,10 @@
 | [web/src/lib/reviews.ts](../web/src/lib/reviews.ts) | Minutes、MinutesEdit、PlanningCenterSnapshot、PlanningCenterSnapshotFile、REVIEW_API、Review、ReviewRow、Workflow、WorkflowInfo、dimensionNames、levelName、reviewPost、stageName、statusName |
 | [web/src/lib/scorecard-excel.ts](../web/src/lib/scorecard-excel.ts) | fromBook、toBook |
 | [web/src/lib/scorecard-export.ts](../web/src/lib/scorecard-export.ts) | compatible、defaults、offline |
+| [web/src/lib/scorecard-images.ts](../web/src/lib/scorecard-images.ts) | checkPhoto、imageBudget、photoBytes、photoError、photoLimit、totalError |
 | [web/src/lib/scorecard-import.ts](../web/src/lib/scorecard-import.ts) | ImportData、backupFormat、blank、combine、empty、mergeRows、metric、numberField、parseJson、validatePreview |
 | [web/src/lib/scorecard-math.ts](../web/src/lib/scorecard-math.ts) | categoryFor、counted、different、display、moveBranch、outline、ranking、raw、score、subtree、vendorLabel |
+| [web/src/lib/scorecard-preview.ts](../web/src/lib/scorecard-preview.ts) | validatePreview |
 | [web/src/lib/scorecard-report.ts](../web/src/lib/scorecard-report.ts) | ReportData、analyze、summaryText |
 | [web/src/lib/scorecard.ts](../web/src/lib/scorecard.ts) | Cell、Edit、Meta、Metric、Profile、Project、Section、Sheet、Vendor、Version、cards、categories、categoryFor、counted、dateLabel、depths、different、display、documentSchema、kinds、modes、moveBranch、options、outline、ranking、raw、route、rules、score、states、subtree、uid、vendorLabel |
 | [web/src/lib/task-progress.ts](../web/src/lib/task-progress.ts) | ProgressDetail、ProgressRow、Publication、dateText、pausedDays、progressGroup、progressStage、taskDate、taskOutcome、timingName |

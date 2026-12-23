@@ -4,10 +4,11 @@ import {blank,empty,metric,numberField,type ImportData} from "./scorecard-import
 
 const tag=(s:string)=>s?.includes("控标")?"控标":s?.includes("应标")?"应标":"常规"
 function status(s:string){
+  if(/^(?:n\/a|na|not sure|--?|—)$/i.test(s))return "不确定"
   if(!s||/^(不确定|未知|unknown|⭕|❓|\?)/i.test(s))return "不确定"
   if(/^(部分|半钩|partial|◩|◐|⚠)/i.test(s))return "部分具备"
-  if(/^(不具备|无|否|no|n|0|false|❌|×)/i.test(s))return "不具备"
-  if(/^(具备|有|是|yes|y|1|true|✅|✓)/i.test(s))return "具备"
+  if(/^(不具备|无|否|(?:no|n|0|false)$|❌|×)/i.test(s))return "不具备"
+  if(/^(具备|有|是|(?:yes|y|1|true)$|✅|✓)/i.test(s))return "具备"
   throw Error("无法识别功能状态「"+s.slice(0,40)+"」。")
 }
 export function fromBook(input:ArrayBuffer,name:string):ImportData{
@@ -25,7 +26,11 @@ export function fromBook(input:ArrayBuffer,name:string):ImportData{
     const level=/^[一二三四五]级(功能|维度|层级)?$/
     const h=rows.slice(0,8).findIndex(row=>row.filter(v=>level.test(v)).length>=3)
     if(h<0)throw Error(title+" 未识别到一级、二级、三级等层级表头。")
-    const head=rows[h],sub=rows[h+1]??[]
+    const head=rows[h],dimension=Math.max(0,head.indexOf("维度"))
+    const kindOf=(s:string)=>/性能/.test(s)?"性能":/AI|智慧/i.test(s)?"AI智慧力":/功能/.test(s)?"功能":undefined
+    const start=rows.findIndex((r,i)=>i>h&&kindOf(r[dimension]))
+    const metadata=rows.slice(h+1,start<0?undefined:start)
+    const sub=metadata[0]??[]
     const levels=head.flatMap((s,i)=>level.test(s)?[i]:[])
     const meta=head.findIndex(v=>/默认功能类型|控标.*应标|应标方案|佐证|优劣势|^备注$/.test(v))
     const end=meta<0?head.length:meta
@@ -33,30 +38,32 @@ export function fromBook(input:ArrayBuffer,name:string):ImportData{
     if(!cols.length||cols.length>60)throw Error(title+" 未识别到有效厂家列。")
     const section=empty(title)
     const counts=new Map<string,number>()
-    const modern=sub.some(v=>/具备属性|实测值/.test(v))
+    const modelRow=metadata.find(r=>r[0]==="产品型号")??metadata.find(r=>
+      (!r[0]||/^(?:对标)?型号$/.test(r[0]))&&!r.some(v=>/具备属性|实测值|常规状态|得分|功能类型/.test(v))
+      &&!r[1])
     const vendors=cols.map((col,i)=>{
       const label=head[col],nth=counts.get(label)??0
       counts.set(label,nth+1)
       const key=JSON.stringify([label,nth])
       const id=identities.get(key)??uid()
-      const model=modern?(rows[h+2]?.[0]==="产品型号"?rows[h+2][col]:""):sub[col]??""
+      const model=modelRow?.[col]??""
       if(!identities.has(key)){
         group.vendors.push({id,name:label,model:index?"":model,ours:!group.vendors.length})
         identities.set(key,id)
       }
       const next=cols[i+1]??end
       const find=(re:RegExp)=>sub.findIndex((v,n)=>n>=col&&n<next&&re.test(v))
-      const info=(re:RegExp)=>rows.slice(h+1,h+9).find(r=>re.test(r[0])||re.test(r[1]))?.[col]
+      const info=(re:RegExp)=>metadata.find(r=>re.test(r[0])||re.test(r[1]))?.[col]
       section.profiles??={}
       section.profiles[id]={model:index?model:undefined,bid:info(/^标书价格/),cost:info(/^成本价格/),ecommerce:info(/^电商价格/),sales:info(/^销量分析/),technology:info(/^技术先进性/)}
       return {id,col,category:find(/常规状态|功能类型|单位/),points:find(/得分|评分/),note:find(/备注/)}
     })
     const path:Metric[]=[]
     let kind:Metric["kind"]|undefined
-    for(const line of rows.slice(h+(modern?2:1))){
-      const label=line[head.indexOf("维度")>=0?head.indexOf("维度"):0]
+    for(const line of start<0?[]:rows.slice(start)){
+      const label=line[dimension]
       if(label){
-        const next=/性能/.test(label)?"性能":/AI|智慧/i.test(label)?"AI智慧力":/功能/.test(label)?"功能":undefined
+        const next=kindOf(label)
         if(!next&&kind&&levels.some(i=>line[i]))throw Error(title+" 存在无法识别的维度「"+label+"」。")
         if(next!==kind)path.length=0
         kind=next
@@ -124,7 +131,8 @@ export function toBook(doc:Sheet){
     }
     const sheet=utils.aoa_to_sheet(rows)
     sheet["!cols"]=Array.from({length:10+vendors.length*4},()=>({wch:18}))
-    const base=s.name.replace(/[\\/?*[\]:]/g,"_").slice(0,26)
+    const cleaned=s.name.replace(/[\\/?*[\]:]/g,"_").replace(/^[\s']+|[\s']+$/g,"").slice(0,26).replace(/[\s']+$/g,"")
+    const base=!cleaned||/^history$/i.test(cleaned)?"分组"+(index+1):cleaned
     let title=base,n=1
     while(book.SheetNames.some(t=>t.toLowerCase()===title.toLowerCase()))title=base+"-"+(++n)
     utils.book_append_sheet(book,sheet,title)

@@ -34,7 +34,8 @@ def extract(doc):
         if match[2] == 'png':
             valid = data.startswith(b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR') and data.endswith(b'IEND\xaeB\x60\x82')
         else:
-            valid = data.startswith(b'\xff\xd8\xff') and data.endswith(b'\xff\xd9')
+            # Some cameras pad the JPEG after EOI. Keep all bytes for hashing and quota.
+            valid = data.startswith(b'\xff\xd8\xff') and data.rstrip(b'\0').endswith(b'\xff\xd9')
         check(valid, '图片格式与内容不符。')
         digest = hashlib.sha256(data).hexdigest()
         obj[key] = digest

@@ -1,33 +1,37 @@
-import {useState} from "react"
+import {useState,type Dispatch,type SetStateAction} from "react"
 import {Button} from "@capability-ui/button"
 import {Input} from "@capability-ui/input"
 import {Checkbox} from "@capability-ui/checkbox"
 import {depths,kinds,type Profile,type Section} from "@/lib/scorecard"
+import {checkPhoto,photoBytes,photoLimit,photoError,totalError} from "@/lib/scorecard-images"
 
 interface PhotoProps {
+  budget:number
   label:string
   value?:string
   change:(value?:string)=>void
 }
-function Photo({label,value,change}:PhotoProps){
+function Photo({budget,label,value,change}:PhotoProps){
   const [error,fail]=useState("")
   const [busy,wait]=useState(false)
   async function pick(file:File){
     wait(true)
     fail("")
     try{
-      if(!["image/png","image/jpeg"].includes(file.type)||file.size>2*1024*1024)throw Error()
+      if(!["image/png","image/jpeg"].includes(file.type)||file.size>photoLimit)throw Error(photoError)
+      if(file.size>budget)throw Error(totalError)
       const source=await new Promise<string>((resolve,reject)=>{
         const reader=new FileReader()
         reader.onload=()=>resolve(String(reader.result))
         reader.onerror=reject
         reader.readAsDataURL(file)
       })
+      checkPhoto(source)
       const img=new Image()
       img.src=source
       await img.decode()
       change(source)
-    }catch{fail("请选择 2 MB 以内的 PNG 或 JPEG 图片。")}
+    }catch(e){fail(e instanceof Error&&e.name==="Error"?e.message:photoError)}
     finally{wait(false)}
   }
   return <div className="grid min-w-0 gap-1" aria-busy={busy}>
@@ -38,22 +42,23 @@ function Photo({label,value,change}:PhotoProps){
     }}/></label>
     {busy&&<span role="status">正在读取…</span>}
     {value&&<div className="flex items-center gap-2"><img className="size-16 rounded border object-contain" src={value} alt={label}/>
-      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>change()}>移除{label}</Button></div>}
+      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>{fail("");change()}}>移除{label}</Button></div>}
     {error&&<p role="alert" className="text-destructive">{error}</p>}
   </div>
 }
 const fields={bid:"标书价格",cost:"成本价格",ecommerce:"电商价格",sales:"销量分析",technology:"技术先进性"}
 interface MaterialsProps {
   profile:Profile
-  change:(p:Profile)=>void
+  budget:number
+  change:Dispatch<SetStateAction<Profile>>
   logo?:string
   setLogo:(value?:string)=>void
 }
-export function Materials({profile,change,logo,setLogo}:MaterialsProps){
+export function Materials({budget,profile,change,logo,setLogo}:MaterialsProps){
   return <>
     <div className="grid gap-2 sm:grid-cols-2">
-      <Photo label="产品图片" value={profile.image} change={image=>change({...profile,image})}/>
-      <Photo label="厂家 Logo" value={logo} change={setLogo}/>
+      <Photo budget={budget-photoBytes(logo)} label="产品图片" value={profile.image} change={image=>change(p=>({...p,image}))}/>
+      <Photo budget={budget-photoBytes(profile.image)} label="厂家 Logo" value={logo} change={setLogo}/>
     </div>
     <p className="text-xs text-muted-foreground">PNG 或 JPEG，单张最多 2 MB，整表最多 16 MB。Logo 在当前模式共用。</p>
     <details><summary className="cursor-pointer text-primary">价格与产品资料</summary>

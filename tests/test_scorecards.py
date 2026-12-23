@@ -67,6 +67,28 @@ class ScorecardTests(unittest.TestCase):
         self.change('revert', 3, 2)
         self.assertEqual(self.db.read('a', self.pid)['document']['single'], doc['single'])
 
+    def test_jpeg_padding_format_and_combined_image_budget(self):
+        import base64
+        jpeg = b'\xff\xd8\xff\xe0\x00\x02\xff\xd9\0\0'
+        logo = 'data:image/jpeg;base64,' + base64.b64encode(jpeg).decode()
+        doc = blank('single')
+        for mode in ('single', 'system'):
+            doc[mode]['vendors'] = [dict(id=uuid4().hex, name=mode, model='', ours=True, logo=logo)]
+        with patch('scorecard_assets.TOTAL_LIMIT', 2 * len(jpeg) - 1):
+            with self.assertRaises(ScorecardError) as error:
+                self.change('save', document=doc)
+            self.assertEqual(error.exception.status, 413)
+        for bad in (logo.replace('jpeg', 'png'), 'data:image/jpeg;base64,/9j/AA=='):
+            doc['single']['vendors'][0]['logo'] = bad
+            with self.assertRaises(ScorecardError):
+                self.change('save', document=doc)
+        doc['single']['vendors'][0]['logo'] = logo
+        with patch('scorecard_assets.TOTAL_LIMIT', 2 * len(jpeg)):
+            self.change('save', document=doc)
+        saved = self.db.read('a', self.pid)
+        self.assertEqual(saved['revision'], 2)
+        self.assertEqual(saved['document'], doc)
+
     def test_retry_and_concurrency(self):
         self.assertEqual(self.db.write('a', 'create', self.create)['id'], self.pid)
         with self.assertRaises(ScorecardError):

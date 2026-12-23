@@ -139,13 +139,24 @@ async function run(){
     await page.getByRole("switch",{name:"仅看不同"}).click()
     await page.locator("th [data-record]").first().click()
     const png=Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da6364f80f00010501012718e3660000000049454e44ae426082","hex")
-    for(const label of ["产品图片","厂家 Logo"]){
-      await modal.getByLabel(label,{exact:true}).setInputFiles({name:"test.png",mimeType:"image/png",buffer:png})
-      await modal.getByAltText(label).waitFor()
-    }
+    const photo=modal.getByLabel("产品图片",{exact:true})
+    await photo.setInputFiles({name:"test.jpg",mimeType:"image/jpeg",buffer:png})
+    await modal.getByText(/图片格式与内容不符/).waitFor()
+    assert.equal(await modal.getByAltText("产品图片").count(),0)
+    await page.screenshot({path:shots+"/invalid-image.png",animations:"disabled"})
+    const jpeg=await page.evaluate(()=>document.createElement("canvas").toDataURL("image/jpeg").split(",")[1])
+    const padded=Buffer.concat([Buffer.from(jpeg,"base64"),Buffer.alloc(20)])
+    await photo.setInputFiles({name:"test.jpg",mimeType:"image/jpeg",buffer:padded})
+    await modal.getByAltText("产品图片").waitFor()
+    await modal.getByLabel("厂家 Logo",{exact:true}).setInputFiles({name:"test.png",mimeType:"image/png",buffer:png})
+    await modal.getByAltText("厂家 Logo").waitFor()
     await modal.getByText("价格与产品资料").click()
     await fill("成本价格","内部成本仅测试")
+    const auto=page.waitForResponse(r=>r.request().method()==="PATCH"&&r.url()===api)
     await confirm()
+    assert.equal((await auto).status(),200)
+    const saved=(await get()).document.single
+    assert.equal(saved.sections[0].profiles[saved.vendors[0].id].image,"data:image/jpeg;base64,"+padded.toString("base64"))
     await click("声序 S32 · 回声消除 · 具备")
     await fill("备注与依据","私密备注仅测试")
     await fill("佐证材料","内部佐证仅测试")
@@ -352,7 +363,15 @@ async function run(){
     await save()
     await click("返回跑分表库")
     await click("导入跑分表")
-    await modal.getByLabel("选择文件").setInputFiles(backup)
+    const uploader=modal.getByLabel("选择文件")
+    const invalid=JSON.parse(backup.buffer)
+    invalid.document.single.sections[0].rows[0].cells[invalid.document.single.vendors[0].id]={value:"部分具备",score:11,note:""}
+    await uploader.setInputFiles({...backup,buffer:Buffer.from(JSON.stringify(invalid))})
+    await modal.getByText(/分数须在 0 到/).waitFor()
+    assert.equal(await uploader.inputValue(),"")
+    assert.equal(await btn("确认导入",modal).count(),0)
+    await page.screenshot({path:shots+"/invalid-preview.png",animations:"disabled"})
+    await uploader.setInputFiles(backup)
     await click("确认导入")
     await btn("添加竞品").waitFor()
     assert.notEqual(page.url(),detail)
@@ -391,7 +410,51 @@ async function run(){
     await modal.getByText(/系统 · 2 家 · 2 项指标/).waitFor()
     await modal.getByText(/我方 2 分/).waitFor()
     await click("取消",modal)
-    console.log("multi-sheet, identical main and sub definitions, omitted values, append and other-mode isolation OK")
+    const copy=structuredClone(after)
+    copy.system.vendors=[{id:require("node:crypto").randomUUID().replaceAll("-",""),name:"同源厂家",model:"",ours:true}]
+    copy.system.sections[1].name="改名的子系统"
+    for(const s of copy.system.sections){
+      s.profiles={}
+      for(const row of s.rows)row.cells={}
+    }
+    await applyFile({...backup,buffer:Buffer.from(JSON.stringify({schema:"qihbg-scorecard/v1",document:copy}))},"追加竞品")
+    const appended=(await imported()).document
+    assert.equal(appended.system.sections.length,3)
+    assert.equal(appended.system.vendors.length,3)
+    assert.notEqual(appended.system.sections[2].rows[0].id,after.system.sections[1].rows[0].id)
+    assert.deepEqual(appended.single,before)
+    console.log("padded JPEG autosave, retry upload, multi-sheet, same-source append and other-mode isolation OK")
+    const freshId=()=>require("node:crypto").randomBytes(16).toString("hex")
+    const full=Buffer.alloc(2*1024*1024)
+    padded.copy(full)
+    const logo="data:image/jpeg;base64,"+full.toString("base64")
+    const quota=structuredClone(appended)
+    for(const group of [quota.single,quota.system]){
+      group.vendors=Array.from({length:4},(_,i)=>({id:freshId(),name:"测试厂家"+i,logo,model:"",ours:i===0}))
+      group.sections=[{id:freshId(),name:"容量测试",rows:[]}]
+    }
+    const created=await page.request.post(fixture.url+path,{headers:{Origin:fixture.url},data:{
+      action:"import",document:quota,requestId:freshId(),name:"图片限额测试"
+    }})
+    assert.equal(created.status(),201)
+    const quotaId=(await created.json()).id
+    await page.goto(url+"/"+quotaId)
+    await page.getByText("我方 · 测试厂家0",{exact:true}).click({timeout:20000})
+    await photo.setInputFiles({name:"test.png",mimeType:"image/png",buffer:png})
+    await modal.getByText(/整表图片合计最多/).waitFor()
+    assert.equal(await modal.getByAltText("产品图片").count(),0)
+    await page.screenshot({path:shots+"/image-budget.png",animations:"disabled"})
+    await click("移除厂家 Logo",modal)
+    await photo.setInputFiles({name:"test.png",mimeType:"image/png",buffer:png})
+    await modal.getByAltText("产品图片").waitFor()
+    await confirm()
+    await save()
+    await page.reload()
+    await page.getByText("我方 · 测试厂家0",{exact:true}).click({timeout:20000})
+    assert.equal(await modal.getByAltText("厂家 Logo").count(),0)
+    assert.equal(await modal.getByAltText("产品图片").count(),1)
+    await click("取消",modal)
+    console.log("16 MB across modes, rejection before edit, replacement and reload OK")
     await page.route("**/platform/session",async route=>{
       const response=await route.fetch()
       await route.fulfill({response,json:{...await response.json(),modules:["capabilities"]}})

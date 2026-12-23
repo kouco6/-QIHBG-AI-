@@ -1,4 +1,4 @@
-import {useRef,useState} from "react"
+import {useMemo,useRef,useState} from "react"
 import {Button} from "@capability-ui/button"
 import {Checkbox} from "@capability-ui/checkbox"
 import {Input} from "@capability-ui/input"
@@ -55,11 +55,12 @@ export function ImportForm({current,warning,close,done,conflict,refresh}:ImportP
     }catch(e){fail(e instanceof Error&&e.name==="Error"?e.message:"文件结构、图片或字段无效，请检查导出版本。")}
     finally{wait(false)}
   }
-  let doc:Sheet|undefined,problem=""
-  if(file){
-    try{doc=create||!current?file.doc:combine(file.doc,current.document,strategy===strategies[2])}
-    catch(e){problem=(e as Error).message}
-  }
+  const base=current?.document
+  const {doc,problem}=useMemo(()=>{
+    if(!file||create||!base)return {doc:file?.doc}
+    try{return {doc:combine(file.doc,base,strategy===strategies[2])}}
+    catch(e){return {problem:(e as Error).message}}
+  },[base,create,file,strategy])
   async function apply(){
     if(!file||!doc||busy)return
     if(create&&!name.trim()){fail("请填写名称。");return}
@@ -85,6 +86,7 @@ export function ImportForm({current,warning,close,done,conflict,refresh}:ImportP
     <p className="text-xs text-muted-foreground">1 选择文件　/　2 核对数据　/　3 确认写入</p>
     <label hidden={step}>选择文件<Input type="file" accept=".json,.xlsx,.xls" onChange={e=>{
       const f=e.target.files?.[0]
+      e.target.value=""
       if(f)void read(f)
     }}/></label>
     {busy&&<p role="status">{file?"正在写入…":"正在解析文件…"}</p>}

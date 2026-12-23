@@ -5,6 +5,7 @@ import {Switch} from "@capability-ui/switch"
 import {Textarea} from "@capability-ui/textarea"
 import {Button} from "@capability-ui/button"
 import {categories,options,rules,states,subtree,uid,vendorLabel,type Cell,type Edit,type Metric,type Section,type Sheet,type Vendor} from "@/lib/scorecard"
+import {imageBudget,photoBytes,totalError} from "@/lib/scorecard-images"
 import {Materials,Levels} from "./profile"
 import {Form} from "./form"
 
@@ -36,6 +37,7 @@ export function Editor({target:t,doc,section,edit,close,warning,readOnly}:Editor
   const cell=t.type==="cell"?t.row.cells[t.vendor.id]:undefined
   const [name,setName]=useState(row?.name??("item" in t?t.item?.name:"")??"")
   const main=section.id===group.sections[0].id
+  const budget=t.type==="vendor"?imageBudget(doc,v?.logo,v&&section.profiles?.[v.id]?.image):0
   const [profile,setProfile]=useState((v&&section.profiles?.[v.id])??{})
   const [logo,setLogo]=useState(v?.logo)
   const [model,setModel]=useState((main?v?.model:profile.model)??"")
@@ -84,6 +86,7 @@ export function Editor({target:t,doc,section,edit,close,warning,readOnly}:Editor
       commit((_,g)=>{getSection(g).rows.find(r=>r.id===t.row.id)!.cells[t.vendor.id]=next})
     }else if(!trimmed&&!remove)fail("名称不能为空。")
     else if(t.type==="vendor"){
+      if(!remove&&photoBytes(profile.image)+photoBytes(logo)>budget)return fail(totalError)
       if(!v&&group.vendors.length>=60)return fail("每种模式最多 60 家。")
       commit((_,g)=>{
         if(remove){
@@ -162,7 +165,7 @@ export function Editor({target:t,doc,section,edit,close,warning,readOnly}:Editor
     {t.type==="vendor"&&<>
       {named(name,setName,"厂家名称")}
       <label>产品型号<Input maxLength={100} value={model} onChange={e=>setModel(e.target.value)}/></label>
-      <Materials profile={profile} change={setProfile} logo={logo} setLogo={setLogo}/>
+      <Materials budget={budget} profile={profile} change={setProfile} logo={logo} setLogo={setLogo}/>
       <label className="flex items-center gap-2"><Switch checked={ours} onCheckedChange={setOurs} disabled={v?.ours||!group.vendors.length}/>设为我方</label>
     </>}
     {t.type==="section"&&named(name,setName,"子系统名称")}
