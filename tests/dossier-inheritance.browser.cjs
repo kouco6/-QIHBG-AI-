@@ -25,36 +25,54 @@ async function json(response,status=200){
   assert.equal(response.status(),status,new URL(response.url()).pathname)
   return response.json()
 }
+async function importProject(client,title){
+  const options=encodeURIComponent(JSON.stringify({key:key(),type:"single",name:title}))
+  const created=await json(await client.post(api+"/import",{
+    headers:{...headers,"X-Import":options},data:fs.readFileSync(sample)
+  }),201)
+  return created.project
+}
 before(async()=>{
   browser=await chromium.launch({channel:"chrome"})
   const setup=await browser.newContext()
   const client=setup.request
   const login=await client.post(url+"/platform/login",{headers,data:{login:planner.login,password:planner.password}})
   assert.equal(login.status(),200)
-  const options=encodeURIComponent(JSON.stringify({key:key(),type:"single",name}))
-  const created=await json(await client.post(api+"/import",{
-    headers:{...headers,"X-Import":options},data:fs.readFileSync(sample)
-  }),201)
-  endpoint=api+"/"+created.project
-  route=url+"/#planning/research/"+created.project
+  const id=await importProject(client,name)
+  endpoint=api+"/"+id
+  route=url+"/#planning/research/"+id
   const read=async()=> (await json(await client.get(endpoint,{headers}))).project
   project=await read()
   assert.equal(project.nodes.length,52)
   assert.equal(project.assets.length,179)
   assert.equal(project.nodes.filter(n=>n.flag).length,17)
   assert(project.nodes.some(n=>n.title==="规划建议总结"&&n.flag))
-  await json(await client.patch(endpoint,{headers,data:{revision:project.revision,nodes:project.nodes,summary,key:key()}}))
-  project=await read()
+  async function update(text){
+    await json(await client.patch(endpoint,{headers,data:{revision:project.revision,nodes:project.nodes,summary:text,key:key()}}))
+    project=await read()
+    assert.equal(project.summary,text)
+  }
   const checkpoint=async label=>(await json(await client.post(endpoint+"/history",{
     headers,data:{revision:project.revision,action:"manual",label,key:key()}
   }))).id
+  await update("甲节点专属摘要")
   first=await checkpoint("节点甲")
+  await update("乙节点专属摘要")
   second=await checkpoint("节点乙")
+  await update(summary)
   assert(first&&second&&first!==second)
   session=await setup.storageState()
   await setup.close()
 })
-after(async()=>{await browser?.close()})
+after(async()=>{
+  try{
+    if(session){
+      const context=await browser.newContext({storageState:session})
+      const current=await json(await context.request.get(endpoint,{headers}))
+      assert.deepEqual(current.project,project,"共享项目被场景改写")
+    }
+  }finally{await browser?.close()}
+})
 
 async function settle(page){
   await page.evaluate(async()=>{
@@ -67,14 +85,19 @@ async function open(page,suffix=""){
   await page.locator(chapters).first().waitFor({state:"attached"})
   await settle(page)
 }
-function scenario(id,title,run,{width=1440,touch=false,suffix=""}={}){
+function scenario(id,title,run,{width=1440,touch=false,suffix="",autoOpen=true}={}){
   test(id+" "+title,async()=>{
     const page=await browser.newPage({storageState:session,viewport:{width,height:900},hasTouch:touch,isMobile:touch,reducedMotion:"reduce"})
     page.setDefaultTimeout(7000)
     const errors=[]
     page.on("pageerror",e=>errors.push(e.name))
+    // Setup uses APIRequestContext. No browser interaction may mutate the shared fixture.
+    await page.route(endpoint+"**",route=>{
+      const method=route.request().method()
+      return ["GET","HEAD"].includes(method)?route.continue():route.abort()
+    })
     try{
-      await open(page,suffix)
+      if(autoOpen)await open(page,suffix)
       await run(page)
       assert.deepEqual(errors,[])
     }catch(e){
@@ -114,10 +137,15 @@ for(const width of [1440,1024,390])for(const theme of ["light","dark"]){
       const icon=row.querySelector('[aria-label="红旗"][aria-pressed=true] svg')
       if(!icon)return []
       const range=document.createRange()
-      range.selectNodeContents(row.querySelector("h2"))
+      const walker=document.createTreeWalker(row.querySelector("h2"),NodeFilter.SHOW_TEXT)
+      let node
+      while((node=walker.nextNode())&&!node.textContent.trim()){}
+      if(!node)return [{visible:false}]
+      range.selectNodeContents(node)
       const text=range.getClientRects()[0],flag=icon.getBoundingClientRect()
+      const pane=row.closest("[data-reader]"),edge=pane.getBoundingClientRect().left+pane.clientLeft
       return [{title:range.toString(),gap:text.left-flag.right,visible:icon.checkVisibility({checkOpacity:true}),
-        offset:Math.abs((flag.top+flag.bottom-text.top-text.bottom)/2),left:flag.left}]
+        offset:Math.abs((flag.top+flag.bottom-text.top-text.bottom)/2),left:flag.left-Math.max(0,edge)}]
     }))
     assert.equal(positions.length,project.nodes.filter(n=>n.flag).length)
     const flagged=page.locator('[data-heading]:has([aria-label="红旗"][aria-pressed=true])').first()
@@ -129,31 +157,61 @@ for(const width of [1440,1024,390])for(const theme of ["light","dark"]){
   },{width,touch:width===390})
 }
 
-scenario("read-edit","切换两态不移动首要点，整卷无页面横向溢出",async page=>{
-  const point=page.locator("[data-point]").first()
-  const before=await point.boundingBox()
-  await edit(page)
-  const now=await point.boundingBox()
-  assert(before&&now,"首要点在阅读与编辑两态均应可见")
-  assert(Math.abs(before.y-now.y)<2,"首要点纵向偏移 "+(now.y-before.y))
-  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-})
+for(const width of [1440,1024,390]){
+  scenario("read-edit-"+width,"顶部与中途双向切换保持要点位置，阅读区无横向溢出",async page=>{
+    const pane=page.locator(reader),points=pane.locator("[data-point]")
+    const problems=[]
+    async function measure(point,stage){
+      const state=await point.evaluate(el=>{
+        const pane=el.closest("[data-reader]"),work=pane.closest("[data-mode]")
+        const overflow=[document.documentElement,work,pane,pane.firstElementChild].map(n=>n.scrollWidth-n.clientWidth)
+        return {y:el.getBoundingClientRect().top-pane.getBoundingClientRect().top,overflow}
+      })
+      if(state.overflow.some(w=>w>1))problems.push({stage,overflow:state.overflow})
+      return state.y
+    }
+    for(const index of [0,20]){
+      const point=points.nth(index)
+      if(index){
+        await point.evaluate(el=>{
+          const pane=el.closest("[data-reader]")
+          pane.scrollTop+=el.getBoundingClientRect().top-pane.getBoundingClientRect().top+1
+        })
+        await settle(page)
+        assert(await pane.evaluate(el=>el.scrollTop>0))
+      }
+      const y=await measure(point,"阅读"+index)
+      await edit(page)
+      const editing=await measure(point,"编辑"+index)
+      await button(workspace(page),"阅读").click()
+      await page.locator('[data-mode="read"]').waitFor()
+      await settle(page)
+      const back=await measure(point,"返回"+index)
+      if(Math.abs(editing-y)>=2||Math.abs(back-y)>=2)problems.push({index,y,editing,back})
+    }
+    assert.deepEqual(problems,[])
+  },{width,touch:width===390})
+}
 
 scenario("point-hover","从要点正文悬停发现本行添加入口并打开菜单",async page=>{
   await edit(page)
   const point=page.locator("[data-point]").first()
   await point.locator('[role="button"]').first().hover()
-  await page.waitForTimeout(300)
-  const box=await point.boundingBox()
-  const buttons=page.getByRole("button",{name:/添加内容/})
-  const index=await buttons.evaluateAll((items,rect)=>items.findIndex(el=>{
-    const b=el.getBoundingClientRect()
-    if(!b.width||b.y<rect.y||b.y>rect.y+rect.height+b.height)return false
-    for(let p=el;p;p=p.parentElement)if(Number(getComputedStyle(p).opacity)<0.5)return false
-    return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
-  }),box)
-  assert(index>=0,"移到要点正文后，未发现可点击的添加内容入口")
-  const target=buttons.nth(index)
+  const handle=await page.waitForFunction(()=>{
+    const point=document.querySelector("[data-point]")
+    const rect=point.getBoundingClientRect()
+    return [...document.querySelectorAll("button")].find(el=>{
+      if(!/添加内容/.test(el.ariaLabel||el.textContent)||!el.checkVisibility({checkOpacity:true}))return false
+      const b=el.getBoundingClientRect(),center=b.y+b.height/2
+      if(!b.width||!b.height||center<rect.top-b.height||center>rect.bottom+b.height)return false
+      if(el.closest("[data-point]")&&el.closest("[data-point]")!==point)return false
+      return el.contains(document.elementFromPoint(b.x+b.width/2,center))
+    })
+  },null,{timeout:1800}).catch(error=>{
+    if(error.name!=="TimeoutError")throw error
+    assert.fail("移到要点正文后，未发现可点击的添加内容入口")
+  })
+  const target=handle.asElement()
   const rect=await target.boundingBox()
   await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2,{steps:8})
   await settle(page)
@@ -168,7 +226,8 @@ scenario("point-hover","从要点正文悬停发现本行添加入口并打开�
   await button(popup,"要点").click()
   await page.getByRole("textbox",{name:"要点正文"}).waitFor()
   assert.equal(await points.count(),count+1)
-  assert(await point.evaluate(el=>!!el.closest("li").nextElementSibling?.querySelector(':scope > [data-point] [aria-label="要点正文"]')),"未插入同级要点")
+  const sibling=await point.evaluate(el=>el.closest("li").nextElementSibling?.querySelector(':scope > [data-point] [aria-label="要点正文"]')!=null)
+  assert(sibling,"待确认的插入设计与现状有差异，未在当前要点后插入同级要点")
   await button(workspace(page),"撤销").click()
   assert.equal(await points.count(),count)
 })
@@ -182,7 +241,8 @@ scenario("chart","图表标题、单位与类型同排，添加操作有间隔",
   const add=await button(chart,"添加一项").boundingBox()
   const series=await button(chart,"添加系列").boundingBox()
   const gap=series.x-add.x-add.width
-  assert(fields.every(f=>Math.abs(f.y-fields[0].y)<3)&&gap>0,"控件纵坐标 "+fields.map(f=>f.y)+"，操作间距 "+gap)
+  const centers=fields.map(f=>f.y+f.height/2)
+  assert(centers.every(y=>Math.abs(y-centers[0])<3)&&gap>0,"控件中心纵坐标 "+centers+"，操作间距 "+gap)
 })
 
 for(const mode of ["read","edit"]){
@@ -192,6 +252,10 @@ for(const mode of ["read","edit"]){
     await button(page,"全部展开").tap()
     await settle(page)
     const collisions=await page.locator("[data-node] small").evaluateAll(counts=>{
+      const hidden=counts.filter(el=>{
+        const box=el.getBoundingClientRect()
+        return !el.checkVisibility({checkOpacity:true})||!box.width||!box.height||!el.textContent.trim()
+      })
       const overlaps=counts.filter(count=>{
         const box=count.getBoundingClientRect()
         return [...count.closest("[data-node]").querySelectorAll("button[aria-label]")].some(el=>{
@@ -199,9 +263,9 @@ for(const mode of ["read","edit"]){
           return el.checkVisibility({checkOpacity:true})&&b.left<box.right&&b.right>box.left&&b.top<box.bottom&&b.bottom>box.top
         })
       })
-      return {counts:counts.length,overlaps:overlaps.length}
+      return {counts:counts.length,hidden:hidden.length,overlaps:overlaps.length}
     })
-    assert(collisions.counts>0&&collisions.overlaps===0,JSON.stringify(collisions))
+    assert.deepEqual(collisions,{counts:33,hidden:0,overlaps:0})
   },{width:390,touch:true})
 }
 
@@ -229,6 +293,19 @@ scenario("keyboard","全屏用键盘打开长卷搜索、选择和取消",async 
   assert.equal(await field.inputValue(),"")
   assert.equal(await page.getByRole("listbox").count(),0)
   assert.equal(await page.getByRole("dialog").count(),0)
+  await page.keyboard.press("Control+k")
+  await field.fill("规划建议总结")
+  await options.first().waitFor()
+  assert.match(await options.first().innerText(),/规划建议总结/)
+  await field.press("Enter")
+  await page.getByRole("listbox").waitFor({state:"hidden"})
+  assert.equal(await field.inputValue(),"")
+  const heading=chapter(page,"规划建议总结").locator("[data-heading] h2")
+  await settle(page)
+  assert(await heading.evaluate(el=>{
+    const pane=el.closest("[data-reader]").getBoundingClientRect(),box=el.getBoundingClientRect()
+    return box.top>=pane.top&&box.bottom<=pane.bottom
+  }),"回车未定位到选定章节")
 })
 
 scenario("flag-inside","红旗范围内搜索保留筛选且不提示退出",async page=>{
@@ -272,10 +349,22 @@ scenario("model","按型号检索对比表时能辨认具体参数",async page=>
   const options=await results.allInnerTexts()
   for(const label of ["价格","无线蓝牙伴奏"])assert(options.some(v=>v.includes(label)&&v.includes("SK600")),"缺少型号对应的"+label)
 })
+async function switchPhoto(page,light,key){
+  const image=light.locator("img")
+  const old=await image.getAttribute("src")
+  await page.keyboard.press(key)
+  await page.waitForFunction(previous=>{
+    const next=document.querySelector("dialog[open] [data-stage] img")
+    return next?.getAttribute("src")&&next.getAttribute("src")!==previous&&next.complete&&next.naturalWidth>0
+  },old)
+  await image.evaluate(img=>img.decode())
+  await settle(page)
+  return image.getAttribute("src")
+}
 scenario("path","比较表灯箱随切图更新参数和型号",async page=>{
   const light=await comparison(page)
   const paths=[await light.innerText()]
-  await page.keyboard.press("ArrowRight")
+  await switchPhoto(page,light,"ArrowRight")
   paths.push(await light.innerText())
   for(const [i,model] of ["好牧人SK600","森然ST10mini"].entries()){
     assert(paths[i].includes("竞品功能对比")&&paths[i].includes("产品外观")&&paths[i].includes(model),paths[i].split("\n")[0])
@@ -285,27 +374,47 @@ scenario("light-control","比较表灯箱键盘切换、返回、关闭",async p
   const light=await comparison(page)
   const image=light.locator("img")
   const initial=await image.getAttribute("src")
-  await page.keyboard.press("ArrowRight")
-  await image.evaluate(img=>img.decode())
-  assert.notEqual(await image.getAttribute("src"),initial)
-  await page.keyboard.press("ArrowLeft")
-  assert.equal(await image.getAttribute("src"),initial)
+  assert.notEqual(await switchPhoto(page,light,"ArrowRight"),initial)
+  assert.equal(await switchPhoto(page,light,"ArrowLeft"),initial)
   await page.keyboard.press("Escape")
   await light.waitFor({state:"hidden"})
 })
 scenario("fit","小图初始适应屏幕，原始大小和再次适应可逆",async page=>{
   const light=await comparison(page)
   const image=light.locator("img")
-  const natural=await image.evaluate(img=>({width:img.naturalWidth,height:img.naturalHeight}))
-  const frame=await light.locator("[data-stage]").boundingBox()
-  const initial=await image.boundingBox()
+  async function size(){
+    await settle(page)
+    return image.evaluate(img=>{
+      const stage=img.closest("[data-stage]"),rect=img.getBoundingClientRect()
+      const style=getComputedStyle(img),frame=getComputedStyle(stage)
+      const inner=(el,css)=>[
+        el.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight),
+        el.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom)
+      ]
+      const [w,h]=inner(img,style),[fw,fh]=inner(stage,frame)
+      const nw=img.naturalWidth,nh=img.naturalHeight
+      const contain=Math.min(w/nw,h/nh)
+      const scale={contain,"scale-down":Math.min(1,contain),none:1,cover:Math.max(w/nw,h/nh)}[style.objectFit]
+      const width=(scale===undefined?w:nw*scale)*rect.width/img.offsetWidth
+      const height=(scale===undefined?h:nh*scale)*rect.height/img.offsetHeight
+      return {width,height,nw,nh,fw,fh}
+    })
+  }
+  const initial=await size()
   await button(light,"1:1").click()
-  assert(Math.abs((await image.boundingBox()).width-natural.width)<2)
+  const original=await size()
   await button(light,"适应屏幕").click()
-  const fit=await image.boundingBox()
-  const minWidth=Math.min(frame.width-24,(frame.height-24)*natural.width/natural.height)
-  assert(minWidth>natural.width&&initial.width>=minWidth-2&&fit.width>=minWidth-2&&fit.width<=frame.width+1&&fit.height<=frame.height+1,
-    "实际初始/再次适应 "+initial.width+"/"+fit.width+"，预计宽度至少 "+Math.round(minWidth))
+  const fit=await size()
+  assert(Math.abs(original.width-original.nw)<2&&Math.abs(original.height-original.nh)<2,JSON.stringify(original))
+  for(const box of [initial,fit]){
+    const {width,height,nw,nh,fw,fh}=box
+    const available=Math.min(fw/nw,fh/nh)
+    assert(available>1&&width>nw+1&&height>nh+1,"小图未放大 "+JSON.stringify(box))
+    assert(width<=fw+2&&height<=fh+2&&Math.abs(height-width*nh/nw)<2,"溢出或变形 "+JSON.stringify(box))
+    // Compare the painted content, allowing padding or a 2x cap on small originals.
+    assert(width>=nw*Math.min(2,available*.9)-2,"未充分利用舞台 "+JSON.stringify(box))
+  }
+  assert(Math.abs(initial.width-fit.width)<2&&Math.abs(initial.height-fit.height)<2,"再次适应未还原")
 })
 
 scenario("gallery-title","已有无标题画廊可添加标题",async page=>{
@@ -318,9 +427,21 @@ scenario("gallery-title","已有无标题画廊可添加标题",async page=>{
   await gallery.getByRole("textbox",{name:"画廊标题"}).waitFor()
 })
 scenario("alt","画廊替代文本不直接显示文件摘要",async page=>{
-  const alts=await page.locator('[data-content="gallery"] img').evaluateAll(items=>items.map(i=>i.alt))
-  assert(alts.length>0)
-  assert.equal(alts.filter(v=>!v.trim()||/^[a-f0-9]{32,}\.[a-z]+$/i.test(v)).length,0)
+  function photosOf(blocks){
+    return blocks.flatMap(b=>b.type==="details"?photosOf(b.blocks):b.type==="gallery"?b.items:[])
+  }
+  const items=project.nodes.flatMap(n=>photosOf(n.blocks))
+  const photos=await page.locator('[data-content="gallery"] img').evaluateAll(list=>list.map(img=>({
+    id:new URL(img.src).pathname.split("/").at(-1),alt:img.alt.trim()
+  })))
+  assert.equal(photos.length,177)
+  assert.deepEqual(photos.map(v=>v.id).sort(),items.map(v=>v.assetId).sort())
+  const named=items.filter(v=>v.caption?.trim())
+  assert(named.length>0,"缺少带说明的图片")
+  const generic=/^(?:查看图片|图片|原图|image|photo|img|[a-f0-9]{32,})[ _-]*[0-9]*(?:\.[a-z0-9]+)?$/i
+  const unreadable=photos.filter(v=>!v.alt||generic.test(v.alt)).length
+  const missing=named.filter(v=>!photos.some(pic=>pic.id===v.assetId&&pic.alt.includes(v.caption.trim()))).length
+  assert.deepEqual({unreadable,missing},{unreadable:0,missing:0})
 })
 scenario("caption","阅读时相同的章节标题和表题只显示一次",async page=>{
   for(const title of ["电商销售情况","采购项目明细"]){
@@ -357,68 +478,135 @@ scenario("list-return","从已筛选项目列表查看历史后返回保留搜�
   await button(workspace(page),"项目列表").click()
   await query.waitFor()
   assert.equal(await query.inputValue(),name,"浏览编辑历史后丢失列表查询")
-})
-scenario("history","不同历史节点独立记忆阅读位置",async page=>{
-  const pane=page.locator(reader)
-  await open(page,"?history="+first)
-  await pane.evaluate(el=>el.scrollTop=2500)
-  await page.waitForTimeout(350)
-  const y=await pane.evaluate(el=>el.scrollTop)
-  assert(y>1000)
-  await open(page,"?history="+second)
-  const other=await pane.evaluate(el=>el.scrollTop)
-  await open(page,"?history="+first)
-  const restored=await pane.evaluate(el=>el.scrollTop)
-  assert(other<2&&Math.abs(restored-y)<3,"首节点 "+y+"，另一节点 "+other+"，返回 "+restored)
-})
-scenario("blocked","正式正文冲突后可下载草稿，所有正文操作同步只读",async page=>{
-  const create=await json(await page.request.post(api,{headers,data:{key:key(),name:"冲突验证",type:"single"}}),201)
-  const target=api+"/"+create.project
-  await page.goto(url+"/#planning/research/"+create.project+"?new=1")
-  await button(page,"项目摘要").click()
-  const remote={revision:1,summary:"先保存的内容",nodes:[],key:key()}
-  await json(await page.request.patch(target,{headers,data:remote}))
-  const conflict=page.waitForResponse(r=>r.url()===target&&r.request().method()==="PATCH")
-  await page.getByRole("textbox",{name:"项目摘要"}).fill("本地稿")
-  await page.keyboard.press("Escape")
-  assert.equal((await conflict).status(),409)
-  await page.getByText("只读",{exact:true}).waitFor()
-  const download=page.waitForEvent("download")
-  await button(page,"下载草稿").click()
-  assert.equal(JSON.parse(fs.readFileSync(await (await download).path())).summary,"本地稿")
-  const doc=await json(await page.request.get(target,{headers}))
-  assert.equal(doc.project.summary,remote.summary)
-  const writes=[]
-  page.on("request",r=>{
-    if(r.url().startsWith(target)&&["PATCH","POST","DELETE"].includes(r.method()))writes.push(r.method())
+},{autoOpen:false})
+async function openHistory(page,id,expected){
+  const response=page.waitForResponse(r=>r.url()===endpoint+"/history/"+id&&r.request().method()==="GET")
+  await page.goto(route+"?history="+id)
+  const snapshot=await json(await response)
+  assert.equal(snapshot.project.summary,expected)
+  await page.locator(reader+" [data-summary]").getByText(expected,{exact:true}).waitFor({state:"attached",timeout:4000}).catch(error=>{
+    if(error.name!=="TimeoutError")throw error
+    assert.fail("历史接口已返回 "+expected+"，页面未切换到对应正文")
   })
-  const controls=await workspace(page).getByRole("button",{name:/^(撤销|重做|项目摘要|新建章节|创建首个章节|添加内容)$/})
-    .evaluateAll(items=>items.filter(el=>!el.disabled&&el.getAttribute("aria-disabled")!=="true").map(el=>el.ariaLabel||el.textContent))
-  await page.keyboard.press("Control+z")
   await settle(page)
-  const preserved=(await page.locator("article").innerText()).includes("本地稿")
-  await page.keyboard.press("Control+s")
-  await page.waitForTimeout(1500)
-  assert.deepEqual({controls,preserved,writes},{controls:[],preserved:true,writes:[]})
-})
-scenario("hidden","鼠标未悬停时透明删除按钮不能接收点击",async page=>{
-  await edit(page)
-  const points=page.locator("[data-point]")
-  const count=await points.count()
-  assert(count>0)
-  const remove=button(points.first(),"删除要点")
-  await points.first().scrollIntoViewIfNeeded()
-  await page.mouse.move(1,1)
-  await page.waitForTimeout(300)
-  const box=await remove.count()?await remove.boundingBox():null
-  if(box){
-    assert(!await remove.evaluate(el=>el.checkVisibility({checkOpacity:true})),"初始状态应隐藏")
-    await page.mouse.click(box.x+box.width/2,box.y+box.height/2)
+}
+for(const reload of [false,true]){
+  scenario(reload?"history-position":"history",(reload?"重新打开":"同页切换")+"历史节点时正文与阅读位置独立",async page=>{
+    const pane=page.locator(reader)
+    await openHistory(page,first,"甲节点专属摘要")
+    await pane.evaluate(el=>el.scrollTop=2500)
+    const y=await pane.evaluate(el=>el.scrollTop)
+    assert(y>1000)
+    await page.waitForFunction(y=>Object.keys(localStorage).some(k=>k.startsWith("dossier:position:")&&Number(localStorage[k])===y),y)
+    if(reload)await page.goto("about:blank")
+    await openHistory(page,second,"乙节点专属摘要")
+    const other=await pane.evaluate(el=>el.scrollTop)
+    if(reload)await page.goto("about:blank")
+    await openHistory(page,first,"甲节点专属摘要")
+    const restored=await pane.evaluate(el=>el.scrollTop)
+    assert(other<2&&Math.abs(restored-y)<3,"首节点 "+y+"，另一节点 "+other+"，返回 "+restored)
+  },{autoOpen:false})
+}
+for(const populated of [false,true]){
+  scenario(populated?"blocked":"blocked-empty","冲突后可下载草稿，正文、目录与快捷键同步只读",async page=>{
+    const id=populated?await importProject(page.request,"冲突验证长卷"):
+      (await json(await page.request.post(api,{headers,data:{key:key(),name:"空稿冲突",type:"single"}}),201)).project
+    const target=api+"/"+id
+    const {project:base}=await json(await page.request.get(target,{headers}))
+    await page.goto(url+"/#planning/research/"+id+(populated?"":"?new=1"))
+    if(populated)await edit(page)
+    await button(page,"项目摘要").click()
+    const remote={revision:base.revision,summary:"先保存的内容",nodes:base.nodes,key:key()}
+    await json(await page.request.patch(target,{headers,data:remote}))
+    const conflict=page.waitForResponse(r=>r.url()===target&&r.request().method()==="PATCH")
+    await page.getByRole("textbox",{name:"项目摘要"}).fill("本地稿")
+    await page.keyboard.press("Escape")
+    assert.equal((await conflict).status(),409)
+    const writes=[]
+    await page.route(target+"**",route=>{
+      const method=route.request().method()
+      if(["GET","HEAD"].includes(method))return route.continue()
+      writes.push(method+" "+new URL(route.request().url()).pathname)
+      return route.abort()
+    })
+    await page.getByText("只读",{exact:true}).waitFor()
+    const download=page.waitForEvent("download")
+    await button(page,"下载草稿").click()
+    const draft=JSON.parse(fs.readFileSync(await (await download).path()))
+    assert.equal(draft.summary,"本地稿")
+    assert.deepEqual(draft.nodes,base.nodes)
+    const editor=workspace(page)
+    const controls=await editor.evaluate(root=>{
+      const changes=/^(撤销|重做|项目摘要|新建一级章节|新建子章节|章节操作|创建首个章节|添加内容|章节标题|修改调研名称|红旗|删除要点|删除块|编辑块|上传图片|配图|图片说明|画廊标题|删除列|删除行|添加一行|添加列|添加标签|删除标签|子要点|上移要点|下移要点)$/
+      const active=[...root.querySelectorAll('button,input,textarea,[role="button"]')].filter(el=>
+        !el.matches(":disabled,[readonly]")&&!el.closest('[inert],[aria-disabled="true"]')&&el.getClientRects().length)
+      return [...new Set(active.map(el=>{
+        if(el.matches('[data-point] > [role="button"]'))return "要点正文"
+        if(el.matches('input[type=file]'))return el.ariaLabel||"文件上传"
+        const label=el.ariaLabel||el.textContent.trim()
+        return changes.test(label)?label:null
+      }).filter(Boolean))].sort()
+    })
+    if(populated){
+      assert.equal(await page.locator(chapters).count(),52)
+      const gallery=page.locator('[data-content="gallery"]').first()
+      const file=gallery.locator('input[type="file"]:enabled').first()
+      const buffer=await page.locator(reader).screenshot()
+      await gallery.evaluate((el,bytes)=>{
+        const transfer=new DataTransfer()
+        transfer.items.add(new File([Uint8Array.from(bytes)],"拖入.png",{type:"image/png"}))
+        const drop=el.querySelector("label")||el
+        for(const type of ["dragover","drop"])drop.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:transfer}))
+      },Array.from(buffer))
+      if(await file.count())await file.setInputFiles({name:"上传.png",mimeType:"image/png",buffer})
+      await page.locator("[data-point]").first().click()
+      await settle(page)
+      if(await page.getByRole("textbox",{name:"要点正文"}).count())controls.push("点击仍可编辑要点")
+      await page.keyboard.press("Escape")
+    }
+    await page.keyboard.press("Control+z")
     await settle(page)
-    const after=await points.count()
-    assert.equal(after,count,"点击隐藏操作导致要点数量变化")
-  }
-  await points.first().hover()
-  await page.waitForFunction(()=>document.querySelector('[data-point] [aria-label="删除要点"]')?.checkVisibility({checkOpacity:true}))
-  await remove.click({trial:true})
-})
+    const preserved=(await page.locator(reader+" [data-summary]").innerText()).includes("本地稿")
+    await page.keyboard.press("Control+Shift+z")
+    await settle(page)
+    const afterRedo=(await page.locator(reader+" [data-summary]").innerText()).includes("本地稿")
+    await page.keyboard.press("Control+s")
+    await page.waitForTimeout(1500)
+    const doc=await json(await page.request.get(target,{headers}))
+    assert.equal(doc.project.summary,remote.summary)
+    assert.deepEqual(doc.project.nodes,remote.nodes)
+    assert.deepEqual({controls,preserved,afterRedo,writes},{controls:[],preserved:true,afterRedo:true,writes:[]})
+  },{autoOpen:false})
+}
+
+for(const [id,selector,label] of [["hidden","[data-point]","删除要点"],["hidden-block",'[data-content="bullets"]',"删除块"]]){
+  scenario(id,"未悬停时不能命中透明的"+label+"，悬停后可操作",async page=>{
+    await edit(page)
+    const items=page.locator(selector),item=items.first()
+    const count=await items.count()
+    assert(count>0)
+    const remove=button(item,label)
+    await item.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}))
+    await page.mouse.move(1,1)
+    await settle(page)
+    await item.evaluate(async el=>{
+      await Promise.allSettled(el.getAnimations({subtree:true}).filter(a=>a instanceof CSSTransition).map(a=>a.finished))
+    })
+    // Hit-test before moving the pointer. Moving first can legitimately reveal the toolbar.
+    const hit=await remove.evaluateAll(items=>items.map(el=>{
+      const box=el.getBoundingClientRect()
+      if(!box.width||!box.height)return "隐藏"
+      if(el.checkVisibility({checkOpacity:true}))return "未悬停即显示"
+      const target=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)
+      if(!el.contains(target))return "隐藏"
+      target.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true}))
+      return "透明时仍命中"
+    }).filter(v=>v!=="隐藏"))
+    await settle(page)
+    const after=await items.count()
+    await item.hover()
+    await remove.click({trial:true})
+    assert(await remove.evaluate(el=>el.checkVisibility({checkOpacity:true})),"悬停后操作仍不可见")
+    assert.deepEqual({hit,after},{hit:[],after:count},"隐藏操作命中结果与数量")
+  })
+}
