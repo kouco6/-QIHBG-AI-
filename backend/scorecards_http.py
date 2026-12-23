@@ -33,23 +33,24 @@ def handle(h, parsed, cookie):
             result = store.read(owner, pid, path == 'revisions', version) if pid else dict(items=store.listing(owner))
             return h._json(200, result)
 
-        body = h._body_json(LIMIT + 1024 if h.command == 'PATCH' else 8192)
+        body = h._body_json(7 * LIMIT if h.command == 'PATCH' or not pid else 8192)
         check(access(h, cookie) == owner, '会话已变化。', 403)
         if h.command == 'POST' and not pid:
-            action = 'create'
+            action = body.pop('action', 'create')
+            check(action in ('create', 'import'))
         elif h.command == 'POST' and path in ('copy', 'restore'):
             action = path
         elif h.command == 'POST' and len(parts) == 3:
             action = 'revert'
         elif h.command == 'PATCH' and pid and not path:
             action = body.pop('action', 'save')
-            check(action in ('save', 'snapshot', 'rename'))
+            check(action in ('save', 'snapshot', 'rename', 'import'))
         elif h.command == 'DELETE' and pid and not path:
             action = 'trash'
         else:
             return h._error(405, '跑分表不支持此操作。')
         result = store.write(owner, action, body, pid, version)
-        return h._json(201 if action in ('create', 'copy') else 200, result)
+        return h._json(201 if not pid or action == 'copy' else 200, result)
     except ScorecardError as exc:
         return h._error(exc.status, str(exc))
     except (ValueError, RecursionError):

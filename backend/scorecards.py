@@ -8,6 +8,8 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from copy import deepcopy
+from scorecard_assets import extract, hydrate
 from scorecard_document import blank, check, shape, text, validate
 
 LIMIT = 4 * 1024 * 1024
@@ -89,7 +91,7 @@ class Scorecards:
             row = db.execute('SELECT content FROM scorecard_revisions WHERE project=? AND revision=?',
                              (pid, version)).fetchone()
         check(row, '未找到该版本。', 404)
-        return json.loads(zlib.decompress(row['content']))
+        return hydrate(db, pid, json.loads(zlib.decompress(row['content'])))
 
     def read(self, owner, pid, history=False, version=None):
         with self.connection() as db:
@@ -117,7 +119,9 @@ class Scorecards:
                 pid = uuid4().hex
             revision = 1 if creating else body['revision'] + 1
             current = validate(doc)[doc['mode']]
-            raw = encode(doc)
+            stored = deepcopy(doc)
+            assets = extract(stored)
+            raw = encode(stored)
             check(len(raw) <= LIMIT, '跑分表超过容量限制。', 413)
             content = zlib.compress(raw)
             now = datetime.now(timezone.utc).isoformat()
@@ -129,6 +133,8 @@ class Scorecards:
             else:
                 db.execute('UPDATE scorecard_projects SET name=?,mode=?,vendors=?,metrics=?,revision=?,updated=?,deleted=? '
                            'WHERE id=? AND owner=?', values)
+            db.executemany('INSERT OR IGNORE INTO scorecard_assets VALUES(?,?,?,?)',
+                           ((pid, key, *value) for key, value in assets.items()))
             db.execute('INSERT OR REPLACE INTO scorecard_documents VALUES(?,?)', (pid, content))
             db.execute('INSERT INTO scorecard_revisions VALUES(?,?,?,?,?,?)',
                        (pid, revision, now, name, action, content))
@@ -137,24 +143,33 @@ class Scorecards:
             return dict(id=pid, revision=revision)
 
     def prepare(self, db, owner, pid, action, body, version):
+        if action == 'import' and not pid:
+            shape(body, 'requestId name document')
+            return text(body['name']), body['document'], True
         if action == 'create':
             shape(body, 'requestId name mode')
             return text(body['name']), blank(body['mode']), True
         meta = self.project(db, owner, pid, action == 'restore')
         check(type(body.get('revision')) is int and meta['revision'] == body['revision'],
               '跑分表已在其他窗口修改，请核对最新版本。', 409)
-        fields = {'copy': ' name structure', 'rename': ' name', 'save': ' document',
+        fields = {'import': ' document', 'copy': ' name structure', 'rename': ' name', 'save': ' document',
                   'snapshot': ' document', 'trash': '', 'restore': '', 'revert': ''}
         check(action in fields)
         shape(body, 'requestId revision' + fields[action])
         name = text(body.get('name', meta['name']))
         doc = body['document'] if 'document' in body else self.content(db, pid, version)
+        if action == 'import':
+            before = self.content(db, pid)
+            other = 'single' if validate(doc)['mode'] == 'system' else 'system'
+            check(doc[other] == before[other] and doc['weights'] == before['weights'],
+                  '导入不能改动另一模式或共享分值。')
         if action == 'copy':
             check(type(body['structure']) is bool)
             if body['structure']:
                 for mode in ('single', 'system'):
                     doc[mode]['vendors'] = []
                     for section in doc[mode]['sections']:
+                        section.pop('profiles', None)
                         for row in section['rows']:
                             row['cells'] = {}
         return name, doc, action == 'copy'

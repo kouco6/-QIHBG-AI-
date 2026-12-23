@@ -1065,9 +1065,15 @@
       "userConfirmed": true,
       "screenId": "534e4fc464a443249f27875af6f38ec3",
       "analysisPanelScreenId": "d71a6b9a061f4a8f8c37822c622290dc",
+      "companionReferences": {
+        "analysis": "02c32eb8a0ba433d8d6fe905458ef6c0",
+        "settings": "49f500244b044e13bde08f26cdde9a4b",
+        "importPreview": "7830f1ac09f6490e9e20c6579975b7c2",
+        "export": "6ca47b4e5e2f48f897888b28f41744fa"
+      },
       "baselineScreenId": "fca136e47c334ffb8d551e33bef6d7e4",
       "status": "implemented-pending-review",
-      "scope": "默认使用 B 版全宽矩阵，表头显示总分和排名。点击「我方分析」展开 C 版右侧面板，随当前指标展示差距并支持定位下一处差异。关闭后恢复全宽矩阵并保留当前位置。",
+      "scope": "默认使用 B 版全宽矩阵，表头显示总分和排名。工具栏采用图文按钮、保存状态胶囊和下划线页签。点击「我方分析」展开 C 版右侧面板，展示分项色条、当前指标和差距，支持定位下一处差异及查看完整分析。关闭后恢复全宽矩阵并保留当前位置。",
       "artifacts": [
         "artifacts/stitch-tmp/scorecard-v279-YWQffQ/B1.png",
         "artifacts/stitch-tmp/scorecard-v279-YWQffQ/C1.png"

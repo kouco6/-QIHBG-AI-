@@ -137,7 +137,92 @@ async function run(){
     assert.equal(await btn("输入通道").count(),1)
     await page.getByText("15分 · 第2名",{exact:true}).waitFor()
     await page.getByRole("switch",{name:"仅看不同"}).click()
+    await page.locator("th [data-record]").first().click()
+    const png=Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da6364f80f00010501012718e3660000000049454e44ae426082","hex")
+    const photo=modal.getByLabel("产品图片",{exact:true})
+    await photo.setInputFiles({name:"test.jpg",mimeType:"image/jpeg",buffer:png})
+    await modal.getByText(/图片格式与内容不符/).waitFor()
+    assert.equal(await modal.getByAltText("产品图片").count(),0)
+    await page.screenshot({path:shots+"/invalid-image.png",animations:"disabled"})
+    const jpeg=await page.evaluate(()=>document.createElement("canvas").toDataURL("image/jpeg").split(",")[1])
+    const padded=Buffer.concat([Buffer.from(jpeg,"base64"),Buffer.alloc(20)])
+    await photo.setInputFiles({name:"test.jpg",mimeType:"image/jpeg",buffer:padded})
+    await modal.getByAltText("产品图片").waitFor()
+    await modal.getByLabel("厂家 Logo",{exact:true}).setInputFiles({name:"test.png",mimeType:"image/png",buffer:png})
+    await modal.getByAltText("厂家 Logo").waitFor()
+    await modal.getByText("价格与产品资料").click()
+    await fill("成本价格","内部成本仅测试")
+    const auto=page.waitForResponse(r=>r.request().method()==="PATCH"&&r.url()===api)
+    await confirm()
+    assert.equal((await auto).status(),200)
+    const saved=(await get()).document.single
+    assert.equal(saved.sections[0].profiles[saved.vendors[0].id].image,"data:image/jpeg;base64,"+padded.toString("base64"))
+    await click("声序 S32 · 回声消除 · 具备")
+    await fill("备注与依据","私密备注仅测试")
+    await fill("佐证材料","内部佐证仅测试")
+    await confirm()
+    await btn("调整声序列宽").press("ArrowRight")
+    await btn("移动自动增益").press("ArrowUp")
+    await save()
+    assert((await get()).document.single.vendors[0].width>=144)
+    await page.reload()
+    await btn("重置列宽").waitFor()
+    assert.equal(await page.locator("th img").count(),2)
+    assert.equal((await get()).document.single.sections[0].rows[0].name,"自动增益")
+    await click("重置列宽")
+    await btn("移动回声消除").dragTo(btn("自动增益"),{targetPosition:{x:4,y:2}})
+    await save()
+    assert.equal((await get()).document.single.sections[0].rows[0].name,"回声消除")
+    assert(await btn("重置列宽").isDisabled())
+    assert.equal(await btn("导入").locator("svg").count(),1)
+    assert.equal(await btn("导出").locator("svg").count(),1)
     await screen("matrix")
+    await click("分析结果")
+    await page.getByText("总分排名与构成").waitFor()
+    await screen("report")
+    await click("定位到矩阵")
+    await page.locator("tr[data-current]").first().waitFor()
+    await click("设置")
+    await role("checkbox","功能1级").click()
+    await confirm()
+    await page.getByText("不计分",{exact:true}).first().waitFor()
+    await click("设置")
+    await role("checkbox","功能1级").click()
+    await confirm()
+    await save()
+    const exportFile=async format=>{
+      await click("导出")
+      if(format)await pick("导出格式",format)
+      const download=page.waitForEvent("download")
+      await click("下载文件",modal)
+      const file=await download
+      return {name:file.suggestedFilename(),mimeType:"application/octet-stream",buffer:fs.readFileSync(await file.path())}
+    }
+    const html=(await exportFile("HTML 只读报告")).buffer.toString()
+    assert(html.includes("声序")&&!/内部成本仅测试|私密备注仅测试|内部佐证仅测试|<script/i.test(html))
+    const backup=await exportFile()
+    const compat=await exportFile("兼容 JSON")
+    const excel=await exportFile("Excel 跑分表")
+    const XLSX=require("../web/node_modules/@e965/xlsx")
+    const xls={...excel,name:"sample.xls",buffer:XLSX.write(XLSX.read(excel.buffer),{type:"buffer",bookType:"xls"})}
+    for(const file of [backup,compat,excel,xls]){
+      await click("导入")
+      await modal.getByLabel("选择文件").setInputFiles(file)
+      await modal.getByText(/我方 15 分/).waitFor()
+      if(file===compat)await screen("preview")
+      await click("取消",modal)
+    }
+    await click("导入")
+    await modal.getByLabel("选择文件").setInputFiles(compat)
+    await pick("导入方式","追加竞品")
+    await modal.getByText(/厂家与型号重复/).waitFor()
+    await pick("导入方式","替换指定模式")
+    await click("核对修改",modal)
+    await click("确认写入",modal)
+    await modal.waitFor({state:"hidden"})
+    await btn("添加竞品").waitFor()
+    assert.equal((await get()).document.single.vendors.length,4)
+    console.log("images, resizing, ordering, levels, report, offline filtering, backup, v3, XLS and XLSX OK")
     await click("我方分析")
     await click("定位下一处差异")
     await page.getByLabel("搜索指标").fill("输入通道")
@@ -145,7 +230,19 @@ async function run(){
     await page.getByLabel("搜索指标").blur()
     await click("定位下一处差异")
     await page.getByLabel("搜索指标").fill("")
+    assert(await page.locator("th").first().evaluate(el=>el.offsetHeight)<130)
     await screen("analysis")
+    assert(await btn("查看完整分析").evaluate(el=>{
+      const bounds=el.closest("aside").getBoundingClientRect()
+      return el.getBoundingClientRect().bottom<=bounds.bottom
+    }))
+    await btn("查看完整分析").click()
+    await page.getByText("总分排名与构成").waitFor()
+    await click("对比工作台")
+    await click("我方分析")
+    await page.getByLabel("搜索指标").fill("输入通道")
+    await click("定位下一处差异")
+    await page.getByLabel("搜索指标").fill("")
     await click("关闭我方分析")
     assert.equal(await page.locator("tr[data-current]").innerText().then(s=>s.includes("输入通道")),true)
     await click("系统")
@@ -272,6 +369,165 @@ async function run(){
     await click("定位下一处差异")
     await page.screenshot({path:shots+"/score-precision.png"})
     console.log("read-only locks, history and library conflicts, hidden bounds, blank names, manual scores, precision and ties OK")
+    await click("添加功能指标")
+    await fill("指标名称","连续一")
+    await page.keyboard.press("Enter")
+    await fill("指标名称","连续二")
+    await page.keyboard.press("Control+Enter")
+    await save()
+    await click("返回跑分表库")
+    await click("导入跑分表")
+    const uploader=modal.getByLabel("选择文件")
+    const invalid=JSON.parse(backup.buffer)
+    invalid.document.single.sections[0].rows[0].cells[invalid.document.single.vendors[0].id]={value:"部分具备",score:11,note:""}
+    await uploader.setInputFiles({...backup,buffer:Buffer.from(JSON.stringify(invalid))})
+    await modal.getByText(/分数须在 0 到/).waitFor()
+    assert.equal(await uploader.inputValue(),"")
+    await modal.getByText(backup.name,{exact:true}).waitFor()
+    assert.equal(await btn("确认导入",modal).count(),0)
+    await page.screenshot({path:shots+"/invalid-preview.png",animations:"disabled"})
+    await uploader.setInputFiles(backup)
+    await click("确认导入")
+    await btn("添加竞品").waitFor()
+    assert.notEqual(page.url(),detail)
+    assert.equal(await page.locator("th img").count(),2)
+    const importedApi=fixture.url+path+"/"+page.url().split("/").pop()
+    const imported=async()=>await (await page.request.get(importedApi)).json()
+    const applyFile=async(file,mode)=>{
+      await click("导入")
+      await modal.getByLabel("选择文件").setInputFiles(file)
+      await pick("导入方式",mode)
+      await click("核对修改",modal)
+      await click("确认写入",modal)
+      await modal.waitFor({state:"hidden"})
+      await btn("添加竞品").waitFor()
+    }
+    const legacy={schema:"competitor-scorecard/v3",name:"原工具系统样本",data:{
+      mode:"system",_migratedScoreLevelsV247:true,
+      dimensions:[{key:"func",kind:"feature",tree:[{id:"t",name:"核心功能",tag:"ctl"}]}],
+      products:[{id:"p",name:"我方系统",isOurs:true,data:{},subProducts:[{_systemKey:"a",name:"子系统",
+        _dimensions:[{key:"func",kind:"feature",tree:[{id:"t",name:"核心功能",tag:"ctl"}]}],
+        data:{t:{state:"partial",score:2,tag:"ctl"}}}]}]}}
+    const jsonFile=()=>({name:"sample.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(legacy))})
+    const before=(await imported()).document.single
+    await applyFile(jsonFile(),"替换指定模式")
+    await page.getByText("2分 · 第1名",{exact:true}).waitFor()
+    legacy.data.products[0].name="追加厂商"
+    await applyFile(jsonFile(),"追加竞品")
+    const after=(await imported()).document
+    assert.deepEqual(before,after.single)
+    assert.equal(after.system.sections.length,2)
+    assert.equal(after.system.vendors.length,2)
+    assert.equal(after.system.vendors.filter(v=>v.ours).length,1)
+    const systemExcel=await exportFile("Excel 跑分表")
+    await click("导入")
+    await modal.getByLabel("选择文件").setInputFiles(systemExcel)
+    await modal.getByText(/系统 · 2 家 · 2 项指标/).waitFor()
+    await modal.getByText(/我方 2 分/).waitFor()
+    await click("取消",modal)
+    const copy=structuredClone(after)
+    copy.system.vendors=[{id:require("node:crypto").randomUUID().replaceAll("-",""),name:"同源厂家",model:"",ours:true}]
+    copy.system.sections[1].name="改名的子系统"
+    for(const s of copy.system.sections){
+      s.profiles={}
+      for(const row of s.rows)row.cells={}
+    }
+    await applyFile({...backup,buffer:Buffer.from(JSON.stringify({schema:"qihbg-scorecard/v1",document:copy}))},"追加竞品")
+    const appended=(await imported()).document
+    assert.equal(appended.system.sections.length,3)
+    assert.equal(appended.system.vendors.length,3)
+    assert.notEqual(appended.system.sections[2].rows[0].id,after.system.sections[1].rows[0].id)
+    assert.deepEqual(appended.single,before)
+    console.log("padded JPEG autosave, retry upload, multi-sheet, same-source append and other-mode isolation OK")
+    const freshId=()=>require("node:crypto").randomBytes(16).toString("hex")
+    const long=structuredClone(appended)
+    long.mode="single"
+    const vendors=Array.from({length:12},(_,i)=>({id:freshId(),name:"厂家"+i,model:"",ours:i===0}))
+    const rows=Array.from({length:3000},(_,i)=>({
+      id:freshId(),parent:null,name:"测试指标"+(i+1),kind:"功能",category:"常规",rule:"手动",low:0,high:10,unit:"",
+      cells:i===0||i===2999?{[vendors[0].id]:{value:"具备",score:null,note:""}}:{}
+    }))
+    rows.at(-1).cells[vendors[1].id]={value:"部分具备",score:null,note:""}
+    long.single={vendors,sections:[{id:freshId(),name:"大表",rows}]}
+    const large=await page.request.post(fixture.url+path,{headers:{Origin:fixture.url},data:{
+      action:"import",document:long,requestId:freshId(),name:"长表定位验证"
+    }})
+    assert.equal(large.status(),201)
+    await page.goto(url+"/"+(await large.json()).id)
+    const table=page.getByRole("table",{name:"竞品对比矩阵"})
+    await table.getByText("2分 · 第1名",{exact:true}).waitFor()
+    assert.equal(await table.getAttribute("aria-rowcount"),"3004")
+    assert(await table.locator("tr[data-row]").count()<100)
+    const last=btn("厂家0 · 测试指标3000 · 具备")
+    await click("我方分析")
+    await click("定位下一处差异")
+    await last.waitFor()
+    await page.waitForFunction(()=> {
+      const row=document.querySelector("tr[data-current]")
+      const box=row?.closest('[data-slot="table-container"]')?.getBoundingClientRect()
+      return box&&row.textContent.includes("测试指标3000")&&row.getBoundingClientRect().bottom<=box.bottom+1
+    })
+    await click("关闭我方分析")
+    await page.screenshot({path:shots+"/long-table.png"})
+    await last.click()
+    await pick("功能状态","不具备")
+    await confirm()
+    await save()
+    await page.reload()
+    await table.getByText("1分 · 第1名",{exact:true}).waitFor()
+    await page.getByLabel("搜索指标").fill("测试指标3000")
+    await btn("厂家0 · 测试指标3000 · 不具备").waitFor()
+    assert.equal(await table.locator("tr[data-row]").count(),1)
+    await page.getByLabel("搜索指标").fill("")
+    await btn("测试指标1").waitFor()
+    await table.evaluate(t=>{t.parentElement.scrollTop=t.parentElement.scrollHeight})
+    await btn("测试指标3000").waitFor()
+    await click("分析结果")
+    const reportRow=page.getByRole("row").filter({hasText:"测试指标3000"})
+    await btn("定位到矩阵",reportRow).click({timeout:20000})
+    await table.locator("tr[data-current]").filter({hasText:"测试指标3000"}).waitFor()
+    for(let pass=0;pass<3;pass++){
+      if(pass){
+        await table.evaluate(t=>{t.parentElement.scrollTop=t.parentElement.scrollHeight})
+        await btn("测试指标3000").waitFor()
+      }
+      await click("折叠全部")
+      assert.equal(await table.locator("tr[data-row]").count(),0)
+      await click("展开全部")
+      await btn("测试指标1").waitFor()
+      await page.waitForFunction(()=>document.querySelector('[data-slot="table-container"]').scrollTop===0)
+    }
+    console.log("3000 metrics x 12 vendors, totals, jump, edit, reload, filter, scroll and collapse OK")
+    const full=Buffer.alloc(2*1024*1024)
+    padded.copy(full)
+    const logo="data:image/jpeg;base64,"+full.toString("base64")
+    const quota=structuredClone(appended)
+    for(const group of [quota.single,quota.system]){
+      group.vendors=Array.from({length:4},(_,i)=>({id:freshId(),name:"测试厂家"+i,logo,model:"",ours:i===0}))
+      group.sections=[{id:freshId(),name:"容量测试",rows:[]}]
+    }
+    const created=await page.request.post(fixture.url+path,{headers:{Origin:fixture.url},data:{
+      action:"import",document:quota,requestId:freshId(),name:"图片限额测试"
+    }})
+    assert.equal(created.status(),201)
+    const quotaId=(await created.json()).id
+    await page.goto(url+"/"+quotaId)
+    await page.getByText("我方 · 测试厂家0",{exact:true}).click({timeout:20000})
+    await photo.setInputFiles({name:"test.png",mimeType:"image/png",buffer:png})
+    await modal.getByText(/整表图片合计最多/).waitFor()
+    assert.equal(await modal.getByAltText("产品图片").count(),0)
+    await page.screenshot({path:shots+"/image-budget.png",animations:"disabled"})
+    await click("移除厂家 Logo",modal)
+    await photo.setInputFiles({name:"test.png",mimeType:"image/png",buffer:png})
+    await modal.getByAltText("产品图片").waitFor()
+    await confirm()
+    await save()
+    await page.reload()
+    await page.getByText("我方 · 测试厂家0",{exact:true}).click({timeout:20000})
+    assert.equal(await modal.getByAltText("厂家 Logo").count(),0)
+    assert.equal(await modal.getByAltText("产品图片").count(),1)
+    await click("取消",modal)
+    console.log("16 MB across modes, rejection before edit, replacement and reload OK")
     await page.route("**/platform/session",async route=>{
       const response=await route.fetch()
       await route.fulfill({response,json:{...await response.json(),modules:["capabilities"]}})
@@ -283,6 +539,7 @@ async function run(){
     await page.getByText("当前账号没有企划模块权限。").waitFor()
     console.log("guard, response loss, conflict and simulated module revocation OK")
   }catch(error){
+    if(page.url().includes("scorecards")&&await page.locator("h1:visible").count())await page.screenshot({path:shots+"/failure.png"})
     if(page.url().includes("scorecards")&&await page.getByText("竞品跑分表",{exact:true}).count()){
       console.log((await page.locator("main").last().innerText()).slice(0,350),errors.slice(0,2))
     }
