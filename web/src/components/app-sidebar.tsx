@@ -41,8 +41,11 @@ const planningItems = [
   { id: "templates", title: "模版管理", icon: LayoutTemplate },
   { id: "outputs", title: "产出管理", icon: Package },
   { id: "overview", title: "数据总览", icon: LayoutDashboard },
+]
+
+const hubItems = [
   { id: "hub", title: "能力广场", icon: Package },
-  { id: "hub-workspace", title: "我的工作台", icon: Boxes },
+  { id: "hub-workspace", title: "个人资产", icon: Boxes },
 ]
 
 const capabilityItems = [
@@ -70,7 +73,7 @@ export function AppSidebar({
   account,
   canReviewHub = false,
 }: {
-  moduleId: "planning" | "capabilities" | "ai"
+  moduleId: "planning" | "hub" | "capabilities" | "ai"
   aiAdmin?: boolean
   account: PlatformAccount | null
   canReviewHub?: boolean
@@ -84,11 +87,11 @@ export function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="pointer-events-none">
               <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
-                {moduleId === "ai" ? <Bot className="size-5" /> : "企"}
+                {moduleId === "ai" ? <Bot className="size-5" /> : moduleId === "hub" ? <Package className="size-5" /> : "企"}
               </span>
               <span className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold">企划设计BG平台</span>
-                <span className="truncate text-xs text-sidebar-foreground/80">{moduleId === "ai" ? "AI 调度中心" : moduleId === "planning" ? "产品企划中心" : "底层能力"}</span>
+                <span className="truncate text-xs text-sidebar-foreground/80">{moduleId === "hub" ? "AI能力广场" : moduleId === "ai" ? "AI 调度中心" : moduleId === "planning" ? "产品企划中心" : "底层能力"}</span>
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -96,8 +99,8 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenuList
-          label={moduleId === "ai" ? "AI 调度中心" : moduleId === "planning" ? "业务菜单" : "底层能力"}
-          items={moduleId === "ai" ? aiItems.filter(item => item.id !== "ai-stats" || aiAdmin) : moduleId === "planning" ? planningItems : capabilityItems}
+          label={moduleId === "hub" ? "AI能力广场" : moduleId === "ai" ? "AI 调度中心" : moduleId === "planning" ? "业务菜单" : "底层能力"}
+          items={moduleId === "hub" ? hubItems : moduleId === "ai" ? aiItems.filter(item => item.id !== "ai-stats" || aiAdmin) : moduleId === "planning" ? planningItems : capabilityItems}
           activeId={activeId}
           onSelect={onSelect}
         />

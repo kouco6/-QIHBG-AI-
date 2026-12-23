@@ -254,7 +254,7 @@ function SquareView({ account }: { account: Account }) {
   }
 
   return <div className="grid gap-4">
-    <PageHeader icon={<Package className="size-5" />} title="AI 能力广场"
+    <PageHeader icon={<Package className="size-5" />} title="AI能力广场"
       description="技能、专家与工具应用统一上架；审核通过的版本对全员可见。"
       actions={<Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw />刷新</Button>} />
     <ErrorBar text={error} /><NoticeBar text={notice} />
@@ -339,7 +339,7 @@ function SquareView({ account }: { account: Account }) {
 }
 
 // ---------------------------------------------------------------------------
-// 个人工作台
+// 个人资产
 // ---------------------------------------------------------------------------
 function WorkspaceView({ account }: { account: Account }) {
   const [tab, setTab] = useState<"packages" | "upload" | "memory" | "messages">("packages")
@@ -354,8 +354,8 @@ function WorkspaceView({ account }: { account: Account }) {
     setTab("upload")
   }
   return <div className="grid gap-4">
-    <PageHeader icon={<Boxes className="size-5" />} title="我的能力工作台"
-      description="上传的资源先进入个人仓库，发布到广场需经「审核中心」审核。" />
+    <PageHeader icon={<Boxes className="size-5" />} title="个人资产"
+      description="上传的资源先进入个人资产仓库，发布到能力广场需经「审核中心」审核。" />
     <div className="flex flex-wrap gap-2">
       {([["packages", "我的资源", Package], ["upload", "上传资源", Upload], ["memory", "智能体记忆", BookOpen], ["messages", "消息中心", Bell]] as const).map(([id, label, Icon]) =>
         <Button key={id} size="sm" variant={tab === id ? "default" : "outline"} onClick={() => { if (id !== "upload") setPrefill(null); setTab(id) }}><Icon />{label}</Button>)}
@@ -415,7 +415,7 @@ function MyPackages({ account, onUploadNew }: { account: Account; onUploadNew: (
   }
   return <div className="grid gap-3">
     <ErrorBar text={error} /><NoticeBar text={notice} />
-    <Panel title="个人能力仓库" actions={<Button variant="outline" size="sm" onClick={() => void load()}><RefreshCw />刷新</Button>}>
+    <Panel title="个人资产仓库" actions={<Button variant="outline" size="sm" onClick={() => void load()}><RefreshCw />刷新</Button>}>
       {items.length === 0 ? <p className="text-sm text-muted-foreground">还没有上传资源，切到「上传资源」开始。</p>
         : <div className="grid gap-2">
           {items.map(p => <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
