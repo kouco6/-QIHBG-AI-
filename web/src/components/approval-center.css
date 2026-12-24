@@ -1184,3 +1184,10 @@
     transition: none;
   }
 }
+
+.hub-dialog { max-height: 85vh; }
+.hub-review-warning {
+  color: var(--status-warning-fg);
+  border-color: color-mix(in srgb, currentColor 40%, transparent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}

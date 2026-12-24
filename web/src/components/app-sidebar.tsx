@@ -11,7 +11,7 @@ import {
   Sparkles,
   Table2,
   Type,
-  Users, Boxes, ShieldCheck,
+  Users, Boxes, CalendarRange, ClipboardList, FileSpreadsheet, CalendarClock, FolderKanban, Building2,
   type LucideIcon,
 } from "lucide-react"
 
@@ -41,8 +41,19 @@ const planningItems = [
   { id: "templates", title: "模版管理", icon: LayoutTemplate },
   { id: "outputs", title: "产出管理", icon: Package },
   { id: "overview", title: "数据总览", icon: LayoutDashboard },
+]
+
+const managementItems = [
+  { id: "mgmt-annual", title: "年度任务", icon: CalendarRange },
+  { id: "mgmt-tasks", title: "管理任务", icon: ClipboardList },
+  { id: "mgmt-weekly", title: "周报管理", icon: FileSpreadsheet },
+  { id: "mgmt-monthly", title: "月报管理", icon: CalendarClock },
+  { id: "mgmt-others", title: "其他管理", icon: FolderKanban },
+]
+
+const hubItems = [
   { id: "hub", title: "能力广场", icon: Package },
-  { id: "hub-workspace", title: "我的工作台", icon: Boxes },
+  { id: "hub-workspace", title: "个人资产", icon: Boxes },
 ]
 
 const capabilityItems = [
@@ -56,9 +67,11 @@ export function AppSidebar({
   moduleId,
   activeId,
   onSelect,
+  canReviewHub,
   account,
 }: {
-  moduleId: "planning" | "capabilities"
+  canReviewHub: boolean
+  moduleId: "planning" | "capabilities" | "hub" | "management"
   account: PlatformAccount | null
   activeId: string
   onSelect: (id: string) => void
@@ -70,11 +83,11 @@ export function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="pointer-events-none">
               <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
-                企
+                {moduleId === "management" ? <Building2 className="size-5" /> : moduleId === "hub" ? <Package className="size-5" /> : "企"}
               </span>
               <span className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold">企划设计BG平台</span>
-                <span className="truncate text-xs text-sidebar-foreground/80">{moduleId === "planning" ? "产品企划中心" : "底层能力"}</span>
+                <span className="truncate text-xs text-sidebar-foreground/80">{moduleId === "management" ? "管理中心" : moduleId === "hub" ? "AI能力广场" : moduleId === "planning" ? "产品企划中心" : "底层能力"}</span>
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -82,12 +95,13 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenuList
-          label={moduleId === "planning" ? "业务菜单" : "底层能力"}
-          items={moduleId === "planning" ? planningItems.filter(item => (item.id !== "research" && item.id !== "scorecards") || account?.modules.includes("bg")) : capabilityItems}
+          label={moduleId === "management" ? "管理中心" : moduleId === "hub" ? "AI能力广场" : moduleId === "planning" ? "业务菜单" : "底层能力"}
+          items={moduleId === "management" ? (account?.role === "admin" ? managementItems : []) : moduleId === "hub" ? hubItems : moduleId === "planning" ? planningItems.filter(item => (item.id !== "research" && item.id !== "scorecards") || account?.modules.includes("bg")) : capabilityItems}
           activeId={activeId}
           onSelect={onSelect}
         />
-        {account?.role === "admin" && <SidebarMenuList label="工作空间管理" items={[{ id: "people", title: "人员管理", icon: Users }, { id: "approval-center", title: "审核中心", icon: ClipboardCheck }, { id: "data-control", title: "数据管控", icon: Database }, { id: "hub-admin", title: "能力库管理", icon: ShieldCheck }]} activeId={activeId} onSelect={onSelect} />}
+        {account?.role === "admin" && <SidebarMenuList label="工作空间管理" items={[{ id: "people", title: "人员管理", icon: Users }, { id: "approval-center", title: "审核中心", icon: ClipboardCheck }, { id: "data-control", title: "数据管控", icon: Database }]} activeId={activeId} onSelect={onSelect} />}
+        {account?.role !== "admin" && canReviewHub && <SidebarMenuList label="工作空间管理" items={[{ id: "approval-center", title: "审核中心", icon: ClipboardCheck }]} activeId={activeId} onSelect={onSelect} />}
       </SidebarContent>
       <SidebarFooter>
         <UserMenu compact account={account} />
@@ -119,7 +133,7 @@ function SidebarMenuList({
                 className="h-9"
                 isActive={item.id === activeId}
                 tooltip={item.title}
-                onClick={item.id.startsWith("hub") || item.id === "progress" || item.id === "outputs" || item.id === "reviews" || item.id === "research" || item.id === "scorecards" || item.id === "planning-center" || item.id === "overview" || item.id === "templates" || item.id === "exhibitions" || item.id === "dashboard" || item.id === "people" || item.id === "approval-center" || item.id === "data-control" || label === "底层能力" ? () => onSelect(item.id) : undefined}
+                onClick={item.id.startsWith("mgmt-") || item.id.startsWith("hub") || item.id === "progress" || item.id === "outputs" || item.id === "reviews" || item.id === "research" || item.id === "scorecards" || item.id === "planning-center" || item.id === "overview" || item.id === "templates" || item.id === "exhibitions" || item.id === "dashboard" || item.id === "people" || item.id === "approval-center" || item.id === "data-control" || label === "底层能力" ? () => onSelect(item.id) : undefined}
               >
                 <item.icon />
                 <span>{item.title}</span>

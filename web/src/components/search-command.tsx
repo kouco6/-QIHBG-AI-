@@ -22,7 +22,13 @@ const entries = [
   "产出管理",
 ]
 
-export function SearchCommand({ research, scorecards }: { scorecards?: () => void; research?: () => void }) {
+const integratedPages = [
+  ["hub","AI能力广场"], ["hub-workspace","个人资产"],
+  ["mgmt-annual","年度任务"], ["mgmt-tasks","管理任务"], ["mgmt-weekly","周报管理"],
+  ["mgmt-monthly","月报管理"], ["mgmt-others","其他管理"],
+]
+
+export function SearchCommand({ research, scorecards, admin, onSelect }: { admin: boolean; onSelect: (id: string) => void; scorecards?: () => void; research?: () => void }) {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -57,6 +63,9 @@ export function SearchCommand({ research, scorecards }: { scorecards?: () => voi
             <CommandGroup heading="页面">
               {research && <CommandItem value="调研中心" keywords={["调研工作台"]} onSelect={() => { setOpen(false); research() }}>调研中心</CommandItem>}
               {scorecards && <CommandItem value="竞品跑分表" onSelect={() => { setOpen(false); scorecards() }}>竞品跑分表</CommandItem>}
+              {integratedPages.filter(([id]) => admin || !id.startsWith("mgmt-")).map(([id, title]) => (
+                <CommandItem key={id} value={title} onSelect={() => { setOpen(false); onSelect(id) }}>{title}</CommandItem>
+              ))}
               {entries.map((entry) => (
                 <CommandItem key={entry} value={entry} onSelect={() => setOpen(false)}>
                   {entry}

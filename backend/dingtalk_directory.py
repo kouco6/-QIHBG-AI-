@@ -10,6 +10,9 @@ from dingtalk_sync_jobs import SyncJobs, _check_scope
 from account_initials import available_login
 
 
+TOKEN_URL = 'https://api.dingtalk.com/v1.0/oauth2/accessToken'
+
+
 def text(value, limit=128):
     return value.strip()[:limit] if isinstance(value, str) else ''
 
@@ -67,7 +70,7 @@ class Directory:
                 if config == c and token != rejected and now < deadline:
                     return token
                 self._cached = None
-            result = self.service.request_json('https://api.dingtalk.com/v1.0/oauth2/accessToken',
+            result = self.service.request_json(TOKEN_URL,
                 {'appKey': c.client_id, 'appSecret': c.client_secret})
             token = result.get('accessToken')
             if not isinstance(token, str) or not 1 <= len(token) <= 8192:

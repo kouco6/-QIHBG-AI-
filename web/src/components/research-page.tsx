@@ -43,7 +43,7 @@ import { ResearchOutput } from './research-output'
 import { ResearchHistoryDetail } from './research-history-detail'
 import { REVIEW_API, type Review } from '@/lib/reviews'
 import { researchParams, returnResearch } from '@/lib/research-navigation'
-import { managementWorkbench } from '@/lib/data-control-workbench'
+import { managementWorkbench, openTaskReview } from '@/lib/data-control-workbench'
 import { ResearchProjectLibrary, type ResearchProjectSummary } from './research-project-library'
 import { MantineProvider } from '@mantine/core'
 import { ModalsProvider } from '@mantine/modals'
@@ -1122,7 +1122,7 @@ export function ResearchPage({
       if (!project || !(await guard())) return
       const info = await platformApi<{ reviews: { id: string; status: string }[] }>(`${REVIEW_API}/subjects/${project.id}`)
       const review = info.reviews.find(r => r.status === 'submitted') || info.reviews[0]
-      if (review) location.hash = 'planning/reviews/' + review.id
+      if (review) openTaskReview(project.id, review.id)
     })
 
   // Focus mode empty parent smart collapse check

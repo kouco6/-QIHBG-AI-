@@ -9,7 +9,7 @@ from account_initials import available_login
 from contextlib import contextmanager
 from personnel import audit, Conflict
 
-MODULES = ("bg", "capabilities", "ai")
+MODULES = ("bg", "capabilities", "ai", "management")
 TAGS = {"体验": ("ai", "capabilities"), "企划": ("bg", "ai", "capabilities"),
         "产品": ("ai", "capabilities"), "UI": ("ai", "capabilities"),
         "展会": ("bg", "ai", "capabilities")}

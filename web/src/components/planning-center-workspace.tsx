@@ -36,7 +36,7 @@ import { SaveStatusPill, type SavePillState } from '@capability-ui/save-status-p
 import { StatusDot } from '@capability-ui/status-badge'
 import { PlanningOutput } from './planning-output'
 import { WorkflowActions } from './workflow-actions'
-import { managementWorkbench } from '@/lib/data-control-workbench'
+import { managementWorkbench, openTaskReview } from '@/lib/data-control-workbench'
 import { BUSINESS_ICONS } from '@capability-ui/ppt-business-icons'
 import {
   PptSlideSkeleton,
@@ -2160,7 +2160,7 @@ export function PlanningCenterWorkspace({
                   variant="outline"
                   className="h-8 gap-1.5 px-3 text-xs font-semibold"
                   onClick={() => {
-                    location.hash = `planning/reviews/${project.review_id}`
+                    if (project.review_id) openTaskReview(project.id, project.review_id)
                   }}
                 >
                   <ClipboardCheck className="size-3.5" />
@@ -4094,7 +4094,7 @@ export function PlanningCenterWorkspace({
           onClose={() => setSubmitReviewOpen(false)}
           onSubmitted={r => {
             setSubmitReviewOpen(false)
-            location.hash = `planning/reviews/${r.id}`
+            openTaskReview(project.id, r.id)
           }}
         />
       ) : null}

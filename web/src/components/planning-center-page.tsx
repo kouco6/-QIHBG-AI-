@@ -3,6 +3,7 @@ import { ArrowRight, Layers, LayoutTemplate, Palette, Presentation } from 'lucid
 import { Button } from '@capability-ui/button'
 import { ProjectLibraryHeader } from '@capability-ui/project-library'
 import { platformApi, type PlatformAccount } from '@/lib/platform-api'
+import { managementWorkbench } from '@/lib/data-control-workbench'
 import {
   PLANNING_CENTER_API,
   type PcChromeAsset,
@@ -96,10 +97,12 @@ export function PlanningCenterPage({
   }, [])
 
   const openProject = useCallback(async (pid: string) => {
+    const scope = managementWorkbench()
     setLoading(true)
     setError('')
     try {
       const detail = await platformApi<PcProjectDetail>(`${PLANNING_CENTER_API}/projects/${pid}`)
+      if (scope !== managementWorkbench()) return
       setActiveProject(detail)
       history.replaceState(null, '', `#planning/center/${pid}`)
     } catch (e) {
@@ -166,6 +169,10 @@ export function PlanningCenterPage({
         onPacksChanged={refreshAssetsOnly}
         registerGuard={registerGuard}
         onBack={() => {
+          if (managementWorkbench()) {
+            location.hash = 'planning/center'
+            return
+          }
           setActiveProject(null)
           history.replaceState(null, '', '#planning/center')
           void refreshList()

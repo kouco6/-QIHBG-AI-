@@ -1,0 +1,117 @@
+.progress-page.capability-page {
+  gap: calc(var(--spacing) * 4);
+}
+.progress-page .capability-page-toolbar {
+  padding: calc(var(--spacing) * 3);
+}
+.progress-page .capability-page-search {
+  flex-basis: min(100%, 24rem);
+}
+.progress-page .capability-page-search input {
+  background: var(--background);
+}
+
+/* Radix updates the thumb after resize. Contain its previous width during that frame. */
+.progress-page [data-slot=scroll-area-scrollbar] {
+  overflow: clip;
+}
+/* Keep horizontal scrolling inside the board, even with long unbroken titles. */
+.progress-page [data-slot=scroll-area-viewport] > div > .snap-x {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(13.75rem, 1fr));
+  min-width: 0;
+}
+.progress-page [data-task-column] {
+  width: auto;
+  min-width: 0;
+  background: color-mix(in srgb, var(--muted) 65%, var(--card));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: calc(var(--spacing) * 2.5);
+}
+.progress-page [data-task-column] > header {
+  min-height: calc(var(--spacing) * 9);
+  padding: 0 0 calc(var(--spacing) * 2);
+  border-bottom: 1px solid var(--border);
+}
+.progress-page [data-task-column] h2 {
+  font-weight: 600;
+}
+.progress-page [data-task-column] h2 + span {
+  padding-inline: calc(var(--spacing) * 1.5);
+  line-height: 1.25rem;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+/* Use the shared card's version, menu, title, summary and footer slots. */
+.progress-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  padding: calc(var(--spacing) * 2.5);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--border);
+  transition: border-color 150ms, box-shadow 150ms;
+}
+.progress-card:hover, .progress-card:focus-within {
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+}
+.progress-card [data-slot=task-card-heading] {
+  display: contents;
+}
+.progress-card [data-slot=task-card-actions] {
+  position: absolute;
+  top: calc(var(--spacing) * 2);
+  right: calc(var(--spacing) * 2);
+  margin: 0;
+}
+.progress-card [data-slot=task-card-code] {
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--primary) 8%, var(--card));
+  color: var(--primary);
+  padding-inline: var(--spacing);
+  line-height: 1.25rem;
+  max-width: 4rem;
+}
+.progress-card [data-slot=task-card-title] {
+  grid-area: 1 / 1 / 2 / -1;
+  margin-right: calc(var(--spacing) * 5);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-weight: 600;
+}
+.progress-card [data-slot=task-card-footer] {
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--spacing);
+  padding-top: calc(var(--spacing) * 2);
+  border-top: 1px solid var(--border);
+}
+.progress-card .platform-status-icon {
+  display: none;
+}
+.progress-card:has([data-tone=danger]) time {
+  color: var(--status-danger-fg);
+}
+.progress-card:has([data-tone=warning]) time {
+  color: var(--status-warning-fg);
+}
+.progress-remediation {
+  border-color: var(--status-warning-fg);
+  background: color-mix(in srgb, var(--status-warning-fg) 8%, var(--card));
+}
+.progress-paused { max-height: 90dvh; }
+.progress-history { max-height: 92dvh; }
+.progress-preview { width: min(94vw, 61.25rem); }
+@media (max-width: 640px) {
+  .progress-page [data-slot=scroll-area-viewport] > div > .snap-x {
+    grid-template-columns: repeat(5, min(78vw, 19rem));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-card { transition: none; }
+}

@@ -56,7 +56,7 @@ class DataControlTest(unittest.TestCase):
         raw=None
         if body is not None:raw=json.dumps(body).encode();headers['Content-Type']='application/json'
         conn.request(method,path,raw,headers);response=conn.getresponse();data=response.read();status=response.status
-        value=json.loads(data) if 'application/json' in response.getheader('Content-Type','') else data
+        value=json.loads(data) if method!='HEAD' and 'application/json' in response.getheader('Content-Type','') else data
         conn.close();return status,value
 
     def create(self,kind='research'):
@@ -299,8 +299,7 @@ class DataControlTest(unittest.TestCase):
         self.operation(project['id'],'restore_from_trash')
         self.assertEqual(self.svc.store.pc.get_project(account,project['id'])['sections'],project['sections'])
 
-    def test_planning_formal_revision_regenerates_pptx_and_keeps_live_pages(self):
-        import copy,io,zipfile
+    def completed_planning(self):
         pid=self.create('planning');account={'id':self.alice,'role':'user'}
         project=self.svc.store.pc.get_project(account,pid)
         if not project['sections']:project=self.svc.store.pc.mutate_sections(account,pid,{'action':'create','title':'原企划页','revision':project['revision']})
@@ -309,6 +308,37 @@ class DataControlTest(unittest.TestCase):
         self.operation(pid,'submit_review')
         for disposition in ('final','end'):
             self.operation(pid,'review_decision',{'minutes':{'date':'2026-12-14','attendees':'临时评审','body':'企划合成评审','outcome':'pass','disposition':disposition}})
+        return pid,account
+
+    def test_history_reads_do_not_replace_live_workbench(self):
+        from urllib.parse import quote
+        for kind in ('planning','research'):
+            if kind=='planning':
+                pid,account=self.completed_planning()
+                self.operation(pid,'reopen')
+                page=self.svc.store.pc.get_project(account,pid)['sections'][0]
+                self.svc.store.pc.save_section(account,pid,page['id'],{'revision':page['revision'],'title':'当前企划稿'})
+            else:
+                pid=self.create();self.complete(pid);self.operation(pid,'reopen');self.write(pid,'当前调研稿')
+            def snapshot():
+                with self.svc.scope(self.actor,[pid]) as db:
+                    subject=self.svc.source(db,pid)[0]
+                    return dict(subject),self.svc.content(db,subject)
+            before=snapshot()
+            base='/platform/v2/data-control/workbench/'+pid+'/proxy?versionId='+pid+':1.0&path='
+            collection='/platform/v2/'+('planning-center' if kind=='planning' else kind)+'/projects'
+            for path,expected in [(collection,200),(collection+'/'+pid,200),('/platform/v2/reviews/subjects/'+pid,409),('/platform/v2/reviews',200)]:
+                for method in ('GET','HEAD'):
+                    with self.subTest(kind=kind,path=path,method=method):
+                        status,value=self.request(method,base+quote(path,safe=''))
+                        self.assertEqual(status,expected)
+                        if method=='HEAD':self.assertEqual(value,b'')
+                        elif path=='/platform/v2/reviews':self.assertIn('items',value)
+                        self.assertEqual(snapshot(),before)
+
+    def test_planning_formal_revision_regenerates_pptx_and_keeps_live_pages(self):
+        import copy,io,zipfile
+        pid,account=self.completed_planning()
         with self.svc.store.db() as db:
             pub=db.execute('SELECT id FROM wf_publications WHERE project=?',(pid,)).fetchone()[0]
             _,rev,raw=self.svc.material(db,pub);original=bytes(db.execute('SELECT payload FROM wf_files WHERE material=? AND id=?',(rev['material'],raw['pptxFile']['id'])).fetchone()[0])

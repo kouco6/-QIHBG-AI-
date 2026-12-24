@@ -14,6 +14,7 @@ import { REVIEW_API, reviewPost } from "@/lib/reviews"
 import { dateText } from "@/lib/task-progress"
 import { ApprovalCenter } from "./approval-center"
 import "./approval-center.css"
+import { HubPublishReview } from "./hub-publish-review"
 
 type Request = {
   id: string
@@ -27,8 +28,25 @@ type Request = {
   decision: string | null
 }
 
-export function TaskApprovalWorkspace() {
-  const [demo, setDemo] = useState(false)
+export function TaskApprovalWorkspace({ account }: { account: { role: string } }) {
+  const admin = account.role === "admin"
+  const [perm, setPerm] = useState<{ is_admin: boolean; can_review: boolean } | null>(null)
+  useEffect(() => {
+    let alive = true
+    platformApi<{ is_admin: boolean; can_review: boolean }>("/platform/hub/session")
+      .then(value => { if (alive) setPerm(value) })
+      .catch(() => { if (alive) setPerm({ is_admin: admin, can_review: admin }) })
+    return () => { alive = false }
+  }, [admin])
+  const isAdmin = perm ? perm.is_admin : admin
+  const canReview = perm ? perm.can_review : admin
+  const [tab, setTab] = useState<"tasks" | "hub" | "demo">(admin ? "tasks" : "hub")
+  const tabs: { id: "tasks" | "hub" | "demo"; label: string }[] = [
+    ...(isAdmin ? [{ id: "tasks" as const, label: "任务重启审核" }] : []),
+    ...(canReview ? [{ id: "hub" as const, label: "能力库发布审核" }] : []),
+    ...(isAdmin ? [{ id: "demo" as const, label: "其他事项演示" }] : []),
+  ]
+  const active = tabs.some(item => item.id === tab) ? tab : tabs[0]?.id
 
   return (
     <section className="capability-page approval-workspace" aria-labelledby="approval-workspace-title">
@@ -36,20 +54,19 @@ export function TaskApprovalWorkspace() {
         titleId="approval-workspace-title"
         title="审核中心"
         icon={<ShieldCheck />}
-        description={demo ? "演示数据，仅用于体验，不会提交真实审批。" : undefined}
+        description={active === "demo" ? "演示数据，仅用于体验，不会提交真实审批。" : undefined}
         actions={
           <SegmentedControl
             label="审核工作区视图"
-            value={demo ? "demo" : "requests"}
-            options={[
-              { value: "requests", label: "任务重启审核" },
-              { value: "demo", label: "其他事项演示" },
-            ]}
-            onChange={value => setDemo(value === "demo")}
+            value={active ?? ""}
+            options={tabs.map(item => ({value:item.id, label:item.label}))}
+            onChange={value => setTab(value as typeof tab)}
           />
         }
       />
-      {demo ? <ApprovalCenter /> : <TaskRequests />}
+      {!tabs.length ? (
+        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">仅管理员或审核员可访问审核中心。</p>
+      ) : active === "tasks" ? <TaskRequests /> : active === "hub" ? <HubPublishReview /> : <ApprovalCenter />}
     </section>
   )
 }

@@ -63,6 +63,28 @@ class BackendTests(unittest.TestCase):
         for path in ['/work/bg','/bg/','/experience/','/portal/index.html','/platform/planning-templates']:
             self.assertEqual(self.req(path)[0],404,path)
         self.assertEqual(self.req('/v2/../backend/identity.py')[0],400)
+    def test_management_admin_and_reviewer_boundaries(self):
+        path = '/platform/v2/management?dataset=weekly'
+        self.assertEqual(self.req(path, token=False)[0], 401)
+        self.assertEqual(self.req(path)[0], 200)
+        status, body, _ = self.req('/platform/accounts', 'POST', {
+            'login': 'report-member', 'name': '测试审核员', 'role': 'user',
+            'tags': ['企划'], 'password': self.initial,
+        })
+        self.assertEqual(status, 201)
+        member = json.loads(body)
+        result = self.req('/platform/hub/reviewers/appoint', 'POST', {
+            'account_id': member['id'], 'display_name': member['name'],
+        })
+        self.assertEqual(result[0], 200)
+        session, _ = self.identity.login(member['login'], self.initial, False)
+        self.identity.change_password(session, self.initial, self.password)
+        self.token, _ = self.identity.login(member['login'], self.password, False)
+        self.assertTrue(json.loads(self.req('/platform/hub/session')[1])['can_review'])
+        self.assertNotIn('management', json.loads(self.req('/platform/session')[1])['modules'])
+        self.assertEqual(self.req(path)[0], 403)
+        self.assertEqual(self.req(path, 'POST', {})[0], 403)
+
     def test_scheduler_retired_without_revoking_sessions(self):
         from runtime import Settings
         from unittest.mock import patch
@@ -74,7 +96,9 @@ class BackendTests(unittest.TestCase):
                     self.assertEqual(self.req(path, token=logged_in)[0], 410, path)
             self.assertEqual(self.req('/ai/api/tasks', 'POST', {})[0], 410)
             account = json.loads(self.req('/platform/session')[1])
-            self.assertEqual(set(account['modules']), {'bg', 'capabilities'})
+            self.assertEqual(account['role'], 'admin')
+            self.assertEqual(set(account['modules']), {'bg', 'capabilities', 'management'})
+            self.assertNotIn('ai', account['modules'])
             for action in ('bootstrap', 'claim', 'heartbeat', 'finish'):
                 url = f"/platform/runner/{account['id']}/api/runner/{action}"
                 self.assertEqual(self.req(url, 'POST', {}, token=False, origin=False)[0], 410)

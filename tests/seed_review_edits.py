@@ -10,10 +10,10 @@ def post(url,body):
     return json.loads(opener.open(req).read())
 post('/platform/login',f['planner']);api='/platform/v2/reviews';research='/platform/v2/research'
 def create(name):
-    p=post(research+'/projects',{'name':name,'type':'single'})
-    p=post(research+'/projects/'+p['id']+'/tree',{'revision':0,'action':'create','title':'调研材料','parent':None});n=p['nodes'][0]
+    p=post(research+'/projects',{'name':name,'type':'single','templateId':'blank'})
+    n=p['nodes'][0]
     post(research+'/nodes/'+n['id'],{'revision':0,'key':'edit-seed-'+p['id'],'title':n['title'],'content':{'type':'doc','content':[{'type':'paragraph','content':[{'type':'text','text':'合成纪要编辑专项固定材料'}]}]}})
-    return post(api+'/subjects/'+p['id']+'/submit',{'revision':0,'ready':True,'level':'internal','projectRevision':1,'nodes':{n['id']:1}})
+    return post(api+'/subjects/'+p['id']+'/submit',{'revision':0,'ready':True,'level':'internal','projectRevision':p['revision'],'nodes':{n['id']:n['revision']+1}})
 minutes={'date':'2026-11-23','attendees':'合成负责人','body':'原始会议纪要正文','outcome':'pass','disposition':'final','remediation':''}
 r=create('会议纪要编辑验收产品');done=post(api+'/'+r['id'],{'action':'confirm','revision':0,'minutes':minutes})
 legacy=create('历史无效评审合成产品')

@@ -3,6 +3,7 @@ import io
 import json
 import sqlite3
 import secrets
+from contextlib import ExitStack
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 from data_control import DataControl, PREFIX, ACTIONS, text
 from reviews import ReviewError
@@ -305,6 +306,11 @@ def client_sync(svc,account,body):
     return {'unavailableProjects':list(unavailable),'unavailableObjectIds':[identifier for identifier,pid in object_projects.items() if pid in unavailable]+list(set(objects)),'purgedProjects':deleted,'purgedObjectIds':list(set(objects))}
 
 
+def discard_history_overlay(db):
+    db.execute('ROLLBACK TO management_history_editor')
+    db.execute('RELEASE management_history_editor')
+
+
 def workbench_proxy(h,svc,actor,pid,query,cookie):
     """Explicit task-scoped admin endpoint reusing existing dispatch, not identity impersonation."""
     path=query.get('path',[''])[0];parsed=urlsplit(path)
@@ -314,7 +320,7 @@ def workbench_proxy(h,svc,actor,pid,query,cookie):
         or '\\' in decoded or re.search(r'%2f|%5c|%25',parsed.path,re.I)
         or any(part in ('.','..') for part in decoded.split('/')) or any(ord(c)<32 for c in decoded)):
         raise ReviewError('工作台资源地址无效。',422)
-    with svc.scope(actor,[pid]) as db:
+    with svc.scope(actor,[pid]) as db, ExitStack() as overlay:
         from reviews import reject_dossier
         s,_=svc.source(db,pid);allowed=False
         reject_dossier(s)
@@ -330,6 +336,8 @@ def workbench_proxy(h,svc,actor,pid,query,cookie):
             if not row:raise ReviewError('历史版本不存在。',404)
             raw=json.loads(row['content'])
             db.execute('SAVEPOINT management_history_editor')
+            # Every exit, including list reads and receipt replays, must restore the live draft.
+            overlay.callback(discard_history_overlay,db)
             overlay_version(svc,db,s,raw)
             db.execute("UPDATE wf_subjects SET state='content',major=?,minor=?,archived=0 WHERE project=?",(major,minor,pid))
         collection=parsed.path in ('/platform/v2/research/projects','/platform/v2/planning-center/projects')
@@ -339,7 +347,6 @@ def workbench_proxy(h,svc,actor,pid,query,cookie):
             if s['kind']=='research':
                 value=svc.research.workflow(db,dict(db.execute('SELECT * FROM research_projects WHERE id=?',(pid,)).fetchone()))
             else:value=svc.store.pc.get_project({'id':s['owner'],'role':'user'},pid)
-            if version_id:db.execute('ROLLBACK TO management_history_editor');db.execute('RELEASE management_history_editor')
             return h._json(200,{'items':[rewrite_resources(value,pid,version_id)]})
         if parsed.path.startswith('/platform/v2/research/') and s['kind']=='research':
             from research_http import handle as dispatch
@@ -384,9 +391,8 @@ def workbench_proxy(h,svc,actor,pid,query,cookie):
                     previous=db.execute('SELECT * FROM dc_workbench_receipts WHERE project=? AND version=? AND actor=? AND key=?',(pid,version_id,actor['id'],receipt_key)).fetchone()
                     if previous:
                         if previous['digest']!=request_digest:raise ReviewError('保存标识已用于不同历史内容。',409)
-                        db.execute('ROLLBACK TO management_history_editor');db.execute('RELEASE management_history_editor')
                         for key,value in original.items():setattr(h,key,value)
-                        return original['_json'](previous['status'],rewrite_resources(json.loads(previous['response']),pid,version_id))
+                        return h._json(previous['status'],rewrite_resources(json.loads(previous['response']),pid,version_id))
                 def normalized_length(maximum):
                     if len(normalized)>maximum:raise ReviewError('请求超过传输限制。',422)
                     return len(normalized)
@@ -399,7 +405,7 @@ def workbench_proxy(h,svc,actor,pid,query,cookie):
             if version_id:
                 modified=svc.content(db,svc.source(db,pid)[0])
                 modified['_managementProjectRevision']=db.execute('SELECT revision FROM '+('research_projects' if s['kind']=='research' else 'pc_projects')+' WHERE id=?',(pid,)).fetchone()[0]
-                db.execute('ROLLBACK TO management_history_editor');db.execute('RELEASE management_history_editor')
+                overlay.close()  # Only the explicit revision, receipt and audit may persist.
                 if h.command not in ('GET','HEAD'):
                     reason=unquote(h.headers.get('X-Management-Reason',''))
                     if not reason.strip():raise ReviewError('请填写历史修订原因。',422)

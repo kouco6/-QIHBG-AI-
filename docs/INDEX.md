@@ -17,6 +17,7 @@
 | [backend/data_control_context.py](../backend/data_control_context.py) | authorized、available、canonicalize、move_to_trash、schema |
 | [backend/data_control_maintenance.py](../backend/data_control_maintenance.py) | Maintenance、scrub、tables |
 | [backend/dingtalk.py](../backend/dingtalk.py) | Config、DingTalk、DingTalkError、NoRedirect |
+| [backend/dingtalk_aitable.py](../backend/dingtalk_aitable.py) | Client、DingTalkError |
 | [backend/dingtalk_directory.py](../backend/dingtalk_directory.py) | Directory、ProfileReader、avatar_url、member、migrate_logins、profile_for、read、save_profile、schema、sync、text、with_paths |
 | [backend/dingtalk_fetch.py](../backend/dingtalk_fetch.py) | DirectoryFetch |
 | [backend/dingtalk_refresh.py](../backend/dingtalk_refresh.py) | ProfileRefresh |
@@ -29,6 +30,7 @@
 | [backend/http_server.py](../backend/http_server.py) | Handler、Server |
 | [backend/hub_store.py](../backend/hub_store.py) | HubError、HubStore、content_signature_of_bytes、next_patch、normalize_version、parse_update_version、tool_ext、version_key |
 | [backend/identity.py](../backend/identity.py) | Identity |
+| [backend/management.py](../backend/management.py) | Management、ManagementError、change_analysis、clean、completion、editable_fields、ensure_submitted、field_map、fields、header_map、merge_conflict_message、merge_report、merge_report_blocks、now、previous_period、read_csv、read_docx、read_rows、read_xlsx、remote_text、remote_value、report_blocks、report_diff、report_html、report_period、report_reminder_sections、report_reminder_text、report_text、signature、spec_for、validate、weekly_dataset、with_computed |
 | [backend/personnel.py](../backend/personnel.py) | Conflict、account_public、apply、audit、business_summary、denied、encode、events、execute、lookup、member_id、operation_public、prepare、profile_value、read_operation、schema、upsert_member |
 | [backend/planning_center.py](../backend/planning_center.py) | PlanningCenter、PlanningCenterError、empty_tiptap、encode_json、new_id、normalize_color_map、normalize_layout_images、normalize_layout_slots、safe_filename、serialized_workflow、stamp、tiptap_extract_first_table、tiptap_to_bullets |
 | [backend/planning_center_template.py](../backend/planning_center_template.py) | build_preset_sections |
@@ -62,9 +64,10 @@
 
 | 文件 | 主要导出或职责 |
 | --- | --- |
-| [backend/data_control_http.py](../backend/data_control_http.py) | binary、client_sync、filter_page、handle、overlay_version、rewrite_resources、service、workbench_proxy |
+| [backend/data_control_http.py](../backend/data_control_http.py) | binary、client_sync、discard_history_overlay、filter_page、handle、overlay_version、rewrite_resources、service、workbench_proxy |
 | [backend/dingtalk_http.py](../backend/dingtalk_http.py) | handle、state_cookie |
 | [backend/hub_http.py](../backend/hub_http.py) | handle |
+| [backend/management_http.py](../backend/management_http.py) | handle |
 | [backend/planning_center_http.py](../backend/planning_center_http.py) | handle |
 | [backend/planning_directory_templates_http.py](../backend/planning_directory_templates_http.py) | handle |
 | [backend/research_http.py](../backend/research_http.py) | handle |
@@ -244,6 +247,7 @@
 | [web/src/components/research-page.css](../web/src/components/research-page.css) | research-page 样式 |
 | [web/src/components/reviews-page.css](../web/src/components/reviews-page.css) | reviews-page 样式 |
 | [web/src/components/scorecards/matrix.module.css](../web/src/components/scorecards/matrix.module.css) | matrix.module 样式 |
+| [web/src/components/task-progress-page.css](../web/src/components/task-progress-page.css) | task-progress-page 样式 |
 | [web/src/components/templates-page.css](../web/src/components/templates-page.css) | templates-page 样式 |
 | [web/src/components/work-overview.css](../web/src/components/work-overview.css) | work-overview 样式 |
 | [web/src/index.css](../web/src/index.css) | index 样式 |
@@ -262,7 +266,10 @@
 | [web/src/components/dingtalk-login.tsx](../web/src/components/dingtalk-login.tsx) | DingTalkLogin |
 | [web/src/components/exhibitions-page.tsx](../web/src/components/exhibitions-page.tsx) | ExhibitionsPage |
 | [web/src/components/hub-page.tsx](../web/src/components/hub-page.tsx) | HubPage、HubView |
+| [web/src/components/hub-publish-review.tsx](../web/src/components/hub-publish-review.tsx) | HubPublishReview |
 | [web/src/components/login-page.tsx](../web/src/components/login-page.tsx) | LoginPage |
+| [web/src/components/management-center-page.tsx](../web/src/components/management-center-page.tsx) | ManagementCenterPage、ManagementDataset |
+| [web/src/components/management-report-editor.tsx](../web/src/components/management-report-editor.tsx) | ManagementReportEditor |
 | [web/src/components/overview.tsx](../web/src/components/overview.tsx) | Overview、OverviewProps |
 | [web/src/components/personnel-actions.tsx](../web/src/components/personnel-actions.tsx) | PersonnelActions、PersonnelActionsProps |
 | [web/src/components/personnel-avatar.tsx](../web/src/components/personnel-avatar.tsx) | PersonnelAvatar、PersonnelAvatarProps |
@@ -414,12 +421,15 @@
 | [web/src/lib/data-control-client.ts](../web/src/lib/data-control-client.ts) | syncBusinessDraftCleanup |
 | [web/src/lib/data-control-demo-data.ts](../web/src/lib/data-control-demo-data.ts) | DEMO_DEFAULT_SAVED_VIEWS、DEMO_OWNERS、createInitialDemoEvents、createInitialDemoExecutions、createInitialDemoOutputs、createInitialDemoReviews、createInitialDemoTasks、createInitialDemoTrash |
 | [web/src/lib/data-control-types.ts](../web/src/lib/data-control-types.ts) | DataControlAccountStatus、DataControlActionType、DataControlAuditEvent、DataControlBusinessKind、DataControlCapabilityGap、DataControlCategory、DataControlContentOverview、DataControlContentOverviewItem、DataControlExecutionItemResult、DataControlExecutionRecord、DataControlExecutionStatus、DataControlMode、DataControlOutputFormat、DataControlOutputPartition、DataControlOutputRecord、DataControlOutputReference、DataControlOutputRevisionEntry、DataControlOutputValidity、DataControlOwnerRef、DataControlPersonWorkload、DataControlPreflightResult、DataControlPreflightTarget、DataControlPurgeCarrierItem、DataControlReviewDisposition、DataControlReviewLevel、DataControlReviewRecord、DataControlReviewRevision、DataControlReviewStatus、DataControlRouteView、DataControlSavedView、DataControlSelectionScope、DataControlSlidePreview、DataControlSnapshot、DataControlTaskRecord、DataControlTaskStage、DataControlTaskTab、DataControlTaskVersionSnapshot、DataControlTopMode、DataControlTrashRecord、DataControlUserPreferences |
-| [web/src/lib/data-control-workbench.ts](../web/src/lib/data-control-workbench.ts) | ManagementWorkbench、closeManagementWorkbench、managementRequestPath、managementWorkbench、openManagementWorkbench |
+| [web/src/lib/data-control-workbench.ts](../web/src/lib/data-control-workbench.ts) | ManagementWorkbench、bindManagementAccount、clearManagementWorkbench、managementRequestPath、managementRoute、managementWorkbench、openManagementWorkbench、openTaskReview、syncManagementOutput |
 | [web/src/lib/dossier-api.ts](../web/src/lib/dossier-api.ts) | AssetRoot、Checkpoint、DocumentState、Entry、NamedTask、Source、api、route、useAssetUrl |
 | [web/src/lib/dossier-drafts.ts](../web/src/lib/dossier-drafts.ts) | pendingDrafts、prefix、recorder、recoverable |
 | [web/src/lib/dossier-schema.ts](../web/src/lib/dossier-schema.ts) | Asset、Block、Chapter、Kind、Meta、Of、Point、Project、assetSchema、dossier、flatten、meta、pictures、rowLabel |
 | [web/src/lib/download.ts](../web/src/lib/download.ts) | downloadBlob、downloadJson、downloadText、safeFileName |
 | [web/src/lib/format-time.ts](../web/src/lib/format-time.ts) | currentShanghaiDay、formatClock、formatDate、formatDateTime、formatDateTimeFull、formatHistoryTime、formatListDate、formatListTime、formatMonthDayTime、formatRelativeTime |
+| [web/src/lib/management-pdf.ts](../web/src/lib/management-pdf.ts) | ReportPreview、readPdf |
+| [web/src/lib/management-report-export.ts](../web/src/lib/management-report-export.ts) | exportReportDocx、exportReportPng |
+| [web/src/lib/management-report.ts](../web/src/lib/management-report.ts) | REPORT_PAGE_CSS、REPORT_TEMPLATES、ReportDataset、ReportTemplateInfo、ReportTemplates、reportDefaults、reportPlainText、reportTitle、weekPeriod |
 | [web/src/lib/planning-center-divider.ts](../web/src/lib/planning-center-divider.ts) | DerivedDividerMeta、LAYOUT_CATEGORY_OPTIONS、LayoutStructureCategory、classifyLayoutCategory、deriveDividerDefaults、filterAndRankLayouts、getLayoutChapterTags、isCoverSectionRef、isDividerLayout、isDividerSection、isFrameLayout、isFrameSectionRef、resolveEffectiveDividerContent |
 | [web/src/lib/planning-center-drafts.ts](../web/src/lib/planning-center-drafts.ts) | SnapshotReuseBundle、SnapshotReuseImage、SnapshotReuseText、captureLayoutSnapshot、extractSnapshotReuseData、hasEditedLayoutContent、switchLayoutContentState |
 | [web/src/lib/planning-center-elements.ts](../web/src/lib/planning-center-elements.ts) | CanvasElement、CanvasElementAction、CanvasElementGroup、CanvasElementRemoval、applyCanvasElementAction、collectCanvasElements、groupCanvasElements、resolveCanvasFieldKey |

@@ -12,8 +12,9 @@ function isNetworkFetchError(err: unknown): boolean {
 }
 
 export async function platformApi<T>(path: string, options?: PlatformApiOptions): Promise<T> {
-  path = managementRequestPath(path)
-  const scope = managementWorkbench()
+  const target = managementRequestPath(path)
+  const scope = target !== path ? managementWorkbench() : null
+  path = target
   if (scope?.versionId) {
     const headers = new Headers(options?.headers)
     headers.set("X-Management-Reason", encodeURIComponent(scope.reason || "管理员修订历史内容"))

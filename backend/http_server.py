@@ -26,6 +26,8 @@ from research_templates_http import handle as handle_research_templates
 from reviews import PREFIX as REVIEW_PREFIX
 from reviews_http import handle as handle_reviews
 from hub_http import handle as handle_hub
+from management import PREFIX as MANAGEMENT_PREFIX, Management
+from management_http import handle as handle_management
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_PREFIX = V2_TEMPLATE_PREFIX
 COOKIE = "bg_platform_session"
@@ -37,10 +39,21 @@ class Server(ThreadingHTTPServer):
         self.template_lock = threading.RLock()
         self.template_tickets = {}
         self.dingtalk = DingTalk(DingTalkConfig.load(settings.data, settings.port))
-        super().__init__(("127.0.0.1", settings.port), Handler)
+        self.management = Management(settings.data)
         self.management_stop=threading.Event()
+        self.report_sync = threading.Thread(target=self._management_autosync, name='management-autosync', daemon=True)
         self.management_boot=threading.Thread(target=self._management_maintenance,name='management-startup-check',daemon=True)
+        super().__init__(("127.0.0.1", settings.port), Handler)
+        self.report_sync.start()
         self.management_boot.start()
+
+    def _management_autosync(self):
+        while not self.management_stop.wait(30):
+            try:
+                self.management.autosync_due()
+            except Exception:
+                # Keep the scheduler available after transient upstream failures.
+                continue
 
     def _management_maintenance(self):
         # Do not initialize business stores for a new/identity-only installation.
@@ -63,7 +76,9 @@ class Server(ThreadingHTTPServer):
 
     def server_close(self):
         self.management_stop.set()
-        if threading.current_thread() is not self.management_boot:self.management_boot.join(timeout=3)
+        if self.report_sync.is_alive() and threading.current_thread() is not self.report_sync:
+            self.report_sync.join(timeout=3)
+        if self.management_boot.is_alive() and threading.current_thread() is not self.management_boot:self.management_boot.join(timeout=3)
         management = getattr(self, 'data_control', None)
         if management: management.maintenance.close()
         assets = getattr(self, 'drawio_assets', None)
@@ -502,6 +517,8 @@ class Handler(BaseHTTPRequestHandler):
             return handle_planning_center(self, parsed, cookie)
         if path == EXHIBITION_PREFIX or path.startswith(EXHIBITION_PREFIX + '/'):
             return self._exhibitions(parsed, account, cookie)
+        if path == MANAGEMENT_PREFIX or path.startswith(MANAGEMENT_PREFIX + '/'):
+            return handle_management(self, parsed, account, cookie)
         if path == '/platform/v2/work-overview':
             if not account: return self._error(401, '请登录平台。')
             if account['must_change_password'] or 'bg' not in account['modules']:

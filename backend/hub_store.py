@@ -671,8 +671,15 @@ class HubStore:
                     pass
             if meta_hint:
                 for k, v in meta_hint.items():
-                    if meta.get(k) in (None, "", [], {}):
+                    if v in (None, "", [], {}):
+                        continue
+                    # 上传表单显式填写的版本/更新日志优先于 frontmatter
+                    if k in ("version", "changelog") or meta.get(k) in (None, "", [], {}):
                         meta[k] = v
+                # 显式指定资源名称（「上传新版本」指向已有资源）；归属校验仍在下方统一执行
+                hint_name = str(meta_hint.get("name") or "").strip()
+                if hint_name and NAME_RE.match(hint_name):
+                    meta["name"] = hint_name
             name = str(meta.get("name") or "").strip()
             if not NAME_RE.match(name):
                 seed = hashlib.sha256(raw).hexdigest()[:32]
@@ -797,6 +804,9 @@ class HubStore:
             version_id = vcur.lastrowid
             db.execute("UPDATE packages SET latest_version_id=?, updated_at=datetime('now') WHERE id=?",
                        (version_id, package_id))
+            # 审核中重新上传新版本时，待审申请改为绑定最新版本，避免通过后冻结旧版本
+            db.execute("UPDATE publish_requests SET version_id=? "
+                       "WHERE package_id=? AND status='pending'", (version_id, package_id))
             result = dict(db.execute("SELECT * FROM packages WHERE id=?", (package_id,)).fetchone())
         if auto_numbered:
             warnings.append("源包未声明 version，系统已自动编号为 v%s" % version)
@@ -1133,6 +1143,120 @@ class HubStore:
                              body=note or "未通过审核", link="#hub/" + pkg["name"],
                              actor=viewer, target_type="publish_request", target_id=rid)
         return {"ok": True, "status": "approved" if action == "approve" else "rejected"}
+
+    def publish_review_detail(self, rid):
+        """审核用：返回申请单对应版本的元数据、文件清单与入口文档预览。"""
+        with self.db() as db:
+            req = db.execute(
+                "SELECT r.*, p.name AS pkg_name, p.display_name, p.type, p.author_name, "
+                "p.description AS pkg_description, p.summary AS pkg_summary, "
+                "p.category AS pkg_category, p.tags AS pkg_tags, p.platform AS pkg_platform "
+                "FROM publish_requests r JOIN packages p ON r.package_id=p.id WHERE r.id=?",
+                (rid,)).fetchone()
+            if not req:
+                raise HubError("审核申请不存在", 404)
+            ver = db.execute("SELECT * FROM package_versions WHERE id=?", (req["version_id"],)).fetchone()
+            if not ver:
+                raise HubError("申请对应的版本不存在", 404)
+        ver = dict(ver)
+        path = ver.get("file_path") or ""
+        if not os.path.isfile(path):
+            raise HubError("资源文件缺失，无法查看", 404)
+        files, preview = [], None
+        if req["type"] in ("skill", "expert"):
+            try:
+                with zipfile.ZipFile(path) as zf:
+                    for zi in zf.infolist():
+                        norm = zi.filename.replace("\\", "/")
+                        if norm.endswith("/") or zi.is_dir():
+                            continue
+                        files.append({"path": norm, "size": zi.file_size,
+                                      "executable": norm.lower().endswith(EXEC_EXTS)})
+                    for cand in ("SKILL.md", "EXPERT.md", "manifest.yaml", "README.md"):
+                        entry, text = _find_entry(zf, cand)
+                        if entry is not None:
+                            body = text or ""
+                            preview = {"path": entry, "content": body[:30000],
+                                       "truncated": len(body) > 30000}
+                            break
+            except (zipfile.BadZipFile, OSError):
+                raise HubError("资源压缩包无法读取", 422)
+        else:
+            files.append({"path": os.path.basename(path), "size": ver.get("file_size") or 0, "executable": True})
+        version = {k: v for k, v in ver.items() if k not in ("file_path", "content_sig")}
+        return {"request": dict(req), "version": version, "files": files, "preview": preview}
+
+    def publish_review_download(self, rid):
+        """审核员下载待审包：只按待审申请单定位版本，不放宽普通私有包的可见范围。"""
+        with self.db() as db:
+            row = db.execute(
+                "SELECT p.name AS pkg_name, p.type AS pkg_type, p.file_ext AS file_ext, "
+                "v.version AS version, v.file_path AS file_path "
+                "FROM publish_requests r JOIN packages p ON r.package_id=p.id "
+                "JOIN package_versions v ON r.version_id=v.id WHERE r.id=?", (rid,)).fetchone()
+        if not row:
+            raise HubError("审核申请不存在", 404)
+        if not row["file_path"] or not os.path.isfile(row["file_path"]):
+            raise HubError("资源文件缺失，无法下载", 404)
+        suffix = (row["file_ext"] or "bin") if row["pkg_type"] == "tool" else "zip"
+        filename = "%s-%s.%s" % (row["pkg_name"], row["version"], suffix)
+        return row["file_path"], filename
+
+    def package_edit(self, viewer, name, meta):
+        """作者或管理员编辑资源展示信息；不改资源标识 name，也不改版本内容。"""
+        meta = meta or {}
+        with self.db() as db:
+            pkg = db.execute("SELECT * FROM packages WHERE name=?", (name,)).fetchone()
+            if not pkg:
+                raise HubError("资源不存在", 404)
+            if pkg["author_id"] != viewer["id"] and viewer.get("role") != "admin":
+                raise HubError("只有资源作者或管理员可编辑资源信息", 403)
+            upd = {}
+            if "display_name" in meta:
+                dn = str(meta.get("display_name") or "").strip()[:80]
+                if not dn:
+                    raise HubError("显示名称不能为空", 422)
+                if dn != (pkg["display_name"] or ""):
+                    upd["display_name"] = dn
+            if "summary" in meta:
+                summary = str(meta.get("summary") or "").strip()[:200]
+                if summary != (pkg["summary"] or ""):
+                    upd["summary"] = summary
+            if "description" in meta:
+                desc = str(meta.get("description") or "").strip()[:4000]
+                if desc != (pkg["description"] or ""):
+                    upd["description"] = desc
+            if "category" in meta:
+                cat = str(meta.get("category") or "").strip()
+                if cat and cat not in CATEGORIES:
+                    raise HubError("未知分类：%s" % cat, 422)
+                if cat and cat != (pkg["category"] or ""):
+                    upd["category"] = cat
+            if "tags" in meta:
+                seen = []
+                for t in _split_tags(meta.get("tags")):
+                    if len(t) <= MAX_TAG_LEN and t not in seen:
+                        seen.append(t)
+                tags = ",".join(seen[:MAX_TAGS])
+                if tags != (pkg["tags"] or ""):
+                    upd["tags"] = tags
+            if pkg["type"] == "tool" and "platform" in meta:
+                plats = _split_tags(meta.get("platform"))
+                if not plats:
+                    raise HubError("请至少选择一个适用平台", 422)
+                bad = [p for p in plats if p not in PLATFORMS]
+                if bad:
+                    raise HubError("未知适用平台：%s" % "、".join(bad), 422)
+                platform = ",".join(plats)
+                if platform != (pkg["platform"] or ""):
+                    upd["platform"] = platform
+            if not upd:
+                return dict(pkg)
+            cols = list(upd)
+            db.execute("UPDATE packages SET %s, updated_at=datetime('now') WHERE id=?"
+                       % ", ".join("%s=?" % c for c in cols),
+                       [upd[c] for c in cols] + [pkg["id"]])
+            return dict(db.execute("SELECT * FROM packages WHERE id=?", (pkg["id"],)).fetchone())
 
     # ------------------------------------------------------------------
     # 站内消息（不给自己发 / 点赞 dedup / 按收件人严格隔离 / link 存裸 hash）
