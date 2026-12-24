@@ -758,6 +758,7 @@ class Management:
         self.path = data_dir / 'management.sqlite3'
         self.config_path = data_dir / 'management-source.json'
         self.lock = threading.RLock()
+        self._creating = set()
         with self.db() as db:
             db.executescript("""
                 PRAGMA journal_mode=WAL;
@@ -1088,7 +1089,7 @@ class Management:
                 raise ManagementError('记录不存在。', 404)
             if type(revision) is not int or prior['revision'] != revision:
                 raise ManagementError('记录已被其他操作更新，请刷新后重试。', 409)
-            if prior['remote_id']:
+            if prior['remote_id'] or record_id in self._creating:
                 db.execute('UPDATE management_record SET deleted=1,dirty=1,revision=revision+1,'
                            'updated_at=?,updated_by=? WHERE id=?', (now(), account['name'], record_id))
             else:
@@ -1205,13 +1206,17 @@ class Management:
         remote = client.list_records(base_id, sheet)
         stamp = now()
         seen = set()
+        # Validate the entire snapshot before reconciling missing remote IDs.
+        for record in remote:
+            remote_id = record.get('id') if isinstance(record, dict) else None
+            if (not isinstance(remote_id, str) or not remote_id.strip() or remote_id != remote_id.strip()
+                    or remote_id in seen or not isinstance(record.get('fields'), dict)):
+                raise DingTalkError('钉钉多维表记录缺失或重复，已停止该表同步。')
+            seen.add(remote_id)
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
             for record in remote:
-                remote_id = record.get('id')
-                if not isinstance(remote_id, str) or not remote_id:
-                    continue
-                seen.add(remote_id)
+                remote_id = record['id']
                 try:
                     item = self._remote_record(dataset, record, mapping)
                 except ManagementError:
@@ -1270,26 +1275,51 @@ class Management:
             rows = db.execute('SELECT * FROM management_record WHERE dataset=? AND dirty=1',
                               (dataset,)).fetchall()
         for row in rows:
-            data = json.loads(row['data'])
-            if row['deleted']:
-                if row['remote_id']:
-                    client.delete_records(base_id, sheet, [row['remote_id']])
-                with self.db() as db:
-                    db.execute('DELETE FROM management_record WHERE id=?', (row['id'],))
-                stats['pushed'] += 1
-            elif row['remote_id']:
-                client.update_records(base_id, sheet, [{'id': row['remote_id'],
-                                                       'fields': self._payload(dataset, data, mapping)}])
-                with self.db() as db:
-                    db.execute('UPDATE management_record SET dirty=0 WHERE id=?', (row['id'],))
-                stats['pushed'] += 1
-            else:
-                created = client.create_records(base_id, sheet, [{'fields': self._payload(dataset, data, mapping)}])
-                remote_id = created[0].get('id') if created and isinstance(created[0], dict) else None
-                with self.db() as db:
-                    db.execute('UPDATE management_record SET dirty=0,remote_id=? WHERE id=?',
-                               (remote_id, row['id']))
-                stats['pushed'] += 1
+            key = (row['id'], row['revision'], row['deleted'], row['remote_id'])
+            # A queued row may have changed while an earlier request was in flight.
+            with self.db() as db:
+                db.execute('BEGIN IMMEDIATE')
+                if not db.execute('SELECT 1 FROM management_record WHERE id=? AND revision=? '
+                                  'AND deleted=? AND remote_id IS ? AND dirty=1', key).fetchone():
+                    stats['kept'] += 1
+                    continue
+                if not row['remote_id'] and not row['deleted']:
+                    # Keep concurrent deletes as tombstones until the new remote ID is known.
+                    self._creating.add(row['id'])
+            try:
+                sent = self._send_record(client, base_id, sheet, dataset, mapping, row, key)
+                stats['pushed' if sent else 'kept'] += 1
+            finally:
+                self._creating.discard(row['id'])
+
+    def _send_record(self, client, base_id, sheet, dataset, mapping, row, key):
+        # Never hold the SQLite write lock across a network request.
+        match = ' WHERE id=? AND revision=? AND deleted=? AND remote_id IS ? AND dirty=1'
+        if row['deleted']:
+            if row['remote_id']:
+                client.delete_records(base_id, sheet, [row['remote_id']])
+            with self.db() as db:
+                return db.execute('DELETE FROM management_record' + match, key).rowcount
+
+        fields = self._payload(dataset, json.loads(row['data']), mapping)
+        if row['remote_id']:
+            client.update_records(base_id, sheet, [{'id': row['remote_id'], 'fields': fields}])
+            with self.db() as db:
+                return db.execute('UPDATE management_record SET dirty=0' + match, key).rowcount
+
+        created = client.create_records(base_id, sheet, [{'fields': fields}])
+        if not isinstance(created, list) or len(created) != 1 or not isinstance(created[0], dict):
+            raise DingTalkError('钉钉新增回执不完整，请核对多维表。')
+        remote_id = created[0].get('id')
+        if not isinstance(remote_id, str) or not remote_id.strip() or remote_id != remote_id.strip():
+            raise DingTalkError('钉钉新增回执缺少有效记录标识，请核对多维表。')
+        with self.db() as db:
+            # Attach the ID even when a later edit/delete has superseded the sent revision.
+            if db.execute('UPDATE management_record SET dirty=0,remote_id=?' + match, (remote_id, *key)).rowcount:
+                return True
+            db.execute('UPDATE management_record SET remote_id=? WHERE id=? AND remote_id IS NULL AND dirty=1',
+                       (remote_id, row['id']))
+            return False
 
     def sync(self, direction='both'):
         if direction not in ('both', 'pull', 'push'):

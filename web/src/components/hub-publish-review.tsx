@@ -9,6 +9,7 @@ const HUB_API = "/platform/hub"
 
 type PublishRequest = {
   id: number
+  version_id: number
   pkg_name: string
   display_name: string
   type: string
@@ -36,6 +37,9 @@ type ReviewDetail = {
   files: ReviewFile[]
   preview: { path: string; content: string; truncated: boolean } | null
 }
+
+const reviewUrl = (action: "package" | "download", row: PublishRequest) =>
+  `${HUB_API}/publish/${action}?rid=${row.id}&version_id=${row.version_id}`
 
 type Decision = { row: PublishRequest; action: "approve" | "reject" } | null
 
@@ -73,12 +77,13 @@ export function HubPublishReview() {
   }, [refresh])
 
   async function openInspect(row: PublishRequest) {
-    setInspect({ row, data: null, loading: true, error: "" })
+    const request = { row, data: null, loading: true, error: "" }
+    setInspect(request)
     try {
-      const data = await platformApi<ReviewDetail>(HUB_API + "/publish/package?rid=" + row.id)
-      setInspect({ row, data, loading: false, error: "" })
+      const data = await platformApi<ReviewDetail>(reviewUrl("package", row))
+      setInspect(current => current === request ? { ...request, data, loading: false } : current)
     } catch (e) {
-      setInspect({ row, data: null, loading: false, error: errText(e) })
+      setInspect(current => current === request ? { ...request, loading: false, error: errText(e) } : current)
     }
   }
 
@@ -101,7 +106,7 @@ export function HubPublishReview() {
       await platformApi(HUB_API + "/publish/review", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: decision.row.id, action: decision.action, note: note.trim() }),
+        body: JSON.stringify({ id: decision.row.id, version_id: decision.row.version_id, action: decision.action, note: note.trim() }),
       })
       setNotice(decision.action === "approve"
         ? `《${decision.row.display_name || decision.row.pkg_name}》已通过审核并上架能力广场。`
@@ -177,7 +182,7 @@ export function HubPublishReview() {
               {row.changelog ? <p className="whitespace-pre-wrap text-xs text-muted-foreground">更新日志：{row.changelog}</p> : null}
               <div className="mt-1 flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => void openInspect(row)}><Eye />查看文件</Button>
-                <a href={HUB_API + "/publish/download?rid=" + row.id} download
+                <a href={reviewUrl("download", row)} download
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input px-3 text-sm font-medium hover:bg-muted">
                   <Download className="size-4" />下载待审包
                 </a>
@@ -209,7 +214,7 @@ export function HubPublishReview() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{decision?.action === "approve" ? "确认通过并上架" : "确认驳回发布申请"}</DialogTitle>
-            <DialogDescription>{decision?.row.display_name || decision?.row.pkg_name}</DialogDescription>
+            <DialogDescription>{error || (decision && `${decision.row.display_name || decision.row.pkg_name} · v${decision.row.cur_version}`)}</DialogDescription>
           </DialogHeader>
           <label className="grid gap-1.5 text-sm font-medium text-foreground">
             {decision?.action === "approve" ? "审核意见（选填）" : "驳回原因（必填，会发送给作者）"}
@@ -230,7 +235,7 @@ export function HubPublishReview() {
           <DialogHeader>
             <DialogTitle>待审包文件 · {inspect?.row.display_name || inspect?.row.pkg_name}</DialogTitle>
             <DialogDescription>
-              {inspect?.data ? `v${inspect.data.version.version} · ${inspect.data.files.length} 个文件 · ${fmtSize(inspect.data.version.file_size || 0)}` : "正在读取待审包内容…"}
+              {inspect?.data ? `v${inspect.data.version.version} · ${inspect.data.files.length} 个文件 · ${fmtSize(inspect.data.version.file_size || 0)}` : inspect?.error ? "待审包不可用" : "正在读取待审包内容…"}
             </DialogDescription>
           </DialogHeader>
           {inspect?.loading ? <p className="text-sm text-muted-foreground">正在读取待审包内容…</p> : null}
@@ -265,7 +270,7 @@ export function HubPublishReview() {
           ) : null}
           <DialogFooter>
             {inspect ? (
-              <a href={HUB_API + "/publish/download?rid=" + inspect.row.id} download
+              <a href={reviewUrl("download", inspect.row)} download
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input px-3 text-sm font-medium hover:bg-muted">
                 <Download className="size-4" />下载待审包
               </a>

@@ -341,14 +341,14 @@ def handle(h, parsed, cookie):
             rid = _as_int(arg("rid"))
             if rid <= 0:
                 raise HubError("缺少审核申请编号", 400)
-            return h._json(200, store.publish_review_detail(rid))
+            return h._json(200, store.publish_review_detail(rid, _as_int(arg("version_id")) if "version_id" in query else None))
 
         if parts == ["publish", "download"] and read:
             _require_reviewer(store, current)
             rid = _as_int(arg("rid"))
             if rid <= 0:
                 raise HubError("缺少审核申请编号", 400)
-            path, filename = store.publish_review_download(rid)
+            path, filename = store.publish_review_download(rid, _as_int(arg("version_id")) if "version_id" in query else None)
             mime = "application/zip" if filename.lower().endswith(".zip") else "application/octet-stream"
             return _send_file(h, path, filename, mime)
 
@@ -360,7 +360,7 @@ def handle(h, parsed, cookie):
             except (TypeError, ValueError):
                 rid = 0
             return h._json(200, store.publish_review(
-                current, rid, str(body.get("action") or "").strip(), body.get("note") or ""))
+                current, rid, str(body.get("action") or "").strip(), body.get("note") or "", body.get("version_id")))
 
         # ------- 审核员任命（仅 admin，账号本体来自平台 identity）-------
         if parts == ["reviewers"] and read:

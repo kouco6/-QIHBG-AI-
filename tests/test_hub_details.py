@@ -54,9 +54,9 @@ class HubDetailsUnitTests(unittest.TestCase):
         self.assertFalse(err)
         req = self.store.publish_request(self.author, "rv-pkg", {})
         self.store.reviewer_appoint(self.admin, self.guest["id"], "审核员C")
-        # 审核动作本身 store 层不验角色（HTTP 层门禁），但 can_review 判定正确
+        # HTTP 门禁和审核写事务都核对审核员身份
         self.assertTrue(self.store.can_review(self.guest))
-        res = self.store.publish_review(self.guest, req["id"], "approve", "审核员通过")
+        res = self.store.publish_review(self.guest, req["id"], "approve", "审核员通过", req["version_id"])
         self.assertEqual(res["status"], "approved")
         self.assertEqual(self.store.detail(self.guest, "rv-pkg")["publish_status"], "published")
         self.assertEqual(self.store.publish_recent()[0]["reviewed_by"], self.guest["id"])
@@ -255,8 +255,9 @@ class HubDetailsHttpTests(unittest.TestCase):
         self.assertEqual(st, 200, body)
         self.json_post(PREFIX + "/publish/request", {"name": "paging-pkg"}, self.member_token)
         st, _, body = self.request(PREFIX + "/publish/pending", "GET", self.token)
-        rid = json.loads(body)["items"][0]["id"]
-        self.json_post(PREFIX + "/publish/review", {"id": rid, "action": "approve"}, self.token)
+        pending = json.loads(body)["items"][0]
+        rid = pending["id"]
+        self.json_post(PREFIX + "/publish/review", {"id": rid, "version_id": pending["version_id"], "action": "approve"}, self.token)
         for i in range(4):
             self.json_post(PREFIX + "/comments", {"name": "paging-pkg", "content": "评论%d" % i}, self.token)
         st, _, body = self.request(PREFIX + "/notifications?limit=2&offset=0", "GET", self.member_token)

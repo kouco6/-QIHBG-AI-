@@ -487,6 +487,110 @@ class ManagementTest(unittest.TestCase):
         self.assertNotIn('完成度', FakeClient.created[0]['fields'])
         self.assertEqual(len(self.store.listing('annual')), 2)
 
+    def _sync_example(self):
+        self.store.update_source({'mode': 'dingtalk', 'dingtalk': {
+            'appKey': 'test', 'appSecret': 'test', 'baseId': 'sample', 'tables': {'annual': 'year'}}})
+        self.sample = {'year': '2026', 'goal': '增长', 'title': '隔离任务', 'owner': '测试'}
+        return self.store.save('annual', self.sample, ADMIN)
+
+    def test_bad_snapshot_never_reconciles_or_pushes(self):
+        self._sync_example()
+        self.store.sync('push')
+        self.store.save('annual', dict(self.sample, title='仍需推送'), ADMIN)
+        original = self.store.listing('annual')
+        current = FakeClient.records[0]
+        partial = {'records': [{'id': 'another', 'fields': current['fields']}], 'hasMore': True}
+        with patch.object(management, 'Client', self.original):
+            for page in (partial, dict(partial, nextToken='again'), {'records': []},
+                         {'records': [], 'hasMore': 'false'}, {'records': [], 'hasMore': False, 'nextToken': 'more'},
+                         *({'records': entries, 'hasMore': False} for entries in
+                           ([None], [{}], [{'id': ' '}], [{'id': 'x'}], [current, current]))):
+                with self.subTest(page=page), patch.object(self.original, '_call', return_value=page) as api:
+                    result = self.store.sync('both')
+                    self.assertFalse(result['ok'])
+                    self.assertTrue(result['errors'])
+                    self.assertEqual(self.store.listing('annual'), original)
+                    self.assertLessEqual(api.call_count, 2)
+                    self.assertTrue(all(call.args[0] == 'GET' for call in api.call_args_list))
+
+    def test_contradictory_empty_tail_vs_confirmed_empty_sheet(self):
+        self._sync_example()
+        self.store.sync('push')
+        before = self.store.listing('annual')
+        page = {'records': [{'id': 'another', 'fields': FakeClient.records[0]['fields']}],
+                'hasMore': True, 'nextToken': 'last'}
+        empty = {'records': [], 'hasMore': False}
+        with patch.object(management, 'Client', self.original), patch.object(
+                self.original, '_call', side_effect=[page, empty, empty]):
+            self.assertFalse(self.store.sync('both')['ok'])
+            self.assertEqual(self.store.listing('annual'), before)
+            self.assertEqual(self.store.sync('pull')['stats']['annual']['removed'], 1)
+            self.assertEqual(self.store.listing('annual'), [])
+
+    def test_complete_pages_and_real_removal(self):
+        self._sync_example()
+        self.store.sync('push')
+        first = FakeClient.records[0]
+        second = {'id': 'other', 'fields': dict(first['fields'], **{'任务名称(拆解)': '另一任务'})}
+        pages = [{'records': [first], 'hasMore': True, 'nextToken': 'page2'},
+                 {'records': [second], 'hasMore': False}, {'records': [second], 'hasMore': False}]
+        with patch.object(management, 'Client', self.original), patch.object(self.original, '_call', side_effect=pages) as api:
+            self.assertTrue(self.store.sync('pull')['ok'])
+            self.assertEqual(len(self.store.listing('annual')), 2)
+            self.assertEqual(api.call_args_list[1].kwargs['query']['nextToken'], 'page2')
+            self.assertEqual(self.store.sync('pull')['stats']['annual']['removed'], 1)
+            self.assertEqual(self.store.listing('annual')[0]['title'], '另一任务')
+
+    def _race(self, creating, remove):
+        row = self._sync_example()
+        if not creating:
+            self.store.sync('push')
+            row = self.store.save('annual', dict(self.sample, completed=1), ADMIN, row['id'], 1)
+        method = 'create_records' if creating else 'update_records'
+        send = getattr(FakeClient, method)
+
+        def during_request(client, *args):
+            response = send(client, *args)
+            if remove:
+                self.store.delete('annual', row['id'], row['revision'], ADMIN)
+            else:
+                self.store.save('annual', dict(self.sample, completed=2), ADMIN, row['id'], row['revision'])
+            return response
+
+        with patch.object(FakeClient, method, during_request):
+            result = self.store.sync('push')
+        self.assertTrue(result['ok'], result)
+        with self.store.db() as db:
+            pending = db.execute('SELECT * FROM management_record WHERE id=?', (row['id'],)).fetchone()
+            self.assertIsNotNone(pending)
+            self.assertEqual((pending['dirty'], pending['deleted'], pending['remote_id']), (1, int(remove), 'remote-1'))
+        self.assertTrue(self.store.sync('both')['ok'])
+        self.assertEqual(len(FakeClient.created), 1)
+        if remove:
+            self.assertEqual(FakeClient.deleted, ['remote-1'])
+            self.assertEqual(self.store.listing('annual'), [])
+        else:
+            self.assertEqual(FakeClient.updated[-1]['fields']['已完成数量'], 2)
+            self.assertFalse(self.store.listing('annual')[0]['dirty'])
+
+    def test_edit_during_create(self):
+        self._race(True, False)
+
+    def test_edit_during_update(self):
+        self._race(False, False)
+
+    def test_delete_during_create(self):
+        self._race(True, True)
+
+    def test_delete_during_update(self):
+        self._race(False, True)
+
+    def test_missing_create_receipt_stays_dirty(self):
+        self._sync_example()
+        with patch.object(FakeClient, 'create_records', return_value=[{}]):
+            self.assertFalse(self.store.sync('push')['ok'])
+        self.assertTrue(self.store.listing('annual')[0]['dirty'])
+
     def test_sync_requires_dingtalk_configuration(self):
         with self.assertRaises(ManagementError):
             self.store.sync('both')

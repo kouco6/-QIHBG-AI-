@@ -710,6 +710,7 @@ class HubStore:
         info = {"idempotent": False}
 
         with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
             pkg = db.execute("SELECT * FROM packages WHERE name=?", (name,)).fetchone()
             cur_versions, rows = [], []
             if pkg:
@@ -1036,6 +1037,7 @@ class HubStore:
     def publish_request(self, viewer, name, meta):
         meta = meta or {}
         with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
             pkg = db.execute("SELECT * FROM packages WHERE name=?", (name,)).fetchone()
             if not pkg:
                 raise HubError("资源不存在", 404)
@@ -1066,6 +1068,7 @@ class HubStore:
 
     def publish_withdraw(self, viewer, name):
         with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
             pkg = db.execute("SELECT * FROM packages WHERE name=?", (name,)).fetchone()
             if not pkg:
                 raise HubError("资源不存在", 404)
@@ -1085,9 +1088,9 @@ class HubStore:
                 "v.version AS cur_version, v.file_size, v.needs_review, v.changelog, "
                 "pub.version AS published_version "
                 "FROM publish_requests r JOIN packages p ON r.package_id=p.id "
-                "LEFT JOIN package_versions v ON r.version_id=v.id "
+                "JOIN package_versions v ON r.version_id=v.id AND v.package_id=p.id "
                 "LEFT JOIN package_versions pub ON pub.id=p.published_version_id "
-                "WHERE r.status='pending' ORDER BY r.id DESC").fetchall()
+                "WHERE r.status='pending' AND p.publish_status='pending' ORDER BY r.id DESC").fetchall()
         return [dict(r) for r in rows]
 
     def publish_recent(self, limit=10):
@@ -1099,16 +1102,28 @@ class HubStore:
                 "ORDER BY r.id DESC LIMIT ?", (limit,)).fetchall()
         return [dict(r) for r in rows]
 
-    def publish_review(self, viewer, rid, action, note):
+    @staticmethod
+    def _check_review_version(req, version_id):
+        if type(version_id) is not int or req["version_id"] != version_id:
+            raise HubError("待审版本已变化或缺少版本信息，请刷新申请并重新核对文件。", 409)
+
+    def publish_review(self, viewer, rid, action, note, version_id):
         """审核：通过 → 冻结该版本为广场版本；驳回 → 退回个人仓库。均发站内消息。"""
         if action not in ("approve", "reject"):
             raise HubError("未知审核动作", 400)
         note = str(note or "").strip()[:NOTE_MAX]
         with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if viewer.get("must_change_password") or not self.can_review(viewer, db):
+                raise HubError("仅管理员或审核员可执行此操作", 403)
             req = db.execute("SELECT * FROM publish_requests WHERE id=?", (rid,)).fetchone()
             if not req or req["status"] != "pending":
                 raise HubError("申请不存在或已处理", 404)
-            pkg = db.execute("SELECT * FROM packages WHERE id=?", (req["package_id"],)).fetchone()
+            self._check_review_version(req, version_id)
+            pkg = db.execute(
+                "SELECT p.* FROM packages p JOIN package_versions v ON v.package_id=p.id "
+                "WHERE p.id=? AND p.publish_status='pending' AND v.id=?",
+                (req["package_id"], version_id)).fetchone()
             if not pkg:
                 raise HubError("资源不存在", 404)
             if action == "approve":
@@ -1144,18 +1159,22 @@ class HubStore:
                              actor=viewer, target_type="publish_request", target_id=rid)
         return {"ok": True, "status": "approved" if action == "approve" else "rejected"}
 
-    def publish_review_detail(self, rid):
+    def publish_review_detail(self, rid, version_id=None):
         """审核用：返回申请单对应版本的元数据、文件清单与入口文档预览。"""
         with self.db() as db:
             req = db.execute(
                 "SELECT r.*, p.name AS pkg_name, p.display_name, p.type, p.author_name, "
                 "p.description AS pkg_description, p.summary AS pkg_summary, "
                 "p.category AS pkg_category, p.tags AS pkg_tags, p.platform AS pkg_platform "
-                "FROM publish_requests r JOIN packages p ON r.package_id=p.id WHERE r.id=?",
+                "FROM publish_requests r JOIN packages p ON r.package_id=p.id "
+                "WHERE r.id=? AND r.status='pending' AND p.publish_status='pending'",
                 (rid,)).fetchone()
             if not req:
                 raise HubError("审核申请不存在", 404)
-            ver = db.execute("SELECT * FROM package_versions WHERE id=?", (req["version_id"],)).fetchone()
+            if version_id is not None:
+                self._check_review_version(req, version_id)
+            ver = db.execute("SELECT * FROM package_versions WHERE id=? AND package_id=?",
+                             (req["version_id"], req["package_id"])).fetchone()
             if not ver:
                 raise HubError("申请对应的版本不存在", 404)
         ver = dict(ver)
@@ -1186,16 +1205,19 @@ class HubStore:
         version = {k: v for k, v in ver.items() if k not in ("file_path", "content_sig")}
         return {"request": dict(req), "version": version, "files": files, "preview": preview}
 
-    def publish_review_download(self, rid):
+    def publish_review_download(self, rid, version_id=None):
         """审核员下载待审包：只按待审申请单定位版本，不放宽普通私有包的可见范围。"""
         with self.db() as db:
             row = db.execute(
-                "SELECT p.name AS pkg_name, p.type AS pkg_type, p.file_ext AS file_ext, "
+                "SELECT r.version_id, p.name AS pkg_name, p.type AS pkg_type, p.file_ext AS file_ext, "
                 "v.version AS version, v.file_path AS file_path "
                 "FROM publish_requests r JOIN packages p ON r.package_id=p.id "
-                "JOIN package_versions v ON r.version_id=v.id WHERE r.id=?", (rid,)).fetchone()
+                "JOIN package_versions v ON r.version_id=v.id AND v.package_id=p.id "
+                "WHERE r.id=? AND r.status='pending' AND p.publish_status='pending'", (rid,)).fetchone()
         if not row:
             raise HubError("审核申请不存在", 404)
+        if version_id is not None:
+            self._check_review_version(row, version_id)
         if not row["file_path"] or not os.path.isfile(row["file_path"]):
             raise HubError("资源文件缺失，无法下载", 404)
         suffix = (row["file_ext"] or "bin") if row["pkg_type"] == "tool" else "zip"
@@ -1556,16 +1578,17 @@ class HubStore:
     def is_admin(account):
         return bool(account) and account.get("role") == "admin"
 
-    def can_review(self, account):
+    def can_review(self, account, db=None):
         """管理员或被任命的审核员可审核发布；每次实时查任命表，撤销即时生效。"""
         if self.is_admin(account):
             return True
         aid = (account or {}).get("id")
         if not aid:
             return False
-        with self.db() as db:
-            return bool(db.execute("SELECT 1 FROM hub_reviewers WHERE account_id=?",
-                                   (aid,)).fetchone())
+        if db is None:
+            with self.db() as connection:
+                return self.can_review(account, connection)
+        return bool(db.execute("SELECT 1 FROM hub_reviewers WHERE account_id=?", (aid,)).fetchone())
 
     def reviewer_list(self):
         with self.db() as db:

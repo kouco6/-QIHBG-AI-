@@ -79,7 +79,7 @@ class HubApprovalEditStoreTests(unittest.TestCase):
         row = [r for r in self.store.publish_pending() if r["id"] == req["id"]][0]
         self.assertEqual(row["cur_version"], "1.0.1")
         self.assertEqual(row["changelog"], "修复问题")
-        self.store.publish_review(self.admin, req["id"], "approve", "ok")
+        self.store.publish_review(self.admin, req["id"], "approve", "ok", row["version_id"])
         detail = self.store.detail(self.author, "rebind-pkg")
         self.assertEqual(detail["publish_status"], "published")
         self.assertEqual(detail["view_version"]["version"], "1.0.1")
@@ -95,6 +95,37 @@ class HubApprovalEditStoreTests(unittest.TestCase):
         self.assertEqual(self.store.publish_pending(), [])
         self.assertTrue(any(r["id"] == req["id"] and r["status"] == "withdrawn"
                             for r in self.store.publish_recent()))
+
+        for fetch in (self.store.publish_review_detail, self.store.publish_review_download):
+            with self.subTest(fetch=fetch.__name__):
+                with self.assertRaises(HubError) as ctx:
+                    fetch(req["id"])
+                self.assertEqual(ctx.exception.status, 404)
+
+    def test_file_access_ends_with_review(self):
+        for action in ("approve", "reject"):
+            name = "reviewed-" + action
+            self.store.import_package(skill_zip(name, "1.0.0"), self.author)
+            req = self.store.publish_request(self.author, name, {})
+            self.store.publish_review(self.admin, req["id"], action, "说明", req["version_id"])
+            for fetch in (self.store.publish_review_detail, self.store.publish_review_download):
+                with self.assertRaises(HubError) as ctx:
+                    fetch(req["id"])
+                self.assertEqual(ctx.exception.status, 404)
+
+    def test_review_checks_role_and_current_package_state(self):
+        self.store.import_package(skill_zip("inconsistent", "1.0.0"), self.author)
+        req = self.store.publish_request(self.author, "inconsistent", {})
+        self.store.reviewer_appoint(self.admin, self.other["id"])
+        self.store.reviewer_revoke(self.admin, self.other["id"])
+        with self.assertRaises(HubError) as ctx:
+            self.store.publish_review(self.other, req["id"], "reject", "说明", req["version_id"])
+        self.assertEqual(ctx.exception.status, 403)
+        with self.store.db() as db:
+            db.execute("UPDATE packages SET publish_status='private' WHERE id=?", (req["package_id"],))
+        with self.assertRaises(HubError) as ctx:
+            self.store.publish_review(self.admin, req["id"], "approve", "", req["version_id"])
+        self.assertEqual(ctx.exception.status, 404)
 
     def test_review_detail_and_download(self):
         self.store.import_package(skill_zip("detail-pkg", "1.0.0", body="入口正文"), self.author)
@@ -266,6 +297,37 @@ class HubApprovalEditHttpTests(unittest.TestCase):
         st, data = self.json_post(PREFIX + "/package/edit", {"name": "", "display_name": "x"}, self.member_token)
         self.assertEqual(st, 422, data)
 
+    def test_old_review_cannot_follow_replacement_or_withdrawal(self):
+        def upload(version):
+            status, _, _ = self.request(PREFIX + "/upload", "POST", self.member_token,
+                                        skill_zip("replace-me", version, body="版本" + version), ctype="application/zip")
+            self.assertEqual(status, 200)
+
+        upload("1.0.0")
+        _, data = self.json_post(PREFIX + "/publish/request", {"name": "replace-me"}, self.member_token)
+        req = data["request"]
+        rid = req["id"]
+        upload("1.1.0")
+        for action in ("approve", "reject"):
+            for value in (req["version_id"], None, True, "2"):
+                status, _ = self.json_post(PREFIX + "/publish/review", {
+                    "id": rid, "action": action, "version_id": value, "note": "测试"}, self.token)
+                self.assertEqual(status, 409)
+        _, _, body = self.request(PREFIX + "/publish/pending", token=self.token)
+        fresh = json.loads(body)["items"][0]
+        self.assertEqual(fresh["cur_version"], "1.1.0")
+        for path in ("package", "download"):
+            url = PREFIX + f"/publish/{path}?rid={rid}&version_id="
+            self.assertEqual(self.request(url + str(req["version_id"]), token=self.token)[0], 409)
+            self.assertEqual(self.request(url + str(fresh["version_id"]), token=self.token)[0], 200)
+        status, _ = self.json_post(PREFIX + "/publish/withdraw", {"name": "replace-me"}, self.member_token)
+        self.assertEqual(status, 200)
+        for path in ("package", "download"):
+            for method in ("GET", "HEAD"):
+                self.assertEqual(self.request(PREFIX + f"/publish/{path}?rid={rid}", method, self.token)[0], 404)
+        self.assertEqual(self.json_post(PREFIX + "/publish/review", {
+            "id": rid, "version_id": fresh["version_id"], "action": "approve"}, self.token)[0], 404)
+
     def test_publish_review_detail_download_reviewer_gate(self):
         st, _, body = self.request(PREFIX + "/upload", "POST", self.member_token,
                                    skill_zip("http-review", "1.0.0", body="待审正文"),
@@ -274,7 +336,8 @@ class HubApprovalEditHttpTests(unittest.TestCase):
         st, data = self.json_post(PREFIX + "/publish/request", {"name": "http-review", "note": "请审核"},
                                   self.member_token)
         self.assertEqual(st, 200, data)
-        rid = data["request"]["id"]
+        pending = data["request"]
+        rid = pending["id"]
         # 普通用户 → 403
         self.assertEqual(self.request(PREFIX + "/publish/package?rid=%d" % rid, token=self.member_token)[0], 403)
         self.assertEqual(self.request(PREFIX + "/publish/download?rid=%d" % rid, token=self.member_token)[0], 403)
@@ -303,7 +366,7 @@ class HubApprovalEditHttpTests(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertTrue(body.startswith(b"PK"))
         st, data = self.json_post(PREFIX + "/publish/review",
-                                  {"id": rid, "action": "approve", "note": "通过"}, self.token)
+                                  {"id": rid, "version_id": pending["version_id"], "action": "approve", "note": "通过"}, self.token)
         self.assertEqual(st, 200, data)
         self.assertEqual(data["status"], "approved")
         # 审核通过后通知作者，link 指向资源详情 hash

@@ -42,7 +42,7 @@ class HubSocialUnitTests(unittest.TestCase):
         pkg, err = self.store.import_package(skill_zip(name, version, extra=extra), self.author)
         self.assertFalse(err, err)
         req = self.store.publish_request(self.author, name, {})
-        self.store.publish_review(self.admin, req["id"], "approve", "通过")
+        self.store.publish_review(self.admin, req["id"], "approve", "通过", req["version_id"])
         return pkg
 
     # ---- 发布审核与广场冻结版本 ----
@@ -57,7 +57,7 @@ class HubSocialUnitTests(unittest.TestCase):
         req = self.store.publish_request(self.author, "frozen-pkg", {"note": "请审核"})
         self.assertEqual(req["kind"], "publish")
         self.assertEqual(len(self.store.publish_pending()), 1)
-        self.store.publish_review(self.admin, req["id"], "approve", "通过")
+        self.store.publish_review(self.admin, req["id"], "approve", "通过", req["version_id"])
         detail = self.store.detail(self.guest, "frozen-pkg")
         self.assertEqual(detail["publish_status"], "published")
         self.assertTrue(detail["published_version_id"])
@@ -73,13 +73,13 @@ class HubSocialUnitTests(unittest.TestCase):
     def test_02_reject_then_resubmit(self):
         pkg, _ = self.store.import_package(skill_zip("reject-pkg", "1.0.0"), self.author)
         req = self.store.publish_request(self.author, pkg["name"], {})
-        self.store.publish_review(self.admin, req["id"], "reject", "说明不足")
+        self.store.publish_review(self.admin, req["id"], "reject", "说明不足", req["version_id"])
         self.assertEqual(self.store.workspace(self.author)[0]["publish_status"], "rejected")
         self.assertIn("说明不足", self.store.workspace(self.author)[0]["reject_note"])
         kinds = [n["kind"] for n in self.store.notifications(self.author)["items"]]
         self.assertIn("review_rejected", kinds)
         req2 = self.store.publish_request(self.author, pkg["name"], {})
-        self.store.publish_review(self.admin, req2["id"], "approve", "补齐后通过")
+        self.store.publish_review(self.admin, req2["id"], "approve", "补齐后通过", req2["version_id"])
         self.assertEqual(self.store.detail(self.guest, pkg["name"])["publish_status"], "published")
         self.assertEqual(len(self.store.publish_recent()), 2)
 
@@ -108,10 +108,10 @@ class HubSocialUnitTests(unittest.TestCase):
         pkg, _ = self.store.import_package(skill_zip("review-invalid", "1.0.0"), self.author)
         rid = self.store.publish_request(self.author, pkg["name"], {})["id"]
         with self.assertRaises(HubError):
-            self.store.publish_review(self.admin, rid, "unknown", "")
-        self.store.publish_review(self.admin, rid, "approve", "ok")
+            self.store.publish_review(self.admin, rid, "unknown", "", pkg["latest_version_id"])
+        self.store.publish_review(self.admin, rid, "approve", "ok", pkg["latest_version_id"])
         with self.assertRaises(HubError) as ctx:
-            self.store.publish_review(self.admin, rid, "approve", "重复")
+            self.store.publish_review(self.admin, rid, "approve", "重复", pkg["latest_version_id"])
         self.assertEqual(ctx.exception.status, 404)
 
     # ---- 评论 / 点赞 ----
@@ -278,9 +278,10 @@ class HubSocialHTTPTests(unittest.TestCase):
         self.assertEqual(st, 200, data)
         st, _, body = self.request(PREFIX + "/publish/pending", "GET", self.token)
         self.assertEqual(st, 200, body)
-        rid = json.loads(body)["items"][0]["id"]
+        pending = json.loads(body)["items"][0]
+        rid = pending["id"]
         st, data = self.json_post(PREFIX + "/publish/review",
-                                  {"id": rid, "action": "approve", "note": "通过"}, self.token)
+                                  {"id": rid, "version_id": pending["version_id"], "action": "approve", "note": "通过"}, self.token)
         self.assertEqual(st, 200, data)
         return rid
 

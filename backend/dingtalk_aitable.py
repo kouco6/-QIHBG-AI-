@@ -75,6 +75,7 @@ class Client:
 
     def list_records(self, base_id, sheet):
         records, token = [], None
+        cursors = set()
         for _ in range(MAX_PAGES):
             query = {'maxResults': str(PAGE_LIMIT)}
             if token:
@@ -83,10 +84,17 @@ class Client:
             page = payload.get('records')
             if not isinstance(page, list):
                 raise DingTalkError('钉钉多维表未返回记录列表，请核对数据表标识。')
-            records.extend(item for item in page if isinstance(item, dict))
-            token = payload.get('nextToken')
-            if not payload.get('hasMore') or not token:
+            more, token = payload.get('hasMore'), payload.get('nextToken')
+            if type(more) is not bool or (not more and token not in (None, '')):
+                raise DingTalkError('钉钉多维表分页状态不明确，已停止该表同步。')
+            if not page and (more or cursors):
+                raise DingTalkError('钉钉多维表分页不完整，已停止该表同步。')
+            records.extend(page)
+            if not more:
                 return records
+            if not isinstance(token, str) or not token.strip() or token in cursors:
+                raise DingTalkError('钉钉多维表分页不完整，已停止该表同步。')
+            cursors.add(token)
         raise DingTalkError('钉钉多维表记录过多，单次同步最多读取 20000 条。')
 
     def create_records(self, base_id, sheet, records):
