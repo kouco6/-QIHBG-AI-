@@ -16,7 +16,7 @@ interface WorkspaceProps {
   readonly initial:Project
   readonly session:SessionProps
 }
-const actions:Record<string,string>={import:"导入",create:"新建",copy:"复制",rename:"重命名",trash:"移入回收站",restore:"移出回收站",revert:"恢复历史",save:"自动保存",snapshot:"手动保存"}
+const actions:Record<string,string>={example:"导入示例项目",import:"导入",create:"新建",copy:"复制",rename:"重命名",trash:"移入回收站",restore:"移出回收站",revert:"恢复历史",save:"自动保存",snapshot:"手动保存"}
 export function Workspace({initial,session}:WorkspaceProps){
   const work=useScorecard(initial,session)
   const {doc,save,edit,revision,error}=work

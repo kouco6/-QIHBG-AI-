@@ -37,7 +37,9 @@ def handle(h, parsed, cookie):
         check(access(h, cookie) == owner, '会话已变化。', 403)
         if h.command == 'POST' and not pid:
             action = body.pop('action', 'create')
-            check(action in ('create', 'import'))
+            check(action in ('create', 'import', 'example'))
+            if action == 'example':
+                check(body.pop('accountId', None) == owner, '登录账号已变化，请刷新后再试。', 403)
         elif h.command == 'POST' and path in ('copy', 'restore'):
             action = path
         elif h.command == 'POST' and len(parts) == 3:

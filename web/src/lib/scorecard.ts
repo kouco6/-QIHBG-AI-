@@ -34,7 +34,7 @@ export const documentSchema = z.object({
   mode, single:group, system:group, weights:z.record(z.enum(categories),z.number())
 })
 const meta = z.object({
-  id, mode, name:z.string(), revision:z.number(), updated:z.string(), deleted:z.boolean(), vendors:z.number(), metrics:z.number()
+  id, mode, name:z.string(), revision:z.number(), updated:z.string(), deleted:z.boolean(), example:z.boolean().default(false), vendors:z.number(), metrics:z.number()
 })
 const project = meta.extend({document:documentSchema})
 const receipt = z.object({id,revision:z.number()})

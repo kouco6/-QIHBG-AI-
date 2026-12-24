@@ -53,6 +53,7 @@
 | [backend/runtime.py](../backend/runtime.py) | Settings、workspace_lock |
 | [backend/scorecard_assets.py](../backend/scorecard_assets.py) | extract、hydrate、images |
 | [backend/scorecard_document.py](../backend/scorecard_document.py) | ScorecardError、blank、check、entities、number、points、shape、text、validate、validate_row、validate_settings |
+| [backend/scorecard_example.py](../backend/scorecard_example.py) | soundcard |
 | [backend/scorecards.py](../backend/scorecards.py) | Scorecards、encode、metadata |
 | [backend/task_dossier_schema.py](../backend/task_dossier_schema.py) | install、verify_storage |
 | [backend/task_dossiers.py](../backend/task_dossiers.py) | TaskDossiers、rename_task |

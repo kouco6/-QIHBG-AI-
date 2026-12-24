@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from copy import deepcopy
 from scorecard_assets import extract, hydrate
+from scorecard_example import soundcard
 from scorecard_document import blank, check, shape, text, validate
 
 LIMIT = 4 * 1024 * 1024
@@ -39,9 +40,17 @@ def encode(value):
                       separators=(',', ':')).encode()
 
 
+# Creation provenance survives edits and renames. A copy starts with action "copy".
+PROJECTS = """
+SELECT p.*, r.action='example' AS example
+FROM scorecard_projects p
+JOIN scorecard_revisions r ON r.project=p.id AND r.revision=1
+WHERE p.owner=? """
+
+
 def metadata(row):
-    return {k: bool(row[k]) if k == 'deleted' else row[k] for k in
-            ('id', 'name', 'mode', 'revision', 'vendors', 'metrics', 'updated', 'deleted')}
+    return {k: bool(row[k]) if k in ('deleted', 'example') else row[k] for k in
+            ('id', 'name', 'mode', 'revision', 'vendors', 'metrics', 'updated', 'deleted', 'example')}
 
 
 class Scorecards:
@@ -73,7 +82,7 @@ class Scorecards:
 
     @staticmethod
     def project(db, owner, pid, deleted=False):
-        row = db.execute('SELECT * FROM scorecard_projects WHERE owner=? AND id=? AND deleted=?',
+        row = db.execute(PROJECTS + 'AND p.id=? AND p.deleted=?',
                          (owner, pid, deleted)).fetchone()
         check(row, '跑分表不存在或无权访问。', 404)
         return metadata(row)
@@ -81,7 +90,7 @@ class Scorecards:
     def listing(self, owner):
         with self.connection() as db:
             return [metadata(r) for r in db.execute(
-                'SELECT * FROM scorecard_projects WHERE owner=? ORDER BY updated DESC', (owner,))]
+                PROJECTS + "AND (p.deleted=0 OR r.action!='example') ORDER BY p.updated DESC", (owner,))]
 
     @staticmethod
     def content(db, pid, version=None):
@@ -111,9 +120,20 @@ class Scorecards:
         with self.connection(True) as db:
             receipt = db.execute('SELECT * FROM scorecard_operations WHERE owner=? AND request=?',
                                  (owner, request)).fetchone()
+            if action == 'example':
+                shape(body, 'requestId')
+                check(pid is None)
             if receipt:
                 check(receipt['digest'] == digest, '同一操作标识不能用于不同请求。', 409)
+                if action == 'example':
+                    check(db.execute(PROJECTS + 'AND p.id=? AND p.deleted=0',
+                                     (owner, receipt['project'])).fetchone(), '示例已被删除，请刷新后重新导入。', 409)
                 return dict(id=receipt['project'], revision=receipt['revision'])
+            # BEGIN IMMEDIATE covers lookup and creation even across browser tabs.
+            if action == 'example':
+                current = db.execute(PROJECTS + "AND p.deleted=0 AND r.action='example'", (owner,)).fetchone()
+                if current:
+                    return self.record(db, owner, request, digest, current['id'], current['revision'])
             name, doc, creating = self.prepare(db, owner, pid, action, body, version)
             if creating:
                 pid = uuid4().hex
@@ -138,11 +158,17 @@ class Scorecards:
             db.execute('INSERT OR REPLACE INTO scorecard_documents VALUES(?,?)', (pid, content))
             db.execute('INSERT INTO scorecard_revisions VALUES(?,?,?,?,?,?)',
                        (pid, revision, now, name, action, content))
-            db.execute('INSERT INTO scorecard_operations VALUES(?,?,?,?,?)',
-                       (owner, request, digest, pid, revision))
-            return dict(id=pid, revision=revision)
+            return self.record(db, owner, request, digest, pid, revision)
+
+    @staticmethod
+    def record(db, owner, request, digest, pid, revision):
+        db.execute('INSERT INTO scorecard_operations VALUES(?,?,?,?,?)',
+                   (owner, request, digest, pid, revision))
+        return dict(id=pid, revision=revision)
 
     def prepare(self, db, owner, pid, action, body, version):
+        if action == 'example':
+            return '专业直播声卡竞品分析 · 示例', soundcard(), True
         if action == 'import' and not pid:
             shape(body, 'requestId name document')
             return text(body['name']), body['document'], True
@@ -150,6 +176,7 @@ class Scorecards:
             shape(body, 'requestId name mode')
             return text(body['name']), blank(body['mode']), True
         meta = self.project(db, owner, pid, action == 'restore')
+        check(not (meta['example'] and action == 'restore'), '已删除的个人示例不能恢复，请重新导入。', 409)
         check(type(body.get('revision')) is int and meta['revision'] == body['revision'],
               '跑分表已在其他窗口修改，请核对最新版本。', 409)
         fields = {'import': ' document', 'copy': ' name structure', 'rename': ' name', 'save': ' document',

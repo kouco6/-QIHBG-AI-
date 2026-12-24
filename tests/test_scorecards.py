@@ -102,6 +102,43 @@ class ScorecardTests(unittest.TestCase):
             self.assertCountEqual(executor.map(submit, range(2)), [2, 409])
         self.assertEqual(len(self.db.read('a', self.pid, True)['items']), 2)
 
+    def test_personal_example_concurrency_copy_and_reset(self):
+        first = body()
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            ids = list(pool.map(lambda data: self.db.write('a', 'example', data)['id'],
+                                [first, first, body(), body()]))
+        self.assertEqual(len(set(ids)), 1)
+        pid = ids[0]
+        example = self.db.read('a', pid)
+        self.assertTrue(example['example'])
+        self.assertEqual((example['vendors'], example['metrics']), (5, 70))
+        doc = example['document']
+        self.assertEqual(len(doc['system']['sections']), 3)
+        self.assertEqual(len(doc['single']['sections'][0]['profiles']), 5)
+        doc['weights']['控标'] = 7
+        self.db.write('a', 'save', body(document=doc, revision=1), pid)
+        self.assertEqual(self.db.write('a', 'example', body()), dict(id=pid, revision=2))
+        with self.assertRaises(ScorecardError):
+            self.db.write('a', 'trash', body(revision=1), pid)
+        self.assertEqual(self.db.read('a', pid)['document'], doc)
+        copy = self.db.write('a', 'copy', body(name=example['name'], structure=False, revision=2), pid)['id']
+        self.assertFalse(self.db.read('a', copy)['example'])
+        other = self.db.write('b', 'example', first)['id']
+        self.assertNotEqual(pid, other)
+        with self.assertRaises(ScorecardError):
+            self.db.write('b', 'trash', body(revision=2), pid)
+        self.db.write('a', 'trash', body(revision=2), pid)
+        self.assertEqual({r['id'] for r in self.db.listing('a')}, {copy, self.pid})
+        with self.assertRaises(ScorecardError):
+            self.db.write('a', 'restore', body(revision=3), pid)
+        with self.assertRaises(ScorecardError):
+            self.db.write('a', 'example', first)
+        fresh = self.db.write('a', 'example', body())['id']
+        self.assertNotEqual(pid, fresh)
+        self.assertEqual(self.db.read('a', fresh)['document']['weights']['控标'], 5)
+        self.assertEqual(self.db.read('a', copy)['document'], doc)
+        self.assertEqual(self.db.read('b', other)['revision'], 1)
+
     def test_reader_snapshot_does_not_block_writer(self):
         with self.db.connection() as reader:
             self.assertEqual(reader.execute("PRAGMA journal_mode").fetchone()[0], "wal")
@@ -156,6 +193,20 @@ class ScorecardHttpTests(unittest.TestCase):
     setUp = test_backend.BackendTests.setUp
     tearDown = test_backend.BackendTests.tearDown
     req = test_backend.BackendTests.req
+
+    def test_example_requires_current_account_and_permission(self):
+        owner = self.identity.current(self.token)['id']
+        data = body(action='example', accountId=owner)
+        self.assertEqual(self.req(PREFIX, 'POST', data, token=False)[0], 401)
+        self.assertEqual(self.req(PREFIX, 'POST', dict(data, accountId='other'))[0], 403)
+        self.assertEqual(self.req(PREFIX, 'POST', dict(data, document={}))[0], 422)
+        with patch.object(self.identity, 'current', return_value=dict(id=owner, modules=[])):
+            self.assertEqual(self.req(PREFIX, 'POST', data)[0], 403)
+        with patch('scorecards.soundcard', side_effect=OSError):
+            self.assertEqual(self.req(PREFIX, 'POST', data)[0], 503)
+        self.assertEqual(json.loads(self.req(PREFIX)[1])['items'], [])
+        self.assertEqual(self.req(PREFIX, 'POST', data)[0], 201)
+        self.assertTrue(json.loads(self.req(PREFIX)[1])['items'][0]['example'])
 
     def test_scope(self):
         self.assertEqual(self.req(PREFIX, token=False)[0], 401)
