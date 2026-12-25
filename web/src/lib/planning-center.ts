@@ -328,6 +328,136 @@ export type PcLinkedPublication = {
   newRevisionAvailable?: boolean
 }
 
+export type PcHandoffSummary = {
+  packageId: string
+  status: string
+  statusLabel: string
+  itemCount: number
+  pendingCount: number
+  acceptedCount: number
+  splittingCount: number
+  doneCount: number
+  rejectedCount: number
+  dispatchCount: number
+  finalHashShort: string
+  invalid: boolean
+  updated: string
+}
+
+export type PcHandoffHeader = {
+  project_name: string
+  department: string
+  version: string
+  acceptance_date: string
+  planner: string
+  project_manager: string
+}
+
+export type PcHandoffItem = {
+  id: string
+  seq: number
+  product_name: string
+  requirement_category: string
+  module: string
+  function_param: string
+  description: string
+  priority: string
+  priorityLabel: string
+  remark: string
+  requirement_sea: string
+  dimensionId: string
+  dimensionName: string
+  deviated: boolean
+  costBand: string
+  itemHash: string
+  version: number
+  status: string
+  statusLabel: string
+  pndRequirementId: string
+  receiver: string
+  receiptAt: string
+  rejectReason: string
+  splitProgress: string
+  pushCount: number
+  editable: boolean
+  created: string
+  updated: string
+}
+
+export type PcHandoffReceipt = {
+  id: string
+  itemId: string
+  itemVersion: number
+  action: string
+  payload: Record<string, unknown>
+  actor: string
+  created: string
+}
+
+export type PcHandoffView =
+  | { available: false; reason: string }
+  | {
+      available: true
+      package: {
+        id: string
+        project: string
+        reviewId: string
+        reviewNo: string
+        reviewDate: string
+        publicationId: string
+        artifact: string
+        version: string
+        major: number
+        minor: number
+        formNo: string
+        finalHash: string
+        finalHashShort: string
+        approvedAt: string
+        approvedBy: string
+        disposition: string
+        dispositionLabel: string
+        productType: string
+        header: PcHandoffHeader
+        rules: {
+          formNo: string
+          priorities: Record<string, string>
+          acceptance: {
+            form_no: string
+            overall_max_deviation: number
+            level_rules: Record<string, { max_deviation: number; description: string }>
+            weights: Record<string, number>
+          }
+        }
+        source: {
+          outputMode?: string
+          extraction?: {
+            tablesFound?: number
+            matchedTables?: number
+            extractedItems?: number
+            warnings?: string[]
+          }
+        }
+        deviation: {
+          totals: Record<string, number>
+          deviated: Record<string, number>
+          rates: Record<string, number>
+          overall: number
+          passed: boolean
+          reasons: string[]
+        }
+        counts: Record<string, number>
+        dispatchCount: number
+        status: string
+        statusLabel: string
+        invalid: boolean
+        invalidReason: string
+        created: string
+        updated: string
+      }
+      items: PcHandoffItem[]
+      receipts: PcHandoffReceipt[]
+    }
+
 export type PcProjectSummary = {
   id: string
   owner: string
@@ -356,6 +486,7 @@ export type PcProjectSummary = {
   history_count?: number
   library_archived?: number
   linkedPublication?: PcLinkedPublication | null
+  handoff?: PcHandoffSummary | null
 }
 
 export type PcProjectDetail = Omit<PcProjectSummary, 'enabledCount' | 'totalCount' | 'exportCount'> & {

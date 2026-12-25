@@ -379,6 +379,37 @@ class PlanningCenterWorkflowTest(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertEqual(frev_done['subject']['state'], 'established')
 
+        import sqlite3
+        kdb = sqlite3.connect(self.data / 'knowledge.sqlite3')
+        try:
+            kb_rows = kdb.execute(
+                'SELECT space_key,status,source_ref,source_kind FROM kb_documents').fetchall()
+        finally:
+            kdb.close()
+        self.assertEqual(len(kb_rows), 1)
+        self.assertEqual(kb_rows[0][0], 'planning')
+        self.assertEqual(kb_rows[0][1], 'published')
+        self.assertEqual(kb_rows[0][2], pid)
+        self.assertEqual(kb_rows[0][3], 'ingest')
+
+        st, handoff, _ = self.req('GET', f'/platform/v2/planning-center/projects/{pid}/handoff', cookie=self.user_cookie)
+        self.assertEqual(st, 200)
+        self.assertTrue(handoff['available'])
+        pkg = handoff['package']
+        self.assertEqual(pkg['formNo'], 'FM-RDC094-A/0')
+        self.assertEqual(pkg['disposition'], 'establish')
+        self.assertEqual(pkg['version'], 'V2.0')
+        self.assertEqual(len(pkg['finalHash']), 64)
+        self.assertEqual(pkg['source']['outputMode'], 'external')
+        self.assertEqual(pkg['header']['project_name'], '新一代智慧无纸化会议系统企划')
+        self.assertEqual(pkg['header']['version'], 'V2.0')
+        self.assertEqual(handoff['items'], [])
+        st, proj_after, _ = self.req('GET', f'/platform/v2/planning-center/projects/{pid}', cookie=self.user_cookie)
+        self.assertEqual(proj_after['handoff']['packageId'], pkg['id'])
+        self.assertEqual(proj_after['handoff']['itemCount'], 0)
+        st, managed_after, _ = self.req('GET', '/platform/v2/planning-center/projects?managed=1', cookie=self.user_cookie)
+        self.assertEqual(managed_after['items'][0]['handoff']['packageId'], pkg['id'])
+
         st, pubs, _ = self.req('GET', '/platform/v2/reviews/publications', cookie=self.user_cookie)
         planning_pubs = [p for p in pubs['items'] if p['project'] == pid]
         self.assertEqual(len(planning_pubs), 1)

@@ -1,9 +1,19 @@
 """Same-origin HTTP router for independent Planning Center (企划中心) endpoints."""
 import json
+import os
+import secrets
 import sqlite3
 from urllib.parse import parse_qs, quote, unquote
 
 from planning_center import LOCK as PC_LOCK, PREFIX, PlanningCenter, PlanningCenterError
+from planning_handoff import (
+    HandoffError,
+    apply_receipt,
+    get_handoff,
+    list_pnd_packages,
+    repush_handoff,
+    save_handoff,
+)
 from planning_center_template import PRESETS
 from planning_directory_templates import PlanningDirectoryTemplates
 
@@ -11,7 +21,63 @@ PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presen
 ZIP_MIME = 'application/zip'
 
 
+def _pnd_actor(h):
+    expected = os.environ.get('QIHBG_PND_TOKEN', '').strip()
+    provided = (h.headers.get('X-PND-Token') or '').strip()
+    if expected:
+        if provided and secrets.compare_digest(expected, provided):
+            return (h.headers.get('X-PND-Actor') or 'PND').strip()[:120] or 'PND'
+        return None
+    account = h.server.identity.current(h._token())
+    if (
+        account
+        and account.get('role') == 'admin'
+        and not account.get('must_change_password')
+        and 'bg' in account.get('modules', [])
+    ):
+        return account.get('name') or 'admin'
+    return None
+
+
+def _handle_pnd(h, parts, query, read):
+    actor = _pnd_actor(h)
+    if not actor:
+        return h._error(401, 'PND 接口凭据无效。')
+    try:
+        data = h.server.settings.data
+        if parts == ['pnd', 'handoffs'] and read:
+            status = (query.get('status') or ['pending'])[0]
+            if status not in ('pending', 'rejected', 'all'):
+                return h._error(422, 'status 只能是 pending / rejected / all。')
+            try:
+                limit = int((query.get('limit') or ['100'])[0])
+            except ValueError:
+                return h._error(422, 'limit 格式无效。')
+            return h._json(200, list_pnd_packages(data, status=status, limit=limit))
+        if len(parts) == 4 and parts[0] == 'pnd' and parts[1] == 'handoffs' and parts[3] == 'receipts' and h.command == 'POST':
+            try:
+                body = json.loads(h.rfile.read(h._length(16 * 1024 * 1024)) or b'{}')
+            except (ValueError, UnicodeDecodeError):
+                return h._error(422, '请求内容格式无效。')
+            return h._json(200, apply_receipt(data, parts[2], body, actor))
+        return h._error(404, 'PND 接口不存在。')
+    except HandoffError as err:
+        return h._error(err.status, str(err))
+    except sqlite3.Error:
+        return h._error(503, '交接包存储暂不可用，请重试。')
+    except Exception:
+        return h._error(500, 'PND 接口处理请求时发生内部异常，请重试。')
+
+
 def handle(h, parsed, cookie):
+    parts_pre = [p for p in parsed.path[len(PREFIX):].strip('/').split('/') if p]
+    if parts_pre[:1] == ['pnd']:
+        return _handle_pnd(
+            h,
+            parts_pre,
+            parse_qs(parsed.query),
+            h.command in ('GET', 'HEAD'),
+        )
     account = h.server.identity.current(cookie)
     if not account:
         return h._error(401, '请登录平台。')
@@ -286,6 +352,15 @@ def handle(h, parsed, cookie):
 
         if len(parts) >= 2 and parts[0] == 'projects':
             pid = parts[1]
+            if len(parts) == 3 and parts[2] == 'handoff' and read:
+                store.get_project(account, pid)
+                return h._json(200, get_handoff(h.server.settings.data, account['id'], pid))
+            if len(parts) == 4 and parts[2] == 'handoff' and parts[3] == 'save' and h.command == 'POST':
+                store.get_project(account, pid)
+                return h._json(200, save_handoff(h.server.settings.data, account['id'], pid, body))
+            if len(parts) == 4 and parts[2] == 'handoff' and parts[3] == 'repush' and h.command == 'POST':
+                store.get_project(account, pid)
+                return h._json(200, repush_handoff(h.server.settings.data, account['id'], pid))
             if len(parts) == 2 and read:
                 return h._json(200, store.get_project(account, pid))
             if parts[2:] == ['manage'] and h.command == 'POST':
@@ -304,6 +379,8 @@ def handle(h, parsed, cookie):
                 return h._json(201, store.export_pptx(account, pid, body))
 
         return h._error(404, '企划中心接口不存在。')
+    except HandoffError as err:
+        return h._error(err.status, str(err))
     except PlanningCenterError as err:
         return h._error(err.status, str(err))
     except (ValueError, TypeError, KeyError):

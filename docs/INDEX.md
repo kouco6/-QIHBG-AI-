@@ -11,6 +11,8 @@
 | --- | --- |
 | [backend/account_initials.py](../backend/account_initials.py) | available_login、dictionary、initials |
 | [backend/ai_adapter.py](../backend/ai_adapter.py) | ai、transform |
+| [backend/business_contracts.py](../backend/business_contracts.py) | compute_deviation、score_grade、score_ratings、validate_planning_item |
+| [backend/competitiveness.py](../backend/competitiveness.py) | CompetitivenessStore、LedgerError |
 | [backend/dashboard.py](../backend/dashboard.py) | bucket_start、calendar_range、dashboard_contract、iso_date、month_after、parsed_time、query_dashboard、trend_bins |
 | [backend/dashboard_snapshot.py](../backend/dashboard_snapshot.py) | LedgerError、SnapshotLedger、digest、rows、snapshot_dashboard |
 | [backend/data_control.py](../backend/data_control.py) | DataControl、future、minutes_text、parse、summarize_content、text |
@@ -30,11 +32,16 @@
 | [backend/http_server.py](../backend/http_server.py) | Handler、Server |
 | [backend/hub_store.py](../backend/hub_store.py) | HubError、HubStore、content_signature_of_bytes、next_patch、normalize_version、parse_update_version、tool_ext、version_key |
 | [backend/identity.py](../backend/identity.py) | Identity |
+| [backend/knowledge.py](../backend/knowledge.py) | KnowledgeError、KnowledgeStore、route_space |
+| [backend/knowledge_ai.py](../backend/knowledge_ai.py) | AiUnavailable、create_draft、get_task、list_tasks、submit |
+| [backend/knowledge_ingest.py](../backend/knowledge_ingest.py) | build_final_payload、drain_outbox、enqueue_final、extract_pptx_text、extract_snapshot_sections |
+| [backend/knowledge_ledger.py](../backend/knowledge_ledger.py) | render_profile、sync_competitiveness_profiles |
 | [backend/management.py](../backend/management.py) | Management、ManagementError、change_analysis、clean、completion、editable_fields、ensure_submitted、field_map、fields、header_map、merge_conflict_message、merge_report、merge_report_blocks、now、previous_period、read_csv、read_docx、read_rows、read_xlsx、remote_text、remote_value、report_blocks、report_diff、report_html、report_period、report_reminder_sections、report_reminder_text、report_text、signature、spec_for、validate、weekly_dataset、with_computed |
 | [backend/personnel.py](../backend/personnel.py) | Conflict、account_public、apply、audit、business_summary、denied、encode、events、execute、lookup、member_id、operation_public、prepare、profile_value、read_operation、schema、upsert_member |
 | [backend/planning_center.py](../backend/planning_center.py) | PlanningCenter、PlanningCenterError、empty_tiptap、encode_json、new_id、normalize_color_map、normalize_layout_images、normalize_layout_slots、safe_filename、serialized_workflow、stamp、tiptap_extract_first_table、tiptap_to_bullets |
 | [backend/planning_center_template.py](../backend/planning_center_template.py) | build_preset_sections |
 | [backend/planning_directory_templates.py](../backend/planning_directory_templates.py) | PlanningDirectoryTemplateError、PlanningDirectoryTemplates、build_dynamic_section_catalog、ensure_directory_template_schema、new_id、normalize_sections、resolve_directory_template_for_project、section_stats、stamp |
+| [backend/planning_handoff.py](../backend/planning_handoff.py) | HandoffError、apply_receipt、enqueue_handoff、get_handoff、list_pnd_packages、repush_handoff、save_handoff、summary_for_project |
 | [backend/planning_projects.py](../backend/planning_projects.py) | ProjectError、Projects、encode、stamp |
 | [backend/planning_templates.py](../backend/planning_templates.py) | ResourceReferences、TemplateError、Templates、archive、validate_resources、validators |
 | [backend/planning_templates_v2.py](../backend/planning_templates_v2.py) | adapt_css、color_token、migrate_package |
@@ -65,9 +72,11 @@
 
 | 文件 | 主要导出或职责 |
 | --- | --- |
+| [backend/competitiveness_http.py](../backend/competitiveness_http.py) | handle |
 | [backend/data_control_http.py](../backend/data_control_http.py) | binary、client_sync、discard_history_overlay、filter_page、handle、overlay_version、rewrite_resources、service、workbench_proxy |
 | [backend/dingtalk_http.py](../backend/dingtalk_http.py) | handle、state_cookie |
 | [backend/hub_http.py](../backend/hub_http.py) | handle |
+| [backend/knowledge_http.py](../backend/knowledge_http.py) | handle |
 | [backend/management_http.py](../backend/management_http.py) | handle |
 | [backend/planning_center_http.py](../backend/planning_center_http.py) | handle |
 | [backend/planning_directory_templates_http.py](../backend/planning_directory_templates_http.py) | handle |
@@ -241,7 +250,9 @@
 | [web/src/components/approval-center.css](../web/src/components/approval-center.css) | approval-center 样式 |
 | [web/src/components/data-control/data-control.css](../web/src/components/data-control/data-control.css) | data-control 样式 |
 | [web/src/components/dossier/dossier.module.css](../web/src/components/dossier/dossier.module.css) | dossier.module 样式 |
+| [web/src/components/knowledge-page.css](../web/src/components/knowledge-page.css) | knowledge-page 样式 |
 | [web/src/components/personnel-page.css](../web/src/components/personnel-page.css) | personnel-page 样式 |
+| [web/src/components/planning-center-handoff.css](../web/src/components/planning-center-handoff.css) | planning-center-handoff 样式 |
 | [web/src/components/planning-center.css](../web/src/components/planning-center.css) | planning-center 样式 |
 | [web/src/components/planning-pages.css](../web/src/components/planning-pages.css) | planning-pages 样式 |
 | [web/src/components/research-history-workspace.css](../web/src/components/research-history-workspace.css) | research-history-workspace 样式 |
@@ -263,11 +274,14 @@
 | [web/src/components/app-sidebar.tsx](../web/src/components/app-sidebar.tsx) | AppSidebar |
 | [web/src/components/approval-center.tsx](../web/src/components/approval-center.tsx) | ApprovalCenter |
 | [web/src/components/capability-pages.tsx](../web/src/components/capability-pages.tsx) | InteractionPage、TablePage、TypePage |
+| [web/src/components/competitiveness-ledger-page.tsx](../web/src/components/competitiveness-ledger-page.tsx) | CompetitivenessLedgerPage |
 | [web/src/components/dashboard-page.tsx](../web/src/components/dashboard-page.tsx) | DashboardPage |
 | [web/src/components/dingtalk-login.tsx](../web/src/components/dingtalk-login.tsx) | DingTalkLogin |
 | [web/src/components/exhibitions-page.tsx](../web/src/components/exhibitions-page.tsx) | ExhibitionsPage |
 | [web/src/components/hub-page.tsx](../web/src/components/hub-page.tsx) | HubPage、HubView |
 | [web/src/components/hub-publish-review.tsx](../web/src/components/hub-publish-review.tsx) | HubPublishReview |
+| [web/src/components/knowledge-ai-panel.tsx](../web/src/components/knowledge-ai-panel.tsx) | KnowledgeAiContext、KnowledgeAiDialog、KnowledgeAiPanel |
+| [web/src/components/knowledge-page.tsx](../web/src/components/knowledge-page.tsx) | KnowledgePage |
 | [web/src/components/login-page.tsx](../web/src/components/login-page.tsx) | LoginPage |
 | [web/src/components/management-center-page.tsx](../web/src/components/management-center-page.tsx) | ManagementCenterPage、ManagementDataset |
 | [web/src/components/management-report-editor.tsx](../web/src/components/management-report-editor.tsx) | ManagementReportEditor |
@@ -286,6 +300,7 @@
 | [web/src/components/planning-center-chrome.tsx](../web/src/components/planning-center-chrome.tsx) | PlanningCenterChrome |
 | [web/src/components/planning-center-global-style-popover.tsx](../web/src/components/planning-center-global-style-popover.tsx) | PlanningCenterGlobalStylePopover、PlanningCenterGlobalStylePopoverProps |
 | [web/src/components/planning-center-gpt-modal.tsx](../web/src/components/planning-center-gpt-modal.tsx) | ExternalContentFocus、GptModalMode、PlanningCenterGptModal、PlanningCenterGptModalProps |
+| [web/src/components/planning-center-handoff.tsx](../web/src/components/planning-center-handoff.tsx) | PlanningCenterHandoff |
 | [web/src/components/planning-center-history-drawer.tsx](../web/src/components/planning-center-history-drawer.tsx) | PlanningCenterHistoryDrawer、PlanningCenterHistoryDrawerProps |
 | [web/src/components/planning-center-layout-picker.tsx](../web/src/components/planning-center-layout-picker.tsx) | PlanningCenterLayoutPicker、PlanningCenterLayoutPickerProps |
 | [web/src/components/planning-center-layouts.tsx](../web/src/components/planning-center-layouts.tsx) | PlanningCenterLayouts |
@@ -436,7 +451,7 @@
 | [web/src/lib/planning-center-elements.ts](../web/src/lib/planning-center-elements.ts) | CanvasElement、CanvasElementAction、CanvasElementGroup、CanvasElementRemoval、applyCanvasElementAction、collectCanvasElements、groupCanvasElements、resolveCanvasFieldKey |
 | [web/src/lib/planning-center-layout-sync.ts](../web/src/lib/planning-center-layout-sync.ts) | FIXED_SPECIAL_FORM_CODES、LayoutCompareAnalysis、LayoutCompareMapping、LayoutFieldMeta、analyzeLayoutSwitchComparison、buildV4FormFromLayout、clearV4FormValues、copySourceFieldIntoTargetField、extractLayoutFieldMeta、fillV4FormWithSamples、hasUserFilledV4Content、hydrateV4FormFromCanvas、inferTextFieldLabel、isBulletRowListFrame、isFieldUntouchedSample、isPolicyBodyFrame、summarizeFieldPreview |
 | [web/src/lib/planning-center-v4-content.ts](../web/src/lib/planning-center-v4-content.ts) | GptBatchApplyPageResult、GptBatchPageSpec、MANPOWER_RATE_PER_DAY、PcV4Field、PcV4FieldFormat、PcV4FieldImage、PcV4ManpowerModule、PcV4PageForm、PcV4PointItem、PcV4Rating、V4StandardRow、V4_FIELD_FORMAT_LABELS、V4_RATING_OPTIONS、V4_STANDARDS_12、applyManpowerSyncToCostForm、buildDefaultManpowerModules、buildGptPromptForSelectedPages、buildGptPromptForV4Form、buildInitialV4Form、buildStandardsFullTable、computeManpowerSummary、convertV4FieldFormat、findStandardsTable、formatYuanWan、inspectLayoutCapabilities、isV4FieldFilled、parseAndApplyGptJson、parseBatchGptJson、parseNumericValue、projectV4FormToSlide、resolveStandardsRows、syncCanvasEditsBackToV4Form |
-| [web/src/lib/planning-center.ts](../web/src/lib/planning-center.ts) | LAYOUT_TYPE_LABELS、PLANNING_CENTER_API、PcChromeAsset、PcContentModel、PcExportRecord、PcLayoutImageMeta、PcLayoutSlot、PcLayoutSnapshot、PcLayoutTableMeta、PcLinkedPublication、PcMeta、PcProjectDetail、PcProjectSummary、PcSection、PcSectionCatalogItem、PcStagingInspect、PcStagingSlide、PcStashedItem、PcStyleLayout、PcStylePack、PcTableData、PcTheme、SEMANTIC_KEY_OPTIONS、STRUCTURE_KIND_LABELS、formatBytes、pcPost、pcUploadBinary、projectContentModelToSlots、readSemanticValue、withEditableDefaultCover、writeSemanticValue |
+| [web/src/lib/planning-center.ts](../web/src/lib/planning-center.ts) | LAYOUT_TYPE_LABELS、PLANNING_CENTER_API、PcChromeAsset、PcContentModel、PcExportRecord、PcHandoffHeader、PcHandoffItem、PcHandoffReceipt、PcHandoffSummary、PcHandoffView、PcLayoutImageMeta、PcLayoutSlot、PcLayoutSnapshot、PcLayoutTableMeta、PcLinkedPublication、PcMeta、PcProjectDetail、PcProjectSummary、PcSection、PcSectionCatalogItem、PcStagingInspect、PcStagingSlide、PcStashedItem、PcStyleLayout、PcStylePack、PcTableData、PcTheme、SEMANTIC_KEY_OPTIONS、STRUCTURE_KIND_LABELS、formatBytes、pcPost、pcUploadBinary、projectContentModelToSlots、readSemanticValue、withEditableDefaultCover、writeSemanticValue |
 | [web/src/lib/planning-directory-templates.ts](../web/src/lib/planning-directory-templates.ts) | ChapterGroup、DirSection、DirSectionTable、DirTemplateCatalog、DirTemplateDetail、DirTemplateEvent、DirTemplateSummary、DirTemplateVersionInfo、PLANNING_DIR_TEMPLATE_API、ParsedPlanningDirImport、countSectionStats、exportPlanningDirTemplateJson、groupSectionsByChapter、isBuiltinSpecialSection、newDirSectionId、parsePlanningDirTemplateImport、planningDirTemplateApi、sectionRoleLabel |
 | [web/src/lib/platform-api.ts](../web/src/lib/platform-api.ts) | Department、DirectoryJob、DirectoryMember、PersonnelAction、PersonnelDirectory、PersonnelEvent、PersonnelOperation、PersonnelProfile、PersonnelTarget、PlatformAccount、PlatformApiError、PlatformApiOptions、platformApi |
 | [web/src/lib/project-labels.ts](../web/src/lib/project-labels.ts) | fieldLabels |

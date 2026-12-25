@@ -23,6 +23,7 @@ import {
   Maximize2,
   Minimize2,
   MoveHorizontal,
+  Sparkles,
 } from 'lucide-react'
 import { DocumentWorkspace } from '@capability-ui/document-workspace'
 import { researchFinalContent, researchWorkspaceValue } from '@capability-ui/research/instructions'
@@ -40,6 +41,7 @@ import type { ProgressDetail } from '@/lib/task-progress'
 import { WorkflowActions } from './workflow-actions'
 import { ResearchTaskProgress } from './research-task-progress'
 import { ResearchOutput } from './research-output'
+import { KnowledgeAiDialog } from './knowledge-ai-panel'
 import { ResearchHistoryDetail } from './research-history-detail'
 import { REVIEW_API, type Review } from '@/lib/reviews'
 import { researchParams, returnResearch } from '@/lib/research-navigation'
@@ -133,6 +135,7 @@ export function ResearchPage({
   const [menuOpenNodeId, setMenuOpenNodeId] = useState<string | null>(null)
   const [canUndoTree, setCanUndoTree] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
   const [pageWidth, setPageWidth] = useState<'standard' | 'wide'>(() => {
     try {
       return localStorage.getItem(`qihbg:research:page-width:${account.id}`) === 'wide' ? 'wide' : 'standard'
@@ -1857,6 +1860,10 @@ export function ResearchPage({
                             onChanged={() => void refreshWorkflow().catch(e => setError(e.message))}
                           />
                         )}
+                        <Button variant="outline" size="sm" disabled={busy} onClick={() => setAiOpen(true)}>
+                          <Sparkles className="size-3.5" />
+                          AI 规划建议
+                        </Button>
                         {canEdit && (
                           <Button variant="outline" size="sm" disabled={!selected || busy} onClick={() => fileInput.current?.click()}>
                             <FileInput />
@@ -2155,6 +2162,20 @@ export function ResearchPage({
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+
+            {project && aiOpen ? (
+              <KnowledgeAiDialog
+                open={aiOpen}
+                onOpenChange={setAiOpen}
+                context={{
+                  projectId: project.id,
+                  projectName: project.name,
+                  sectionTitle: selectedNode?.title || undefined,
+                  source: '调研中心',
+                }}
+                initialQuestion={`围绕「${project.name}」${selectedNode?.title ? `的「${selectedNode.title}」章节` : ''}，梳理可复用至企划的政策、竞品动向、产品差异化方向与风险提示。`}
+              />
+            ) : null}
           </div>
         </ModalsProvider>
       </MantineProvider>

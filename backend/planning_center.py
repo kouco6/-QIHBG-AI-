@@ -3831,6 +3831,13 @@ class PlanningCenter:
 
     # -------------------- Unified Workflow Integration Helpers --------------------
 
+    def _handoff_summary(self, conn, pid):
+        try:
+            from planning_handoff import summary_for_project
+            return summary_for_project(conn, pid)
+        except Exception:
+            return None
+
     def _workflow_info(self, owner, pid):
         """Read-only lookup of unified workflow metadata for a planning project from research.sqlite3."""
         r_db_path = self.data_dir / 'research.sqlite3'
@@ -3899,6 +3906,7 @@ class PlanningCenter:
                 'history_count': hist_cnt,
                 'library_archived': lib_archived,
                 'linkedPublication': linked_pub,
+                'handoff': self._handoff_summary(conn, pid),
             }
         except sqlite3.Error as error:
             raise PlanningCenterError('无法校验任务流程状态，请稍后重试。',503) from error
@@ -4009,6 +4017,7 @@ class PlanningCenter:
                     'history_count': d['history_count'],
                     'library_archived': int(d['library_archived'] or 0),
                     'linkedPublication': linked_pub,
+                    'handoff': self._handoff_summary(conn, pid),
                     'wf_updated': d['updated'],
                 }
         except sqlite3.Error:
@@ -4044,6 +4053,7 @@ class PlanningCenter:
                 d['history_count'] = wf['history_count']
                 d['library_archived'] = wf['library_archived']
                 d['linkedPublication'] = wf['linkedPublication']
+                d['handoff'] = wf.get('handoff')
                 if wf['linkedPublication']:
                     lp = wf['linkedPublication']
                     d['research_publication_id'] = lp['id']
@@ -4388,6 +4398,7 @@ class PlanningCenter:
             d['history_count'] = wf_info['history_count']
             d['library_archived'] = wf_info['library_archived']
             d['linkedPublication'] = wf_info['linkedPublication']
+            d['handoff'] = wf_info.get('handoff')
             if wf_info['linkedPublication']:
                 lp = wf_info['linkedPublication']
                 d['research_publication_id'] = lp['id']

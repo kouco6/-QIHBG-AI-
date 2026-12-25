@@ -23,6 +23,8 @@ const entries = [
 ]
 
 const integratedPages = [
+  ["knowledge","知识库"],
+  ["ledger","竞争力台账"],
   ["hub","AI能力广场"], ["hub-workspace","个人资产"],
   ["mgmt-annual","年度任务"], ["mgmt-tasks","管理任务"], ["mgmt-weekly","周报管理"],
   ["mgmt-monthly","月报管理"], ["mgmt-others","其他管理"],

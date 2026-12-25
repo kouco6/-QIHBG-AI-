@@ -26,6 +26,8 @@ import { ReviewsPage } from "@/components/reviews-page"
 import { TaskApprovalWorkspace } from "@/components/task-requests"
 import { PersonnelPage } from "@/components/personnel-page"
 import { HubPage } from "@/components/hub-page"
+import { KnowledgePage } from "@/components/knowledge-page"
+import { CompetitivenessLedgerPage } from "@/components/competitiveness-ledger-page"
 
 const ScorecardPage = lazy(() => import("@/components/scorecards/scorecard-page"))
 const scorecardHash = () => /^#planning\/scorecards(?:\/([a-f0-9]{32}))?$/.exec(location.hash)
@@ -43,8 +45,8 @@ const DataControlPage = lazy(() => import("@/components/data-control/data-contro
 
 import type { ManagementDataset } from "@/components/management-center-page"
 const ManagementCenterPage = lazy(() => import("@/components/management-center-page").then(module => ({default:module.ManagementCenterPage})))
-type ModuleId = "planning" | "capabilities" | "management" | "hub"
-type PageId = `mgmt-${ManagementDataset}` | "scorecards" | "hub" | "hub-workspace" | "hub-admin" | "outputs" | "approval-center" | "data-control" | "progress" | "reviews" | "research" | "planning-center" | "overview" | "table" | "interaction" | "type" | "status" | "templates" | "people" | "exhibitions" | "dashboard" | "retired"
+type ModuleId = "planning" | "knowledge" | "ledger" | "capabilities" | "management" | "hub"
+type PageId = `mgmt-${ManagementDataset}` | "scorecards" | "knowledge" | "ledger" | "hub" | "hub-workspace" | "hub-admin" | "outputs" | "approval-center" | "data-control" | "progress" | "reviews" | "research" | "planning-center" | "overview" | "table" | "interaction" | "type" | "status" | "templates" | "people" | "exhibitions" | "dashboard" | "retired"
 
 const managementRoutes: Record<string, `mgmt-${ManagementDataset}`> = {
   "#management": "mgmt-annual",
@@ -58,6 +60,9 @@ function managementPageFromHash() {
   return managementRoutes[location.hash] ?? null
 }
 
+const knowledgeHash = (hash = location.hash) => hash === "#knowledge" || hash.startsWith("#knowledge/")
+const ledgerHash = (hash = location.hash) => hash === "#ledger" || hash.startsWith("#ledger/")
+
 function hubPageFromHash(hash: string): PageId | null {
   if (!hash.startsWith("#hub/")) return null
   const part = hash.slice(5)
@@ -66,6 +71,8 @@ function hubPageFromHash(hash: string): PageId | null {
 
 const modules: { id: ModuleId; label: string }[] = [
   { id: "planning", label: "产品企划中心" },
+  { id: "knowledge", label: "知识库" },
+  { id: "ledger", label: "竞争力台账" },
   { id: "hub", label: "AI能力广场" },
   { id: "management", label: "管理中心" },
   { id: "capabilities", label: "底层能力" },
@@ -82,10 +89,10 @@ function retiredBookmark() {
 export default function App() {
   const [account, setAccount] = useState<PlatformAccount | null>(null)
   const [signedIn, setSignedIn] = useState(false)
-  const [moduleId, setModuleId] = useState<ModuleId>(managementPageFromHash() ? "management" : hubPageFromHash(location.hash) ? "hub" : location.hash.startsWith("#capabilities") ? "capabilities" : "planning")
+  const [moduleId, setModuleId] = useState<ModuleId>(managementPageFromHash() ? "management" : hubPageFromHash(location.hash) ? "hub" : ledgerHash() ? "ledger" : knowledgeHash() ? "knowledge" : location.hash.startsWith("#capabilities") ? "capabilities" : "planning")
   const [scorecardId, setScorecardId] = useState(() => scorecardHash()?.[1])
   const [researchRoute, setResearchRoute] = useState(canonicalResearch)
-  const [pageId, setPageId] = useState<PageId>(managementPageFromHash() || hubPageFromHash(location.hash) || (location.hash.startsWith("#management/data-control") ? "data-control" : location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : location.hash === "#capabilities" ? "table" : retiredBookmark() ? "retired" : (location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : scorecardHash() ? "scorecards" : researchHash() ? "research" : (location.hash.startsWith("#planning/center") || location.hash.startsWith("#planning/projects")) ? "planning-center" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : "overview"))
+  const [pageId, setPageId] = useState<PageId>(ledgerHash() ? "ledger" : knowledgeHash() ? "knowledge" : managementPageFromHash() || hubPageFromHash(location.hash) || (location.hash.startsWith("#management/data-control") ? "data-control" : location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : location.hash === "#capabilities" ? "table" : retiredBookmark() ? "retired" : (location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : scorecardHash() ? "scorecards" : researchHash() ? "research" : (location.hash.startsWith("#planning/center") || location.hash.startsWith("#planning/projects")) ? "planning-center" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : "overview"))
   const [reviewerId, setReviewerId] = useState<string | null>(null)
   const canReviewHub = !!account && (account.role === "admin" || reviewerId === account.id)
   useEffect(() => {
@@ -215,7 +222,9 @@ export default function App() {
       }
       const capabilityPage = location.hash.startsWith("#capabilities/") && ["table","interaction","type","status"].includes(location.hash.slice(14)) ? location.hash.slice(14) as PageId : null
       const managementPage = managementPageFromHash()
-      const next = (managementPage && account?.role === "admin" ? managementPage : null) || (hubPageFromHash(location.hash) === "hub-admin" && account?.role !== "admin" ? "overview" : hubPageFromHash(location.hash)) || (location.hash.startsWith("#management/data-control") ? (account?.role === "admin" ? "data-control" : "overview") : (capabilityPage || ((location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : scorecardHash() ? "scorecards" : researchHash() ? "research" : (location.hash.startsWith("#planning/center") || location.hash.startsWith("#planning/projects")) ? "planning-center" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : null)))
+      const knowledgePage = knowledgeHash() ? "knowledge" : null
+      const ledgerPage = ledgerHash() ? "ledger" : null
+      const next = (managementPage && account?.role === "admin" ? managementPage : null) || (hubPageFromHash(location.hash) === "hub-admin" && account?.role !== "admin" ? "overview" : hubPageFromHash(location.hash)) || ledgerPage || knowledgePage || (location.hash.startsWith("#management/data-control") ? (account?.role === "admin" ? "data-control" : "overview") : (capabilityPage || ((location.hash.startsWith("#planning/tasks") || location.hash.startsWith("#planning/progress")) ? "progress" : location.hash.startsWith("#planning/outputs") ? "outputs" : location.hash.startsWith("#planning/reviews") ? "reviews" : scorecardHash() ? "scorecards" : researchHash() ? "research" : (location.hash.startsWith("#planning/center") || location.hash.startsWith("#planning/projects")) ? "planning-center" : location.hash.startsWith("#planning/templates") ? "templates" : location.hash === "#planning/exhibitions" ? "exhibitions" : (location.hash === "#planning/dashboard" || location.hash === "#planning/overview" || location.hash === "#planning") ? "overview" : null)))
       if (!next) {
         if (exiting && event) history.replaceState(null, "", event.oldURL)
         return
@@ -232,7 +241,7 @@ export default function App() {
         if (next === "research") setResearchRoute(location.hash)
         setScorecardId(scorecardHash()?.[1])
       }
-      setModuleId(next.startsWith("mgmt-") ? "management" : next.startsWith("hub") ? "hub" : capabilityPage ? "capabilities" : "planning")
+      setModuleId(next.startsWith("mgmt-") ? "management" : next.startsWith("hub") ? "hub" : ledgerPage ? "ledger" : knowledgePage ? "knowledge" : capabilityPage ? "capabilities" : "planning")
       setPageId(next)
     }
     if (pageId === "retired" && signedIn) void followHash()
@@ -240,7 +249,7 @@ export default function App() {
     return () => window.removeEventListener("hashchange", followHash, true)
   }, [pageId, account, signedIn, researchRoute, scorecardId, allowLeave])
 
-  const permittedModules = modules.filter(item => item.id === "management" ? account?.role === "admin" : item.id === "hub" || !account || account.modules.includes(item.id === "planning" ? "bg" : item.id))
+  const permittedModules = modules.filter(item => item.id === "management" ? account?.role === "admin" : item.id === "hub" || item.id === "knowledge" || item.id === "ledger" || !account || account.modules.includes(item.id === "planning" ? "bg" : item.id))
   if (!signedIn && pageId === "retired" && sessionError) {
     return <main className="grid gap-4 p-4"><p role="alert">{sessionError}</p><Button onClick={() => void refreshAccount()}>重试</Button></main>
   }
@@ -255,12 +264,26 @@ export default function App() {
   async function openModule(next: ModuleId) {
     if (!await allowLeave()) return
     setModuleId(next)
-    setPageId(next === "management" ? "mgmt-annual" : next === "hub" ? "hub" : next === "planning" ? "overview" : "table")
-    history.replaceState(null, "", next === "management" ? "#management/annual" : next === "hub" ? "#hub/square" : "#" + next)
+    setPageId(next === "management" ? "mgmt-annual" : next === "knowledge" ? "knowledge" : next === "ledger" ? "ledger" : next === "hub" ? "hub" : next === "planning" ? "overview" : "table")
+    history.replaceState(null, "", next === "management" ? "#management/annual" : next === "knowledge" ? "#knowledge" : next === "ledger" ? "#ledger" : next === "hub" ? "#hub/square" : "#" + next)
   }
   async function openPage(id: string) {
     if (id === 'approval-center' && !canReviewHub) return
     if ((id === 'people' || id.startsWith('mgmt-') || id === 'data-control' || id === 'hub-admin') && account?.role !== 'admin') return
+    if (id === "knowledge") {
+      if (!await allowLeave()) return
+      history.replaceState(null, "", "#knowledge")
+      setModuleId("knowledge")
+      setPageId("knowledge")
+      return
+    }
+    if (id === "ledger") {
+      if (!await allowLeave()) return
+      history.replaceState(null, "", "#ledger")
+      setModuleId("ledger")
+      setPageId("ledger")
+      return
+    }
     const library = id === "scorecards" ? "#planning/scorecards" : "#planning/research"
     const from = location.hash
     if (id === "research" || id === "scorecards") {
@@ -356,6 +379,8 @@ export default function App() {
             {pageId === "templates" ? <TemplatesPage account={account} registerGuard={registerGuard} /> : null}
             {pageId === "approval-center" && account && canReviewHub ? <TaskApprovalWorkspace key={account.id} account={account} /> : null}
             {pageId === "people" && account?.role === "admin" ? <PersonnelPage account={account} refreshAccount={refreshAccount} registerGuard={registerGuard} /> : null}
+            {pageId === "knowledge" && account ? <KnowledgePage key={account.id} account={account} /> : null}
+            {pageId === "ledger" && account ? <CompetitivenessLedgerPage key={account.id} /> : null}
             {pageId === "hub" && account ? <HubPage view="square" account={account} /> : null}
             {pageId === "hub-workspace" && account ? <HubPage view="workspace" account={account} /> : null}
             {pageId === "hub-admin" && account?.role === "admin" ? <HubPage view="admin" account={account} /> : null}

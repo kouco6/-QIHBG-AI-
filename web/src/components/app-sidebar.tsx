@@ -1,5 +1,6 @@
 import {
   ChartColumn, CalendarDays,
+  BookOpen,
   ClipboardCheck,
   Database,
   LayoutDashboard,
@@ -56,6 +57,14 @@ const hubItems = [
   { id: "hub-workspace", title: "个人资产", icon: Boxes },
 ]
 
+const knowledgeItems = [
+  { id: "knowledge", title: "知识库", icon: BookOpen },
+]
+
+const ledgerItems = [
+  { id: "ledger", title: "竞争力总览", icon: ChartColumn },
+]
+
 const capabilityItems = [
   { id: "table", title: "表格组件", icon: Table2 },
   { id: "interaction", title: "交互组件", icon: Sparkles },
@@ -71,7 +80,7 @@ export function AppSidebar({
   account,
 }: {
   canReviewHub: boolean
-  moduleId: "planning" | "capabilities" | "hub" | "management"
+  moduleId: "planning" | "knowledge" | "ledger" | "capabilities" | "hub" | "management"
   account: PlatformAccount | null
   activeId: string
   onSelect: (id: string) => void
@@ -83,11 +92,11 @@ export function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="pointer-events-none">
               <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
-                {moduleId === "management" ? <Building2 className="size-5" /> : moduleId === "hub" ? <Package className="size-5" /> : "企"}
+                {moduleId === "management" ? <Building2 className="size-5" /> : moduleId === "hub" ? <Package className="size-5" /> : moduleId === "knowledge" ? <BookOpen className="size-5" /> : moduleId === "ledger" ? <ChartColumn className="size-5" /> : "企"}
               </span>
               <span className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold">企划设计BG平台</span>
-                <span className="truncate text-xs text-sidebar-foreground/80">{moduleId === "management" ? "管理中心" : moduleId === "hub" ? "AI能力广场" : moduleId === "planning" ? "产品企划中心" : "底层能力"}</span>
+                <span className="truncate text-xs text-sidebar-foreground/80">{moduleId === "management" ? "管理中心" : moduleId === "hub" ? "AI能力广场" : moduleId === "knowledge" ? "部门知识库" : moduleId === "ledger" ? "产品竞争力台账" : moduleId === "planning" ? "产品企划中心" : "底层能力"}</span>
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -95,8 +104,8 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenuList
-          label={moduleId === "management" ? "管理中心" : moduleId === "hub" ? "AI能力广场" : moduleId === "planning" ? "业务菜单" : "底层能力"}
-          items={moduleId === "management" ? (account?.role === "admin" ? managementItems : []) : moduleId === "hub" ? hubItems : moduleId === "planning" ? planningItems.filter(item => (item.id !== "research" && item.id !== "scorecards") || account?.modules.includes("bg")) : capabilityItems}
+          label={moduleId === "management" ? "管理中心" : moduleId === "hub" ? "AI能力广场" : moduleId === "knowledge" ? "部门知识库" : moduleId === "ledger" ? "产品竞争力台账" : moduleId === "planning" ? "业务菜单" : "底层能力"}
+          items={moduleId === "management" ? (account?.role === "admin" ? managementItems : []) : moduleId === "hub" ? hubItems : moduleId === "knowledge" ? knowledgeItems : moduleId === "ledger" ? ledgerItems : moduleId === "planning" ? planningItems.filter(item => (item.id !== "research" && item.id !== "scorecards") || account?.modules.includes("bg")) : capabilityItems}
           activeId={activeId}
           onSelect={onSelect}
         />
@@ -133,7 +142,7 @@ function SidebarMenuList({
                 className="h-9"
                 isActive={item.id === activeId}
                 tooltip={item.title}
-                onClick={item.id.startsWith("mgmt-") || item.id.startsWith("hub") || item.id === "progress" || item.id === "outputs" || item.id === "reviews" || item.id === "research" || item.id === "scorecards" || item.id === "planning-center" || item.id === "overview" || item.id === "templates" || item.id === "exhibitions" || item.id === "dashboard" || item.id === "people" || item.id === "approval-center" || item.id === "data-control" || label === "底层能力" ? () => onSelect(item.id) : undefined}
+                onClick={item.id.startsWith("mgmt-") || item.id.startsWith("hub") || item.id === "knowledge" || item.id === "ledger" || item.id === "progress" || item.id === "outputs" || item.id === "reviews" || item.id === "research" || item.id === "scorecards" || item.id === "planning-center" || item.id === "overview" || item.id === "templates" || item.id === "exhibitions" || item.id === "dashboard" || item.id === "people" || item.id === "approval-center" || item.id === "data-control" || label === "底层能力" ? () => onSelect(item.id) : undefined}
               >
                 <item.icon />
                 <span>{item.title}</span>

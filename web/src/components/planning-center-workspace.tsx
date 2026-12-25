@@ -5,6 +5,7 @@ import {
   BookOpen,
   ChevronDown,
   ClipboardCheck,
+  ClipboardList,
   ClipboardPaste,
   Columns3,
   Copy,
@@ -35,6 +36,8 @@ import { Input } from '@capability-ui/input'
 import { SaveStatusPill, type SavePillState } from '@capability-ui/save-status-pill'
 import { StatusDot } from '@capability-ui/status-badge'
 import { PlanningOutput } from './planning-output'
+import { PlanningCenterHandoff } from './planning-center-handoff'
+import { KnowledgeAiDialog } from './knowledge-ai-panel'
 import { WorkflowActions } from './workflow-actions'
 import { managementWorkbench, openTaskReview } from '@/lib/data-control-workbench'
 import { BUSINESS_ICONS } from '@capability-ui/ppt-business-icons'
@@ -239,6 +242,10 @@ export function PlanningCenterWorkspace({
   const isWorkflowReadOnly = Boolean(wf && (wf.archived || ['ended', 'established', 'transferred'].includes(wf.state)))
   const isArchived = managementWorkbench()?.taskId === project.id ? false : Boolean(project.archived || isWorkflowReadOnly)
   const [submitReviewOpen, setSubmitReviewOpen] = useState(false)
+  const [handoffOpen, setHandoffOpen] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
+  const handoffEstablished = Boolean(wf && wf.state === 'established' && !wf.archived)
+  const handoffPending = project.handoff && !project.handoff.invalid ? project.handoff.pendingCount : 0
   const reloadProject = useCallback(async () => {
     const fresh = await platformApi<PcProjectDetail>(`${PLANNING_CENTER_API}/projects/${project.id}`)
     onProjectChange(fresh)
@@ -2137,6 +2144,16 @@ export function PlanningCenterWorkspace({
             <Archive className="size-3.5" />
           </Button>
 
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 gap-1.5 px-3 text-xs font-semibold"
+            onClick={() => setAiOpen(true)}
+          >
+            <Sparkles className="size-3.5" />
+            AI 规划建议
+          </Button>
+
           {wf ? (
             <>
               <PlanningOutput
@@ -2145,6 +2162,17 @@ export function PlanningCenterWorkspace({
                 exportsHint={project.exports}
                 onChanged={reloadProject}
               />
+              {handoffEstablished ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 gap-1.5 px-3 text-xs font-semibold"
+                  onClick={() => setHandoffOpen(true)}
+                >
+                  <ClipboardList className="size-3.5" />
+                  需求交接{handoffPending > 0 ? `（${handoffPending}）` : ''}
+                </Button>
+              ) : null}
               {wfStage === 'content' && !isArchived ? (
                 <Button
                   size="sm"
@@ -2194,16 +2222,28 @@ export function PlanningCenterWorkspace({
               ? '当前企划任务已暂停，画布与页面结构已锁定只读；恢复任务后可继续编辑。'
               : '当前企划已完成并固化正式成果，画布保持只读；如需继续迭代，请前往任务进度申请审核重启。'}
           </span>
-          <Button
-            size="sm"
-            variant="link"
-            className="h-auto px-0 text-xs"
-            onClick={() => {
-              location.hash = `planning/tasks/${project.id}`
-            }}
-          >
-            前往任务进度
-          </Button>
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
+            {handoffEstablished ? (
+              <Button
+                size="sm"
+                variant="link"
+                className="h-auto px-0 text-xs"
+                onClick={() => setHandoffOpen(true)}
+              >
+                查看需求交接
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="link"
+              className="h-auto px-0 text-xs"
+              onClick={() => {
+                location.hash = `planning/tasks/${project.id}`
+              }}
+            >
+              前往任务进度
+            </Button>
+          </div>
         </div>
       ) : null}
 
@@ -4077,6 +4117,27 @@ export function PlanningCenterWorkspace({
               : undefined
           }
           onNotice={setNotice}
+        />
+      ) : null}
+      {handoffOpen ? (
+        <PlanningCenterHandoff
+          projectId={project.id}
+          projectName={project.name}
+          onClose={() => setHandoffOpen(false)}
+          onChanged={reloadProject}
+        />
+      ) : null}
+      {aiOpen ? (
+        <KnowledgeAiDialog
+          open={aiOpen}
+          onOpenChange={setAiOpen}
+          context={{
+            projectId: project.id,
+            projectName: project.name,
+            sectionTitle: currentSec?.title || draftTitle || undefined,
+            source: '企划中心',
+          }}
+          initialQuestion={`围绕「${project.name}」${(currentSec?.title || draftTitle) ? `的「${currentSec?.title || draftTitle}」章节` : ''}，梳理应重点关注的政策、竞品动向、产品差异化方向与风险节奏。`}
         />
       ) : null}
       {submitReviewOpen && wf ? (

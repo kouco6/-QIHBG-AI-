@@ -1,5 +1,6 @@
 """Owner-only two-stage reviews; immutable materials, atomic dispositions and versions."""
 import json
+import logging
 from research_content import has_content, material_node
 import re
 import secrets
@@ -370,6 +371,9 @@ class Reviews:
         return result
 
     def act(self, owner, rid, body, planning_factory=None, actor_name=None):
+        from data_control_context import TRANSACTION
+        active = TRANSACTION.get()
+        nested = active is not None and active[0] == self.path.parent
         with self.db() as db:
             r = self.detail(db,owner,rid)
             self.check(r,body)
@@ -466,6 +470,17 @@ class Reviews:
                                 mid=self.freeze_material(db,s,value_now)
                             db.execute('INSERT INTO wf_publications VALUES(?,?,?,?,?,?,?,?,?)',(secrets.token_hex(16),s['project'],s['major'],s['minor'],is_task(db,s['project'])['round'],rid,mid,artifact,stamp()))
                             db.execute('UPDATE wf_reviews SET material=? WHERE id=?',(mid,rid))
+                            if disposition=='establish' and s['kind']=='planning':
+                                try:
+                                    from knowledge_ingest import enqueue_final
+                                    enqueue_final(db,s,rid,mid,artifact,actor_name or '')
+                                except Exception:
+                                    logging.getLogger(__name__).exception('enqueue approved final for knowledge failed')
+                                try:
+                                    from planning_handoff import enqueue_handoff
+                                    enqueue_handoff(db,s,rid,mid,artifact,actor_name or '',value.get('date',''))
+                                except Exception:
+                                    logging.getLogger(__name__).exception('enqueue approved final for planning handoff failed')
                         if disposition=='planning' and not s.get('unified'):
                             if not planning_factory: raise ReviewError('当前模版尚未准备好，无法转企划。')
                             f=dict(db.execute('SELECT * FROM wf_flows WHERE id=?',(s['flow'],)).fetchone())
@@ -482,7 +497,14 @@ class Reviews:
                     self.event(db,s['project'],'decision',{'review':rid,**value})
                 else: raise ReviewError('评审操作无效。',422)
             db.execute('UPDATE wf_reviews SET revision=revision+1 WHERE id=?',(rid,))
-            return self.detail(db,owner,rid)
+            result = self.detail(db,owner,rid)
+        if not nested:
+            try:
+                from knowledge_ingest import drain_outbox
+                drain_outbox(self.path.parent)
+            except Exception:
+                logging.getLogger(__name__).exception('drain knowledge ingest outbox failed')
+        return result
 
     def file(self, owner, mid, fid):
         with self.db() as db:

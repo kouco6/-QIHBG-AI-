@@ -288,6 +288,44 @@ export function PlanningCenterLibrary({
       ),
     },
     {
+      title: '需求交接',
+      width: 140,
+      render: (_, p) => {
+        const h = p.handoff
+        if (!h) return <span className="text-xs text-muted-foreground">—</span>
+        let text = h.statusLabel || '—'
+        let color = 'var(--status-neutral-fg)'
+        if (h.invalid) {
+          text = '交接包失效'
+          color = 'var(--status-danger-fg)'
+        } else if (h.itemCount === 0) {
+          text = '待补录'
+          color = 'var(--status-warning-fg)'
+        } else if (h.rejectedCount > 0) {
+          text = `已退回 ${h.rejectedCount}`
+          color = 'var(--status-danger-fg)'
+        } else if (h.pendingCount > 0) {
+          text = `待承接 ${h.pendingCount}/${h.itemCount}`
+          color = 'var(--status-warning-fg)'
+        } else if (h.splittingCount > 0) {
+          text = `拆解中 ${h.acceptedCount + h.splittingCount}/${h.itemCount}`
+          color = 'var(--status-info-fg)'
+        } else if (h.acceptedCount > 0) {
+          text = `已接收 ${h.acceptedCount}/${h.itemCount}`
+          color = 'var(--status-info-fg)'
+        } else {
+          text = '拆解完成'
+          color = 'var(--status-success-fg)'
+        }
+        return (
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs font-medium" style={{ color }}>{text}</span>
+            {h.dispatchCount > 0 ? <span className="text-xs text-muted-foreground">已推送 {h.dispatchCount} 次</span> : null}
+          </div>
+        )
+      },
+    },
+    {
       title: '更新时间',
       dataIndex: 'updated',
       key: 'updated',
@@ -397,7 +435,7 @@ export function PlanningCenterLibrary({
           columns={columns}
           dataSource={rows}
           loading={busy}
-          scroll={{ x: 1080 }}
+          scroll={{ x: 1240 }}
           locale={{
             emptyText:
               search.trim() || statusFilter !== 'all'
